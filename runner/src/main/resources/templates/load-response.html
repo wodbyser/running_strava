@@ -235,7 +235,7 @@
                         return { label: s.label, data: s.z, borderColor: s.enough || s.dashed ? col : col + '55', backgroundColor: col, borderDash: s.dashed ? [5, 4] : [], borderWidth: s.dashed ? 1.5 : 2, pointRadius: 3, tension: 0, spanGaps: false, _s: s };
                     });
                     new Chart(cv, { type: 'line', data: { labels: labels, datasets: ds }, options: { maintainAspectRatio: false,
-                        scales: { y: { title: RC.axisTitle('Afwijking van je norm (SD)', 'SD'), grid: { color: function (c) { return c.tick.value === 0 ? RC.css('--muted', '#5b6875') : RC.css('--line', '#e1e6ea'); } } } },
+                        scales: { y: { title: RC.axisTitle('Afwijking van je norm (SD)', 'SD'), grid: { color: function (c) { return c && c.tick && c.tick.value === 0 ? RC.css('--muted', '#5b6875') : RC.css('--line', '#e1e6ea'); } } } },
                         plugins: { legend: { display: i === 0, labels: { boxWidth: 10 } }, tooltip: { callbacks: { label: function (c) {
                             var s = c.dataset._s, k = c.dataIndex;
                             if (s.z[k] === null) return s.label + ': geen data';
