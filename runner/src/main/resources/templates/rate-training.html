@@ -7,7 +7,7 @@
         <p>
             Klik op een training: de app beoordeelt meteen hoe je ze uitvoerde, op basis van je rondes, tempo en hartslag.
             Wil je dieper gaan, dan genereer je met één klik een AI-prompt met alle details voor ChatGPT of Claude.
-            Vink 2 tot 6 trainingen aan om ze <strong>naast elkaar te vergelijken</strong>.
+            Vink 2 tot <span th:text="${maxRuns}">20</span> trainingen aan om ze <strong>naast elkaar te vergelijken</strong>.
         </p>
     </div>
 
@@ -17,7 +17,7 @@
         <div class="actions"><a href="/" class="btn btn-primary">Naar Dashboard</a></div>
     </div>
 
-    <form method="get" action="/compare-runs" data-pick="6" th:if="${!#lists.isEmpty(recentRuns)}" aria-label="Trainingen kiezen om te vergelijken">
+    <form method="get" action="/compare-runs" th:attr="data-pick=${maxRuns}" th:if="${!#lists.isEmpty(recentRuns)}" aria-label="Trainingen kiezen om te vergelijken">
     <section class="card" aria-labelledby="h-runs">
         <div class="card-head">
             <h2 id="h-runs">Laatste 50 trainingen</h2>

@@ -1,6 +1,7 @@
 package com.running.frontend
 
 import com.running.analysis.RunComparisonPage
+import com.running.strava.analysis.performance.RunComparison
 import com.running.strava.analysis.performance.TerrainClass
 import com.running.analysis.AiAnalysisService
 import java.util.Locale
@@ -681,6 +682,7 @@ class FrontendController(
         model.addAttribute("title", "Training beoordelen")
         model.addAttribute("recentRuns", runs.map { toActivityRow(it) })
         model.addAttribute("kinds", kinds)
+        model.addAttribute("maxRuns", RunComparison.MAX_RUNS)
         return "rate-training"
     }
 

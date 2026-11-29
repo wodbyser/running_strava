@@ -24,7 +24,7 @@ class PerformanceControllerTest @Autowired constructor(private val mvc: MockMvc)
     fun `run comparison page renders without data and explains how to choose`() {
         val html = mvc.perform(get("/compare-runs").param("ids", "1,2,x")).andExpect(status().isOk).andReturn().response.contentAsString
         assertTrue(html.contains("Trainingen vergelijken"))
-        assertTrue(html.contains("Kies 2 tot 6 trainingen"))
+        assertTrue(html.contains("Kies 2 tot 20 trainingen"))
         assertTrue(html.contains("Nog geen loopsessies"))
         assertTrue(html.contains("href=\"/compare-runs\""))
     }

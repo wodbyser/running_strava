@@ -6,9 +6,13 @@
         <div>
             <h1>Trainingen vergelijken</h1>
             <p>
-                Zet 2 tot 6 runs naast elkaar en zie per onderdeel welke het best was: snelheid, conditie (meter per hartslag),
+                Zet 2 tot <span th:text="${maxRuns}">20</span> runs naast elkaar en zie per onderdeel welke het best was: snelheid, conditie (meter per hartslag),
                 hoe je je hartslag en tempo vasthield, je reps en de uitvoering. Er is geen totaalscore; verschillen die kleiner
                 zijn dan de meetruis tellen niet.
+            </p>
+            <p th:if="${v != null && v.dense}">
+                Je koos <strong th:text="${v.runs.size()}">12</strong> runs. Bovenaan staat de rangschikking; per onderdeel zie je de vijf besten
+                en klap je de rest open. Zo blijft het overzichtelijk zonder dat er iets wegvalt.
             </p>
         </div>
     </div>
@@ -20,8 +24,9 @@
     <section class="card run-select" aria-labelledby="h-select">
         <div class="card-head">
             <h2 id="h-select" th:text="${v != null} ? 'Je keuze' : 'Kies 2 tot ' + ${maxRuns} + ' trainingen'">Je keuze</h2>
+            <a class="btn btn-ghost btn-sm" th:if="${v != null}" href="/compare-runs">Alles wissen</a>
         </div>
-        <ul class="run-chips" th:if="${v != null}">
+        <ul class="run-chips" th:if="${v != null}" th:classappend="${v.dense} ? 'is-dense'">
             <li class="run-chip" th:each="r : ${v.runs}" th:classappend="'run-' + ${r.index}">
                 <span class="run-letter" aria-hidden="true" th:text="${r.letter}">A</span>
                 <span class="run-chip-body">
@@ -103,7 +108,7 @@
             <a href="#onderdelen">Per onderdeel</a>
             <a href="#verloop" th:if="${v.hasCurves || v.hasReps}">Verloop</a>
             <a href="#zones" th:if="${!v.zoneRows.isEmpty()}">Hartslagzones</a>
-            <a href="#cijfers">Alle cijfers</a>
+            <a href="#cijfers">Cijfers</a>
             <a href="#begrippen">Begrippen</a>
         </nav>
 
@@ -124,13 +129,14 @@
                     <span class="win-who" th:if="${!h.runs.isEmpty()}">
                         <span class="run-letter" th:each="r : ${h.runs}" th:classappend="'run-' + ${r.index}" th:text="${r.letter}">A</span>
                         <span class="win-name" th:text="${h.runs.size() == 1} ? ${h.runs[0].name} + ' · ' + ${h.runs[0].dateShort} : 'Gedeeld'">-</span>
+                        <span class="win-more" th:if="${h.more > 0}" th:title="${h.moreTitle}" th:text="'+' + ${h.more}">+2</span>
                     </span>
                     <span class="win-value" th:text="${h.value}">-</span>
                     <span class="win-sub" th:text="${h.sub}">-</span>
                 </div>
             </div>
 
-            <div class="tally" th:if="${v.hero.compared > 0}">
+            <div class="tally" th:if="${v.hero.compared > 0 and !v.dense}">
                 <h3 class="tally-title">Hoe vaak bij de besten <span class="note-xs" th:text="'op de ' + ${v.hero.compared} + ' onderdelen die te vergelijken waren'">-</span></h3>
                 <div class="tally-row" th:each="t : ${v.hero.tally}" th:classappend="'run-' + ${t.run.index}">
                     <span class="run-letter" aria-hidden="true" th:text="${t.run.letter}">A</span>
@@ -141,6 +147,27 @@
                     <span class="tally-count"><strong th:text="${t.wins + t.shared}">0</strong><span th:if="${t.shared > 0}" th:text="'waarvan ' + ${t.shared} + ' gedeeld'">-</span></span>
                 </div>
                 <p class="legend"><span><span class="pip is-win run-1 pip-legend"></span> alleen de beste</span><span><span class="pip is-shared run-1 pip-legend"></span> gedeeld: even goed als een andere run</span><span><span class="pip pip-legend"></span> niet de beste</span></p>
+            </div>
+
+            <!--/* Nine runs or more: a ranked board instead of a pip row per run, so twenty runs still read at a glance. */-->
+            <div class="board" th:if="${v.dense and v.hero.compared > 0}">
+                <h3 class="tally-title">Rangschikking <span class="note-xs" th:text="'op de ' + ${v.hero.compared} + ' onderdelen die te vergelijken waren'">-</span></h3>
+                <ol class="board-list">
+                    <li class="board-row" th:each="x : ${v.hero.ranking}" th:classappend="'run-' + ${x.run.index} + (${x.rank <= 3 and x.firsts > 0} ? ' is-top' : '')">
+                        <span class="board-rank" th:text="${x.rank}">1</span>
+                        <span class="run-letter" aria-hidden="true" th:text="${x.run.letter}">A</span>
+                        <span class="board-who">
+                            <a class="board-name" th:href="@{/performance/run/{id}(id=${x.run.id})}" th:text="${x.run.name}">-</a>
+                            <span class="board-meta" th:text="${x.run.date} + ' · ' + ${x.run.type}">-</span>
+                        </span>
+                        <span class="board-bar" role="img" th:attr="aria-label=${x.run.letter} + ': ' + ${x.wins} + ' keer alleen de beste, ' + ${x.shared} + ' keer gedeeld, van ' + ${x.compared}">
+                            <span class="board-fill" th:if="${x.wins > 0}" th:style="'width:' + ${#numbers.formatDecimal(x.winPct, 1, 'POINT', 1, 'POINT')} + '%'"></span>
+                            <span class="board-fill is-shared" th:if="${x.shared > 0}" th:style="'width:' + ${#numbers.formatDecimal(x.sharedPct, 1, 'POINT', 1, 'POINT')} + '%'"></span>
+                        </span>
+                        <span class="board-count"><strong th:text="${x.firsts}">0</strong><span th:text="'van ' + ${x.compared}">-</span></span>
+                    </li>
+                </ol>
+                <p class="legend"><span><span class="pip is-win run-1 pip-legend"></span> alleen de beste</span><span><span class="pip is-shared run-1 pip-legend"></span> gedeeld: even goed als een andere run</span><span>Gelijke telling = gelijke rang.</span></p>
             </div>
 
             <h3 class="check-title">Hoe vergelijkbaar zijn deze runs?</h3>
@@ -187,35 +214,29 @@
                     <p class="aspect-lead" th:text="${a.lead}">-</p>
 
                     <div class="dotplot" th:unless="${a.discrete}">
-                        <div class="dot-row" th:each="row : ${a.rows}" th:classappend="'run-' + ${row.run.index} + (${row.best} ? ' is-best' : '')">
-                            <span class="run-letter" th:text="${row.run.letter}" th:title="${row.run.name} + ', ' + ${row.run.date}">A</span>
-                            <div class="dot-track" th:if="${row.pos != null}" aria-hidden="true">
-                                <span class="dot-band" th:if="${a.bandFrom != null}" th:style="'left:' + ${#numbers.formatDecimal(a.bandFrom < a.bandTo ? a.bandFrom : a.bandTo, 1, 'POINT', 1, 'POINT')} + '%;width:' + ${#numbers.formatDecimal(a.bandFrom < a.bandTo ? a.bandTo - a.bandFrom : a.bandFrom - a.bandTo, 1, 'POINT', 1, 'POINT')} + '%'"></span>
-                                <span class="dot" th:style="'left:' + ${#numbers.formatDecimal(row.pos, 1, 'POINT', 1, 'POINT')} + '%'"></span>
-                            </div>
-                            <div class="dot-track is-empty" th:if="${row.pos == null}"><span class="dot-missing" th:text="'niet beschikbaar: ' + ${row.note}">-</span></div>
-                            <span class="dot-value" th:if="${row.pos != null}">
-                                <strong th:text="${row.value}">-</strong>
-                                <span class="dot-note" th:if="${row.note != null}" th:text="${row.note}">-</span>
-                            </span>
-                            <span class="dot-value" th:if="${row.pos == null}"><strong class="is-na">-</strong></span>
-                        </div>
+                        <th:block th:replace="~{::dotRows(${a}, ${a.rows})}"/>
                         <div class="dot-axis" aria-hidden="true">
                             <span></span>
                             <span class="dot-axis-scale"><span th:text="${a.axisLeft}">-</span><span class="dot-axis-caption" th:text="${a.axisCaption}">beter</span><span th:text="${a.axisRight}">-</span></span>
                             <span></span>
                         </div>
+                        <details class="more fold-rows" th:if="${!a.moreRows.isEmpty()}">
+                            <summary th:text="'Toon de andere ' + ${a.moreRows.size()} + ' runs'">Toon de andere runs</summary>
+                            <div class="dotplot">
+                                <th:block th:replace="~{::dotRows(${a}, ${a.moreRows})}"/>
+                            </div>
+                        </details>
                     </div>
 
                     <ul class="verdict-list" th:if="${a.discrete}">
-                        <li th:each="row : ${a.rows}" th:classappend="'run-' + ${row.run.index}">
-                            <span class="run-letter" th:text="${row.run.letter}">A</span>
-                            <span class="verdict-name" th:text="${row.run.name} + ' · ' + ${row.run.dateShort}">-</span>
-                            <span class="pill" th:classappend="${row.tone.css}" th:text="${row.value}" th:title="${row.note}">-</span>
-                            <span class="verdict-note" th:if="${row.note != null}" th:text="${row.note}">-</span>
-                            <a class="row-action row-action--quiet" th:href="@{/rate-training/{id}(id=${row.run.id})}" th:attr="aria-label='Beoordeling van ' + ${row.run.name}">Beoordeling</a>
-                        </li>
+                        <th:block th:replace="~{::verdictRows(${a.rows})}"/>
                     </ul>
+                    <details class="more fold-rows" th:if="${a.discrete and !a.moreRows.isEmpty()}">
+                        <summary th:text="'Toon de andere ' + ${a.moreRows.size()} + ' runs'">Toon de andere runs</summary>
+                        <ul class="verdict-list">
+                            <th:block th:replace="~{::verdictRows(${a.moreRows})}"/>
+                        </ul>
+                    </details>
 
                     <p class="aspect-verdict" th:text="${a.verdict}">-</p>
                     <p class="aspect-caution" th:if="${a.caution}"><strong>Onder voorbehoud:</strong> <span th:text="${#strings.listJoin(a.cautions, '; ')} + '.'">-</span></p>
@@ -230,7 +251,8 @@
                 <h2 id="h-curves">Verloop</h2>
                 <span class="badge badge-calc" title="Rechtstreeks uit je detailmetingen, per blok gemiddeld.">berekend</span>
             </div>
-            <p class="lead" th:if="${v.hasCurves}">Tempo en hartslag over de afstand, gemiddeld per blok van <span th:text="${v.blockText}">250 m</span>. Pauzes tellen niet mee. Zo zie je waar een run sneller of trager werd en waar je hartslag opliep. Klik op een run in de legende om ze te verbergen.</p>
+            <p class="lead" th:if="${v.hasCurves && !v.dense}">Tempo en hartslag over de afstand, gemiddeld per blok van <span th:text="${v.blockText}">250 m</span>. Pauzes tellen niet mee. Zo zie je waar een run sneller of trager werd en waar je hartslag opliep. Klik op een run in de legende om ze te verbergen.</p>
+            <p class="lead" th:if="${v.hasCurves && v.dense}">Tempo en hartslag over de afstand, gemiddeld per blok van <span th:text="${v.blockText}">250 m</span>. Pauzes tellen niet mee. Met <strong th:text="${v.runs.size()}">12</strong> runs worden de lijnen dun gehouden: klik op een run in de legende om alleen die te zien, klik nog eens om alles terug te zetten.</p>
             <div class="chart-grid" th:if="${v.hasCurves}">
                 <figure class="mini-chart">
                     <figcaption>Tempo <span class="unit">min/km, sneller = hoger</span></figcaption>
@@ -281,9 +303,44 @@
 
         <!--/* ============================== table ============================== */-->
         <section class="card perf-section" id="cijfers" aria-labelledby="h-table">
-            <h2 id="h-table">Alle cijfers</h2>
-            <p class="lead">Alle waarden naast elkaar. Groen = beste op dat onderdeel (alleen als het verschil groter is dan de meetruis).</p>
-            <details class="more">
+            <h2 id="h-table" th:text="${v.dense} ? 'Kerncijfers per run' : 'Alle cijfers'">Alle cijfers</h2>
+            <p class="lead" th:if="${!v.dense}">Alle waarden naast elkaar. Groen = beste op dat onderdeel (alleen als het verschil groter is dan de meetruis).</p>
+            <p class="lead" th:if="${v.dense}">De kerncijfers, één rij per run in de volgorde van de rangschikking. Groen = beste op dat onderdeel (alleen als het verschil groter is dan de meetruis). De andere cijfers, zoals het tempo van de reps en je hartslagherstel, staan bij het onderdeel zelf.</p>
+
+            <th:block th:if="${v.dense and v.runTable != null}">
+                <div class="table-wrap">
+                    <table class="run-table">
+                        <thead>
+                        <tr>
+                            <th scope="col" class="rank"><span class="sr-only">Rang</span></th>
+                            <th scope="col">Run</th>
+                            <th scope="col" th:each="col : ${v.runTable.columns}" th:classappend="${col.num} ? 'num'">
+                                <span th:text="${col.label}">-</span>
+                                <th:block th:if="${col.tip != null}"><th:block th:replace="~{fragments :: help(${g[col.tip]})}"/></th:block>
+                            </th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="row : ${v.runTable.rows}" th:classappend="'run-' + ${row.run.index}">
+                            <td class="rank" th:text="${row.rank}">1</td>
+                            <th scope="row">
+                                <span class="run-cell">
+                                    <span class="run-letter" th:text="${row.run.letter}">A</span>
+                                    <span class="run-cell-who">
+                                        <a class="run-cell-name" th:href="@{/performance/run/{id}(id=${row.run.id})}" th:text="${row.run.name}">-</a>
+                                        <span class="run-cell-meta" th:text="${row.run.date} + ' · ' + ${row.run.type}">-</span>
+                                    </span>
+                                </span>
+                            </th>
+                            <td th:each="val, s : ${row.values}" th:classappend="(${row.best[s.index]} ? 'cell-best ' : '') + (${v.runTable.columns[s.index].num} ? 'num' : '')" th:text="${val}">-</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p class="note-xs mt-2" th:if="${!v.hiddenRows.isEmpty()}" th:text="'Niet getoond omdat geen enkele run een waarde heeft: ' + ${#strings.listJoin(v.hiddenRows, ', ')} + '.'">-</p>
+            </th:block>
+
+            <details class="more" th:unless="${v.dense}">
                 <summary>Toon als tabel</summary>
                 <div class="table-wrap">
                     <table class="cmp-runs-table">
@@ -321,6 +378,7 @@
                 var C = /*[[${chart}]]*/ null;
                 if (!C || !window.Chart) return;
                 var narrow = RC.narrow();
+                var many = C.runs.length > 8;
                 function mmss(s) {
                     if (s == null || !isFinite(s)) return '-';
                     s = Math.round(s);
@@ -340,13 +398,33 @@
                         if (!pts.length) return null;
                         return Object.assign({
                             label: r.letter + ' · ' + r.date, data: pts, borderColor: r.color, backgroundColor: r.color,
-                            borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, tension: 0.25
+                            borderWidth: many ? 1.4 : 2, pointRadius: 0, pointHoverRadius: 4, tension: 0.25
                         }, opts || {});
                     }).filter(Boolean);
+                }
+                /* Click a run in the legend to see only that run; click it again to bring every line back. */
+                function isolate(e, item, legend) {
+                    var chart = legend.chart;
+                    var ds = chart.data.datasets;
+                    var only = ds.every(function (d, i) { return i === item.datasetIndex || d.hidden === true; });
+                    ds.forEach(function (d, i) { d.hidden = only ? false : i !== item.datasetIndex; });
+                    chart.update();
                 }
                 function lineChart(id, ds, cfg) {
                     var el = document.getElementById(id);
                     if (!el || !ds.length) return;
+                    /* Twenty runs with a date in the legend would be seven rows on a phone and eat the plot. From nine
+                       runs the legend shows the letters only; the tooltip still names the date. */
+                    var labels = many
+                        ? { boxWidth: 10, padding: 6, generateLabels: function (chart) {
+                            return chart.data.datasets.map(function (d, i) {
+                                return {
+                                    text: d.label.split(' · ')[0], fillStyle: d.borderColor, strokeStyle: d.borderColor,
+                                    lineWidth: 2, hidden: !chart.isDatasetVisible(i), datasetIndex: i
+                                };
+                            });
+                        } }
+                        : { boxWidth: 10 };
                     new Chart(el, {
                         type: 'line',
                         data: { datasets: ds },
@@ -356,7 +434,7 @@
                             interaction: { mode: 'nearest', intersect: false, axis: 'x' },
                             scales: { x: cfg.x, y: cfg.y },
                             plugins: {
-                                legend: { position: 'bottom', labels: { boxWidth: 10 } },
+                                legend: { position: 'bottom', labels: labels, onClick: isolate },
                                 tooltip: { callbacks: { title: cfg.title, label: cfg.label } }
                             }
                         }
@@ -377,7 +455,7 @@
                     title: function (items) { return items.length ? 'Na ' + items[0].parsed.x.toFixed(2).replace(/\.?0+$/, '') + ' km' : ''; },
                     label: function (c) { return c.dataset.label.split(' · ')[0] + ': ' + Math.round(c.parsed.y) + ' bpm'; }
                 });
-                var repOpts = { pointRadius: narrow ? 3 : 4, pointHoverRadius: 6, tension: 0 };
+                var repOpts = { pointRadius: many ? 2 : (narrow ? 3 : 4), pointHoverRadius: 6, tension: 0 };
                 var repAxis = { type: 'linear', min: 1, ticks: { stepSize: 1, precision: 0, callback: function (v) { return 'rep ' + v; } }, title: RC.axisTitle('Rep', 'rep') };
                 var repSets = function (idx) {
                     return sets('reps', idx, repOpts).map(function (d) {
@@ -400,6 +478,33 @@
                 });
             })();
         </script>
+    </th:block>
+
+    <!--/* Row fragments, so the compact layout can show the best five and reuse the same markup for the folded rest. */-->
+    <th:block th:fragment="dotRows(a, rows)">
+        <div class="dot-row" th:each="row : ${rows}" th:classappend="'run-' + ${row.run.index} + (${row.best} ? ' is-best' : '')">
+            <span class="run-letter" th:text="${row.run.letter}" th:title="${row.run.name} + ', ' + ${row.run.date}">A</span>
+            <div class="dot-track" th:if="${row.pos != null}" aria-hidden="true">
+                <span class="dot-band" th:if="${a.bandFrom != null}" th:style="'left:' + ${#numbers.formatDecimal(a.bandFrom < a.bandTo ? a.bandFrom : a.bandTo, 1, 'POINT', 1, 'POINT')} + '%;width:' + ${#numbers.formatDecimal(a.bandFrom < a.bandTo ? a.bandTo - a.bandFrom : a.bandFrom - a.bandTo, 1, 'POINT', 1, 'POINT')} + '%'"></span>
+                <span class="dot" th:style="'left:' + ${#numbers.formatDecimal(row.pos, 1, 'POINT', 1, 'POINT')} + '%'"></span>
+            </div>
+            <div class="dot-track is-empty" th:if="${row.pos == null}"><span class="dot-missing" th:text="'niet beschikbaar: ' + ${row.note}">-</span></div>
+            <span class="dot-value" th:if="${row.pos != null}">
+                <strong th:text="${row.value}">-</strong>
+                <span class="dot-note" th:if="${row.note != null}" th:text="${row.note}">-</span>
+            </span>
+            <span class="dot-value" th:if="${row.pos == null}"><strong class="is-na">-</strong></span>
+        </div>
+    </th:block>
+
+    <th:block th:fragment="verdictRows(rows)">
+        <li th:each="row : ${rows}" th:classappend="'run-' + ${row.run.index}">
+            <span class="run-letter" th:text="${row.run.letter}">A</span>
+            <span class="verdict-name" th:text="${row.run.name} + ' · ' + ${row.run.dateShort}">-</span>
+            <span class="pill" th:classappend="${row.tone.css}" th:text="${row.value}" th:title="${row.note}">-</span>
+            <span class="verdict-note" th:if="${row.note != null}" th:text="${row.note}">-</span>
+            <a class="row-action row-action--quiet" th:href="@{/rate-training/{id}(id=${row.run.id})}" th:attr="aria-label='Beoordeling van ' + ${row.run.name}">Beoordeling</a>
+        </li>
     </th:block>
 </th:block>
 </html>

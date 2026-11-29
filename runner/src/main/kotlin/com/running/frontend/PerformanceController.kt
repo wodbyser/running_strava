@@ -8,6 +8,7 @@ import com.running.analysis.PerformanceText
 import com.running.analysis.PerformanceWindows
 import com.running.analysis.CmpSort
 import com.running.analysis.RunPageBuilder
+import com.running.strava.analysis.performance.RunComparison
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
@@ -69,6 +70,7 @@ class PerformanceController(private val service: PerformanceService) {
         model.addAttribute("v", RunPageBuilder.build(r, sort, service::sportOf))
         model.addAttribute("g", PerformanceGlossary.terms)
         model.addAttribute("cmp", r.comparable)
+        model.addAttribute("maxRuns", RunComparison.MAX_RUNS)
         model.addAttribute("days", d)
         model.addAttribute("defaultDays", PerformanceService.DEFAULT_TYPICAL_DAYS)
         model.addAttribute("minDays", PerformanceService.MIN_TYPICAL_DAYS)

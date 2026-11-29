@@ -20,7 +20,7 @@ import org.springframework.ui.Model
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestParam
 
-/** "Trainingen vergelijken": 2 to 6 chosen runs side by side. Read only, computed on demand. */
+/** "Trainingen vergelijken": 2 to 20 chosen runs side by side. Read only, computed on demand. */
 @Controller
 class RunComparisonController(
     private val service: RunComparisonService,

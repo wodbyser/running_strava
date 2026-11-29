@@ -42,9 +42,24 @@ data class CmpHighlight(
     val value: String,
     val sub: String,
     val caution: Boolean,
+    /** Winners beyond the three shown on the card, with all their letters for the tooltip. */
+    val more: Int = 0,
+    val moreTitle: String = "",
 )
 
 data class CmpTally(val run: CmpRun, val wins: Int, val shared: Int, val pips: List<String>)
+
+/** One row of the ranking: how often the run was among the best, on a bar that adds up to [compared]. */
+data class CmpRank(
+    val rank: Int,
+    val run: CmpRun,
+    val wins: Int,
+    val shared: Int,
+    val winPct: Double,
+    val sharedPct: Double,
+    val firsts: Int,
+    val compared: Int,
+)
 
 data class CmpHero(
     val css: String,
@@ -54,6 +69,7 @@ data class CmpHero(
     val levelTone: Tone,
     val highlights: List<CmpHighlight>,
     val tally: List<CmpTally>,
+    val ranking: List<CmpRank>,
     val compared: Int,
     val checks: List<CmpCheck>,
     val conclusion: List<String>,
@@ -87,6 +103,8 @@ data class CmpAspect(
     val bandTo: Double?,
     /** Execution: a verdict per run instead of a position on an axis. */
     val discrete: Boolean = false,
+    /** Compact layout: only the best [PRIMARY_ROWS] are shown, the rest is folded away. */
+    val moreRows: List<CmpAspectRow> = emptyList(),
 ) {
     val caution: Boolean get() = cautions.isNotEmpty()
 }
@@ -96,6 +114,13 @@ data class CmpZoneRow(val run: CmpRun, val shares: List<ZoneShare>?, val note: S
 }
 
 data class CmpTableRow(val label: String, val tip: String?, val values: List<String>, val best: List<Boolean>, val groupStart: Boolean = false)
+
+/** Compact mode: one row per run instead of one column, so twenty runs stay readable without sideways scrolling. */
+data class CmpTableHead(val label: String, val tip: String?, val num: Boolean)
+
+data class CmpRunTableRow(val rank: Int, val run: CmpRun, val values: List<String>, val best: List<Boolean>)
+
+data class CmpRunTable(val columns: List<CmpTableHead>, val rows: List<CmpRunTableRow>)
 
 data class RunComparisonView(
     val runs: List<CmpRun>,
@@ -112,6 +137,10 @@ data class RunComparisonView(
     val chart: Map<String, Any?>,
     val table: List<CmpTableRow>,
     val hiddenRows: List<String>,
+    /** Nine runs or more: ranking first, the rest folded away (see [RunComparison.MANY_RUNS]). */
+    val dense: Boolean = false,
+    /** One row per run, newest-ranking first, only in the compact layout. */
+    val runTable: CmpRunTable? = null,
 )
 
 /**
@@ -122,9 +151,24 @@ data class RunComparisonView(
  */
 object RunComparisonPage {
     private val ROOT = Locale.ROOT
-    val LETTERS = listOf("A", "B", "C", "D", "E", "F")
-    /** Run colours, in sync with `.run-1` to `.run-6` in app.css. */
-    val COLORS = listOf("#0e6655", "#c2410c", "#2f6db0", "#8a5cc2", "#8a6500", "#15202b")
+    val LETTERS = listOf("A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T")
+
+    /**
+     * Run colours, in sync with `.run-1` to `.run-20` in app.css. The first six are the original palette; the rest are
+     * muted neighbours so twenty runs stay distinguishable. The letter always carries the identity, the colour helps
+     * you follow one run across the page.
+     */
+    val COLORS = listOf(
+        "#0e6655", "#c2410c", "#2f6db0", "#8a5cc2", "#8a6500", "#15202b",
+        "#a52a5f", "#0b6b7d", "#5c7a17", "#a0322c", "#3f4e9d", "#14713f",
+        "#a55a17", "#8a3d8f", "#0d6b4f", "#2a5f8f", "#7a6a10", "#8f3a44",
+        "#3c5a73", "#8a4a2a",
+    )
+
+    /** In the compact layout an aspect card shows the best five runs and folds the rest away. */
+    private const val PRIMARY_ROWS = 5
+    /** The hero names at most three runs per highlight; the rest becomes "+N". */
+    private const val HIGHLIGHT_RUNS = 3
 
     private fun f(v: Double, d: Int = 1) = "%.${d}f".format(ROOT, v)
 
@@ -133,8 +177,11 @@ object RunComparisonPage {
         val byId = runs.associateBy { it.id }
         val entries = c.entries.associateBy { it.analysis.id }
         val r = c.result
+        val dense = runs.size >= RunComparison.MANY_RUNS
+        val ranking = ranking(c, runs)
+        val rankById = ranking.associate { it.run.id to it.rank }
 
-        val aspects = r.aspects.filter { it.status != Status.TOO_FEW }.map { aspect(it, runs, entries) }
+        val aspects = r.aspects.filter { it.status != Status.TOO_FEW }.map { aspect(it, runs, entries, dense) }
         val skipped = r.aspects.filter { it.status == Status.TOO_FEW }.map { a ->
             val name = title(a).replaceFirstChar { it.lowercase() }
             if (a.values.isEmpty()) "$name (bij geen enkele run beschikbaar)" else "$name (alleen bij ${byId.getValue(a.values.keys.first()).letter})"
@@ -163,7 +210,7 @@ object RunComparisonPage {
         val (table, hidden) = table(c, runs)
         return RunComparisonView(
             runs = runs,
-            hero = hero(c, runs, byId),
+            hero = hero(c, runs, byId, ranking),
             aspects = aspects,
             skipped = skipped,
             zoneRows = zoneRows,
@@ -176,6 +223,8 @@ object RunComparisonPage {
             chart = chart,
             table = table,
             hiddenRows = hidden,
+            dense = dense,
+            runTable = if (dense) runTable(c, runs, rankById) else null,
         )
     }
 
@@ -213,9 +262,45 @@ object RunComparisonPage {
         else -> items.dropLast(1).joinToString(", ") + " en " + items.last()
     }
 
+    // ---------------------------------------------------------------- ranking
+
+    /**
+     * Runs ordered by how often they were among the best: outright wins first, then shared first places, then the
+     * order of the choice. Equal counts share a rank, so the list never invents a difference.
+     */
+    private fun ranking(c: Comparison, runs: List<CmpRun>): List<CmpRank> {
+        val r = c.result
+        val sorted = runs.sortedWith(
+            compareByDescending<CmpRun> { r.firsts(it.id) }
+                .thenByDescending { r.wins[it.id] ?: 0 }
+                .thenBy { it.index },
+        )
+        var rank = 0
+        var previous: Pair<Int, Int>? = null
+        return sorted.mapIndexed { i, run ->
+            val firsts = r.firsts(run.id)
+            val wins = r.wins[run.id] ?: 0
+            if (previous != firsts to wins) rank = i + 1
+            previous = firsts to wins
+            val shared = r.shared[run.id] ?: 0
+            CmpRank(
+                rank = rank,
+                run = run,
+                wins = wins,
+                shared = shared,
+                winPct = pct(wins, r.compared),
+                sharedPct = pct(shared, r.compared),
+                firsts = firsts,
+                compared = r.compared,
+            )
+        }
+    }
+
+    private fun pct(n: Int, of: Int) = if (of > 0) n.toDouble() / of * 100 else 0.0
+
     // ---------------------------------------------------------------- hero
 
-    private fun hero(c: Comparison, runs: List<CmpRun>, byId: Map<Long, CmpRun>): CmpHero {
+    private fun hero(c: Comparison, runs: List<CmpRun>, byId: Map<Long, CmpRun>, ranking: List<CmpRank>): CmpHero {
         val r = c.result
         val tallied = r.aspects.filter { it.aspect.inTally && it.status != Status.TOO_FEW && it.status != Status.NOT_COMPARABLE }
         val noDifference = tallied.isNotEmpty() && tallied.all { it.status == Status.NO_DIFFERENCE }
@@ -282,6 +367,7 @@ object RunComparisonPage {
                 val sh = r.shared[it.id] ?: 0
                 CmpTally(it, w, sh, List(w) { "is-win" } + List(sh) { "is-shared" } + List((r.compared - w - sh).coerceAtLeast(0)) { "" })
             },
+            ranking = ranking,
             compared = r.compared,
             checks = checks,
             conclusion = conclusion,
@@ -343,7 +429,9 @@ object RunComparisonPage {
             Status.NO_DIFFERENCE -> if (a.aspect == CompareAspect.EXECUTION) "Zelfde oordeel" else "Even goed"
             Status.NOT_COMPARABLE, Status.TOO_FEW -> "Niet te bepalen"
         }
-        return CmpHighlight(label, tip, winners, value, sub, a.cautions.isNotEmpty() && a.decided)
+        return CmpHighlight(label, tip, winners.take(HIGHLIGHT_RUNS), value, sub, a.cautions.isNotEmpty() && a.decided,
+            more = (winners.size - HIGHLIGHT_RUNS).coerceAtLeast(0),
+            moreTitle = if (winners.size > HIGHLIGHT_RUNS) "Ook bij de besten: ${letters(winners.map { it.id }, byId)}" else "")
     }
 
     // ---------------------------------------------------------------- aspects
@@ -499,7 +587,7 @@ object RunComparisonPage {
         Caution.WHOLE_RUN -> "hele run"
     }
 
-    private fun aspect(a: AspectResult, runs: List<CmpRun>, entries: Map<Long, Entry>): CmpAspect {
+    private fun aspect(a: AspectResult, runs: List<CmpRun>, entries: Map<Long, Entry>, dense: Boolean): CmpAspect {
         val byId = runs.associateBy { it.id }
         val better = a.aspect.better
         val discrete = a.aspect == CompareAspect.EXECUTION
@@ -537,6 +625,18 @@ object RunComparisonPage {
             }
         }
         val winnersText = letters(a.winners, byId)
+        // Compact layout: the aspect card becomes a small ranking (best first) with the tail folded away.
+        val ordered = if (dense) {
+            rows.sortedWith(
+                compareByDescending<CmpAspectRow> { row ->
+                    a.values[row.run.id]?.let { if (better == Better.HIGHER) it else -it } ?: Double.NEGATIVE_INFINITY
+                }.thenBy { it.run.index },
+            )
+        } else {
+            rows
+        }
+        val shown = if (dense) ordered.take(PRIMARY_ROWS) else ordered
+        val folded = if (dense) ordered.drop(PRIMARY_ROWS) else emptyList()
         val verdict = when (a.status) {
             Status.WINNER -> {
                 val m = margin(a, byId)
@@ -544,7 +644,8 @@ object RunComparisonPage {
             }
             Status.SHARED -> {
                 val m = margin(a, byId)
-                "$winnersText delen de eerste plaats: hun verschil valt binnen de meetruis (${noise(a.aspect)})" + (m?.let { ". Daarna: $it." } ?: ".")
+                val who = if (a.winners.size > 5) "${a.winners.size} runs" else winnersText
+                "$who delen de eerste plaats: hun verschil valt binnen de meetruis (${noise(a.aspect)})" + (m?.let { ". Daarna: $it." } ?: ".")
             }
             Status.NO_DIFFERENCE -> if (discrete) "Elke run kreeg hetzelfde oordeel." else "Geen duidelijk verschil: alle runs liggen binnen ${noise(a.aspect)} van elkaar."
             Status.NOT_COMPARABLE -> when (a.aspect) {
@@ -555,7 +656,8 @@ object RunComparisonPage {
         }
         val (statusLabel, statusTone) = when (a.status) {
             Status.WINNER -> (if (a.cautions.isEmpty()) "Best: $winnersText" else "Best: $winnersText, onder voorbehoud") to (if (a.cautions.isEmpty()) Tone.GOOD else Tone.UNCERTAIN)
-            Status.SHARED -> "Gedeeld: $winnersText" to (if (a.cautions.isEmpty()) Tone.GOOD else Tone.UNCERTAIN)
+            // Four or more shared winners: a count reads better than a wall of letters; the rows show who they are.
+            Status.SHARED -> ("Gedeeld: " + if (a.winners.size > 3) "${a.winners.size} runs" else winnersText) to (if (a.cautions.isEmpty()) Tone.GOOD else Tone.UNCERTAIN)
             Status.NO_DIFFERENCE -> "Geen duidelijk verschil" to Tone.NEUTRAL
             Status.NOT_COMPARABLE -> "Niet vergelijkbaar" to Tone.NONE
             Status.TOO_FEW -> "Te weinig gegevens" to Tone.NONE
@@ -584,7 +686,7 @@ object RunComparisonPage {
             statusLabel = statusLabel,
             statusTone = statusTone,
             verdict = verdict,
-            rows = rows,
+            rows = shown,
             cautions = a.cautions.map { cautionText(it, a, entries) },
             axisLeft = if (discrete) "" else shortValue(a.aspect, ungood(lo)),
             axisRight = if (discrete) "" else shortValue(a.aspect, ungood(hi)),
@@ -598,6 +700,7 @@ object RunComparisonPage {
             bandFrom = bandFrom,
             bandTo = bandTo,
             discrete = discrete,
+            moreRows = folded,
         )
     }
 
@@ -693,5 +796,47 @@ object RunComparisonPage {
             row.copy(groupStart = i > 0 && groupInGap)
         }
         return fixed to hidden.map { it.label.replaceFirstChar { ch -> ch.lowercase() } }
+    }
+
+    /**
+     * Compact mode table: one row per run, ordered by the ranking, with the measurements that matter most as columns.
+     * Twenty runs as twenty columns would need a horizontal scroll for every value; a ranked row per run reads top to
+     * bottom instead. The specialised figures (rep pace, fade, heart rate recovery) stay in their own aspect cards
+     * above, so this table holds the eight numbers that compare every run at a glance. Columns that no run has are
+     * left out.
+     */
+    private fun runTable(c: Comparison, runs: List<CmpRun>, rankById: Map<Long, Int>): CmpRunTable {
+        val (rows, _) = table(c, runs)
+        val byLabel = rows.associateBy { it.label }
+        val efLabel = if (c.result.aspect(CompareAspect.EFFICIENCY).wholeRun) {
+            "Meter per hartslag, hele run"
+        } else {
+            "Meter per hartslag, stabiel deel"
+        }
+        val labels = listOf(
+            "Afstand", "Gemiddeld tempo", "GAP", "Gemiddelde hartslag", efLabel,
+            "Ontkoppeling", "Temposchommeling", "Uitvoering",
+        )
+        val chosen = labels.mapNotNull { byLabel[it] }.filter { row -> row.values.any { it != "-" } }
+        // "stabiel deel" is the default; the tooltip explains it. Only the whole-run variant needs the extra words.
+        val columns = chosen.map {
+            CmpTableHead(
+                if (it.label == "Meter per hartslag, stabiel deel") "Meter per hartslag" else it.label,
+                it.tip,
+                num = it.label != "Uitvoering",
+            )
+        }
+        val order = runs.sortedBy { rankById[it.id] ?: Int.MAX_VALUE }
+        val out = order.map { run ->
+            val i = runs.indexOf(run)
+            CmpRunTableRow(
+                rank = rankById[run.id] ?: 0,
+                run = run,
+                // "uitvoering klopt" under a column called Uitvoering says it twice; the short form keeps one line.
+                values = chosen.map { if (it.label == "Uitvoering") it.values[i].removePrefix("uitvoering ") else it.values[i] },
+                best = chosen.map { it.best[i] },
+            )
+        }
+        return CmpRunTable(columns, out)
     }
 }

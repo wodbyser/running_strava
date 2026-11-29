@@ -8,7 +8,7 @@ import kotlin.math.abs
 import kotlin.math.floor
 
 /**
- * What the side-by-side comparison of 2 to 6 chosen runs needs to know about one run. Values that do not exist for
+ * What the side-by-side comparison of 2 to 20 chosen runs needs to know about one run. Values that do not exist for
  * a run (no stream, not a steady run, not an interval session) stay null; the comparison never invents them.
  */
 data class ComparedRun(
@@ -70,7 +70,15 @@ data class IntervalSummary(
  */
 object RunComparison {
     const val MIN_RUNS = 2
-    const val MAX_RUNS = 6
+
+    /**
+     * Up to twenty runs. Above eight the page switches to its compact layout (ranking first, the rest folded away),
+     * because twenty colours, twenty dot rows and twenty table columns stop being readable at a glance.
+     */
+    const val MAX_RUNS = 20
+    /** From this many runs the comparison page uses the compact, ranking-first layout. */
+    const val MANY_RUNS = 9
+
     const val MAX_DISTANCE_RATIO = 1.25
     const val MAX_TEMP_DIFF_C = 5.0
     /** Steady EF depends on the intensity: windows whose heart rate differs more than this are compared with a caution. */

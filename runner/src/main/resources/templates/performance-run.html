@@ -88,7 +88,7 @@
         <p class="lead" th:if="${v.cmpSort.name() == 'SIMILARITY'}">Runs die op deze run lijken. Bovenaan staat deze run zelf. De ✓ en ✗ tonen op welke punten een run extra goed overeenkomt; runs met meer ✓ staan hoger. <strong>Vink runs aan en kies "Vergelijk geselecteerde runs"</strong> om te zien welke het snelst, het zuinigst en het best uitgevoerd was.</p>
         <p class="lead" th:if="${v.cmpSort.name() == 'DATE'}">Dezelfde vergelijkbare runs, nu van nieuw naar oud gerangschikt; deze run staat op zijn eigen datum tussen de andere. De ✓ en ✗ tonen op welke punten een run overeenkomt; sorteren op datum verandert niet welke runs meetellen. <strong>Vink runs aan en kies "Vergelijk geselecteerde runs"</strong> om ze naast elkaar te zien.</p>
         <p class="callout" th:if="${v.cmpMessage != null}" th:text="${v.cmpMessage}">-</p>
-        <form method="get" action="/compare-runs" data-pick="6" data-pick-noun="runs" th:if="${!v.cmpRows.isEmpty()}" aria-label="Runs kiezen om naast deze run te leggen">
+        <form method="get" action="/compare-runs" th:attr="data-pick=${maxRuns}" data-pick-noun="runs" th:if="${!v.cmpRows.isEmpty()}" aria-label="Runs kiezen om naast deze run te leggen">
         <input type="hidden" name="ids" th:value="${a.id}">
         <div class="pick-filters cmp-filters" role="group" aria-label="Lijst met vergelijkbare runs filteren">
             <span class="filter-group pick-search">
@@ -155,7 +155,7 @@
             </tbody>
         </table></div>
         <div class="compare-bar">
-            <span><span class="pick-count" data-pick-count aria-live="polite">-</span><br><span class="note-xs">Vink aan welke runs je naast deze wil leggen (maximaal 5).</span></span>
+            <span><span class="pick-count" data-pick-count aria-live="polite">-</span><br><span class="note-xs">Vink aan welke runs je naast deze wil leggen (maximaal <span th:text="${maxRuns - 1}">19</span>).</span></span>
             <button type="submit" class="btn btn-primary" data-pick-submit>Vergelijk geselecteerde runs</button>
         </div>
         </form>

@@ -1133,9 +1133,15 @@ details.explain.card > summary { font-family: var(--font-display); font-size: va
 }
 
 /* ---------- Trainingen vergelijken ---------- */
-/* One colour per chosen run (A to F), in sync with RunComparisonPage.COLORS. Every part of the page uses it. */
+/* One colour per chosen run (A to T), in sync with RunComparisonPage.COLORS. Every part of the page uses it.
+   Above six runs the letter is the real identifier; the colour only helps you follow one run across the page. */
 .run-1 { --run: #0e6655; } .run-2 { --run: #c2410c; } .run-3 { --run: #2f6db0; }
 .run-4 { --run: #8a5cc2; } .run-5 { --run: #8a6500; } .run-6 { --run: #15202b; }
+.run-7 { --run: #a52a5f; } .run-8 { --run: #0b6b7d; } .run-9 { --run: #5c7a17; }
+.run-10 { --run: #a0322c; } .run-11 { --run: #3f4e9d; } .run-12 { --run: #14713f; }
+.run-13 { --run: #a55a17; } .run-14 { --run: #8a3d8f; } .run-15 { --run: #0d6b4f; }
+.run-16 { --run: #2a5f8f; } .run-17 { --run: #7a6a10; } .run-18 { --run: #8f3a44; }
+.run-19 { --run: #3c5a73; } .run-20 { --run: #8a4a2a; }
 .run-letter {
     display: inline-flex; align-items: center; justify-content: center; flex: none;
     width: 24px; height: 24px; border-radius: 7px; background: var(--run, var(--ink-2)); color: #fff;
@@ -1143,6 +1149,10 @@ details.explain.card > summary { font-family: var(--font-display); font-size: va
     box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.18);
 }
 .run-chips { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: var(--sp-2) var(--sp-3); }
+/* Many runs: a denser chip grid, and the second meta line (pace, heart rate) makes way so twenty chips stay compact. */
+.run-chips.is-dense { grid-template-columns: repeat(auto-fill, minmax(min(208px, 100%), 1fr)); gap: var(--sp-1) var(--sp-2); }
+.run-chips.is-dense .run-chip { padding-top: var(--sp-1); padding-bottom: var(--sp-1); }
+.run-chips.is-dense .run-chip-meta ~ .run-chip-meta { display: none; }
 .run-chip {
     display: flex; align-items: center; gap: var(--sp-3); min-width: 0;
     padding: var(--sp-2) var(--sp-1) var(--sp-2) var(--sp-3);
@@ -1239,6 +1249,10 @@ tr:has(.pick-check input:checked) { background: var(--accent-soft); }
 .dock-meter i { width: 9px; height: 9px; border-radius: 50%; background: var(--line-strong); opacity: 0.55; transition: background-color 0.18s ease, transform 0.18s ease, opacity 0.18s ease; }
 .dock-meter i.is-need { background: transparent; opacity: 1; box-shadow: inset 0 0 0 1.5px var(--accent-line); }
 .dock-meter i.is-on { background: var(--accent); opacity: 1; transform: scale(1.12); box-shadow: 0 0 0 2px var(--accent-soft); }
+/* Twenty slots as twenty dots would be a wide bead string: above ten the meter becomes a segmented progress bar. */
+.dock-meter.is-many { width: 180px; gap: 2px; padding: 6px 7px; border-radius: var(--radius-sm); }
+.dock-meter.is-many i { flex: 1 1 0; width: auto; height: 6px; border-radius: 2px; }
+.dock-meter.is-many i.is-on { transform: none; box-shadow: none; }
 .dock-actions { display: flex; align-items: center; gap: var(--sp-2); flex: none; }
 .compare-dock .btn-primary { min-height: 42px; padding: 0 var(--sp-5); border-radius: 10px; }
 .compare-dock .btn-primary span { transition: transform 0.16s ease; }
@@ -1264,6 +1278,12 @@ tr:has(.pick-check input:checked) { background: var(--accent-soft); }
 .win-label { display: flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-2xs); font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
 .win-who { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; margin-top: 2px; }
 .win-name { font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+/* More than three runs share an aspect: the rest becomes a quiet "+N" with the letters in the tooltip. */
+.win-more {
+    flex: none; display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 999px;
+    font-size: var(--fs-xs); font-weight: 600; color: var(--ink-2); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong);
+    cursor: help;
+}
 .win-value { font: 600 var(--fs-xl)/1.15 var(--font-display); color: var(--ink); }
 .win-sub { font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.45; }
 .tally { display: grid; gap: var(--sp-2); margin: 0 0 var(--sp-5); }
@@ -1277,6 +1297,34 @@ tr:has(.pick-check input:checked) { background: var(--accent-soft); }
 .pip.is-shared { background: repeating-linear-gradient(135deg, var(--run) 0 3px, transparent 3px 6px); box-shadow: inset 0 0 0 1px var(--run); }
 .pip-legend { display: inline-block; vertical-align: middle; margin-right: 4px; }
 .tally .legend { margin-top: var(--sp-1); }
+
+/* Ranking, from nine runs on: one row per run with a bar instead of one pip per aspect (which would be twenty wide).
+   Rank numbers, run letters and the bar read as a scoreboard; the bar shows outright wins solid and shared firsts
+   hatched, so it stays honest when runs are equally good. */
+.board { display: flex; flex-direction: column; gap: var(--sp-1); margin: 0 0 var(--sp-5); }
+.board-list { list-style: none; display: flex; flex-direction: column; gap: 1px; }
+.board-row {
+    display: grid; grid-template-columns: 1.75rem 24px minmax(0, 1fr) minmax(5rem, 0.8fr) auto;
+    gap: var(--sp-1) var(--sp-3); align-items: center;
+    min-height: 40px; padding: var(--sp-1) var(--sp-2); border-radius: var(--radius-sm);
+    transition: background-color 0.12s ease;
+}
+.board-row:hover { background: var(--surface-2); }
+.board-rank { text-align: right; font: 700 var(--fs-sm)/1 var(--font-display); color: var(--muted); }
+.board-row.is-top .board-rank { color: var(--ink); }
+.board-who { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.board-name { font-weight: 600; color: var(--ink); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-name:hover { color: var(--accent); text-decoration: underline; }
+.board-meta { font-size: var(--fs-xs); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-bar {
+    display: flex; align-items: stretch; height: 9px; border-radius: 999px; overflow: hidden;
+    background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line);
+}
+.board-fill { height: 100%; background: var(--run); }
+.board-fill.is-shared { background: repeating-linear-gradient(135deg, var(--run) 0 3px, transparent 3px 6px); box-shadow: inset 0 0 0 1px var(--run); }
+.board-count { display: flex; align-items: baseline; gap: 4px; justify-content: flex-end; white-space: nowrap; font-size: var(--fs-xs); color: var(--muted); }
+.board-count strong { font: 600 var(--fs-md)/1 var(--font-display); color: var(--ink); }
+.board > .legend { margin-top: var(--sp-2); }
 .tally-count { white-space: nowrap; color: var(--ink-2); font-size: var(--fs-xs); }
 .tally-count strong { font: 600 var(--fs-lg)/1 var(--font-display); color: var(--ink); margin-right: 4px; }
 .check-list { list-style: none; display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-1) 0 var(--sp-5); }
@@ -1342,8 +1390,37 @@ tr:has(.pick-check input:checked) { background: var(--accent-soft); }
 .cmp-runs-table tbody th .help { margin-left: 4px; }
 .cmp-runs-table td.cell-best { color: var(--ok); font-weight: 700; background: var(--ok-soft); }
 .cmp-runs-table tr.row-group > th, .cmp-runs-table tr.row-group > td { border-top: 1px solid var(--line-strong); }
+
+/* Compact mode (nine runs or more): an aspect card shows the best five and folds the rest. */
+details.more.fold-rows { margin-top: var(--sp-1); }
+details.more.fold-rows[open] > summary { margin-bottom: var(--sp-2); }
+
+/* One row per run instead of one column: ranked, with the run name sticky while the numbers scroll on a phone. */
+.run-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+/* Headers may wrap over two lines: that keeps all columns inside the card instead of a sideways scroll. */
+.run-table thead th { text-transform: none; letter-spacing: 0; font-size: var(--fs-sm); color: var(--ink); font-weight: 600; text-align: left; vertical-align: bottom; white-space: normal; }
+.run-table thead th.num { text-align: right; }
+.run-table tbody th, .run-table tbody td { padding: 6px var(--sp-2); border-top: 1px solid var(--line); white-space: nowrap; }
+.run-table tbody th { text-align: left; font-weight: 500; position: sticky; left: 0; z-index: 1; background: var(--surface); }
+.run-table td.rank { width: 1%; text-align: right; color: var(--muted); font: 700 var(--fs-sm)/1 var(--font-display); }
+.run-table td.num { text-align: right; white-space: nowrap; }
+.run-table td.cell-best { color: var(--ok); font-weight: 700; background: var(--ok-soft); }
+.run-table tbody tr:hover td, .run-table tbody tr:hover th { background: var(--surface-2); }
+.run-table tbody tr:hover td.cell-best { background: var(--ok-soft); }
+.run-cell { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: 7rem; }
+.run-cell-who { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.run-cell-name { color: var(--ink); font-weight: 600; text-decoration: none; max-width: 11rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.run-cell-name:hover { color: var(--accent); text-decoration: underline; }
+.run-cell-meta { font-size: var(--fs-xs); color: var(--muted); max-width: 11rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 640px) {
     .run-chips { grid-template-columns: 1fr; }
+    /* Twenty chosen runs: two compact columns with just the letter and the name, so the choice card does not push the
+       ranking a full screen down. The date and type are on the run page and in the ranking. */
+    .run-chips.is-dense { grid-template-columns: 1fr 1fr; gap: 6px var(--sp-2); }
+    .run-chips.is-dense .run-chip { padding: 4px 6px; }
+    .run-chips.is-dense .run-chip-meta { display: none; }
+    .run-chips.is-dense .run-chip-name { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    .run-chips.is-dense .run-chip-remove { min-width: 32px; min-height: 32px; }
     .run-chip-remove { min-width: 44px; min-height: 44px; }
     .pick-row { grid-template-columns: auto minmax(0, 1fr); min-height: 56px; }
     .pick-meta { grid-column: 2; flex-direction: row; flex-wrap: wrap; gap: 0 var(--sp-2); align-items: flex-start; white-space: normal; }
@@ -1364,6 +1441,11 @@ tr:has(.pick-check input:checked) { background: var(--accent-soft); }
     .compare-dock .btn-primary { flex: 1 1 auto; }
     .tally-row { grid-template-columns: auto minmax(0, 1fr) auto; }
     .tally-row .pips { grid-column: 2 / -1; grid-row: 2; }
+    .board-row { grid-template-columns: 1.25rem 24px minmax(0, 1fr) auto; row-gap: var(--sp-1); }
+    .board-bar { grid-column: 3 / -1; grid-row: 2; }
+    .board-count { grid-column: 4; grid-row: 1; }
+    .run-cell { min-width: 7rem; }
+    .run-table td, .run-table th { padding-left: var(--sp-1); padding-right: var(--sp-1); }
     .dot-row, .dot-axis { grid-template-columns: 24px minmax(0, 1fr) minmax(6.5rem, auto); gap: var(--sp-2); }
     .verdict-list li { grid-template-columns: 24px minmax(0, 1fr) auto; }
     .verdict-list .row-action { grid-column: 2 / -1; }
@@ -1487,6 +1569,20 @@ html[data-theme="dark"] .run-3 { --run: #6aa8e8; }
 html[data-theme="dark"] .run-4 { --run: #b18ce6; }
 html[data-theme="dark"] .run-5 { --run: #e8b866; }
 html[data-theme="dark"] .run-6 { --run: #e7edf2; }
+html[data-theme="dark"] .run-7 { --run: #e583ab; }
+html[data-theme="dark"] .run-8 { --run: #4cc3d1; }
+html[data-theme="dark"] .run-9 { --run: #b3c95c; }
+html[data-theme="dark"] .run-10 { --run: #e88a7c; }
+html[data-theme="dark"] .run-11 { --run: #8f9ce8; }
+html[data-theme="dark"] .run-12 { --run: #59c78b; }
+html[data-theme="dark"] .run-13 { --run: #e9a45c; }
+html[data-theme="dark"] .run-14 { --run: #cf8fd6; }
+html[data-theme="dark"] .run-15 { --run: #48c19c; }
+html[data-theme="dark"] .run-16 { --run: #7fb4e0; }
+html[data-theme="dark"] .run-17 { --run: #cdbf5c; }
+html[data-theme="dark"] .run-18 { --run: #d3878f; }
+html[data-theme="dark"] .run-19 { --run: #93aec6; }
+html[data-theme="dark"] .run-20 { --run: #c19a7d; }
 html[data-theme="dark"] .run-letter { color: #0b141a; box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.18); }
 
 /* A short cross-fade while the theme changes; skipped for reduced motion. */

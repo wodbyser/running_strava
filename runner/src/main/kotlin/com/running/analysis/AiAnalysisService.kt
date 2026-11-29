@@ -493,7 +493,7 @@ class AiAnalysisService(
     }
 
     /**
-     * Prompt for the "Trainingen vergelijken" page: the 2 to 6 chosen runs with everything the page shows, plus the
+     * Prompt for the "Trainingen vergelijken" page: the 2 to 20 chosen runs with everything the page shows, plus the
      * comparison the app itself made. Returns null when there is nothing to compare (fewer than two known runs) or
      * when no comparison service is wired.
      */

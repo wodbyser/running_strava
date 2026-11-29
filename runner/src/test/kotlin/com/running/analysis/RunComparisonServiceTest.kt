@@ -74,11 +74,11 @@ class RunComparisonServiceTest {
     }
 
     @Test
-    fun `fewer than two known runs is no comparison, more than six are cut`() {
+    fun `fewer than two known runs is no comparison, more than twenty are cut`() {
         val s = service()
         assertNull(s.compare(listOf(1)))
         assertNull(s.compare(listOf(1, 999)))
-        assertEquals(6, s.normalize((1L..9L).toList()).size)
+        assertEquals(20, s.normalize((1L..24L).toList()).size)
         assertEquals(listOf(1L, 2L, 3L), RunComparisonService.parseIds(listOf("1,2", "x", "3", "2")))
     }
 

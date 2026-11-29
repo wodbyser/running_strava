@@ -233,7 +233,7 @@
                     </a>
                     <a href="/compare-runs" data-match="/compare-runs">
                         <span class="nav-item-title">Trainingen vergelijken</span>
-                        <span class="nav-item-desc">2 tot 6 runs naast elkaar: wie was het best?</span>
+                        <span class="nav-item-desc">2 tot 20 runs naast elkaar: wie was het best?</span>
                     </a>
                     <a href="/pbs" data-match="/pbs">
                         <span class="nav-item-title">Persoonlijke records</span>
@@ -469,15 +469,18 @@
             });
         });
 
-        // Choosing runs to compare: <form data-pick="6"> with checkboxes name="ids" (and optional fixed hidden ids).
+        // Choosing runs to compare: <form data-pick="20"> with checkboxes name="ids" (and optional fixed hidden ids).
         // Keeps the count, blocks more than the maximum, enables the button from two runs on, and filters on [data-pick-search].
         document.querySelectorAll('form[data-pick]').forEach(function (form) {
-            var max = parseInt(form.getAttribute('data-pick'), 10) || 6, min = 2;
+            var max = parseInt(form.getAttribute('data-pick'), 10) || 20, min = 2;
             var boxes = Array.prototype.slice.call(form.querySelectorAll('input[type="checkbox"][name="ids"]'));
             var fixed = form.querySelectorAll('input[type="hidden"][name="ids"]').length;
             var dock = form.querySelector('[data-pick-dock]');
             var meter = form.querySelector('[data-pick-meter]');
-            if (meter) for (var i = 0; i < max; i++) meter.appendChild(document.createElement('i'));
+            if (meter) {
+                if (max > 10) meter.classList.add('is-many');
+                for (var i = 0; i < max; i++) meter.appendChild(document.createElement('i'));
+            }
             function sync() {
                 var n = fixed + boxes.filter(function (b) { return b.checked; }).length;
                 boxes.forEach(function (b) { b.disabled = !b.checked && n >= max; });

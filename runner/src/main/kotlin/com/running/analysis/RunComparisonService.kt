@@ -17,7 +17,7 @@ import com.running.strava.spi.ActivityRepository
 import org.springframework.stereotype.Service
 
 /**
- * Loads 2 to 6 chosen runs with everything the comparison page shows: the per-run analysis of the Prestaties pages,
+ * Loads 2 to 20 chosen runs with everything the comparison page shows: the per-run analysis of the Prestaties pages,
  * the execution verdict of Training beoordelen, the time per heart rate zone and the pace/heart rate curves. The
  * comparison itself is the pure [RunComparison].
  */
