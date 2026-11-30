@@ -45,6 +45,7 @@ STRAVA_CLIENT_ID=xxx STRAVA_CLIENT_SECRET=xxx ./gradlew :runner:bootRun
 | `GET /race`, `/race/history` | Race prediction, goals, pacing plan, race readiness, and the look back at past races (read-only, computed on demand; `/race/data` is the JSON). Goals: `POST /race/goal`, `POST /race/goal/{id}/delete`; `POST /race/strava-recheck` re-reads every Strava summary once |
 | `GET /admin/users` | Owner only, only with `app.multi-user.enabled=true` (404 otherwise): users, counts, last sync, disable/enable, single-use invite codes |
 | `GET /blocks` | Two training blocks side by side (default: the weeks before the last two Strava-marked races; `fromA/tillA/fromB/tillB`, `weeks`): volume, load, recovery, fitness. Read-only, computed on demand |
+| `GET /plan` | Weekly plan per day (`?week=YYYY-MM-DD`, Monday of that week), planned against done, estimated planned load against the usual build-up. `POST /plan/save` stores the seven days (a blank type clears a day) |
 | `GET /ai` | AI prompt page (copy-paste for external chatbots, no API key needed) |
 | `POST /ai/answer` | Optional in-app AI answer for the generated prompt (JSON; needs `AI_API_KEY`, see `docs/ai-integration.md`) |
 | `GET /auth/strava` | Strava OAuth initiation |

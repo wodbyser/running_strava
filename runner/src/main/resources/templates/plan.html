@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
+<th:block th:fragment="content">
+
+    <div class="page-head">
+        <div>
+            <h1>Weekplanning</h1>
+            <p th:text="${intro}">Plan de komende week en zie daarna wat je echt liep.</p>
+        </div>
+        <div class="actions">
+            <a class="btn btn-secondary btn-sm" href="/next-training">Advies voor één training</a>
+        </div>
+    </div>
+
+    <nav class="toc" aria-label="Op deze pagina">
+        <a href="#conclusie">Conclusie</a>
+        <a href="#week">Deze week</a>
+        <a href="#dagen">Per dag</a>
+        <a href="#verloop" th:if="${v.hasHistory}">Verloop</a>
+        <a href="#begrippen">Begrippen</a>
+    </nav>
+
+    <p class="disclaimer" th:text="${safety}">Geen medische beoordeling.</p>
+    <p class="callout mb-2" th:if="${rangeInvalid}">
+        De week in de link begreep ik niet. Dit is de week van vandaag.
+    </p>
+
+    <!--/* 1. Conclusion */-->
+    <section class="card hero" th:classappend="${v.hero.css}" id="conclusie" aria-labelledby="h-conclusie">
+        <div class="hero-top">
+            <h2 id="h-conclusie" class="hero-label" th:text="${v.hero.headline}">Je week staat gepland</h2>
+            <span class="badge badge-est" title="Vergelijking van de app op basis van je eigen cijfers. Geen advies en geen blessurerisico.">app-schatting</span>
+        </div>
+        <p class="hero-sub" th:text="${v.hero.sub}">-</p>
+        <div class="hero-facts" th:unless="${v.hero.facts.isEmpty()}">
+            <span th:each="fact : ${v.hero.facts}"><strong th:text="${fact.first}">-</strong>: <span th:text="${fact.second}">-</span></span>
+        </div>
+        <div class="hero-conclusion" th:unless="${v.hero.lines.isEmpty()}">
+            <h3>Wat je ziet</h3>
+            <p th:each="line : ${v.hero.lines}" th:text="${line}">-</p>
+        </div>
+        <details class="explain">
+            <summary>Hoe komt deze vergelijking tot stand?</summary>
+            <div>
+                <p th:each="m : ${v.hero.method}" th:text="${m}">-</p>
+            </div>
+        </details>
+    </section>
+
+    <!--/* 2. The week in numbers */-->
+    <section class="card perf-section" id="week" aria-labelledby="h-week">
+        <div class="card-head">
+            <h2 id="h-week" th:text="${v.weekLabel}">Week van 30 nov 2026</h2>
+            <span class="badge badge-est" th:if="${v.isFutureWeek}" title="Deze week is nog niet begonnen.">nog te komen</span>
+            <span class="badge badge-calc" th:if="${v.isCurrentWeek}" title="Deze week loopt nog.">loopt nog</span>
+            <div class="week-nav">
+                <a class="btn btn-secondary btn-sm" th:href="@{/plan(week=${v.prevIso})}" aria-label="Vorige week">&larr; Vorige</a>
+                <a class="btn btn-ghost btn-sm" th:unless="${v.isCurrentWeek}" th:href="@{/plan}">Deze week</a>
+                <a class="btn btn-secondary btn-sm" th:href="@{/plan(week=${v.nextIso})}" aria-label="Volgende week">Volgende &rarr;</a>
+            </div>
+        </div>
+        <p class="note mb-2" th:text="${v.rangeLabel}">30 nov 2026 – 6 dec 2026</p>
+
+        <div class="stat-grid">
+            <div class="stat" th:each="t : ${v.tiles}" th:classappend="${t.css}">
+                <div class="label">
+                    <span th:text="${t.label}">Gepland</span>
+                    <span class="badge badge-est" th:if="${t.estimate}">schatting</span>
+                    <th:block th:if="${t.tip != null}" th:replace="~{fragments :: help(${g.get(t.tip)})}"/>
+                </div>
+                <div class="value" th:text="${t.value}">-</div>
+                <div class="stat-sub" th:text="${t.sub}">-</div>
+            </div>
+        </div>
+        <p class="note-xs mt-2" th:if="${v.usualText != null}">
+            <span th:text="${v.usualText}">-</span>
+            <th:block th:replace="~{fragments :: help(${g['gewone-week']})}"/>
+        </p>
+    </section>
+
+    <!--/* 3. The editable week */-->
+    <form method="post" action="/plan/save" id="dagen" class="card perf-section" aria-labelledby="h-dagen">
+        <div class="card-head">
+            <h2 id="h-dagen">Per dag</h2>
+            <button type="submit" class="btn btn-primary btn-sm">Week opslaan</button>
+        </div>
+        <p class="lead">
+            Kies per dag een type training en vul de afstand in. Laat het type leeg om niets te plannen;
+            kies <strong>Rustdag</strong> als je bewust niet loopt. Een notitie is optioneel.
+        </p>
+        <div class="note-xs mb-2">
+            <span th:text="${v.note}">Een plan is een voornemen, geen opdracht.</span>
+            <th:block th:replace="~{fragments :: help(${g['gepland-gedaan']})}"/>
+        </div>
+        <input type="hidden" name="week" th:value="${v.startIso}">
+
+        <div class="week-grid">
+            <div class="day-card" th:each="d : ${v.days}"
+                 th:classappend="${d.isToday} ? 'is-today' : (${d.isPast} ? 'is-past' : '')">
+                <input type="hidden" name="date" th:value="${d.iso}">
+                <div class="day-head">
+                    <span class="day-name" th:text="${d.dayName}">maandag</span>
+                    <span class="day-date" th:text="${d.dateText}">30 nov</span>
+                    <span class="pill" th:classappend="${d.statusCss}" th:text="${d.status.label}">gepland</span>
+                </div>
+
+                <label class="field-label" th:for="'kind-' + ${d.iso}">Training</label>
+                <select th:id="'kind-' + ${d.iso}" name="kind">
+                    <option value="" th:selected="${!d.hasPlan}">&mdash; geen plan &mdash;</option>
+                    <option th:each="k : ${v.kinds}" th:value="${k.first}" th:text="${k.second}"
+                            th:selected="${d.planName == k.first}">Interval</option>
+                </select>
+
+                <span class="filter-group">
+                    <label th:for="'km-' + ${d.iso}">Afstand (km)</label>
+                    <input type="number" step="0.1" min="0.1" max="200" inputmode="decimal"
+                           th:id="'km-' + ${d.iso}" name="km" th:value="${d.km}" placeholder="bv. 8">
+                </span>
+
+                <label class="field-label" th:for="'note-' + ${d.iso}">Notitie</label>
+                <input type="text" maxlength="200" th:id="'note-' + ${d.iso}" name="note"
+                       th:value="${d.note}" placeholder="bv. 6 &times; 800 m">
+
+                <div class="day-load" th:if="${d.estimate != null}">
+                    <span th:text="${d.estimate}">&asymp; 42 punten</span>
+                    <span class="badge badge-est" title="Geschat uit je eigen vergelijkbare trainingen.">schatting</span>
+                </div>
+                <div class="day-load day-load--none" th:if="${d.hasPlan and !d.isRest and d.estimate == null}">
+                    Belasting nog niet te schatten
+                </div>
+
+                <div class="day-done">
+                    <span class="day-done-label" th:text="${d.doneText}">Gelopen: 10.0 km</span>
+                    <a class="day-run" th:each="r : ${d.actual}" th:href="'/activity/' + ${r.id}">
+                        <span th:text="${r.name}">Ochtendloop</span>
+                        <span class="note-xs" th:text="${r.meta}">10.0 km &middot; rustig</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div class="card-foot">
+            <button type="submit" class="btn btn-primary">Week opslaan</button>
+            <span class="field-hint">Een leeg type maakt de dag leeg. Je plan telt pas mee als je op opslaan klikt.</span>
+        </div>
+    </form>
+
+    <!--/* 4. Planned against done over the last weeks */-->
+    <section class="card perf-section" id="verloop" aria-labelledby="h-verloop" th:if="${v.hasHistory}">
+        <h2 id="h-verloop">Gepland en gedaan per week</h2>
+        <p class="lead">
+            De gekozen week en de weken ervoor met een plan of een training. Zo zie je of je planning en je trainingen
+            bij elkaar in de buurt blijven. Een week zonder plan heeft geen 'gepland'-balk; een week die nog moet
+            komen geen 'gedaan'-balk.
+        </p>
+        <div class="chart-box" th:if="${!v.chart.isEmpty()}">
+            <canvas id="cPlan" role="img" aria-label="Geplande en gedane kilometers per week"></canvas>
+        </div>
+        <div class="legend" th:if="${!v.chart.isEmpty()}">
+            <span><span class="legend-dot dot-plan"></span>Gepland</span>
+            <span><span class="legend-dot dot-series-a"></span>Gedaan</span>
+            <span>De cijfers achter de grafiek staan in de tabel.</span>
+        </div>
+        <details class="more">
+            <summary>Toon als tabel</summary>
+            <div class="table-wrap">
+                <table class="rows table-stack">
+                    <thead>
+                    <tr>
+                        <th scope="col">Week</th>
+                        <th scope="col">Gepland</th>
+                        <th scope="col">Gelopen</th>
+                        <th scope="col">Belasting gepland</th>
+                        <th scope="col">Belasting gelopen</th>
+                        <th scope="col">Trainingen</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="h : ${v.historyRows}" th:classappend="${h.isCurrent} ? 'row-highlight' : null">
+                        <td class="nowrap" data-label="Week"><a th:href="${h.url}" th:text="${h.label}">week</a></td>
+                        <td data-label="Gepland" th:text="${h.plannedKm}">-</td>
+                        <td data-label="Gelopen" th:text="${h.doneKm}">-</td>
+                        <td data-label="Belasting gepland" th:text="${h.plannedLoad}">-</td>
+                        <td data-label="Belasting gelopen" th:text="${h.doneLoad}">-</td>
+                        <td data-label="Trainingen" th:text="${h.sessions}">-</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </details>
+    </section>
+
+    <!--/* 5. Glossary */-->
+    <section class="card" id="begrippen" aria-labelledby="h-begrippen">
+        <h2 id="h-begrippen">Begrippen</h2>
+        <dl class="glossary">
+            <div th:each="t : ${glossary}" th:id="'term-' + ${t.key}">
+                <dt th:text="${t.title}">-</dt>
+                <dd th:text="${t.text}">-</dd>
+            </div>
+        </dl>
+    </section>
+
+    <script th:inline="javascript" th:if="${v.hasHistory}">
+        (function () {
+            if (!window.Chart) return;
+            var C = /*[[${v.chart}]]*/ {};
+            var el = document.getElementById('cPlan');
+            if (!el || !C.labels) return;
+            new Chart(el, {
+                type: 'bar',
+                data: {
+                    labels: C.ticks,
+                    datasets: [
+                        {label: 'Gepland', data: C.planned, backgroundColor: '#c9d1d8', borderRadius: 3},
+                        {label: 'Gedaan', data: C.done, backgroundColor: '#15202b', borderRadius: 3}
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {mode: 'index', intersect: false},
+                    plugins: {
+                        legend: {position: RC.narrow() ? 'bottom' : 'top'},
+                        tooltip: {
+                            callbacks: {
+                                title: function (items) {
+                                    return items.length ? 'Week van ' + RC.fullDate(C.labels[items[0].dataIndex]) : '';
+                                },
+                                label: function (x) {
+                                    return x.raw == null ? x.dataset.label + ': geen data' : x.dataset.label + ': ' + Number(x.raw).toFixed(1) + ' km';
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {grid: {display: false}, ticks: {autoSkip: true, maxTicksLimit: RC.narrow() ? 4 : 8, maxRotation: 0}},
+                        y: {beginAtZero: true, grace: '8%', grid: {color: RC.line}, title: RC.axisTitle('Kilometer per week', 'km')}
+                    }
+                }
+            });
+        })();
+    </script>
+
+    <script>
+        // A rest day has no distance: clear and disable the field until another type is chosen.
+        document.querySelectorAll('.day-card select').forEach(function (select) {
+            var card = select.closest('.day-card');
+            var km = card ? card.querySelector('input[name="km"]') : null;
+            if (!km) return;
+            function sync() {
+                var rest = select.value === 'REST';
+                km.disabled = rest;
+                if (rest) km.value = '';
+            }
+            select.addEventListener('change', sync);
+            sync();
+        });
+    </script>
+</th:block>
+</html>

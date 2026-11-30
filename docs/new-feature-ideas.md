@@ -40,9 +40,11 @@ choose (for example 600 km). Optional: does your heart rate or pace differ per s
 **Why:** cheap to build, useful every week, and old shoes are a common complaint from runners.
 **Effort:** small. The data is already being fetched.
 
-### 4. Weekly plan and calendar
+### 4. Weekly plan and calendar (BUILT: `/plan`)
 **What:** plan the coming week (type of run per day, for example "easy 8 km", "intervals"). After the week the app
-shows planned against done.
+shows planned against done. The page also estimates the planned load from your own comparable runs and compares it
+with the average of the four complete weeks before, so it can warn "this week is about 30 % heavier than your usual
+build-up" before you run it.
 **Why:** "Volgende training" suggests one session. A week view links race goals, load and recovery to what you
 actually intend to do. The app can then say "this week is 30 % heavier than your usual build-up" *before* you run it.
 **Effort:** medium to large.

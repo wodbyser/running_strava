@@ -48,6 +48,7 @@ object CapabilityMatrix {
         PageCapability("/race", "Wedstrijd", Level.FULL, Level.PARTIAL, garminNote = "Gedeeltelijk beschikbaar: de voorspelling werkt op wedstrijdtijden; tempoplan en specificiteit hebben seconde-data nodig."),
         PageCapability("/ai", "AI-analyse", Level.FULL, Level.PARTIAL, garminNote = "Gedeeltelijk beschikbaar: de prompt bevat alleen wat Garmin levert (geen rondes, geen hoogtemeters)."),
         PageCapability("/next-training", "Volgende training", Level.FULL, Level.PARTIAL, garminNote = GARMIN_NO_STREAMS),
+        PageCapability("/plan", "Weekplanning", Level.FULL, Level.FULL),
         PageCapability("/rate-training", "Training beoordelen", Level.FULL, Level.PARTIAL, garminNote = GARMIN_NO_STREAMS),
         PageCapability("/compare", "Perioden vergelijken", Level.FULL, Level.PARTIAL, garminNote = GARMIN_NO_STREAMS),
         PageCapability("/blocks", "Blokken vergelijken", Level.FULL, Level.PARTIAL, garminNote = GARMIN_NO_STREAMS),

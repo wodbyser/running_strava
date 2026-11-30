@@ -14,6 +14,7 @@ De eigenaar is altijd `BOTH` (alles volledig, geen enkele melding). Een account 
 | `/race`, `/race/history` | volledig | gedeeltelijk: voorspelling uit wedstrijdtijden, tempoplan en specificiteit missen seconde-data | volledig |
 | `/ai` | volledig | gedeeltelijk: prompt zegt expliciet dat rondes en hoogtemeters ontbreken | volledig |
 | `/next-training`, `/rate-training`, `/compare`, `/compare-runs`, `/coach` | volledig | gedeeltelijk (zelfde reden als hierboven) | volledig |
+| `/plan` | volledig | volledig | volledig |
 
 Gedeeltelijke pagina's tonen bovenaan één gele regel (`capabilityNote`, layout). Niet-beschikbare pagina's sturen naar `/unavailable`
 (één vast paneel, `unavailable.html`), nooit een lege grafiek of een foutpagina.
