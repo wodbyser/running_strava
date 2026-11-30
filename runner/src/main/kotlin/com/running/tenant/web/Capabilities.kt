@@ -50,6 +50,7 @@ object CapabilityMatrix {
         PageCapability("/next-training", "Volgende training", Level.FULL, Level.PARTIAL, garminNote = GARMIN_NO_STREAMS),
         PageCapability("/rate-training", "Training beoordelen", Level.FULL, Level.PARTIAL, garminNote = GARMIN_NO_STREAMS),
         PageCapability("/compare", "Perioden vergelijken", Level.FULL, Level.PARTIAL, garminNote = GARMIN_NO_STREAMS),
+        PageCapability("/blocks", "Blokken vergelijken", Level.FULL, Level.PARTIAL, garminNote = GARMIN_NO_STREAMS),
         PageCapability("/compare-runs", "Trainingen vergelijken", Level.FULL, Level.PARTIAL, garminNote = GARMIN_NO_STREAMS),
         PageCapability("/coach", "Profiel", Level.FULL, Level.PARTIAL, garminNote = GARMIN_NO_STREAMS),
     )

@@ -100,8 +100,8 @@ Status values: NOT STARTED, PLANNED (phase assigned), IN PROGRESS, DONE, BLOCKED
 | 71 | Recovery pattern learning | F | Very high | Later | NOT STARTED | #4, #10 |
 | 72 | Performance anomaly detection | F | Very high | Later | NOT STARTED | Phase 3 metrics |
 | 73 | Contextual performance explanation | F | Very high | Later | NOT STARTED | Correlation rules (section 8 rule 5) |
-| 74 | Historical similarity search | F | Very high | Later | NOT STARTED | #32 |
-| 75 | Training block comparison | F | Very high | Later | NOT STARTED | Block detection |
+| 74 | Historical similarity search | F | Very high | Later | NOT STARTED | #32. `/blocks` (#75) compares two blocks the owner picks; it does not search for similar past periods. |
+| 75 | Training block comparison | F | Very high | Later | DONE | Built 2026-11-30 (`/blocks`): two blocks chosen by date or as the weeks before a race, volume, load, recovery and fitness side by side, weekly charts aligned by week number, no score. No automatic block detection: the owner picks the blocks. Offline tests pass. |
 | 76 | Personal best conditions | F | High | Later | NOT STARTED | Audit PB fix, #32 |
 | 77 | Adaptation efficiency | F | High | Later | NOT STARTED | #36, #17 |
 | 78 | Longitudinal athlete model | F | Very high | Later | NOT STARTED | Phases 2 to 5 |

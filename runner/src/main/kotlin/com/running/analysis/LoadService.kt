@@ -530,6 +530,26 @@ class LoadService(
         false
     }
 
+    /**
+     * The runs as sessions WITHOUT an internal load, for volume and session type when there is no heart rate reference (no Garmin
+     * zones and no resting heart rate), because then [snapshot] has no sessions at all. A missing load is unknown, never 0.
+     */
+    fun runSessions(): List<LoadSession> {
+        val runs = activityRepository.findAll().filter { it.isRun() && !it.isFlagged && !it.isManual }.sortedBy { it.startDate }
+        val laps = activityRepository.findLapsForActivities(runs.map { it.id })
+        val runDates = runs.map { ActivityTime.localDate(it) to it.movingTime.toDouble() }
+        return runs.map { a ->
+            val date = ActivityTime.localDate(a)
+            val recent = runDates.filter { it.first.isBefore(date) && !it.first.isBefore(date.minusDays(90)) }.map { it.second }
+            LoadSession(
+                id = a.id, date = date, name = a.name, sport = a.sportType ?: a.type, isRun = true,
+                cls = sessionClass(a, laps[a.id].orEmpty(), if (recent.size >= 5) LoadStats.median(recent) else null),
+                movingSeconds = a.movingTime, distanceMeters = a.distance.toDouble(), elevationGain = a.totalElevationGain.toDouble(),
+                flatEquivalentMeters = null, hardSeconds = null, trimp = null, trimpSource = TrimpSource.NONE, kilojoules = null,
+            )
+        }
+    }
+
     fun snapshot(w: LoadWindows = LoadWindows.DEFAULT): LoadSnapshot {
         val b = base()
         return LoadSnapshot(b.today, b.sessions, b.days, b.series, overview(b, w))
