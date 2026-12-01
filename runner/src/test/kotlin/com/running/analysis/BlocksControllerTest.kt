@@ -30,7 +30,7 @@ class BlocksControllerTest @Autowired constructor(
     fun `page explains what to do without training data`() {
         val html = mvc.perform(get("/blocks")).andExpect(status().isOk).andReturn().response.contentAsString
         assertTrue(html.contains("Nog geen trainingsdata"))
-        assertTrue(html.contains("Blok A (vroeger)"))
+        assertTrue(html.contains("Blok A") && html.contains("vroeger"))
         assertFalse(html.contains("id=\"conclusie\""))
     }
 
@@ -45,15 +45,40 @@ class BlocksControllerTest @Autowired constructor(
 
         val html = mvc.perform(get("/blocks")).andExpect(status().isOk).andReturn().response.contentAsString
 
-        val order = listOf("id=\"conclusie\"", "id=\"belasting\"", "id=\"herstel\"", "id=\"cijfers\"").map { html.indexOf(it) }
+        val order = listOf("id=\"conclusie\"", "id=\"opbouw\"", "id=\"mix\"", "id=\"herstel\"", "id=\"cijfers\"", "id=\"begrippen\"").map { html.indexOf(it) }
         assertTrue(order.all { it > 0 } && order == order.sorted(), order.toString())
         // 8 weeks before the races, up to the day before
         assertTrue(html.contains("value=\"2026-02-08\"") && html.contains("value=\"2026-04-04\""))
         assertTrue(html.contains("value=\"2026-05-10\"") && html.contains("value=\"2026-07-04\""))
         assertTrue(html.contains("id=\"cKm\""))
         assertTrue(html.contains("Verband, geen oorzaak"))
-        assertTrue(html.contains("Als blok A") && html.contains("Als blok B"))
+        assertTrue(html.contains("Kies als A") && html.contains("Kies als B"))
         assertFalse(html.contains("\${"))
+    }
+
+    @Test
+    fun `the race that is in use is marked as the current block`() {
+        val runs = (0 until 24).map { Fixtures.run(4000L + it, at("2026-02-01").plusDays(it * 2L), 8000.0, 2700, hr = 145.0, maxHr = 190.0) }
+        val race = Fixtures.run(5001, at("2026-04-05"), 10000.0, 2400, hr = 175.0, workoutType = 1, maxHr = 190.0)
+        activityRepository.saveAll(runs + listOf(race))
+
+        val html = mvc.perform(get("/blocks")).andExpect(status().isOk).andReturn().response.contentAsString
+        assertTrue(html.contains("nu blok B"))
+        assertTrue(html.contains("block-tag block-tag--b"))
+        assertTrue(html.contains("is-picked"))
+        assertTrue(html.contains("class=\"duel-head\""))
+    }
+
+    @Test
+    fun `only the block length changes keeps the race of the current blocks`() {
+        val runs = (0 until 24).map { Fixtures.run(6000L + it, at("2026-01-01").plusDays(it * 2L), 8000.0, 2700, hr = 145.0, maxHr = 190.0) }
+        val race = Fixtures.run(7001, at("2026-04-05"), 10000.0, 2400, hr = 175.0, workoutType = 1, maxHr = 190.0)
+        activityRepository.saveAll(runs + listOf(race))
+
+        // blok B is the 8 weeks before the race; asking for 4 weeks must move its start, not keep the old dates.
+        val html = mvc.perform(get("/blocks?fromB=2026-02-08&tillB=2026-04-04&w=true&weeks=4"))
+            .andExpect(status().isOk).andReturn().response.contentAsString
+        assertTrue(html.contains("value=\"2026-03-08\"") && html.contains("value=\"2026-04-04\""))
     }
 
     @Test

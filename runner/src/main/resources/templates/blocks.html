@@ -8,77 +8,131 @@
             <p>
                 Wat deed je in de weken voor je vorige wedstrijd, en wat nu? Zet twee trainingsblokken naast elkaar:
                 hoeveel je liep, hoe zwaar het was, hoe je lichaam herstelde en hoe je conditie zich ontwikkelde.
-                Standaard zie je de weken voor je laatste twee wedstrijden.
             </p>
         </div>
     </div>
 
-    <form method="get" action="/blocks" class="filter-bar period-form" aria-label="Blokken kiezen">
-        <div class="filter-row">
-            <fieldset class="filter-group">
-                <legend class="field-label">Blok A (vroeger)</legend>
-                <span class="inline">
-                    <input type="date" name="fromA" th:value="${fromA}" aria-label="Blok A van">
-                    <span class="unit" aria-hidden="true">t/m</span>
-                    <input type="date" name="tillA" th:value="${tillA}" aria-label="Blok A tot en met">
-                </span>
-            </fieldset>
-            <span class="filter-divider" aria-hidden="true"></span>
-            <fieldset class="filter-group">
-                <legend class="field-label">Blok B (recenter)</legend>
-                <span class="inline">
-                    <input type="date" name="fromB" th:value="${fromB}" aria-label="Blok B van">
-                    <span class="unit" aria-hidden="true">t/m</span>
-                    <input type="date" name="tillB" th:value="${tillB}" aria-label="Blok B tot en met">
-                </span>
-            </fieldset>
-            <input type="hidden" name="weeks" th:value="${weeks}">
-            <button type="submit" class="btn btn-primary btn-sm">Vergelijk</button>
-            <a th:if="${customBlocks}" class="btn btn-ghost btn-sm" th:href="@{/blocks}">Standaardblokken</a>
+    <!-- ------------------------------------------------------------ choose the two blocks -->
+    <section class="card perf-section block-picker" id="kies" aria-labelledby="h-kies">
+        <div class="card-head">
+            <h2 id="h-kies">Kies je twee blokken</h2>
+            <a th:if="${customBlocks}" class="btn btn-ghost btn-sm" th:href="@{/blocks}">Laatste twee wedstrijden</a>
         </div>
-    </form>
-    <p class="note-xs mb-2">
-        Een blok duurt <span th:text="${minDays}">14</span> tot <span th:text="${maxDays}">366</span> dagen. Tip: kies hieronder een wedstrijd om de weken ervoor als blok te gebruiken.
-    </p>
-    <p class="callout mb-2" th:if="${rangeFixed}">
-        Een van de blokken was geen geldige periode (kies een begin- en einddatum die <span th:text="${minDays}">14</span> tot <span th:text="${maxDays}">366</span> dagen beslaan). Daarvoor is het standaardblok gebruikt.
-    </p>
-
-    <section class="card perf-section" id="wedstrijden" aria-labelledby="h-wedstrijden" th:if="${!picks.isEmpty()}">
-        <h2 id="h-wedstrijden">Kies een wedstrijd</h2>
         <p class="lead">
-            Een blok is hier de periode vóór de wedstrijd, tot de dag ervoor. Kies hoeveel weken en gebruik een wedstrijd als blok A of blok B.
+            Blok A staat links, blok B rechts; standaard is A de vroegere periode. Pas de datums aan of kies
+            hieronder een wedstrijd als startpunt. Daarna rekent de app meteen de vergelijking uit.
         </p>
-        <form method="get" action="/blocks" class="window-form mb-2">
-            <input type="hidden" name="fromA" th:value="${fromA}">
-            <input type="hidden" name="tillA" th:value="${tillA}">
-            <input type="hidden" name="fromB" th:value="${fromB}">
-            <input type="hidden" name="tillB" th:value="${tillB}">
-            <span class="filter-group">
-                <label for="w-weeks">Aantal weken voor de wedstrijd</label>
-                <span class="inline">
-                    <input type="number" id="w-weeks" name="weeks" th:value="${weeks}" th:min="${minWeeks}" th:max="${maxWeeks}" required>
-                    <span class="unit">weken</span>
-                </span>
-            </span>
-            <button type="submit" class="btn btn-secondary btn-sm">Toepassen</button>
+
+        <form method="get" action="/blocks#conclusie" class="block-form" aria-label="Blokken kiezen">
+            <input type="hidden" name="weeks" th:value="${weeks}">
+            <div class="block-pair">
+                <fieldset class="block-card block-card--a">
+                    <legend class="sr-only">Blok A</legend>
+                    <div class="block-card-head">
+                        <span class="block-tag block-tag--a" aria-hidden="true">A</span>
+                        <span class="block-role" th:text="${headA.role}">vroeger</span>
+                    </div>
+                    <p class="block-range" th:text="${headA.range}">13 jun – 7 aug 2026</p>
+                    <p class="block-facts" th:if="${headA.facts != ''}" th:text="${headA.facts}">8 weken · 11 trainingen · 78 km</p>
+                    <p class="block-race" th:if="${headA.raceName != null}">
+                        <span class="block-race-meta" th:text="'Wedstrijd · ' + ${headA.raceLine}">Wedstrijd · 8 aug 2026 · 55.8 km</span>
+                        <a th:href="'/activity/' + ${headA.raceId}" th:text="${headA.raceName}">-</a>
+                    </p>
+                    <p class="block-race block-race--none" th:if="${headA.raceName == null}">Geen wedstrijd in of vlak na dit blok.</p>
+                    <div class="block-dates">
+                        <label>van <input type="date" name="fromA" th:value="${fromA}" aria-label="Blok A van"></label>
+                        <label>t/m <input type="date" name="tillA" th:value="${tillA}" aria-label="Blok A tot en met"></label>
+                    </div>
+                </fieldset>
+
+                <div class="block-vs" aria-hidden="true">↔</div>
+
+                <fieldset class="block-card block-card--b">
+                    <legend class="sr-only">Blok B</legend>
+                    <div class="block-card-head">
+                        <span class="block-tag block-tag--b" aria-hidden="true">B</span>
+                        <span class="block-role" th:text="${headB.role}">recenter</span>
+                    </div>
+                    <p class="block-range" th:text="${headB.range}">16 aug – 10 okt 2026</p>
+                    <p class="block-facts" th:if="${headB.facts != ''}" th:text="${headB.facts}">8 weken · 10 trainingen · 74 km</p>
+                    <p class="block-race" th:if="${headB.raceName != null}">
+                        <span class="block-race-meta" th:text="'Wedstrijd · ' + ${headB.raceLine}">Wedstrijd · 11 okt 2026 · 21.3 km</span>
+                        <a th:href="'/activity/' + ${headB.raceId}" th:text="${headB.raceName}">-</a>
+                    </p>
+                    <p class="block-race block-race--none" th:if="${headB.raceName == null}">Geen wedstrijd in of vlak na dit blok.</p>
+                    <div class="block-dates">
+                        <label>van <input type="date" name="fromB" th:value="${fromB}" aria-label="Blok B van"></label>
+                        <label>t/m <input type="date" name="tillB" th:value="${tillB}" aria-label="Blok B tot en met"></label>
+                    </div>
+                </fieldset>
+            </div>
+
+            <div class="block-form-foot">
+                <button type="submit" class="btn btn-primary">Vergelijk deze blokken <span aria-hidden="true">↓</span></button>
+                <span class="note-xs">Je springt meteen naar de conclusie en de grafieken.</span>
+                <a class="btn btn-ghost btn-sm block-swap" th:href="${swapUrl}" title="Verwissel blok A en blok B">Wissel A en B</a>
+            </div>
         </form>
-        <div class="table-wrap">
-            <table>
-                <thead><tr><th>Datum</th><th>Wedstrijd</th><th>Resultaat</th><th><span class="sr-only">Kiezen</span></th></tr></thead>
-                <tbody>
-                <tr th:each="p : ${picks}">
-                    <td class="nowrap" th:text="${p.date}">-</td>
-                    <td><a th:href="'/activity/' + ${p.id}" th:text="${p.name}">-</a></td>
-                    <td th:text="${p.meta}">-</td>
-                    <td class="nowrap">
-                        <a class="btn btn-ghost btn-sm" th:href="${p.linkA}">Als blok A</a>
-                        <a class="btn btn-ghost btn-sm" th:href="${p.linkB}">Als blok B</a>
-                    </td>
-                </tr>
-                </tbody>
-            </table>
-        </div>
+        <p class="note-xs mt-2">
+            Een blok duurt <span th:text="${minDays}">14</span> tot <span th:text="${maxDays}">366</span> dagen.
+            <a href="#wedstrijden" data-open-picker>Of kies een wedstrijd als blok</a>.
+        </p>
+        <p class="callout mt-2" th:if="${rangeFixed}">
+            Een van de blokken was geen geldige periode (kies een begin- en einddatum die <span th:text="${minDays}">14</span> tot
+            <span th:text="${maxDays}">366</span> dagen beslaan). Daarvoor is het standaardblok gebruikt.
+        </p>
+
+        <details class="picker" id="wedstrijden" th:if="${!picks.isEmpty()}">
+            <summary>Kies een wedstrijd als startpunt van een blok</summary>
+            <form method="get" action="/blocks#conclusie" class="window-form">
+                <input type="hidden" name="fromA" th:value="${fromA}">
+                <input type="hidden" name="tillA" th:value="${tillA}">
+                <input type="hidden" name="fromB" th:value="${fromB}">
+                <input type="hidden" name="tillB" th:value="${tillB}">
+                <input type="hidden" name="w" value="true">
+                <span class="filter-group">
+                    <label for="w-weeks">Lengte van een wedstrijdblok</label>
+                    <span class="inline">
+                        <input type="number" id="w-weeks" name="weeks" th:value="${weeks}" th:min="${minWeeks}" th:max="${maxWeeks}" required>
+                        <span class="unit">weken</span>
+                    </span>
+                </span>
+                <button type="submit" class="btn btn-secondary btn-sm">Pas toe</button>
+                <span class="field-hint">Geldt voor de blokken hierboven als ze van een wedstrijd komen, en voor de keuzes hieronder.</span>
+            </form>
+            <p class="note-xs mb-2 mt-2">
+                De gekleurde rijen zijn je huidige blokken. De kolom <em>Periode</em> toont welke weken je kiest.
+            </p>
+            <div class="table-wrap">
+                <table class="pick-table">
+                    <thead>
+                    <tr>
+                        <th scope="col">Datum</th>
+                        <th scope="col">Wedstrijd</th>
+                        <th scope="col">Resultaat</th>
+                        <th scope="col">Periode</th>
+                        <th scope="col"><span class="sr-only">Kiezen</span></th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="p : ${picks}" th:classappend="${p.isA or p.isB} ? 'is-picked' : null">
+                        <td class="nowrap" th:text="${p.date}">-</td>
+                        <td>
+                            <a class="row-link" th:href="'/activity/' + ${p.id}" th:text="${p.name}">-</a>
+                            <span class="pick-badge pick-badge--a" th:if="${p.isA}">nu blok A</span>
+                            <span class="pick-badge pick-badge--b" th:if="${p.isB}">nu blok B</span>
+                        </td>
+                        <td th:text="${p.meta}">-</td>
+                        <td class="nowrap" th:text="${p.block}">-</td>
+                        <td class="nowrap pick-actions">
+                            <a class="row-action" th:if="${!p.isA}" th:href="${p.linkA}">Kies als A</a>
+                            <a class="row-action" th:if="${!p.isB}" th:href="${p.linkB}">Kies als B</a>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </details>
     </section>
 
     <div th:if="${!hasData}" class="card empty-state">
@@ -91,9 +145,11 @@
 
         <nav class="toc" aria-label="Onderdelen van deze pagina">
             <a href="#conclusie">Conclusie</a>
-            <a href="#belasting">Omvang en belasting</a>
+            <a href="#opbouw">Opbouw per week</a>
+            <a href="#mix">Trainingsmix</a>
             <a href="#herstel">Herstel</a>
             <a href="#cijfers">Alle cijfers</a>
+            <a href="#begrippen">Begrippen</a>
         </nav>
 
         <section class="card trend-hero perf-section tone-neutral" id="conclusie" aria-labelledby="h-conclusie">
@@ -102,34 +158,64 @@
                 <span class="note">Twee trainingsblokken</span>
                 <span class="badge badge-est" title="Conclusie van de app op basis van je eigen cijfers, geen meting.">app-schatting</span>
             </div>
+
+            <div class="duel-head">
+                <div class="duel-side">
+                    <span class="block-tag block-tag--a" aria-hidden="true">A</span>
+                    <div class="duel-body">
+                        <span class="duel-role" th:text="${v.headA.role}">vroeger</span>
+                        <span class="duel-range" th:text="${v.headA.range}">13 jun – 7 aug 2026</span>
+                        <a class="duel-race" th:if="${v.raceA != null}" th:href="'/activity/' + ${v.raceA.id}" th:text="${v.raceA.name}">-</a>
+                        <span class="duel-race" th:if="${v.raceA == null}">geen wedstrijd</span>
+                    </div>
+                </div>
+                <div class="duel-arrow" aria-hidden="true">→</div>
+                <div class="duel-side duel-side--b">
+                    <span class="block-tag block-tag--b" aria-hidden="true">B</span>
+                    <div class="duel-body">
+                        <span class="duel-role" th:text="${v.headB.role}">recenter</span>
+                        <span class="duel-range" th:text="${v.headB.range}">16 aug – 10 okt 2026</span>
+                        <a class="duel-race" th:if="${v.raceB != null}" th:href="'/activity/' + ${v.raceB.id}" th:text="${v.raceB.name}">-</a>
+                        <span class="duel-race" th:if="${v.raceB == null}">geen wedstrijd</span>
+                    </div>
+                </div>
+            </div>
+
             <p class="trend-headline" th:text="${v.headline}">-</p>
-            <p class="note" th:each="l : ${v.lines}" th:text="${l}">-</p>
-            <dl class="facts facts-sm mt-2">
-                <div>
-                    <dt>Blok A</dt>
-                    <dd th:text="${v.rangeA}">-</dd>
-                </div>
-                <div>
-                    <dt>Blok B</dt>
-                    <dd th:text="${v.rangeB}">-</dd>
-                </div>
-            </dl>
-            <p class="note-xs mt-2" th:if="${v.raceA != null}">Blok A leidt naar <a th:href="'/activity/' + ${v.raceA.id}" th:text="${v.raceA.name}">-</a> (<span th:text="${v.raceA.line}">-</span>).</p>
-            <p class="note-xs" th:if="${v.raceB != null}">Blok B leidt naar <a th:href="'/activity/' + ${v.raceB.id}" th:text="${v.raceB.name}">-</a> (<span th:text="${v.raceB.line}">-</span>).</p>
+
+            <div class="verdicts" th:if="${!v.lines.isEmpty()}">
+                <p class="verdict" th:each="l : ${v.lines}">
+                    <strong th:text="${l.label}">Herstel</strong>
+                    <span th:text="${l.text}">-</span>
+                </p>
+            </div>
+
             <div class="stat-grid mt-2">
                 <div class="stat" th:each="t : ${v.tiles}">
                     <span class="label" th:text="${t.label}">-</span>
-                    <span class="value"><span th:text="${t.a}">-</span> → <span th:text="${t.b}">-</span></span>
-                    <span class="stat-sub"><span th:text="${t.diff}">-</span><span th:if="${t.unit != ''}" th:text="' · ' + ${t.unit}"></span></span>
+                    <span class="value"><span class="val-a" th:text="${t.a}">-</span> <span class="val-arrow" aria-hidden="true">→</span> <span class="val-b" th:text="${t.b}">-</span></span>
+                    <span class="stat-sub" th:text="${t.sub}">-</span>
                 </div>
             </div>
+
+            <div class="mt-2" th:if="${!v.insights.isEmpty()}">
+                <h3 class="insight-title">Wat valt op?</h3>
+                <ul class="insight-list">
+                    <li th:each="i : ${v.insights}">
+                        <strong th:text="${i.label}">Omvang</strong>
+                        <span th:text="${i.text}">-</span>
+                    </li>
+                </ul>
+            </div>
+
+            <p class="disclaimer mt-2" th:text="${note}">-</p>
             <ul class="note-xs mt-2" th:if="${!v.notes.isEmpty()}">
                 <li th:each="n : ${v.notes}" th:text="${n}">-</li>
             </ul>
         </section>
 
-        <section class="card perf-section" id="belasting" aria-labelledby="h-belasting">
-            <h2 id="h-belasting">Omvang en belasting per week <span class="badge badge-calc" title="Met een vaste formule berekend uit je gemeten data.">berekend</span></h2>
+        <section class="card perf-section" id="opbouw" aria-labelledby="h-opbouw">
+            <h2 id="h-opbouw">Opbouw per week <span class="badge badge-calc" title="Met een vaste formule berekend uit je gemeten data.">berekend</span></h2>
             <p class="lead">
                 Week 1 is de eerste week van het blok, week 2 de week erna, enzovoort. Zo leg je het begin, de opbouw
                 en het einde van de twee blokken boven elkaar, ook als ze op andere data vielen.
@@ -149,34 +235,143 @@
             <div class="legend" th:if="${v.hasWeeks}">
                 <span><span class="legend-dot dot-series-a"></span>Blok A</span>
                 <span><span class="legend-dot dot-series-b"></span>Blok B</span>
-                <span>Een week met een ontbrekende dag aan belasting is onbekend en staat als gat in de lijn.</span>
+                <span>Een week met een ontbrekende dag aan belasting is onbekend en staat als gat in de grafiek.</span>
             </div>
+            <details class="more" th:if="${v.hasWeeks}">
+                <summary>Toon de weken als tabel</summary>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>Week</th>
+                            <th class="num">A <span class="unit">km</span></th>
+                            <th class="num">B <span class="unit">km</span></th>
+                            <th class="num">A <span class="unit">belasting</span></th>
+                            <th class="num">B <span class="unit">belasting</span></th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="w,i : ${v.chart.weeks}">
+                            <td class="nowrap" th:text="${w}">Week 1</td>
+                            <td class="num" th:text="${v.chart.kmA.get(i.index) == null ? '–' : #numbers.formatDecimal(v.chart.kmA.get(i.index), 1, 1)}">-</td>
+                            <td class="num" th:text="${v.chart.kmB.get(i.index) == null ? '–' : #numbers.formatDecimal(v.chart.kmB.get(i.index), 1, 1)}">-</td>
+                            <td class="num" th:text="${v.chart.loadA.get(i.index) == null ? '–' : #numbers.formatDecimal(v.chart.loadA.get(i.index), 1, 0)}">-</td>
+                            <td class="num" th:text="${v.chart.loadB.get(i.index) == null ? '–' : #numbers.formatDecimal(v.chart.loadB.get(i.index), 1, 0)}">-</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </details>
+        </section>
+
+        <section class="card perf-section" id="mix" aria-labelledby="h-mix">
+            <h2 id="h-mix">Trainingsmix <span class="badge badge-est" title="Het type training herkent de app uit je rondes en tempo.">automatisch herkend</span></h2>
+            <p class="lead">
+                Waaruit bestond je training? Elke balk is één blok en toont de verdeling van je kilometers over de
+                soorten trainingen. Zo zie je of een blok vooral rustige kilometers had, of juist meer snel werk.
+            </p>
+            <p class="note" th:if="${v.mixA.isEmpty() and v.mixB.isEmpty()}">Geen runs in deze blokken.</p>
+            <div class="mix-compare" th:if="${!v.mixA.isEmpty() or !v.mixB.isEmpty()}">
+                <div class="mix-block">
+                    <div class="mix-head">
+                        <span class="block-tag block-tag--a" aria-hidden="true">A</span>
+                        <span th:text="${v.headA.range}">-</span>
+                        <span class="note-xs" th:text="${v.headA.facts}">-</span>
+                    </div>
+                    <div class="mix-bar" th:if="${!v.mixA.isEmpty()}" role="img" aria-label="Verdeling van de kilometers van blok A over de soorten trainingen">
+                        <span th:each="m : ${v.mixA}" th:class="'mix-seg ' + ${m.css}" th:style="|width: ${m.pct}%|"
+                              th:title="${m.label + ': ' + m.km + ' km'}"></span>
+                    </div>
+                    <div class="mix-legend" th:if="${!v.mixA.isEmpty()}">
+                        <span th:each="m : ${v.mixA}"><span class="mix-dot" th:classappend="${m.css}"></span><span th:text="${m.label}">-</span> <span class="note-xs" th:text="${m.km} + ' km'">-</span></span>
+                    </div>
+                </div>
+                <div class="mix-block">
+                    <div class="mix-head">
+                        <span class="block-tag block-tag--b" aria-hidden="true">B</span>
+                        <span th:text="${v.headB.range}">-</span>
+                        <span class="note-xs" th:text="${v.headB.facts}">-</span>
+                    </div>
+                    <div class="mix-bar" th:if="${!v.mixB.isEmpty()}" role="img" aria-label="Verdeling van de kilometers van blok B over de soorten trainingen">
+                        <span th:each="m : ${v.mixB}" th:class="'mix-seg ' + ${m.css}" th:style="|width: ${m.pct}%|"
+                              th:title="${m.label + ': ' + m.km + ' km'}"></span>
+                    </div>
+                    <div class="mix-legend" th:if="${!v.mixB.isEmpty()}">
+                        <span th:each="m : ${v.mixB}"><span class="mix-dot" th:classappend="${m.css}"></span><span th:text="${m.label}">-</span> <span class="note-xs" th:text="${m.km} + ' km'">-</span></span>
+                    </div>
+                </div>
+            </div>
+            <details class="more" th:if="${!v.mixA.isEmpty() or !v.mixB.isEmpty()}">
+                <summary>Toon de mix als tabel</summary>
+                <div class="table-wrap">
+                    <table class="compare-table">
+                        <thead>
+                        <tr>
+                            <th scope="col">Soort training</th>
+                            <th scope="col" class="num">Blok A</th>
+                            <th scope="col" class="num">Blok B</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="m : ${v.mixCompare}">
+                            <th scope="row"><span class="mix-dot" th:classappend="${m.css}"></span><span th:text="${m.label}">-</span></th>
+                            <td class="num" th:text="${m.a}">-</td>
+                            <td class="num" th:text="${m.b}">-</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </details>
+            <details class="explain">
+                <summary>Hoe herkent de app het type training?</summary>
+                <div>
+                    <p>
+                        <strong>Rustig</strong> is een gelijkmatige duurloop zonder snelle stukken. <strong>Lange duurloop</strong> is je
+                        langste training van de week. <strong>Tempo</strong> en <strong>interval</strong> herkent de app uit je rondes:
+                        een lang aangehouden sneller stuk, of korte snelle reps met herstel ertussen. <strong>Wedstrijd</strong> is een run
+                        die je op Strava als race markeerde.
+                    </p>
+                    <p>De mix gaat over kilometers, niet over tijd: een lange rustige duurloop weegt daardoor zwaarder dan een korte intervalsessie.</p>
+                </div>
+            </details>
         </section>
 
         <section class="card perf-section" id="herstel" aria-labelledby="h-herstel">
             <h2 id="h-herstel">Herstel per week <span class="badge badge-calc" title="Gemeten door je Garmin-horloge, per week samengevat.">gemeten</span></h2>
             <p class="lead">
-                Mediaan per week van je nachtelijke HRV en je rusthartslag. Een hogere HRV en een lagere rusthartslag
-                horen bij beter herstel, maar het zijn jouw eigen schommelingen die tellen, niet de absolute waarde.
+                Mediaan per week van je nachtelijke HRV en je rusthartslag, en van je slaap en Body Battery.
+                Een hogere HRV en een lagere rusthartslag horen bij beter herstel, maar het zijn jouw eigen schommelingen
+                die tellen, niet de absolute waarde.
             </p>
-            <p class="note" th:if="${!v.hasRecovery}">Geen Garmin-herstelgegevens in deze blokken.</p>
-            <div class="chart-grid" th:if="${v.hasRecovery and v.hasWeeks}">
-                <figure class="mini-chart">
+            <p class="note" th:if="${!v.hasRecovery and !v.hasSleep}">Geen Garmin-herstelgegevens in deze blokken.</p>
+            <div class="chart-grid" th:if="${v.hasWeeks}">
+                <figure class="mini-chart" th:if="${v.hasRecovery}">
                     <figcaption>HRV <span class="unit">ms, nachtgemiddelde</span></figcaption>
                     <div class="chart-box chart-box--sm"><canvas id="cHrv" role="img" aria-label="HRV per week van blok A en blok B"></canvas></div>
                 </figure>
-                <figure class="mini-chart">
+                <figure class="mini-chart" th:if="${v.hasRecovery}">
                     <figcaption>Rusthartslag <span class="unit">bpm</span></figcaption>
                     <div class="chart-box chart-box--sm"><canvas id="cRhr" role="img" aria-label="Rusthartslag per week van blok A en blok B"></canvas></div>
+                </figure>
+                <figure class="mini-chart" th:if="${v.hasSleep}">
+                    <figcaption>Slaap <span class="unit">uur per nacht</span></figcaption>
+                    <div class="chart-box chart-box--sm"><canvas id="cSleep" role="img" aria-label="Slaapduur per week van blok A en blok B"></canvas></div>
+                </figure>
+                <figure class="mini-chart" th:if="${v.hasSleep}">
+                    <figcaption>Body Battery <span class="unit">bij het opstaan</span></figcaption>
+                    <div class="chart-box chart-box--sm"><canvas id="cBattery" role="img" aria-label="Body Battery per week van blok A en blok B"></canvas></div>
                 </figure>
             </div>
         </section>
 
         <section class="card perf-section" id="cijfers" aria-labelledby="h-cijfers">
             <h2 id="h-cijfers">Alle cijfers</h2>
-            <p class="lead">Blok B tegenover blok A, met het verschil. Een min bij het verschil betekent dat blok B lager was.</p>
+            <p class="lead">
+                De cijfers achter de grafieken: omvang, duur, herstel en efficiëntie van beide blokken naast elkaar.
+                Een min bij het verschil betekent dat blok B lager was.
+            </p>
             <details class="more">
-                <summary>Toon als tabel</summary>
+                <summary th:text="'Toon alle ' + ${#lists.size(v.rows)} + ' cijfers als tabel'">Toon alle cijfers als tabel</summary>
                 <div class="table-wrap">
                     <table class="compare-table">
                         <thead>
@@ -208,10 +403,49 @@
             </details>
         </section>
 
+        <section class="card perf-section" id="begrippen" aria-labelledby="h-begrippen" th:if="${glossary != null and !glossary.isEmpty()}">
+            <h2 id="h-begrippen">Begrippen</h2>
+            <p class="note mb-2">De termen van deze pagina in gewone taal.</p>
+            <dl class="glossary">
+                <div th:each="t : ${glossary}" th:id="'term-' + ${t.key}"><dt th:text="${t.title}">-</dt><dd th:text="${t.text}">-</dd></div>
+            </dl>
+        </section>
+
         <script th:inline="javascript" th:if="${v.hasWeeks}">
             (function () {
                 if (!window.Chart) return;
                 var c = /*[[${v.chart}]]*/ {};
+                var legendPos = RC.narrow() ? 'bottom' : 'top';
+
+                function tooltip(unit, digits) {
+                    return { callbacks: { label: function (x) { return x.raw == null ? x.dataset.label + ': geen data' : x.dataset.label + ': ' + Number(x.raw).toFixed(digits) + (unit ? ' ' + unit : ''); } } };
+                }
+
+                function bars(id, a, b, unit, digits) {
+                    var el = document.getElementById(id);
+                    if (!el) return;
+                    new Chart(el, {
+                        type: 'bar',
+                        data: {
+                            labels: c.weeks,
+                            datasets: [
+                                { label: 'Blok A', data: a, backgroundColor: RC.s1, borderRadius: 3, maxBarThickness: 26 },
+                                { label: 'Blok B', data: b, backgroundColor: RC.s2, borderRadius: 3, maxBarThickness: 26 }
+                            ]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            interaction: { mode: 'index', intersect: false },
+                            plugins: { legend: { position: legendPos }, tooltip: tooltip(unit, digits) },
+                            scales: {
+                                y: { beginAtZero: true, grace: '8%', title: RC.axisTitle(unit, unit), grid: { color: RC.line } },
+                                x: { grid: { display: false }, ticks: { autoSkip: true, maxTicksLimit: RC.narrow() ? 5 : 14, maxRotation: 0 } }
+                            }
+                        }
+                    });
+                }
+
                 function line(id, a, b, unit, digits) {
                     var el = document.getElementById(id);
                     if (!el) return;
@@ -228,23 +462,35 @@
                             responsive: true,
                             maintainAspectRatio: false,
                             interaction: { mode: 'index', intersect: false },
-                            plugins: {
-                                legend: { position: RC.narrow() ? 'bottom' : 'top' },
-                                tooltip: { callbacks: { label: function (x) { return x.raw == null ? x.dataset.label + ': geen data' : x.dataset.label + ': ' + Number(x.raw).toFixed(digits) + ' ' + unit; } } }
-                            },
+                            plugins: { legend: { position: legendPos }, tooltip: tooltip(unit, digits) },
                             scales: {
-                                y: { beginAtZero: false, grace: '10%', title: RC.axisTitle(unit), grid: { color: RC.line } },
+                                y: { beginAtZero: false, grace: '10%', title: RC.axisTitle(unit, unit), grid: { color: RC.line } },
                                 x: { grid: { display: false }, ticks: { autoSkip: true, maxTicksLimit: RC.narrow() ? 5 : 14, maxRotation: 0 } }
                             }
                         }
                     });
                 }
-                line('cKm', c.kmA, c.kmB, 'km', 1);
-                line('cLoad', c.loadA, c.loadB, '', 0);
+
+                bars('cKm', c.kmA, c.kmB, 'km', 1);
+                bars('cLoad', c.loadA, c.loadB, '', 0);
                 line('cHrv', c.hrvA, c.hrvB, 'ms', 0);
                 line('cRhr', c.restingHrA, c.restingHrB, 'bpm', 0);
+                line('cSleep', c.sleepA, c.sleepB, 'uur', 1);
+                line('cBattery', c.batteryA, c.batteryB, '', 0);
             })();
         </script>
     </th:block>
+
+    <script>
+        (function () {
+            // The race picker is folded; the link above it (and a #wedstrijden hash) opens it.
+            var panel = document.getElementById('wedstrijden');
+            if (!panel) return;
+            document.querySelectorAll('[data-open-picker]').forEach(function (a) {
+                a.addEventListener('click', function () { panel.open = true; });
+            });
+            if (window.location.hash === '#wedstrijden') panel.open = true;
+        })();
+    </script>
 </th:block>
 </html>

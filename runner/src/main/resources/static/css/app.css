@@ -1452,6 +1452,123 @@ details.more.fold-rows[open] > summary { margin-bottom: var(--sp-2); }
     .aspect { padding: var(--sp-3); }
 }
 
+/* ---------- Blokken vergelijken ---------- */
+/* Two blocks are always shown as a pair: A is the earlier one (ink), B the later one (orange). The same colour
+   language runs through the picker, the conclusion, the charts and the mix bars, so "which block is which" never
+   has to be guessed. */
+.block-form { margin-top: var(--sp-2); }
+.block-pair { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--sp-3); align-items: stretch; }
+fieldset.block-card {
+    display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; margin: 0;
+    padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line); border-left: 4px solid var(--line-strong);
+    border-radius: var(--radius-sm); background: var(--surface);
+}
+.block-card--a { border-left-color: var(--s-ink); }
+.block-card--b { border-left-color: var(--s-orange); }
+.block-card-head { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+.block-tag {
+    flex: none; display: inline-flex; align-items: center; justify-content: center;
+    width: 26px; height: 26px; border-radius: 8px;
+    font: 700 0.9rem/1 var(--font-display); letter-spacing: 0.02em; color: var(--surface);
+}
+.block-tag--a { background: var(--s-ink); }
+.block-tag--b { background: var(--s-orange); }
+.block-role { font-size: var(--fs-2xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.block-range { font: 600 var(--fs-lg)/1.2 var(--font-display); color: var(--ink); }
+.block-facts { font-size: var(--fs-xs); color: var(--muted); }
+.block-race { display: flex; flex-direction: column; gap: 1px; font-size: var(--fs-xs); color: var(--ink-2); }
+.block-race-meta { font-size: var(--fs-2xs); color: var(--muted); }
+.block-race a { color: var(--ink); font-weight: 600; text-decoration: none; }
+.block-race a:hover, .block-race a:focus-visible { color: var(--accent); text-decoration: underline; }
+.block-race--none { color: var(--muted); font-style: italic; }
+.block-dates {
+    display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: auto;
+    padding-top: var(--sp-2); border-top: 1px dashed var(--line);
+}
+.block-dates label { display: flex; flex-direction: column; gap: 3px; flex: 1 1 8rem; min-width: 0; font-size: var(--fs-2xs); color: var(--muted); }
+.block-dates input { width: 100%; min-height: 36px; }
+.block-vs { display: flex; align-items: center; justify-content: center; color: var(--muted); font: 600 1.1rem/1 var(--font-display); }
+.block-form-foot { display: flex; align-items: center; gap: var(--sp-2) var(--sp-3); flex-wrap: wrap; margin-top: var(--sp-4); }
+.block-form-foot .note-xs { flex: 1 1 15rem; }
+.block-form-foot .btn-primary { min-height: 42px; padding: 0 var(--sp-5); }
+.block-form-foot .btn-primary span { transition: transform 0.16s ease; }
+.block-form-foot .btn-primary:hover span { transform: translateY(2px); }
+.block-picker .picker { margin-top: var(--sp-4); }
+
+/* The same pair, compact, at the top of the conclusion. */
+.duel-head { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--sp-3); align-items: stretch; margin: 0 0 var(--sp-4); }
+.duel-side {
+    display: flex; align-items: flex-start; gap: var(--sp-3); min-width: 0;
+    padding: var(--sp-3); border-radius: var(--radius-sm); background: var(--surface-2);
+    border-left: 3px solid var(--s-ink);
+}
+.duel-side--b { border-left-color: var(--s-orange); }
+.duel-body { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.duel-role { font-size: var(--fs-2xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.duel-range { font: 600 var(--fs-md)/1.25 var(--font-display); color: var(--ink); }
+.duel-race { font-size: var(--fs-xs); color: var(--ink-2); text-decoration: none; overflow: hidden; text-overflow: ellipsis; }
+a.duel-race:hover { color: var(--accent); text-decoration: underline; }
+.duel-arrow { display: flex; align-items: center; justify-content: center; color: var(--muted); font: 600 var(--fs-lg)/1 var(--font-display); }
+
+/* The conclusion tiles keep the A/B colours: the left number is block A, the right one block B. */
+.trend-hero .val-a { color: var(--s-ink); }
+.trend-hero .val-b { color: var(--s-orange); }
+.val-arrow { color: var(--muted); font-size: 0.75em; }
+.verdicts { display: grid; gap: var(--sp-2) var(--sp-4); margin: var(--sp-3) 0 0; }
+.verdict {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px;
+    padding-left: var(--sp-3); border-left: 3px solid var(--accent-line);
+    font-size: var(--fs-sm); color: var(--ink-2);
+}
+.verdict strong {
+    font-size: var(--fs-2xs); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink);
+}
+@media (min-width: 720px) { .verdicts { grid-template-columns: 1fr 1fr; } }
+.insight-title { font-size: var(--fs-md); margin-bottom: var(--sp-2); }
+.insight-list { list-style: none; display: grid; gap: var(--sp-2); }
+.insight-list li {
+    padding: var(--sp-2) var(--sp-3); background: var(--surface-2); border-radius: var(--radius-sm);
+    border-left: 3px solid var(--accent-line); font-size: var(--fs-sm); color: var(--ink-2);
+}
+.insight-list strong { display: block; font-size: var(--fs-2xs); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink); margin-bottom: 1px; }
+
+/* Training mix: one stacked bar per block, in the colours of the training types. */
+.mix-compare { display: grid; gap: var(--sp-4); }
+.mix-block { display: flex; flex-direction: column; gap: var(--sp-2); }
+.mix-head { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); font-weight: 600; color: var(--ink); }
+.mix-head .note-xs { margin-left: auto; font-weight: 400; text-align: right; }
+.mix-bar { display: flex; height: 24px; border-radius: 6px; overflow: hidden; background: var(--surface-2); }
+.mix-seg { min-width: 3px; }
+.mix-legend { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); font-size: var(--fs-xs); color: var(--ink-2); }
+.mix-legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.mix-dot { width: 10px; height: 10px; flex: none; border-radius: 2px; margin-right: 6px; vertical-align: baseline; }
+.mix-easy { background: var(--s-green); }
+.mix-long { background: var(--s-blue); }
+.mix-tempo { background: var(--s-violet); }
+.mix-interval { background: var(--s-orange); }
+.mix-race { background: var(--s-ink); }
+.mix-other { background: var(--s-sage); }
+
+/* Race picker: the two rows that are in use now are highlighted, the actions say what they do. */
+.pick-table tr.is-picked { background: var(--accent-soft); }
+.pick-table tr.is-picked:hover { background: var(--accent-soft); }
+.pick-badge {
+    display: inline-flex; align-items: center; margin-left: var(--sp-2); padding: 0.05rem 0.45rem;
+    border-radius: 999px; font-size: var(--fs-2xs); font-weight: 700; color: var(--surface); white-space: nowrap;
+}
+.pick-badge--a { background: var(--s-ink); }
+.pick-badge--b { background: var(--s-orange); }
+.pick-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0 var(--sp-3); }
+.pick-table .row-link { text-decoration: none; }
+
+@media (max-width: 640px) {
+    .block-pair, .duel-head { grid-template-columns: 1fr; }
+    .block-vs, .duel-arrow { height: 16px; transform: rotate(90deg); }
+    .block-dates label { flex: 1 1 7rem; }
+    .block-form-foot .btn-primary, .block-form-foot .note-xs { flex: 1 1 100%; }
+    .pick-actions { justify-content: flex-start; }
+}
+
 /* ---------- Utilities ---------- */
 .mt-2 { margin-top: var(--sp-4); }
 .mb-2 { margin-bottom: var(--sp-4); }

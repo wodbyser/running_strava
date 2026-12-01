@@ -2,14 +2,16 @@ package com.running.analysis
 
 import com.running.load.BlockMetric
 import com.running.load.BlockStats
+import com.running.load.SessionClass
 import com.running.strava.analysis.EfVerdict
 import com.running.strava.analysis.Format
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * Reading order of the "Blokken vergelijken" page: conclusion first, then charts, then the folded table. Two blocks are put next to
- * each other, never scored: more load is not "better" and the app does not say so. All text and number formatting lives here.
+ * Reading order of the "Blokken vergelijken" page: choose the blocks, conclusion first, then charts, then the folded
+ * table. Two blocks are put next to each other, never scored: more load is not "better" and the app does not say so.
+ * All text and number formatting lives here.
  */
 object BlocksPage {
     const val NOTE = "Verband, geen oorzaak. Wat je in een blok deed, is niet de enige reden dat je herstel of conditie anders was: " +
@@ -20,11 +22,43 @@ object BlocksPage {
 
     data class Row(val label: String, val a: String, val b: String, val diff: String, val groupStart: Boolean = false, val note: String? = null)
 
-    data class Tile(val label: String, val a: String, val b: String, val diff: String, val unit: String)
+    data class Tile(val label: String, val a: String, val b: String, val sub: String)
+
+    /** One block as the picker and the hero show it: when it was, what it held, and which race it leads to. */
+    data class Head(
+        val range: String,
+        val role: String,
+        val facts: String,
+        val raceName: String?,
+        val raceLine: String?,
+        val raceId: Long?,
+    )
+
+    /** One training type in the mix of a block, as a stacked bar plus a row in the legend table. */
+    data class MixRow(val label: String, val css: String, val runs: Int, val km: String, val pct: Double)
+
+    /** Both blocks on one line of the mix table, so a type that only one block had stays visible. */
+    data class MixCompareRow(val label: String, val css: String, val a: String, val b: String)
+
+    /** A plain-Dutch observation that stands on its own; no judgement, only what the two blocks differ in. */
+    data class Insight(val label: String, val text: String)
+
+    /** The one-line verdict per subject (recovery, condition), shown right under the headline. */
+    data class Line(val label: String, val text: String)
 
     data class RaceText(val name: String, val line: String, val id: Long)
 
-    data class Pick(val id: Long, val name: String, val date: String, val meta: String, val linkA: String, val linkB: String)
+    data class Pick(
+        val id: Long,
+        val name: String,
+        val date: String,
+        val meta: String,
+        val block: String,
+        val linkA: String,
+        val linkB: String,
+        val isA: Boolean,
+        val isB: Boolean,
+    )
 
     data class Chart(
         val weeks: List<String>,
@@ -36,21 +70,32 @@ object BlocksPage {
         val hrvB: List<Double?>,
         val restingHrA: List<Double?>,
         val restingHrB: List<Double?>,
+        val sleepA: List<Double?>,
+        val sleepB: List<Double?>,
+        val batteryA: List<Double?>,
+        val batteryB: List<Double?>,
     )
 
     data class View(
         val headline: String,
-        val lines: List<String>,
+        val lines: List<Line>,
+        val insights: List<Insight>,
+        val headA: Head,
+        val headB: Head,
         val rangeA: String,
         val rangeB: String,
         val raceA: RaceText?,
         val raceB: RaceText?,
         val tiles: List<Tile>,
         val rows: List<Row>,
+        val mixA: List<MixRow>,
+        val mixB: List<MixRow>,
+        val mixCompare: List<MixCompareRow>,
         val chart: Chart,
         val hasWeeks: Boolean,
         val hasLoad: Boolean,
         val hasRecovery: Boolean,
+        val hasSleep: Boolean,
         val notes: List<String>,
     )
 
@@ -58,20 +103,59 @@ object BlocksPage {
         val a = r.a
         val b = r.b
         val chart = chart(a, b)
+        // A stays the earlier block when the two are swapped the other way round, so the role labels never lie.
+        val aFirst = !a.from.isAfter(b.from)
         return View(
             headline = headline(a, b),
             lines = lines(r),
+            insights = insights(r),
+            headA = head(a, r.raceA, if (aFirst) "vroeger" else "recenter"),
+            headB = head(b, r.raceB, if (aFirst) "recenter" else "vroeger"),
             rangeA = range(a),
             rangeB = range(b),
             raceA = r.raceA?.let(::raceText),
             raceB = r.raceB?.let(::raceText),
             tiles = tiles(r),
             rows = rows(r),
+            mixA = mix(a),
+            mixB = mix(b),
+            mixCompare = mixCompare(a, b),
             chart = chart,
             hasWeeks = chart.weeks.isNotEmpty(),
             hasLoad = a.loadPerWeek != null || b.loadPerWeek != null,
             hasRecovery = listOf(a, b).any { it.hrv.median != null || it.restingHr.median != null },
+            hasSleep = listOf(a, b).any { it.sleepMinutes.median != null || it.bodyBattery.median != null },
             notes = notes(r),
+        )
+    }
+
+    /** The picker needs a head before the comparison runs (empty state, or a block that is not valid yet). */
+    fun head(
+        s: BlockStats?,
+        race: BlockRace?,
+        role: String = "vroeger",
+        fallbackFrom: java.time.LocalDate? = null,
+        fallbackTill: java.time.LocalDate? = null,
+    ): Head {
+        if (s == null) {
+            val range = if (fallbackFrom != null && fallbackTill != null) PerfDates.range(fallbackFrom, fallbackTill) else "-"
+            return Head(range, role, "", null, null, null)
+        }
+        val weeks = s.days / 7
+        val rest = s.days % 7
+        val length = when {
+            weeks == 0 -> "${s.days} dagen"
+            rest == 0 -> "$weeks weken"
+            else -> "$weeks weken en $rest dagen"
+        }
+        val runs = if (s.runs == 1) "1 training" else "${s.runs} trainingen"
+        return Head(
+            range = PerfDates.range(s.from, s.till),
+            role = role,
+            facts = "$length · $runs · ${num(s.km)} km",
+            raceName = race?.name,
+            raceLine = race?.let { "${PerfDates.day(it.date)} · ${Format.km(it.distanceMeters, 1)}" },
+            raceId = race?.id,
         )
     }
 
@@ -100,28 +184,104 @@ object BlocksPage {
         return if (parts.isEmpty()) "Twee blokken naast elkaar" else "Blok B had ${parts.joinToString(" en ")} dan blok A"
     }
 
-    private fun lines(r: BlockResult): List<String> {
+    private fun lines(r: BlockResult): List<Line> {
         val a = r.a
         val b = r.b
-        val out = mutableListOf<String>()
+        val out = mutableListOf<Line>()
         val hrv = diff(a.hrv.median, b.hrv.median, "ms", 0)
         val rhr = diff(a.restingHr.median, b.restingHr.median, "bpm", 0)
         if (hrv != null || rhr != null) {
-            out += "Herstel: " + listOfNotNull(
-                hrv?.let { "HRV $it" },
-                rhr?.let { "rusthartslag $it" },
-            ).joinToString(", ") + " (gemiddelde ochtend, blok B tegenover blok A)."
+            out += Line(
+                "Herstel",
+                listOfNotNull(hrv?.let { "HRV $it" }, rhr?.let { "rusthartslag $it" }).joinToString(", ") +
+                    " (gemiddelde ochtend, blok B tegenover blok A).",
+            )
         }
         val easy = r.fitness.easyVerdict
-        out += "Conditie: " + when (easy.status) {
-            EfVerdict.Status.IMPROVED -> "rustige lopen waren in blok B efficiënter bij dezelfde hartslag (${PerformanceText.pct(easy.changePct)})."
-            EfVerdict.Status.DECLINED -> "rustige lopen waren in blok B minder efficiënt bij dezelfde hartslag (${PerformanceText.pct(easy.changePct)})."
-            EfVerdict.Status.STABLE -> "de efficiëntie van rustige lopen bleef gelijk."
-            EfVerdict.Status.UNCERTAIN -> "het verschil in efficiëntie is niet eenduidig."
-            EfVerdict.Status.INSUFFICIENT_DATA -> "te weinig rustige lopen met hartslag voor een oordeel."
-        }
-        out += NOTE
+        out += Line(
+            "Conditie",
+            when (easy.status) {
+                EfVerdict.Status.IMPROVED -> "Rustige lopen waren in blok B efficiënter bij dezelfde hartslag (${PerformanceText.pct(easy.changePct)})."
+                EfVerdict.Status.DECLINED -> "Rustige lopen waren in blok B minder efficiënt bij dezelfde hartslag (${PerformanceText.pct(easy.changePct)})."
+                EfVerdict.Status.STABLE -> "De efficiëntie van rustige lopen bleef gelijk."
+                EfVerdict.Status.UNCERTAIN -> "Het verschil in efficiëntie is niet eenduidig."
+                EfVerdict.Status.INSUFFICIENT_DATA -> "Te weinig rustige lopen met hartslag voor een oordeel."
+            },
+        )
         return out
+    }
+
+    /**
+     * What stands out between the two blocks. Every line is neutral and says what changed, not what should have been
+     * better; at most four lines, so the conclusion stays scannable.
+     */
+    private fun insights(r: BlockResult): List<Insight> {
+        val a = r.a
+        val b = r.b
+        val out = mutableListOf<Insight>()
+
+        pctChange(a.kmPerWeek, b.kmPerWeek)?.let { pct ->
+            if (abs(pct) >= 10) out += Insight(
+                "Omvang",
+                "Je liep in blok B ${abs(pct).roundToInt()} % ${if (pct > 0) "meer" else "minder"} per week " +
+                    "(${num(a.kmPerWeek)} → ${num(b.kmPerWeek)} km).",
+            )
+        }
+        if (b.longRuns != a.longRuns) {
+            val more = b.longRuns > a.longRuns
+            out += Insight(
+                "Duurlopen",
+                "Blok B had ${abs(b.longRuns - a.longRuns)} lange ${if (abs(b.longRuns - a.longRuns) == 1) "duurloop" else "duurlopen"} " +
+                    "${if (more) "meer" else "minder"} (${a.longRuns} tegenover ${b.longRuns}).",
+            )
+        }
+        if (abs(b.hardSessions - a.hardSessions) >= 2) {
+            out += Insight(
+                "Zware trainingen",
+                "In blok B stonden ${abs(b.hardSessions - a.hardSessions)} ${if (b.hardSessions > a.hardSessions) "meer" else "minder"} " +
+                    "zware trainingen (${a.hardSessions} tegenover ${b.hardSessions}).",
+            )
+        }
+        val easyA = share(a, SessionClass.EASY)
+        val easyB = share(b, SessionClass.EASY)
+        if (easyA != null && easyB != null && abs(easyB - easyA) >= 5) {
+            out += Insight(
+                "Rustig aandeel",
+                "Het aandeel rustige kilometers was in blok B ${abs(easyB - easyA).roundToInt()} procentpunten " +
+                    "${if (easyB > easyA) "hoger" else "lager"} (${easyA.roundToInt()} % tegenover ${easyB.roundToInt()} %).",
+            )
+        }
+        val longestA = a.longestRunKm
+        val longestB = b.longestRunKm
+        if (longestA != null && longestB != null && abs(longestB - longestA) >= 3) {
+            out += Insight(
+                "Langste run",
+                "De langste run was in blok B ${num(abs(longestB - longestA))} km ${if (longestB > longestA) "langer" else "korter"} " +
+                    "(${num(longestA)} → ${num(longestB)} km).",
+            )
+        }
+        buildUp(a, "A")?.let { out += Insight("Opbouw", it) }
+        buildUp(b, "B")?.let { out += Insight("Opbouw", it) }
+        return out.take(4)
+    }
+
+    /** Last week against the first week of the block, when both have a full week: says whether the block built up or tapered. */
+    private fun buildUp(s: BlockStats, key: String): String? {
+        if (s.weeks.size < 4) return null
+        val first = s.weeks.first().km
+        val last = s.weeks.last().km
+        if (first <= 0.0) return null
+        val pct = (last / first - 1) * 100
+        if (abs(pct) < 20) return null
+        return "In blok $key liep je in de laatste week ${abs(pct).roundToInt()} % ${if (pct > 0) "meer" else "minder"} " +
+            "dan in de eerste (${num(first)} → ${num(last)} km)."
+    }
+
+    private fun share(s: BlockStats, cls: SessionClass): Double? {
+        val total = s.mix.sumOf { it.km }
+        if (total <= 0.0) return null
+        val of = s.mix.firstOrNull { it.cls == cls }?.km ?: return 0.0
+        return of / total * 100
     }
 
     private fun notes(r: BlockResult): List<String> {
@@ -153,11 +313,11 @@ object BlocksPage {
         val a = r.a
         val b = r.b
         return buildList {
-            add(Tile("Kilometer per week", num(a.kmPerWeek), num(b.kmPerWeek), pctText(a.kmPerWeek, b.kmPerWeek), "km"))
-            add(Tile("Belasting per week", num(a.loadPerWeek, 0), num(b.loadPerWeek, 0), pctText(a.loadPerWeek, b.loadPerWeek), ""))
-            add(Tile("HRV (nacht)", num(a.hrv.median, 0), num(b.hrv.median, 0), absText(a.hrv.median, b.hrv.median, "ms", 0), "ms"))
-            add(Tile("Rusthartslag", num(a.restingHr.median, 0), num(b.restingHr.median, 0), absText(a.restingHr.median, b.restingHr.median, "bpm", 0), "bpm"))
-            add(Tile("Efficiëntie rustig", num(r.fitness.periodA.easyEf?.times(60), 2), num(r.fitness.periodB.easyEf?.times(60), 2), PerformanceText.pct(r.fitness.easyEfChangePct), "m per hartslag"))
+            add(Tile("Kilometer per week", num(a.kmPerWeek), num(b.kmPerWeek), pctText(a.kmPerWeek, b.kmPerWeek)))
+            add(Tile("Belasting per week", num(a.loadPerWeek, 0), num(b.loadPerWeek, 0), pctText(a.loadPerWeek, b.loadPerWeek)))
+            add(Tile("HRV (nacht)", num(a.hrv.median, 0), num(b.hrv.median, 0), absText(a.hrv.median, b.hrv.median, "ms", 0)))
+            add(Tile("Rusthartslag", num(a.restingHr.median, 0), num(b.restingHr.median, 0), absText(a.restingHr.median, b.restingHr.median, "bpm", 0)))
+            add(Tile("Efficiëntie rustig", PerformanceText.efMetres(r.fitness.periodA.easyEf), PerformanceText.efMetres(r.fitness.periodB.easyEf), PerformanceText.pct(r.fitness.easyEfChangePct)))
         }
     }
 
@@ -200,29 +360,76 @@ object BlocksPage {
         return "${minutes / 60} u ${"%02d".format(minutes % 60)}"
     }
 
+    // ---------------------------------------------------------------- training mix
+
+    private fun mix(s: BlockStats): List<MixRow> {
+        val totalKm = s.mix.sumOf { it.km }
+        return s.mix.map { m ->
+            MixRow(
+                label = m.cls.label,
+                css = "mix-" + m.cls.name.lowercase(),
+                runs = m.runs,
+                km = num(m.km),
+                pct = if (totalKm <= 0.0) 0.0 else m.km / totalKm * 100,
+            )
+        }
+    }
+
+    private fun mixCompare(a: BlockStats, b: BlockStats): List<MixCompareRow> =
+        (a.mix.map { it.cls } + b.mix.map { it.cls }).distinct().sortedBy { it.ordinal }.map { cls ->
+            fun cell(s: BlockStats): String {
+                val m = s.mix.firstOrNull { it.cls == cls } ?: return "–"
+                return "${m.runs} × · ${num(m.km)} km"
+            }
+            MixCompareRow(cls.label, "mix-" + cls.name.lowercase(), cell(a), cell(b))
+        }
+
     // ---------------------------------------------------------------- charts
 
     private fun chart(a: BlockStats, b: BlockStats): Chart {
         val n = maxOf(a.weeks.size, b.weeks.size)
         fun <T> col(s: BlockStats, f: (com.running.load.BlockWeek) -> T?): List<T?> = (0 until n).map { i -> s.weeks.getOrNull(i)?.let(f) }
+        fun hours(minutes: Double?) = minutes?.div(60)
         return Chart(
             weeks = (1..n).map { "Week $it" },
             kmA = col(a) { it.km }, kmB = col(b) { it.km },
             loadA = col(a) { it.trimp }, loadB = col(b) { it.trimp },
             hrvA = col(a) { it.hrv }, hrvB = col(b) { it.hrv },
             restingHrA = col(a) { it.restingHr }, restingHrB = col(b) { it.restingHr },
+            sleepA = col(a) { hours(it.sleepMinutes) }, sleepB = col(b) { hours(it.sleepMinutes) },
+            batteryA = col(a) { it.bodyBattery }, batteryB = col(b) { it.bodyBattery },
         )
     }
 
     // ---------------------------------------------------------------- race shortcuts
 
-    fun picks(races: List<BlockRace>, weeks: Int, fromA: String, tillA: String, fromB: String, tillB: String): List<Pick> =
+    fun picks(
+        races: List<BlockRace>,
+        weeks: Int,
+        fromA: String,
+        tillA: String,
+        fromB: String,
+        tillB: String,
+        activeA: Long? = null,
+        activeB: Long? = null,
+    ): List<Pick> =
         races.sortedByDescending { it.date }.take(12).map { race ->
             val block = BlockService.before(race.date, weeks)
             fun link(a: Boolean) = if (a) url(block.from.toString(), block.till.toString(), fromB, tillB, weeks) else url(fromA, tillA, block.from.toString(), block.till.toString(), weeks)
-            Pick(race.id, race.name, PerfDates.day(race.date), "${Format.km(race.distanceMeters, 1)} in ${Format.duration(race.movingSeconds)}", link(true), link(false))
+            Pick(
+                id = race.id,
+                name = race.name,
+                date = PerfDates.day(race.date),
+                meta = "${Format.km(race.distanceMeters, 1)} in ${Format.duration(race.movingSeconds)}",
+                block = PerfDates.range(block.from!!, block.till!!),
+                linkA = link(true),
+                linkB = link(false),
+                isA = race.id == activeA,
+                isB = race.id == activeB,
+            )
         }
 
+    /** Every choice links back to the conclusion, so the effect of a new block is immediately visible. */
     fun url(fromA: String, tillA: String, fromB: String, tillB: String, weeks: Int) =
-        "/blocks?fromA=$fromA&tillA=$tillA&fromB=$fromB&tillB=$tillB&weeks=$weeks"
+        "/blocks?fromA=$fromA&tillA=$tillA&fromB=$fromB&tillB=$tillB&weeks=$weeks#conclusie"
 }

@@ -18,6 +18,9 @@ data class BlockWeek(
     val bodyBattery: Double?,
 )
 
+/** One training type inside a block: how often it was run and how many kilometres it covered. */
+data class BlockMix(val cls: SessionClass, val runs: Int, val km: Double)
+
 /** Everything one training block shows. Nothing here is a score: the page puts two blocks next to each other. */
 data class BlockStats(
     val from: LocalDate,
@@ -38,6 +41,8 @@ data class BlockStats(
     val restingHr: BlockMetric,
     val sleepMinutes: BlockMetric,
     val bodyBattery: BlockMetric,
+    /** Runs per training type, in the fixed order of [SessionClass]; empty types are left out. */
+    val mix: List<BlockMix>,
     val weeks: List<BlockWeek>,
 )
 
@@ -90,6 +95,10 @@ object BlockCompare {
 
         val load = Rolling.window(daily, till, days, minKnownShare)
         val km = runs.sumOf { it.distanceMeters } / 1000.0
+        val mix = SessionClass.entries.mapNotNull { cls ->
+            val of = runs.filter { it.cls == cls }
+            if (of.isEmpty()) null else BlockMix(cls, of.size, of.sumOf { it.distanceMeters } / 1000.0)
+        }
         return BlockStats(
             from = from,
             till = till,
@@ -108,6 +117,7 @@ object BlockCompare {
             restingHr = metric(series.restingHr),
             sleepMinutes = metric(series.sleepMinutes),
             bodyBattery = metric(series.bodyBatteryWake),
+            mix = mix,
             weeks = weeks,
         )
     }
