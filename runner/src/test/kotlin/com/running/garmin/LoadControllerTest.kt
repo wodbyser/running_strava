@@ -24,7 +24,7 @@ class LoadControllerTest @Autowired constructor(private val mvc: MockMvc) {
     fun `the load page renders without any data and shows the safety line and the abstain texts`() {
         val html = mvc.perform(get("/load")).andExpect(status().isOk).andReturn().response.contentAsString
         assertTrue(html.contains("Geen medische beoordeling."))
-        assertTrue(html.contains("load-v1"))
+        assertTrue(html.contains("load-v2"))
         assertTrue(html.contains("Nog geen belasting te berekenen"))
         assertTrue(html.contains("id=\"begrippen\""))
         assertTrue(html.contains("Welke training past vandaag?"))
@@ -63,8 +63,8 @@ class LoadControllerTest @Autowired constructor(private val mvc: MockMvc) {
     fun `json renders and exposes no key, token or coordinates`() {
         val json = mvc.perform(get("/load/data"))
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.overview.algorithmVersion").value("load-v1"))
-            .andExpect(jsonPath("$.response.algorithmVersion").value("load-v1"))
+            .andExpect(jsonPath("$.overview.algorithmVersion").value("load-v2"))
+            .andExpect(jsonPath("$.response.algorithmVersion").value("load-v2"))
             .andReturn().response.contentAsString
         listOf("apiKey", "api-key", "token", "bearer", "Authorization", "startLat", "latlng").forEach { assertFalse(json.contains(it, ignoreCase = true), it) }
     }

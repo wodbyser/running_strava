@@ -221,10 +221,10 @@
 
     <!--/* 10. Coverage */-->
     <section class="card perf-section" id="data" aria-labelledby="h-data">
-        <div class="card-head"><h2 id="h-data">Welke activiteiten tellen mee?</h2></div>
+        <div class="card-head"><h2 id="h-data">Hoe compleet is de data en wat telt mee?</h2></div>
         <p class="note-xs"><strong>Wordt dit bijgewerkt?</strong> Alles op deze pagina wordt opnieuw berekend telkens je de pagina opent of herlaadt, met de data die op dat moment in de app staat. Nieuwe runs en Garmin-data komen binnen bij de dagelijkse synchronisatie (06:00) of als je zelf synchroniseert. De pagina ververst zichzelf niet terwijl je ze open hebt staan. Dezelfde regel geldt voor 'Reactie op training'.</p>
         <ul class="plain"><li th:each="c : ${p.coverage}" th:text="${c}">-</li></ul>
-        <p class="note-xs">Algoritmeversie <span th:text="${version}">load-v1</span>. Alle drempels zijn voorstellen van de app (geen externe validatie).</p>
+        <p class="note-xs">Algoritmeversie <span th:text="${version}">load-v2</span>. Alle drempels zijn voorstellen van de app (geen externe validatie).</p>
     </section>
 
     <!--/* 11. Glossary */-->

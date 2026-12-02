@@ -60,8 +60,11 @@ object LoadResponsePageBuilder {
     fun build(r: LoadResponse): ResponsePage {
         val findings = findings(r)
         val headline = if (findings.isEmpty()) "Nog geen duidelijke patronen" else "De duidelijkste bevindingen uit je geschiedenis"
-        val period = r.firstGarminDay?.let { "Garmin-herstelwaarden zijn er vanaf ${PerfDates.day(it)}; reacties daarvoor kunnen niet berekend worden." }
-            ?: "Er zijn nog geen Garmin-herstelwaarden, dus geen reacties te berekenen."
+        val period = listOfNotNull(
+            r.firstGarminDay?.let { "Garmin-herstelwaarden zijn er vanaf ${PerfDates.day(it)}; reacties daarvoor kunnen niet berekend worden." }
+                ?: "Er zijn nog geen Garmin-herstelwaarden, dus geen reacties te berekenen.",
+            LoadText.dataQuality(r.dataCoverage),
+        ).joinToString(" ")
         return ResponsePage(
             findings, headline, reaction(r), recoveryTime(r), rest(r), deload(r), longRuns(r), fatigue(r), frequency(r), effect(r), detraining(r), period, charts(r),
         )
@@ -150,7 +153,9 @@ object LoadResponsePageBuilder {
             )
         }
         return ResponseSection(
-            "Wat verandert er in je ochtendwaarden over de nacht ná een rustdag, vergeleken met de nacht na een rustige run of een zware training? Een rustdag is een dag zonder run; wandelen of een andere sport mag, die dagen zijn gemarkeerd.",
+            "Wat verandert er in je ochtendwaarden over de nacht ná een rustdag, vergeleken met de nacht na een rustige run of een zware training? " +
+                "Een rustdag is een dag zonder run waarvan de app weet dat je niet liep (de watch was om); een dag zonder gegevens telt niet als rustdag. " +
+                "Wandelen of een andere sport mag, die dagen zijn gemarkeerd.",
             "Verschil = ochtend erna min de ochtend zelf. Minstens ${LoadConfig.DEFAULT.minRestDays} dagen met beide metingen per groep, anders onvoldoende data. De slaap van de nacht erna staat erbij zodat je ziet of een groep gewoon langer sliep. ${LoadText.ASSOCIATION}",
             ResponseTable(head, rows),
         )

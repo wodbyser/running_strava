@@ -2,8 +2,10 @@ package com.running.analysis
 
 import com.running.tenant.TenantKey
 import com.running.config.GarminProperties
+import com.running.garmin.domain.GarminHeartRateZones
 import com.running.garmin.domain.GarminSleepDay
 import com.running.garmin.matching.GarminActivityMatcher
+import com.running.garmin.projection.GarminActivityProjection
 import com.running.garmin.recovery.BodyBatteryAnalysis
 import com.running.garmin.recovery.DeviationBand
 import com.running.garmin.recovery.NormSide
@@ -98,6 +100,7 @@ data class LoadOverview(
     val windows: LoadWindows,
     val reference: ReferenceInfo?,
     val coverage: Coverage,
+    val dataCoverage: DayCoverage,
     val days: List<DayPoint>,
     val acute: WindowSum,
     val chronic: WindowSum,
@@ -120,6 +123,7 @@ data class LoadResponse(
     val today: LocalDate,
     val windows: LoadWindows,
     val firstGarminDay: LocalDate?,
+    val dataCoverage: DayCoverage,
     val sessionCount: Int,
     val classes: List<ClassResponse>,
     val restReference: List<MetricResponse>,
@@ -188,11 +192,15 @@ class LoadService(
         val longRunEf: Map<Long, Double>,
         val perfStratum: String?,
         val coverage: Coverage,
-    )
+        /** Activities that are not part of the load sessions but are known (other sport switched off, Garmin-only). */
+        val otherActivityDays: Set<LocalDate>,
+    ) {
+        /** Status per day from the day series, so the response analysis can tell rest from unknown. */
+        val statusByDate: Map<LocalDate, DayStatus> get() = days.associate { it.date to it.status }
+    }
 
-    private fun reference(runs: List<Activity>, today: LocalDate): HrReference? {
-        val rows = garminRepository.findHeartRateZones()
-        fun usable(r: com.running.garmin.domain.GarminHeartRateZones): Boolean {
+    private fun reference(runs: List<Activity>, today: LocalDate, rows: List<GarminHeartRateZones>): HrReference? {
+        fun usable(r: GarminHeartRateZones): Boolean {
             val max = r.maxHr
             val rest = r.restingHr
             return max != null && rest != null && max > rest
@@ -250,9 +258,10 @@ class LoadService(
         val all = activityRepository.findAll().filter { !it.isFlagged && !it.isManual }
         val runs = all.filter { it.isRun() }.sortedBy { it.startDate }
         val used = (if (cfg.includeOtherSports) all else runs).sortedBy { it.startDate }
-        val ref = reference(runs, today)
+        val zoneRows = garminRepository.findHeartRateZones()
+        val ref = reference(runs, today, zoneRows)
         val laps = activityRepository.findLapsForActivities(runs.map { it.id })
-        val set = HrZoneSet.garmin(garminRepository.findHeartRateZones()) ?: HrZones.estimateMaxHrForRuns(runs, ZonedDateTime.now(clock))?.let { HrZoneSet.app(it) }
+        val set = HrZoneSet.garmin(zoneRows) ?: HrZones.estimateMaxHrForRuns(runs, ZonedDateTime.now(clock))?.let { HrZoneSet.app(it) }
 
         val runDates = runs.map { ActivityTime.localDate(it) to it.movingTime.toDouble() }
         val sessions = if (ref == null) emptyList() else used.map { a ->
@@ -269,15 +278,31 @@ class LoadService(
         }
         val firstKnown = DailyLoad.firstKnown(sessions)
         val firstDay = sessions.minOfOrNull { it.date }
-        val days = if (firstDay == null) emptyList() else DailyLoad.build(sessions, firstKnown, WeeklyVolume.weekStart(firstDay), today)
-        val weeks = Weekly.build(days, today)
 
-        val series = garminSeries(today)
-        val sleepDays = garminRepository.findSleep(GARMIN_FROM, today)
-        val perf = performancePoints(sessions)
-
+        val garmin = garminSeries(today)
         val garminActs = garminRepository.findAllActivities()
         val matches = GarminActivityMatcher().match(garminActs, runs).filter { it.stravaActivityId != null }
+        val matchedGarminIds = matches.map { it.garminActivityId }.toSet()
+        val garminOnly = garminActs.filter { it.activityId !in matchedGarminIds }
+        fun dayOf(g: com.running.garmin.domain.GarminActivityRef): LocalDate = g.startTimeGmt.atZone(ZONE).toLocalDate()
+        val garminOnlyRunDays = garminOnly.filter { GarminActivityProjection.typeOf(it.typeKey) == "Run" }.map(::dayOf).toSet()
+        val garminOnlyOtherDays = garminOnly.filter { GarminActivityProjection.typeOf(it.typeKey) != "Run" }.map(::dayOf).toSet()
+        // Every other sport is a known activity, even when it is switched off for the load.
+        val otherActivityDays = all.filter { !it.isRun() }.map { ActivityTime.localDate(it) }.toSet() + garminOnlyOtherDays
+        // With no Garmin daily rows at all (a Strava-only user, or Garmin never synced) the day series keeps the old
+        // fallback: no session means rest. From the first observed day on, a day without evidence becomes unknown.
+        val evidence = DayEvidence(
+            observedDays = garmin.observedDays,
+            otherActivityDays = otherActivityDays,
+            unknownActivityDays = garminOnlyRunDays,
+        )
+        val days = if (firstDay == null) emptyList() else DailyLoad.build(sessions, firstKnown, WeeklyVolume.weekStart(firstDay), today, evidence)
+        val weeks = Weekly.build(days, today)
+
+        val series = garmin.series
+        val sleepDays = garmin.sleepDays
+        val perf = performancePoints(sessions)
+
         val pairs = matches.mapNotNull { m ->
             val app = sessions.firstOrNull { it.id == m.stravaActivityId }?.takeIf { it.trimpSource != TrimpSource.NONE }?.trimp
             val g = garminActs.firstOrNull { it.activityId == m.garminActivityId }?.activityTrainingLoad
@@ -294,22 +319,40 @@ class LoadService(
             LoadAlgorithm.VERSION, sessions.size, coverage.fromStream, coverage.fromAverage, coverage.withoutHr, days.size, weeks.size,
             perf.first.size, cache.size, (System.nanoTime() - started) / 1_000_000,
         )
-        return Base(today, cfg, ref, sessions, days, weeks, firstKnown, series, sleepDays, perf.first, perf.second, perf.third, coverage)
+        return Base(today, cfg, ref, sessions, days, weeks, firstKnown, series, sleepDays, perf.first, perf.second, perf.third, coverage, otherActivityDays)
     }
 
-    private fun garminSeries(today: LocalDate): RecoverySeries {
+    private data class GarminData(val series: RecoverySeries, val sleepDays: List<GarminSleepDay>, val observedDays: Set<LocalDate>)
+
+    private fun garminSeries(today: LocalDate): GarminData {
         val hrv = garminRepository.findHrv(GARMIN_FROM, today)
         val sleep = garminRepository.findSleep(GARMIN_FROM, today)
         val rhr = garminRepository.findRestingHr(GARMIN_FROM, today)
+        val bodyBattery = garminRepository.findBodyBattery(GARMIN_FROM, today)
+        val stress = garminRepository.findStress(GARMIN_FROM, today)
         val samples = garminRepository.findBodyBatterySamples(
             GARMIN_FROM.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
             today.plusDays(2).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
         )
-        return RecoverySeries(
-            hrv = hrv.mapNotNull { r -> r.lastNightAvg?.let { r.calendarDate to it.toDouble() } }.toMap(),
-            restingHr = rhr.mapNotNull { r -> r.restingHr?.let { r.calendarDate to it.toDouble() } }.toMap(),
-            sleepMinutes = sleep.mapNotNull { r -> r.sleepTimeSeconds?.let { r.calendarDate to it / 60.0 } }.toMap(),
-            bodyBatteryWake = BodyBatteryAnalysis.wakeLevels(samples, sleep).mapValues { it.value.toDouble() },
+        val wake = BodyBatteryAnalysis.wakeLevels(samples, sleep)
+        // A row with a real value is proof the watch was worn that day; a row with only nulls is not. Stress and
+        // Body Battery cover the whole day, so they also count when there was no sleep or HRV measurement.
+        val observed = HashSet<LocalDate>()
+        hrv.filter { it.lastNightAvg != null }.mapTo(observed) { it.calendarDate }
+        sleep.filter { it.sleepTimeSeconds != null }.mapTo(observed) { it.calendarDate }
+        rhr.filter { it.restingHr != null }.mapTo(observed) { it.calendarDate }
+        bodyBattery.filter { it.minValue != null || it.maxValue != null || it.latestValue != null }.mapTo(observed) { it.calendarDate }
+        stress.filter { it.avgLevel != null || it.totalDurationMs != null }.mapTo(observed) { it.calendarDate }
+        observed += wake.keys
+        return GarminData(
+            series = RecoverySeries(
+                hrv = hrv.mapNotNull { r -> r.lastNightAvg?.let { r.calendarDate to it.toDouble() } }.toMap(),
+                restingHr = rhr.mapNotNull { r -> r.restingHr?.let { r.calendarDate to it.toDouble() } }.toMap(),
+                sleepMinutes = sleep.mapNotNull { r -> r.sleepTimeSeconds?.let { r.calendarDate to it / 60.0 } }.toMap(),
+                bodyBatteryWake = wake.mapValues { it.value.toDouble() },
+            ),
+            sleepDays = sleep,
+            observedDays = observed,
         )
     }
 
@@ -396,8 +439,9 @@ class LoadService(
 
         val (signals, readiness) = signalsAndReadiness(b, w, t7, last7, monoHistory, lastMon, recovery)
         log.info("Load overview {}: days={} weeks={} signalsActive={} ms={}", LoadAlgorithm.VERSION, points.size, weekRows.size, signals?.set?.active, (System.nanoTime() - started) / 1_000_000)
+        val dataCoverage = DailyLoad.coverage(b.days, today.minusDays(w.chronicDays.toLong()), today.minusDays(1))
         return LoadOverview(
-            LoadAlgorithm.VERSION, today, w, b.reference?.let { ReferenceInfo(it.maxHr, it.restHr, it.source) }, b.coverage, points,
+            LoadAlgorithm.VERSION, today, w, b.reference?.let { ReferenceInfo(it.maxHr, it.restHr, it.source) }, b.coverage, dataCoverage, points,
             acute, chronic, diff, acuteBand, byDate[today], weekRows, lastMon, monotonyBand, timeline, signals, readiness, model, forecasts,
             properties.recovery.sleepTargetMinutes,
         )
@@ -449,7 +493,7 @@ class LoadService(
         val hardIds = HardSessions.ids(upToday, b.cfg)
         val lastHard = upToday.filter { it.id in hardIds }.maxByOrNull { it.date }
         val lastLong = upToday.filter { it.cls == SessionClass.LONG }.maxByOrNull { it.date }
-        val times = ResponseAnalyzer(b.series, b.sessions, b.cfg, w).recoveryTimes().associate { it.cls to it.time }
+        val times = ResponseAnalyzer(b.series, b.sessions, b.cfg, w, b.statusByDate).recoveryTimes().associate { it.cls to it.time }
         val summary = report?.readiness?.summary
         fun dutch(k: String) = when (k) { "HRV" -> "HRV"; "RESTING_HR" -> "rusthartslag"; "SLEEP" -> "slaap"; "BODY_BATTERY" -> "Body Battery"; else -> k.lowercase() }
         val strongNames = summary?.deviating?.filter { it.band == DeviationBand.STRONG }?.map { dutch(it.kind.name) }.orEmpty()
@@ -480,7 +524,7 @@ class LoadService(
         val started = System.nanoTime()
         val today = b.today
         val cfg = b.cfg
-        val analyzer = ResponseAnalyzer(b.series, b.sessions, cfg, w)
+        val analyzer = ResponseAnalyzer(b.series, b.sessions, cfg, w, b.statusByDate)
         val firstGarmin = (b.series.hrv.keys + b.series.restingHr.keys).minOrNull()
         val daily = DailyLoad.trimpMap(b.days.filter { it.date != today })
         val deviating = HashMap<LocalDate, Int?>()
@@ -489,9 +533,12 @@ class LoadService(
             deviating[p.date] = if (d.available) d.deviating else null
         }
         val runInEnd = b.firstKnown?.plusDays(cfg.modelRunInDays.toLong())
-        val rest = if (firstGarmin == null) emptyList() else RestDays.analyze(b.sessions, b.series, firstGarmin, today.minusDays(2), cfg)
+        val rest = if (firstGarmin == null) emptyList() else RestDays.analyze(
+            b.sessions, b.series, firstGarmin, today.minusDays(2), cfg, b.statusByDate, b.otherActivityDays,
+        )
+        val dataCoverage = DailyLoad.coverage(b.days, today.minusDays(w.chronicDays.toLong()), today.minusDays(1))
         val result = LoadResponse(
-            LoadAlgorithm.VERSION, today, w, firstGarmin, b.sessions.size,
+            LoadAlgorithm.VERSION, today, w, firstGarmin, dataCoverage, b.sessions.size,
             analyzer.byClass(),
             if (firstGarmin == null) emptyList() else analyzer.restReference(firstGarmin.plusDays(w.normDays.toLong()), today.minusDays(w.followUpMornings + 1L), w.followUpMornings),
             analyzer.recoveryTimes(), rest,

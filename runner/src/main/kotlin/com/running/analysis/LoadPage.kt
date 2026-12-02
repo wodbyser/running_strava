@@ -107,8 +107,14 @@ object LoadPageBuilder {
         val facts = mutableListOf<Pair<String, String>>()
         o.reference?.let { facts += "Hartslagreferentie" to "max ${it.maxHr} bpm, rust ${it.restHr} bpm (${it.source})" }
         o.readiness?.let { facts += "Herstel gemeten op" to PerfDates.dayLong(it.date) }
+        val dc = o.dataCoverage
+        if (dc.unknownDays > 0) {
+            val pct = dc.coveragePct?.roundToInt()
+            facts += "Datadekking (${dc.days} dagen)" to
+                "${dc.knownDays} van ${dc.days} dagen bekend" + (pct?.let { " ($it %)" } ?: "") + ", ${dc.unknownDays} onbekend"
+        }
         val method = listOf(
-            "Belasting: elke training wordt uit de hartslag van elke seconde omgerekend naar punten (Banister). Rustdagen tellen als 0 punten.",
+            "Belasting: elke training wordt uit de hartslag van elke seconde omgerekend naar punten (Banister). Een bekende rustdag telt als 0 punten; een dag zonder gegevens telt niet mee en is geen 0.",
             "De belasting van de laatste ${w.acuteDays} dagen wordt vergeleken met je gemiddelde week van de laatste ${w.chronicDays} dagen en met je eigen weken van de laatste ${w.bandWeeks} weken.",
             "Herstel komt uit de Herstel-pagina (eigen norm van ${w.normDays} dagen). De vermoeidheidssignalen zijn zes losse controles zonder totaalscore.",
             "Pijn komt uit je eigen pijnlog. De app telt een log nooit mee in een score en voorspelt er geen blessure mee.",
@@ -309,6 +315,8 @@ object LoadPageBuilder {
     private fun coverage(o: LoadOverview): List<String> {
         val c = o.coverage
         val out = mutableListOf<String>()
+        val dc = o.dataCoverage
+        out += LoadText.dataQuality(dc)
         out += "${c.sessions} activiteiten in je geschiedenis: ${c.runs} runs en ${c.otherSports} andere activiteiten" +
             (if (c.otherSportsIncluded) " (die tellen mee voor de belasting als ze hartslag hebben, apart getoond)." else " (tellen niet mee).")
         out += "Belasting uit de hartslagstroom: ${c.fromStream}. Geschat uit de gemiddelde hartslag: ${c.fromAverage} (onderschat intervallen). Zonder hartslag, dus zonder belasting: ${c.withoutHr}."

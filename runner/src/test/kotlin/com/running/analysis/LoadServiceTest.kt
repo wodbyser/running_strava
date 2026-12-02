@@ -89,7 +89,7 @@ class LoadServiceTest {
     fun `internal load per day is the Banister value of the stream and rest days are 0`() {
         val (s, _) = service(regular)
         val o = s.overview()
-        assertEquals("load-v1", o.algorithmVersion)
+        assertEquals("load-v2", o.algorithmVersion)
         val runDay = o.days.first { it.date == today.minusDays(1) }
         assertEquals(expectedRun, runDay.runTrimp!!, 1e-6)
         val restDay = o.days.first { it.date == today.minusDays(2) }
@@ -315,9 +315,9 @@ class LoadServiceTest {
             logger.level = old
         }
         val text = appender.list.joinToString("\n") { it.formattedMessage }
-        assertTrue(text.contains("Load base load-v1"))
-        assertTrue(text.contains("Load overview load-v1"))
-        assertTrue(text.contains("Load response load-v1"))
+        assertTrue(text.contains("Load base load-v2"))
+        assertTrue(text.contains("Load overview load-v2"))
+        assertTrue(text.contains("Load response load-v2"))
         assertFalse(text.contains("run 1"))
         assertFalse(text.contains(expectedRun.toInt().toString() + "."))
     }

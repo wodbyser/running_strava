@@ -229,6 +229,27 @@ class RestDaysTest {
         assertEquals(4, g.first { it.kind == DayKind.REST }.days)
         assertEquals(3, g.first { it.kind == DayKind.SECOND_REST }.days)
     }
+
+    @Test
+    fun `a day without data is not counted as a rest day`() {
+        val sessions = listOf(T.session(1, start, SessionClass.EASY, 40.0))
+        val series = RecoverySeries(T.series(start, 6) { 50.0 }, emptyMap(), emptyMap(), emptyMap())
+        val status = (0..4).associate { start.plusDays(it.toLong()) to if (it == 1) DayStatus.UNKNOWN else DayStatus.REST }
+        val g = RestDays.analyze(sessions, series, start, start.plusDays(4), cfg, status)
+        // rest days: 2, 3, 4 (day 1 is unknown, so it may not count as rest)
+        assertEquals(3, g.first { it.kind == DayKind.REST }.days)
+        assertEquals(2, g.first { it.kind == DayKind.SECOND_REST }.days)
+    }
+
+    @Test
+    fun `an other activity outside the sessions still flags the rest day`() {
+        val sessions = listOf(T.session(1, start, SessionClass.EASY, 40.0))
+        val series = RecoverySeries(T.series(start, 6) { 50.0 }, emptyMap(), emptyMap(), emptyMap())
+        val g = RestDays.analyze(sessions, series, start, start.plusDays(3), cfg, emptyMap(), setOf(start.plusDays(1)))
+        val rest = g.first { it.kind == DayKind.REST }
+        assertEquals(3, rest.days)
+        assertEquals(1, rest.withOtherActivity)
+    }
 }
 
 class LongRunDurationTest {

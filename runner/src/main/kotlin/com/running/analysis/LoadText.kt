@@ -1,6 +1,8 @@
 package com.running.analysis
 
+import com.running.load.DayCoverage
 import com.running.load.SessionClass
+import kotlin.math.roundToInt
 
 /** Plain-language explanations for the hard terms on the load pages. Easy words are not explained (docs/ui-guidelines.md). */
 object LoadGlossary {
@@ -127,4 +129,31 @@ object LoadText {
     const val COLOUR_LEGEND = "Kleur betekent afstand tot je eigen norm, niet goed of slecht."
 
     fun className(c: SessionClass) = c.label
+
+    /**
+     * One plain sentence about how much of the period the analysis actually saw. An unknown day is not a rest day, so
+     * the reader must be able to see how many days are known before trusting a load verdict.
+     */
+    fun dataQuality(c: DayCoverage): String {
+        val pct = c.coveragePct?.roundToInt()
+        val head = "Datakwaliteit, afgelopen ${c.days} dagen: ${c.knownDays} van ${c.days} dagen bekend" +
+            (pct?.let { " ($it % dekking)" } ?: "") + "."
+        val parts = buildList {
+            if (c.trainingDays > 0) add("${c.trainingDays} met training")
+            if (c.otherActivityDays > 0) add("${c.otherActivityDays} met een andere activiteit")
+            if (c.restDays > 0) add("${c.restDays} bekende rustdag${if (c.restDays == 1) "" else "en"}")
+            if (c.unknownDays > 0) add("${c.unknownDays} onbekend")
+        }
+        val body = if (parts.isEmpty()) "" else " Waarvan ${parts.joinToString(", ")}."
+        val note = if (c.unknownDays == 0) {
+            " Elke dag is bekend, dus de belastingsanalyse ziet de volledige periode."
+        } else {
+            " De belastingsanalyse rekent alleen met de ${c.knownDays} bekende dagen; een onbekende dag telt nooit als rust of als 0."
+        }
+        val noLoad = if (c.activityWithoutLoadDays > 0) {
+            " ${c.activityWithoutLoadDays} dag${if (c.activityWithoutLoadDays == 1) "" else "en"} met een activiteit heeft geen belasting " +
+                "(geen hartslag) en telt daarom niet mee in de belastingssom."
+        } else ""
+        return head + body + note + noLoad
+    }
 }

@@ -122,9 +122,14 @@ class ResponseAnalyzer(
     private val sessions: List<LoadSession>,
     private val cfg: LoadConfig = LoadConfig.DEFAULT,
     private val w: LoadWindows = LoadWindows.DEFAULT,
+    /** Status per day from the load analysis. Empty means "no status known", the old behaviour. */
+    private val statusByDate: Map<LocalDate, DayStatus> = emptyMap(),
 ) {
     val hardIds: Set<Long> = HardSessions.ids(sessions, cfg)
     val days: List<DaySession> = Isolation.daySessions(sessions, hardIds)
+
+    /** A day counts only when its status is known; an unknown day is not a rest day. */
+    private fun known(d: LocalDate): Boolean = statusByDate.isEmpty() || statusByDate[d]?.let { it != DayStatus.UNKNOWN } == true
 
     fun isolated(cls: SessionClass, followUp: Int): List<DaySession> =
         days.filter { it.session.cls == cls && Isolation.isIsolated(it, days, w.isolationDays, followUp) }
@@ -139,7 +144,8 @@ class ResponseAnalyzer(
     fun restReference(from: LocalDate, to: LocalDate, mornings: Int): List<MetricResponse> {
         val runDays = sessions.filter { it.isRun }.map { it.date }.toSet()
         val dates = generateSequence(from) { it.plusDays(1) }.takeWhile { !it.isAfter(to) }.filter { d ->
-            d !in runDays && days.none { o -> o.hard && !o.date.isBefore(d.minusDays(w.isolationDays.toLong())) && !o.date.isAfter(d.plusDays(mornings.toLong())) }
+            known(d) && d !in runDays &&
+                days.none { o -> o.hard && !o.date.isBefore(d.minusDays(w.isolationDays.toLong())) && !o.date.isAfter(d.plusDays(mornings.toLong())) }
         }.toList()
         return metricsForDates(dates, mornings, ResponseMetric.entries, cfg.minIsolated)
     }
@@ -218,12 +224,26 @@ object RestDays {
     /**
      * A rest day (DECISION, owner 2026-10-31) is a day without a run; walks and other sports are allowed and flagged.
      * Change = morning D+1 minus morning D, so it covers the night after day D.
+     *
+     * With [statusByDate] a day whose status is unknown is left out: the app does not know whether it was rest, so it
+     * may not count as a rest day. [otherActivityDays] flags activities that are not in [sessions] (for example an
+     * other sport that is switched off for the load).
      */
-    fun analyze(sessions: List<LoadSession>, series: RecoverySeries, from: LocalDate, to: LocalDate, cfg: LoadConfig = LoadConfig.DEFAULT): List<RestGroup> {
+    fun analyze(
+        sessions: List<LoadSession>,
+        series: RecoverySeries,
+        from: LocalDate,
+        to: LocalDate,
+        cfg: LoadConfig = LoadConfig.DEFAULT,
+        statusByDate: Map<LocalDate, DayStatus> = emptyMap(),
+        otherActivityDays: Set<LocalDate> = emptySet(),
+    ): List<RestGroup> {
         val hard = HardSessions.ids(sessions, cfg)
         val byDay = sessions.groupBy { it.date }
+        fun known(d: LocalDate) = statusByDate.isEmpty() || statusByDate[d]?.let { it != DayStatus.UNKNOWN } == true
         fun hasRun(d: LocalDate) = byDay[d].orEmpty().any { it.isRun }
         fun kind(d: LocalDate): DayKind? {
+            if (!known(d)) return null
             val s = byDay[d].orEmpty()
             return when {
                 s.none { it.isRun } -> DayKind.REST
@@ -236,7 +256,9 @@ object RestDays {
         for (d in days) {
             val k = kind(d) ?: continue
             groups.getOrPut(k) { mutableListOf() } += d
-            if (k == DayKind.REST && !hasRun(d.minusDays(1)) && d.minusDays(1) >= from) groups.getOrPut(DayKind.SECOND_REST) { mutableListOf() } += d
+            if (k == DayKind.REST && known(d.minusDays(1)) && !hasRun(d.minusDays(1)) && d.minusDays(1) >= from) {
+                groups.getOrPut(DayKind.SECOND_REST) { mutableListOf() } += d
+            }
         }
         return DayKind.entries.map { k ->
             val list = groups[k].orEmpty()
@@ -250,7 +272,7 @@ object RestDays {
                 val ci = LoadStats.bootstrapMedian(values, cfg.resamples, cfg.seed)
                 RestChange(m, values.size, ci?.median, ci?.low, ci?.high, ResponseStats.verdict(values.size, ci, cfg.minRestDays))
             }
-            RestGroup(k, list.size, list.count { d -> byDay[d].orEmpty().any { !it.isRun } },
+            RestGroup(k, list.size, list.count { d -> byDay[d].orEmpty().any { !it.isRun } || d in otherActivityDays },
                 changes, LoadStats.median(list.mapNotNull { series.sleepMinutes[it.plusDays(1)] }))
         }
     }

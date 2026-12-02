@@ -280,7 +280,8 @@ object Detraining {
             if (start != null) r += start to prev!!
             return r.filter { java.time.temporal.ChronoUnit.DAYS.between(it.first, it.second) + 1 >= minDays }
         }
-        out += spansOf(days.filter { it.runCount == 0 }.map { it.date }.toSet())
+        // An unknown day is not a day without a run: it may hide a run, so it must not start or extend an interruption.
+        out += spansOf(days.filter { it.runCount == 0 && it.status != DayStatus.UNKNOWN }.map { it.date }.toSet())
         out += spansOf(low)
         // merge overlaps
         val merged = ArrayList<Pair<LocalDate, LocalDate>>()

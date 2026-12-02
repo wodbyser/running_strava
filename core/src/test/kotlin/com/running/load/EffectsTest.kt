@@ -230,6 +230,17 @@ class DetrainingTest {
     }
 
     @Test
+    fun `days without data do not count as an interruption`() {
+        val runs = (0..20 step 2).toSet() + (35..60 step 2).toSet()
+        val sessions = runs.map { T.session(it.toLong(), d.plusDays(it.toLong()), trimp = 60.0) }
+        // the watch was only worn on the run days: the gap is unknown, so the app may not claim a break
+        val unknownGap = DailyLoad.build(sessions, d, d, d.plusDays(60), DayEvidence(observedDays = runs.map { d.plusDays(it.toLong()) }.toSet()))
+        assertTrue(Detraining.spans(unknownGap, emptyList(), 14).isEmpty())
+        // the same days as known rest days do form an episode
+        assertTrue(Detraining.spans(days(runs), emptyList(), 14).isNotEmpty())
+    }
+
+    @Test
     fun `two consecutive weeks below 30 percent of the level before are an episode`() {
         val weeks = listOf(100.0, 100.0, 100.0, 100.0, 20.0, 20.0, 100.0).mapIndexed { i, t -> T.week(d.plusWeeks(i.toLong()), t) }
         val allRuns = (0 until 49).toSet()

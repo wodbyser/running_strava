@@ -125,6 +125,85 @@ class DailyLoadTest {
     }
 
     @Test
+    fun `without an observation source a day without a session is rest, as before`() {
+        val sessions = listOf(T.session(1, d, trimp = 60.0))
+        val days = DailyLoad.build(sessions, d, d, d.plusDays(2))
+        assertEquals(DayStatus.TRAINING, days[0].status)
+        assertEquals(DayStatus.REST, days[1].status)
+        assertEquals(0.0, days[1].trimp)
+        assertEquals(DayStatus.REST, days[2].status)
+    }
+
+    @Test
+    fun `a day without a session and without a worn watch is unknown, not rest`() {
+        val sessions = listOf(T.session(1, d, trimp = 60.0))
+        val evidence = DayEvidence(observedDays = setOf(d, d.plusDays(2)))
+        val days = DailyLoad.build(sessions, d, d, d.plusDays(2), evidence)
+        assertEquals(DayStatus.TRAINING, days[0].status)
+        assertEquals(DayStatus.UNKNOWN, days[1].status)
+        assertNull(days[1].trimp) // not a zero: the day may hide a training
+        assertEquals(DayStatus.REST, days[2].status)
+        assertEquals(0.0, days[2].trimp)
+    }
+
+    @Test
+    fun `before the first day with watch evidence the old rule stays`() {
+        val sessions = listOf(T.session(1, d, trimp = 60.0))
+        // Garmin only has rows from day 3 on: the older days keep the fallback instead of becoming unknown
+        val evidence = DayEvidence(observedDays = setOf(d.plusDays(3)))
+        val days = DailyLoad.build(sessions, d, d, d.plusDays(4), evidence)
+        assertEquals(DayStatus.REST, days[1].status)
+        assertEquals(0.0, days[1].trimp)
+        assertEquals(DayStatus.REST, days[2].status)
+        assertEquals(DayStatus.REST, days[3].status)
+        assertEquals(DayStatus.UNKNOWN, days[4].status)
+    }
+
+    @Test
+    fun `an other sport is an other activity, never rest`() {
+        val sessions = listOf(T.session(1, d, SessionClass.OTHER, 30.0, isRun = false))
+        val day = DailyLoad.build(sessions, d, d, d, DayEvidence(observedDays = emptySet())).single()
+        assertEquals(DayStatus.OTHER_ACTIVITY, day.status)
+        assertEquals(30.0, day.trimp)
+
+        // an other sport that is switched off for the load is still a known activity with 0 load in the analysis, not a rest day
+        val off = DailyLoad.build(emptyList(), d.plusDays(1), d.plusDays(1), d.plusDays(1), DayEvidence(observedDays = emptySet(), otherActivityDays = setOf(d.plusDays(1)))).single()
+        assertEquals(DayStatus.OTHER_ACTIVITY, off.status)
+        assertEquals(0.0, off.trimp)
+    }
+
+    @Test
+    fun `coverage counts known, unknown and activity days`() {
+        val sessions = listOf(T.session(1, d, trimp = 60.0))
+        val evidence = DayEvidence(
+            observedDays = setOf(d, d.plusDays(1)),
+            otherActivityDays = setOf(d.plusDays(2)),
+            unknownActivityDays = setOf(d.plusDays(3)),
+        )
+        val days = DailyLoad.build(sessions, d, d, d.plusDays(4), evidence)
+        val c = DailyLoad.coverage(days, d, d.plusDays(4))
+        assertEquals(5, c.days)
+        assertEquals(1, c.trainingDays)
+        assertEquals(1, c.restDays)
+        assertEquals(1, c.otherActivityDays)
+        assertEquals(2, c.unknownDays)
+        assertEquals(3, c.knownDays)
+        assertEquals(0, c.activityWithoutLoadDays)
+        assertEquals(60.0, c.coveragePct!!, 1e-9)
+    }
+
+    @Test
+    fun `a training without heart rate is a known day but not a known load`() {
+        val sessions = listOf(T.session(1, d, trimp = null))
+        val days = DailyLoad.build(sessions, null, d, d)
+        val c = DailyLoad.coverage(days, d, d)
+        assertEquals(DayStatus.TRAINING, days.single().status)
+        assertEquals(1, c.trainingDays)
+        assertEquals(1, c.activityWithoutLoadDays)
+        assertEquals(1, c.knownDays)
+    }
+
+    @Test
     fun `hard sessions are by class or above the own 90th percentile`() {
         val easy = (0 until 20).map { T.session(it.toLong(), d.plusDays(it.toLong()), trimp = 50.0 + it) }
         val big = T.session(100, d.plusDays(25), trimp = 500.0)
@@ -161,6 +240,16 @@ class RollingTest {
     }
 
     @Test
+    fun `the chronic average divides by the known days, not by the whole window`() {
+        val daily = (0 until 24).associate { end.minusDays(it.toLong()) to 10.0 }
+        val w = Rolling.window(daily, end, 28)
+        assertEquals(240.0, w.sum)
+        assertEquals(24, w.knownDays)
+        // an unknown day is not a zero: the week comes from the 24 known days, not from 240 / 28 * 7
+        assertEquals(240.0 / 24 * 7, w.perWeek!!, 1e-9)
+    }
+
+    @Test
     fun `a weekly total needs every day, a missing day is unknown and not zero`() {
         val week = (0 until 7).associate { end.minusDays(it.toLong()) to 10.0 }
         val complete = Rolling.completeWindow(week, end, 7)
@@ -194,6 +283,16 @@ class RollingTest {
         assertEquals(100 * a, s.getValue(from), 1e-9)
         assertEquals(100 * a * exp(-1.0 / 7), s.getValue(from.plusDays(1)), 1e-9)
         assertEquals(100 * a * exp(-2.0 / 7), s.getValue(from.plusDays(2)), 1e-9)
+    }
+
+    @Test
+    fun `an unknown day holds the value instead of dropping to zero`() {
+        val from = LocalDate.of(2026, 3, 1)
+        val daily = mapOf(from to 100.0) // the next days have no value at all
+        val s = Ewma.series(daily, from, from.plusDays(2), 7.0)
+        val a = 1 - exp(-1.0 / 7)
+        assertEquals(100 * a, s.getValue(from.plusDays(1)), 1e-9)
+        assertEquals(100 * a, s.getValue(from.plusDays(2)), 1e-9)
     }
 
     @Test

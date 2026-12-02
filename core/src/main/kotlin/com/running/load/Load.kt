@@ -3,10 +3,11 @@ package com.running.load
 import com.running.strava.analysis.WeeklyVolume
 import com.running.strava.domain.ActivityStream
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import kotlin.math.exp
 
 object LoadAlgorithm {
-    const val VERSION = "load-v1"
+    const val VERSION = "load-v2"
 }
 
 /** All thresholds are PROPOSALS (design section 2.5), UNVERIFIED, and configurable via `garmin.load.*`. */
@@ -135,6 +136,52 @@ enum class SessionClass(val label: String, val severity: Int) {
     val hardByClass: Boolean get() = this == TEMPO || this == INTERVAL || this == RACE
 }
 
+/**
+ * What happened on one calendar day. This is deliberately separate from the load: a day can be a known rest day
+ * (load 0), a training with a known load, an activity that is kept apart, or a day the app knows too little about.
+ * An unknown day is never counted as rest.
+ */
+enum class DayStatus(val label: String, val explanation: String) {
+    TRAINING("Training", "training geregistreerd"),
+    OTHER_ACTIVITY("Andere activiteit", "andere activiteit geregistreerd"),
+    REST("Rust", "bekende rustdag"),
+    UNKNOWN("Onbekend", "te weinig gegevens"),
+}
+
+/**
+ * Evidence for the days the app did not see a training on.
+ *
+ * [observedDays] is the set of days on which the watch was clearly worn (a Garmin daily row with a real value
+ * exists). When it is `null` or empty there is no such source yet, and the app falls back to the old rule: a day
+ * without a session after the first known load is a rest day. From the first observed day on, a day without a
+ * session and without a row is unknown. Before that first day the old rule stays, so a Garmin sync that only
+ * covers recent months does not turn the whole older history into unknown.
+ *
+ * [otherActivityDays] and [unknownActivityDays] cover activities that are not part of the load sessions: an other
+ * sport that is switched off for the load, or an activity that only exists in Garmin. They are never rest.
+ */
+data class DayEvidence(
+    val observedDays: Set<LocalDate>? = null,
+    val otherActivityDays: Set<LocalDate> = emptySet(),
+    val unknownActivityDays: Set<LocalDate> = emptySet(),
+)
+
+/** How many days in a period are known, and how many of those have a known load. */
+data class DayCoverage(
+    val from: LocalDate,
+    val to: LocalDate,
+    val days: Int,
+    val trainingDays: Int,
+    val otherActivityDays: Int,
+    val restDays: Int,
+    val unknownDays: Int,
+    /** Days with a session in the load but without an internal load (for example a run without heart rate). */
+    val activityWithoutLoadDays: Int,
+) {
+    val knownDays: Int get() = trainingDays + otherActivityDays + restDays
+    val coveragePct: Double? get() = if (days <= 0) null else knownDays.toDouble() / days * 100
+}
+
 /** One activity reduced to what the load analysis needs. No raw samples, so it is cheap to cache. */
 data class LoadSession(
     val id: Long,
@@ -156,7 +203,7 @@ data class LoadSession(
     val minutes: Double get() = movingSeconds / 60.0
 }
 
-/** One calendar day. `trimp` is null when unknown (before the first heart rate activity, or only sessions without heart rate). */
+/** One calendar day. `trimp` is null when unknown (before the first heart rate activity, or a session without heart rate). */
 data class DayLoad(
     val date: LocalDate,
     val trimp: Double?,
@@ -171,21 +218,44 @@ data class DayLoad(
     val cls: SessionClass?,
     val multiple: Boolean,
     val sessions: List<LoadSession>,
+    val status: DayStatus = DayStatus.UNKNOWN,
 )
 
 object DailyLoad {
     /** Date of the first session with a known internal load, or null. */
     fun firstKnown(sessions: List<LoadSession>): LocalDate? = sessions.filter { it.trimp != null }.minOfOrNull { it.date }
 
-    /** Day series over [from]..[to] (inclusive). Rest days are a real 0, days before [firstKnown] are unknown. */
-    fun build(sessions: List<LoadSession>, firstKnown: LocalDate?, from: LocalDate, to: LocalDate): List<DayLoad> {
+    /**
+     * Day series over [from]..[to] (inclusive). A known rest day is a real 0. From the first day with watch evidence
+     * on, a day without a session is only a rest day when the watch was worn; before that first day, or when there is
+     * no evidence source at all, the old rule applies. Everything else is unknown, never 0.
+     */
+    fun build(
+        sessions: List<LoadSession>,
+        firstKnown: LocalDate?,
+        from: LocalDate,
+        to: LocalDate,
+        evidence: DayEvidence = DayEvidence(),
+    ): List<DayLoad> {
         val byDay = sessions.groupBy { it.date }
+        val observed = evidence.observedDays
+        val evidenceFrom = observed?.minOrNull()
         return generateSequence(from) { it.plusDays(1) }.takeWhile { !it.isAfter(to) }.map { d ->
             val s = byDay[d].orEmpty()
             val known = s.mapNotNull { it.trimp }
+            val status = when {
+                s.any { it.isRun } -> DayStatus.TRAINING
+                s.isNotEmpty() -> DayStatus.OTHER_ACTIVITY
+                d in evidence.unknownActivityDays -> DayStatus.UNKNOWN
+                d in evidence.otherActivityDays -> DayStatus.OTHER_ACTIVITY
+                observed == null || evidenceFrom == null || d.isBefore(evidenceFrom) || d in observed -> DayStatus.REST
+                else -> DayStatus.UNKNOWN
+            }
             val trimp = when {
                 firstKnown == null || d.isBefore(firstKnown) -> null
-                s.isEmpty() -> 0.0
+                // A known day without a run in the load (rest, or an other sport that is kept out of the load) is a real
+                // 0. An unknown day, and a session without heart rate, stay unknown: they are not a zero.
+                s.isEmpty() -> if (status == DayStatus.REST || status == DayStatus.OTHER_ACTIVITY) 0.0 else null
                 known.isEmpty() -> null
                 else -> known.sum()
             }
@@ -202,11 +272,35 @@ object DailyLoad {
                 cls = s.maxByOrNull { it.cls.severity }?.cls,
                 multiple = s.size > 1,
                 sessions = s,
+                status = status,
             )
         }.toList()
     }
 
     fun trimpMap(days: List<DayLoad>): Map<LocalDate, Double> = days.mapNotNull { d -> d.trimp?.let { d.date to it } }.toMap()
+
+    /** Counts the statuses over [from]..[to]. A date outside [days] is unknown, because the app has no evidence for it. */
+    fun coverage(days: List<DayLoad>, from: LocalDate, to: LocalDate): DayCoverage {
+        val byDate = days.associateBy { it.date }
+        var training = 0
+        var other = 0
+        var rest = 0
+        var unknown = 0
+        var withoutLoad = 0
+        var d = from
+        while (!d.isAfter(to)) {
+            val day = byDate[d]
+            when (day?.status ?: DayStatus.UNKNOWN) {
+                DayStatus.TRAINING -> { training++; if (day?.trimp == null) withoutLoad++ }
+                DayStatus.OTHER_ACTIVITY -> { other++; if (day?.trimp == null) withoutLoad++ }
+                DayStatus.REST -> rest++
+                DayStatus.UNKNOWN -> unknown++
+            }
+            d = d.plusDays(1)
+        }
+        val total = (ChronoUnit.DAYS.between(from, to) + 1).toInt()
+        return DayCoverage(from, to, total, training, other, rest, unknown, withoutLoad)
+    }
 }
 
 /** Hard sessions (design section 2.2): class Tempo, Interval or Wedstrijd, or a load above the own 90th percentile of the previous 180 days. */
@@ -234,12 +328,16 @@ data class WindowSum(val days: Int, val knownDays: Int, val sum: Double?, val pe
 
 /** Rolling windows (#35 acute, #36 chronic). Today is never part of a window. */
 object Rolling {
-    /** Sum of the daily values of the [days] days ending on [end] (inclusive). Needs at least 70 % known days. */
+    /**
+     * Sum of the known daily values of the [days] days ending on [end] (inclusive). Needs at least 70 % known days.
+     * The weekly figure is the sum divided by the number of known days, not by [days]: an unknown day is not a zero,
+     * so with 24 of 28 days known the average is based on those 24 days.
+     */
     fun window(daily: Map<LocalDate, Double>, end: LocalDate, days: Int, minKnownShare: Double = 0.70): WindowSum {
-        val known = (0 until days).count { daily.containsKey(end.minusDays(it.toLong())) }
-        if (known.toDouble() / days < minKnownShare) return WindowSum(days, known, null, null)
-        val sum = (0 until days).sumOf { daily[end.minusDays(it.toLong())] ?: 0.0 }
-        return WindowSum(days, known, sum, sum / days * 7)
+        val values = (0 until days).mapNotNull { daily[end.minusDays(it.toLong())] }
+        if (values.size.toDouble() / days < minKnownShare) return WindowSum(days, values.size, null, null)
+        val sum = values.sum()
+        return WindowSum(days, values.size, sum, if (values.isEmpty()) null else sum / values.size * 7)
     }
 
     /**
@@ -265,14 +363,18 @@ object Rolling {
 
 /** Exponentially weighted average of daily load with time constant [tau] days (model section, #37). */
 object Ewma {
-    /** Value at the END of each day from [from] to [to]. Days without a value count as 0 only from [firstKnown] on. */
+    /**
+     * Value at the END of each day from [from] to [to]. A known rest day is 0 and lets the value decay. A day without
+     * a value is held at the previous value: an unknown day is not a zero, so it must not make fitness or fatigue drop.
+     */
     fun series(daily: Map<LocalDate, Double>, from: LocalDate, to: LocalDate, tau: Double): Map<LocalDate, Double> {
         val alpha = 1 - exp(-1 / tau)
         var v = 0.0
         val out = LinkedHashMap<LocalDate, Double>()
         var d = from
         while (!d.isAfter(to)) {
-            v += ((daily[d] ?: 0.0) - v) * alpha
+            val value = daily[d]
+            if (value != null) v += (value - v) * alpha
             out[d] = v
             d = d.plusDays(1)
         }

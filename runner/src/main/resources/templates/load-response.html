@@ -211,7 +211,7 @@
         <dl class="glossary">
             <div th:each="t : ${glossary}" th:id="'term-' + ${t.key}"><dt th:text="${t.title}">-</dt><dd th:text="${t.text}">-</dd></div>
         </dl>
-        <p class="note-xs mt-2">Algoritmeversie <span th:text="${version}">load-v1</span>. Alle drempels zijn voorstellen van de app (geen externe validatie).</p>
+        <p class="note-xs mt-2">Algoritmeversie <span th:text="${version}">load-v2</span>. Alle drempels zijn voorstellen van de app (geen externe validatie).</p>
     </section>
 
     <script th:inline="javascript">
