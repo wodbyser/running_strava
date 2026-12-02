@@ -1,6 +1,7 @@
 package com.running.strava.analysis.performance
 
 import com.running.strava.analysis.BestEffortFinder
+import com.running.strava.analysis.EfficiencyFactor
 import com.running.strava.analysis.TrainingAssessment.RatingLevel
 import com.running.strava.domain.ActivityStream
 import com.running.strava.domain.SessionType
@@ -30,15 +31,15 @@ data class ComparedRun(
     val decouplingPct: Double?,
     /** Length of the steady window in seconds (the decoupling depends on it). */
     val steadySeconds: Double?,
-    /** Variation of the 5-minute block speeds after the warm-up, as a fraction. Only meaningful for non-interval runs. */
-    val speedCv: Double?,
+    /** Spread of the 5-minute block paces in % (the shared evenness definition), after the warm-up. Not for interval runs. */
+    val evennessPct: Double?,
     val interval: IntervalSummary?,
     val execution: RatingLevel?,
 ) {
     val speed: Double get() = if (movingSeconds > 0) distanceMeters / movingSeconds else 0.0
 
-    /** Metres per heartbeat over the whole run (m/s per bpm), from the Strava summary. */
-    val wholeEf: Double? get() = avgHr?.takeIf { it > 0 && speed > 0 }?.let { speed / it }
+    /** Metres per heartbeat over the whole run (m/s per bpm), through the one EF calculation ([EfficiencyFactor]). */
+    val wholeEf: Double? get() = EfficiencyFactor.pooled(listOf(EfficiencyFactor.Sample(distanceMeters, movingSeconds.toDouble(), avgHr)))
 }
 
 data class IntervalSummary(
@@ -47,8 +48,8 @@ data class IntervalSummary(
     val repCount: Int,
     /** Mean speed of the reps, distance over time (m/s). */
     val repSpeed: Double,
-    /** Variation of the rep speeds, as a fraction; null below 3 reps. */
-    val repSpeedCv: Double?,
+    /** Spread of the rep paces in % (the shared evenness formula); null below 3 reps. */
+    val repEvennessPct: Double?,
     /** Last rep slower than the first, in %; null below 3 reps. */
     val fadePct: Double?,
     /** Median heart rate recovery 60 s after the reps, and the recovery protocol; null without measurements. */
@@ -79,8 +80,8 @@ object RunComparison {
     /** From this many runs the comparison page uses the compact, ranking-first layout. */
     const val MANY_RUNS = 9
 
-    const val MAX_DISTANCE_RATIO = 1.25
-    const val MAX_TEMP_DIFF_C = 5.0
+    const val MAX_DISTANCE_RATIO = ComparableRuns.MAX_DISTANCE_RATIO
+    const val MAX_TEMP_DIFF_C = ComparableRuns.TEMP_DIFF_C
     /** Steady EF depends on the intensity: windows whose heart rate differs more than this are compared with a caution. */
     const val STEADY_EF_HR_SPREAD = 10.0
     /** Whole-run EF depends even more on intensity: a smaller spread already needs a caution. */
@@ -102,11 +103,11 @@ object RunComparison {
         EFFICIENCY(Better.HIGHER, null, 3.0),
         /** Decoupling in %, lower = held the efficiency better. */
         DECOUPLING(Better.LOWER, 1.0, null, floor = 0.0),
-        /** Speed variation between 5-minute blocks in % (CV x 100), lower = more even. */
+        /** Spread of the 5-minute block paces in % (the shared evenness definition), lower = more even. */
         EVENNESS(Better.LOWER, 1.0, null),
         /** Mean rep speed, m/s. */
         REP_SPEED(Better.HIGHER, null, 1.0),
-        /** Variation of the rep speeds in % (CV x 100). */
+        /** Spread of the rep paces in % (the shared evenness definition). */
         REP_EVENNESS(Better.LOWER, 1.0, null),
         /** Last rep slower than the first, in %. */
         REP_FADE(Better.LOWER, 1.0, null, floor = 0.0),
@@ -286,12 +287,12 @@ object RunComparison {
     }
 
     private fun evenness(runs: List<ComparedRun>): AspectResult {
-        val with = runs.filter { it.speedCv != null && it.sessionType != SessionType.INTERVAL }
+        val with = runs.filter { it.evennessPct != null && it.sessionType != SessionType.INTERVAL }
         val cautions = buildList {
             if (with.map { it.sessionType }.distinct().size > 1) add(Caution.SESSION_TYPE)
             if (with.map { it.terrain }.distinct().size > 1) add(Caution.TERRAIN)
         }
-        return decide(CompareAspect.EVENNESS, with.associate { it.id to it.speedCv!! * 100 }, cautions)
+        return decide(CompareAspect.EVENNESS, with.associate { it.id to it.evennessPct!! }, cautions)
     }
 
     private fun sameStructure(with: List<ComparedRun>): Boolean {
@@ -310,9 +311,9 @@ object RunComparison {
     }
 
     private fun repEvenness(runs: List<ComparedRun>): AspectResult {
-        val with = runs.filter { it.interval?.repSpeedCv != null }
+        val with = runs.filter { it.interval?.repEvennessPct != null }
         val cautions = if (with.size >= MIN_RUNS && !sameStructure(with)) listOf(Caution.REP_STRUCTURE) else emptyList()
-        return decide(CompareAspect.REP_EVENNESS, with.associate { it.id to it.interval!!.repSpeedCv!! * 100 }, cautions)
+        return decide(CompareAspect.REP_EVENNESS, with.associate { it.id to it.interval!!.repEvennessPct!! }, cautions)
     }
 
     private fun repFade(runs: List<ComparedRun>): AspectResult {

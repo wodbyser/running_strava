@@ -2,6 +2,7 @@ package com.running.strava.analysis.performance
 
 import com.running.strava.domain.Activity
 import com.running.strava.domain.SessionType
+import com.running.strava.analysis.Evenness
 import com.running.strava.analysis.HrZones
 import kotlin.math.pow
 
@@ -90,7 +91,10 @@ data class SteadyResult(
     val failure: SteadyFailure?,
     val window: List<Sample>,
     val windowSeconds: Double,
+    /** Coefficient of variation of the 5-minute block speeds: the gate that decides whether a run is steady at all. */
     val speedCv: Double?,
+    /** Spread of the 5-minute block paces, the shared evenness definition ([Evenness]). */
+    val paceSpreadPct: Double?,
     val coverage: Double,
 ) {
     val steady: Boolean get() = failure == null
@@ -110,7 +114,7 @@ object SteadyRun {
         maxHr: Int?,
         config: PerformanceConfig = PerformanceConfig.DEFAULT,
     ): SteadyResult {
-        if (cleaned == null) return SteadyResult(SteadyFailure.NO_STREAM, emptyList(), 0.0, null, 0.0)
+        if (cleaned == null) return SteadyResult(SteadyFailure.NO_STREAM, emptyList(), 0.0, null, null, 0.0)
         val window = Series.afterWarmup(cleaned.samples, config.warmupSeconds)
         val windowSeconds = Series.seconds(window)
 
@@ -118,6 +122,8 @@ object SteadyRun {
             .filter { Series.seconds(it) >= BLOCK_SECONDS / 2 }
             .mapNotNull { Series.avgSpeed(it) }
         val cv = if (blockSpeeds.size >= 2) Stats.cv(blockSpeeds) else null
+        // The comparison page and the training rating share this spread; the CV above only decides "steady".
+        val paceSpread = Evenness.spreadPctFromSpeeds(blockSpeeds)
 
         val failure = when {
             cleaned.coverage < config.minHrCoverage -> SteadyFailure.HR_COVERAGE
@@ -128,7 +134,7 @@ object SteadyRun {
             cv == null || cv > config.speedCvLimit -> SteadyFailure.SPEED_VARIES
             else -> null
         }
-        return SteadyResult(failure, window, windowSeconds, cv, cleaned.coverage)
+        return SteadyResult(failure, window, windowSeconds, cv, paceSpread, cleaned.coverage)
     }
 }
 

@@ -101,6 +101,40 @@ eigenlijk niet heeft.
 
 **Zeer hoge prioriteit --- Architectuur + algoritme**
 
+**Status: geïmplementeerd (2 december 2026).** Elke definitie bestaat nu één keer in `core`; pagina's en services
+vragen die laag en vergelijken niet meer met eigen drempels of kiezen niet meer zelf een bron. Er is geen
+`RunningMetricsService` met exact die interface gekomen: de concepten staan bij hun eigen domein, met dezelfde
+bedoeling.
+
+| Concept | Eén bron | Gebruikers |
+|---|---|---|
+| Max HR | `HrZones.resolveMaxHr` (+ `garminSetting`): Garmin-instelling (hardlopen vóór standaard) wint, anders de p95-schatting over 12 maanden | Coach, Race, Performance, periodevergelijking, AI-prompt, Belasting (referentie én zoneset), Training beoordelen |
+| HRV | `HrvClassifier`: Garmin's balanced range eerst, eigen mediaan als fallback; sustained 5 van 7 dagen | Herstel (dag en periode), Belasting (signalen en dagelijkse historie) |
+| Gelijkmatigheid | `Evenness`: (traagste − snelste) / gemiddelde × 100; 8/15 % voor duurlopen, 3/6 % voor reps, minstens 3 segmenten | Training beoordelen, stabiele run, intervalanalyse, vergelijkingspagina, alle uitleg en glossaria |
+| Vergelijkbaarheid | `ComparableRuns.eligible` (geen handmatige of geflagde runs) plus één set marges (`MAX_DISTANCE_RATIO`, `TEMP_DIFF_C`) | Performance, "Vergelijkbare runs", vergelijkingspagina |
+| EF | `EfficiencyFactor.pooled`, ook voor de hele-run-EF in de vergelijking; `EfVerdict` blijft de enige verdictengine | Performance, periodevergelijking, runvergelijking |
+| Harde sessie | `SessionClass.hardByClass` / `toSessionClass` en `HardSession.isHard` (klasse, of TRIMP boven p90 van 180 dagen) | Belasting, load-context van Training beoordelen |
+| Wedstrijdankers | `HrZones.isHardEffort` (85 % van max) | Coach, Race, periodevergelijking |
+
+Beslissingen die hierbij horen:
+
+-   **Max HR:** de Garmin-instelling is leidend waar ze bestaat; de p95-schatting is alleen de fallback. Zo gebruikt
+    geen enkele pagina meer een andere maximale hartslag dan een andere.
+-   **HRV:** de Garmin balanced range beslist op elke pagina, dus ook op Belasting. Dat breidt de beslissing van
+    15 november 2026 (Herstel) uit; de eigen mediaan blijft de gedocumenteerde fallback voor oudere rijen zonder range.
+-   **EF:** per run en gepoold blijven twee aggregaties van dezelfde EF; er is geen tweede verdict naast `EfVerdict`.
+-   **Intervalanalyse (afwijking van §4):** de variatiecoëfficiënt is vervangen door dezelfde spreidingsmaat als bij
+    een duurloop, met eigen grenzen (3/6 %). Een tweede metriek met eigen drempels was precies het probleem. De CV
+    bestaat intern nog als poort die bepaalt of een run "stabiel" is; hij wordt nergens meer aan de gebruiker getoond.
+-   **Segmenten:** de rating gebruikt rondes, de stream-pagina's 5-minutenblokken. Formule en drempels zijn identiek;
+    dat verschil staat expliciet in `Evenness` en in de uitleg op de pagina's.
+-   **Bewijs:** `CentralDefinitionsTest` laat zien dat dezelfde HRV-nacht op Herstel en Belasting dezelfde band geeft,
+    dat de evenness-drempels één set zijn en dat Garmin's max HR overal wint. `AGENTS.md` legt de regel vast; core- en
+    runner-tests groen (851 tests, 0 failures).
+
+Nog te doen: een eigen instellingenscherm waarin je max HR, rusthartslag en zones zelf kunt zien en overschrijven
+(zie 2.4). Nu komt de override alleen uit Garmin; zonder Garmin geldt de schatting.
+
 Een probleem dat ik in de review meerdere keren terugzie: dezelfde
 eigenschap wordt op verschillende pagina's anders berekend.
 
@@ -697,11 +731,12 @@ Dit is de volgorde die ik zelf zou gebruiken:
 
 ## Fase 1 --- Betrouwbaarheid
 
--   [ ] Max-HR-schatting verbeteren en instelbaar maken.
+-   [x] Max-HR-bron centraliseren: Garmin-instelling vóór de p95-schatting (2 december 2026, zie 1.2).
+-   [ ] Eigen scherm voor fysiologische parameters (max HR, rusthartslag, zones), zie 2.4.
 -   [x] Ontbrekende dagen onderscheiden van rustdagen (2 december 2026, zie 1.1).
--   [ ] HRV-classificatie centraliseren.
+-   [x] HRV-classificatie centraliseren (2 december 2026, zie 1.2).
 -   [ ] GAP-EF gebruiken voor relevante prestatievergelijkingen.
--   [ ] Eén definitie van gelijkmatigheid gebruiken.
+-   [x] Eén definitie van gelijkmatigheid gebruiken (2 december 2026, zie 1.2).
 -   [x] Chronic-load-berekening corrigeren (2 december 2026, zie 1.1).
 
 ## Fase 2 --- Betere conclusies

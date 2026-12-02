@@ -1,5 +1,6 @@
 package com.running.analysis
 
+import com.running.garmin.spi.GarminRepository
 import com.running.strava.analysis.performance.TerrainClass
 import com.running.strava.analysis.ActivityTime
 import java.util.Locale
@@ -36,6 +37,7 @@ import kotlin.math.abs
 @Service
 class PeriodComparisonService(
     private val activityRepository: ActivityRepository,
+    private val garminRepository: GarminRepository? = null,
 ) {
 
     data class PeriodStats(
@@ -140,10 +142,11 @@ class PeriodComparisonService(
         )
 
     /**
-     * Max-HR estimate, identical to the coach page ([HrZones.estimateMaxHrForRuns]: p95 of per-run max HR over the
-     * 12 months before today, all runs if none), only used to keep hard efforts out of the "easy" EF population.
+     * Max HR through the one policy ([HrZones.resolveMaxHr]): Garmin's setting when it exists, the p95 estimate
+     * otherwise. Used only to keep hard efforts out of the "easy" EF population.
      */
-    private fun estimateMaxHr(runs: List<Activity>): Int? = HrZones.estimateMaxHrForRuns(runs, ZonedDateTime.now())
+    private fun estimateMaxHr(runs: List<Activity>): Int? =
+        HrZones.resolveMaxHr(runs, garminRepository?.findHeartRateZones().orEmpty(), ZonedDateTime.now())?.maxHr
 
     private fun buildMonthlyTrend(runs: List<Activity>, lapsByActivity: Map<Long, List<Lap>>, maxHr: Int?): List<MonthlyPoint> =
         runs.groupBy { YearMonth.from(ActivityTime.localDate(it)) }.toSortedMap().map { (month, monthRuns) ->

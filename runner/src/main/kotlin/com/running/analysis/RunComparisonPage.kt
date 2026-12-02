@@ -454,7 +454,7 @@ object RunComparisonPage {
         CompareAspect.GAP -> "gap"
         CompareAspect.EFFICIENCY -> "ef"
         CompareAspect.DECOUPLING -> "ontkoppeling"
-        CompareAspect.EVENNESS -> "temposchommeling"
+        CompareAspect.EVENNESS -> "tempospreiding"
         CompareAspect.REP_SPEED -> "opbouw"
         CompareAspect.REP_EVENNESS -> "spreiding"
         CompareAspect.REP_FADE -> "verval"
@@ -774,10 +774,10 @@ object RunComparisonPage {
                 if (res.aspect(CompareAspect.EFFICIENCY).wholeRun) bests(CompareAspect.EFFICIENCY) else none),
             CmpTableRow("Ontkoppeling", "ontkoppeling", e.map { it.analysis.drift?.let { d -> "%+.1f %%".format(ROOT, d.decouplingPct) } ?: "-" }, bests(CompareAspect.DECOUPLING)),
             CmpTableRow("Hartslagdrift", "drift", e.map { it.analysis.drift?.takeIf { d -> d.driftAvailable }?.let { d -> "%+.1f %%".format(ROOT, d.driftPct) } ?: "-" }, none),
-            CmpTableRow("Temposchommeling", "temposchommeling", e.map { if (it.compared.sessionType == SessionType.INTERVAL) "-" else it.analysis.speedCv?.let { cv -> "${f(cv * 100)} %" } ?: "-" }, bests(CompareAspect.EVENNESS)),
+            CmpTableRow("Tempospreiding", "tempospreiding", e.map { if (it.compared.sessionType == SessionType.INTERVAL) "-" else it.analysis.evennessPct?.let { v -> "${f(v)} %" } ?: "-" }, bests(CompareAspect.EVENNESS)),
             CmpTableRow("Opbouw reps", "opbouw", e.map { it.analysis.intervals?.let { s -> s.signature ?: "gemengd (${s.reps.size} reps)" } ?: "-" }, none, groupStart = true),
             CmpTableRow("Tempo van de reps", null, e.map { Format.pace(it.compared.interval?.repSpeed) }, bests(CompareAspect.REP_SPEED)),
-            CmpTableRow("Spreiding reps", "spreiding", e.map { it.compared.interval?.repSpeedCv?.let { cv -> "${f(cv * 100)} %" } ?: "-" }, bests(CompareAspect.REP_EVENNESS)),
+            CmpTableRow("Spreiding reps", "spreiding", e.map { it.compared.interval?.repEvennessPct?.let { v -> "${f(v)} %" } ?: "-" }, bests(CompareAspect.REP_EVENNESS)),
             CmpTableRow("Verval", "verval", e.map { it.compared.interval?.fadePct?.let { p -> "%+.1f %%".format(ROOT, p) } ?: "-" }, bests(CompareAspect.REP_FADE)),
             CmpTableRow("Hartslagherstel na 60 s", "hrr", e.map { it.compared.interval?.let { i -> i.hrr60?.let { h -> "${h.roundToInt()} bpm (${i.hrrProtocol?.text ?: ""})" } } ?: "-" }, bests(CompareAspect.HRR)),
             CmpTableRow("Uitvoering", "uitvoering", e.map { it.assessment?.level?.let { l -> when (l) {
@@ -815,7 +815,7 @@ object RunComparisonPage {
         }
         val labels = listOf(
             "Afstand", "Gemiddeld tempo", "GAP", "Gemiddelde hartslag", efLabel,
-            "Ontkoppeling", "Temposchommeling", "Uitvoering",
+            "Ontkoppeling", "Tempospreiding", "Uitvoering",
         )
         val chosen = labels.mapNotNull { byLabel[it] }.filter { row -> row.values.any { it != "-" } }
         // "stabiel deel" is the default; the tooltip explains it. Only the whole-run variant needs the extra words.

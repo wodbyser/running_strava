@@ -1,6 +1,7 @@
 package com.running.analysis
 
 import com.running.strava.analysis.ActivityTime
+import com.running.strava.analysis.Evenness
 import com.running.strava.analysis.Format
 import com.running.strava.analysis.TrainingAssessment
 import com.running.strava.analysis.TrainingAssessment.Caveat
@@ -238,9 +239,9 @@ object TrainingRatingPageBuilder {
                 val spread = i.spreadPct
                 when (i.consistency) {
                     RatingTone.GOOD -> "De reps lagen binnen ${pct(spread ?: 0.0)} van elkaar (${paceRange(i.paceMin, i.paceMax)}) en de pauzes waren rustig. $goal"
-                    RatingTone.ATTENTION -> "De reps liepen ${pct(spread ?: 0.0)} uiteen (${paceRange(i.paceMin, i.paceMax)}). Dat is meer dan de 3 % die de app gelijkmatig noemt. $goal"
+                    RatingTone.ATTENTION -> "De reps liepen ${pct(spread ?: 0.0)} uiteen (${paceRange(i.paceMin, i.paceMax)}). Dat is meer dan de ${pct(TrainingAssessment.REP_SPREAD_GOOD_PCT)} waarbinnen de app de reps gelijk noemt. $goal"
                     RatingTone.BAD -> "De reps liepen ${pct(spread ?: 0.0)} uiteen (${paceRange(i.paceMin, i.paceMax)}), met een duidelijke verandering in tempo of hartslag. $goal"
-                    RatingTone.UNKNOWN -> "De app kan de gelijkmatigheid van deze reps niet beoordelen: ${consistencyReason(r)}. $goal"
+                    RatingTone.UNKNOWN -> "De app kan de spreiding tussen deze reps niet beoordelen: ${consistencyReason(r)}. $goal"
                 }
             }
             SessionType.TEMPO -> {
@@ -543,10 +544,10 @@ object TrainingRatingPageBuilder {
             SessionType.INTERVAL -> {
                 val i = r.interval ?: return emptyList()
                 lines += when (i.consistency) {
-                    RatingTone.GOOD -> "De ${i.repCount} reps zijn gelijkmatig uitgevoerd: het verschil tussen de snelste en de traagste was ${pct(i.spreadPct ?: 0.0)}. Onder 3 % noemt de app gelijkmatig; boven 6 % wisselend."
+                    RatingTone.GOOD -> "De ${i.repCount} reps liggen binnen ${pct(i.spreadPct ?: 0.0)} van elkaar: het verschil tussen de snelste en de traagste. Onder ${pct(TrainingAssessment.REP_SPREAD_GOOD_PCT)} noemt de app ze gelijk; boven ${pct(TrainingAssessment.REP_SPREAD_ATTENTION_PCT)} wisselend."
                     RatingTone.ATTENTION -> "De reps liepen ${pct(i.spreadPct ?: 0.0)} uiteen. Dat kan door vermoeidheid, terrein of een bewuste opbouw komen; de app ziet alleen het tempo per ronde."
                     RatingTone.BAD -> "De reps liepen ${pct(i.spreadPct ?: 0.0)} uiteen. Zo groot is het verschil dat de training niet meer als één gelijkmatige prikkel telt."
-                    RatingTone.UNKNOWN -> "Over de gelijkmatigheid geeft de app geen oordeel: ${consistencyReason(r)}."
+                    RatingTone.UNKNOWN -> "Over de spreiding tussen de reps geeft de app geen oordeel: ${consistencyReason(r)}."
                 }
                 val fade = i.halves.fadePct
                 if (fade != null && abs(fade) > TrainingAssessment.REP_FADE_ATTENTION_PCT) {
@@ -650,9 +651,10 @@ object TrainingRatingPageBuilder {
         lines += "Soort training en opbouw herkent de app uit de rondes (tempo per ronde, met hartslag als controle), niet uit de naam. " +
             "Dat is een heuristiek en kan fout zijn bij heuvels, een loopband, korte reps of GPS-fouten."
         when (r.sessionType) {
-            SessionType.INTERVAL -> lines += "Gelijkmatigheid = (traagste rep − snelste rep) / gemiddelde tempo. Vuistregels: tot 3 % gelijkmatig, 3 tot 6 % aandachtspunt, boven 6 % wisselend. " +
+            SessionType.INTERVAL -> lines += "Spreiding tussen de reps = (traagste rep − snelste rep) / gemiddelde tempo. Vuistregels: tot ${pct(TrainingAssessment.REP_SPREAD_GOOD_PCT)} gelijk, tot ${pct(TrainingAssessment.REP_SPREAD_ATTENTION_PCT)} aandachtspunt, daarboven wisselend. " +
                 "Bij reps korter dan 60 seconden, minder dan drie reps, een ladder of heuvelachtig terrein geeft de app geen oordeel."
-            SessionType.TEMPO, SessionType.STEADY, SessionType.STRIDES -> lines += "Gelijkmatigheid = de spreiding van het tempo over de kilometers. " +
+            SessionType.TEMPO, SessionType.STEADY, SessionType.STRIDES -> lines += "Gelijkmatigheid = de spreiding van het tempo over de segmenten (rondes, of blokken van 5 minuten): (traagste − snelste) / gemiddelde. " +
+                "Tot ${pct(Evenness.GOOD_PCT)} noemt de app een run gelijkmatig, tot ${pct(Evenness.ATTENTION_PCT)} een aandachtspunt. " +
                 "Ontkoppeling = het verschil in efficiëntie (meter per hartslag) tussen de eerste en tweede helft. " +
                 "Vuistregel: onder 5 % is gebruikelijk, boven 10 % duidelijk. De app berekent ze alleen als het tempo in beide helften binnen 5 % blijft."
             SessionType.RACE -> lines += "Pacing = het tempo van de tweede helft tegenover de eerste. Positief betekent trager, negatief sneller. " +

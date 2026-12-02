@@ -40,7 +40,8 @@ data class RunAnalysis(
     val histogram: HrHistogram?,
     val steadyFailure: SteadyFailure?,
     val ef: EfRun?,
-    val speedCv: Double?,
+    /** Spread of the 5-minute block paces in % (the shared evenness definition). */
+    val evennessPct: Double?,
     val drift: DriftAnalysis.Result?,
     val durability: DurabilityProfile.Run?,
     val thirds: LongRun.Thirds?,
@@ -181,7 +182,7 @@ class PerformanceService(
         }
     }
 
-    private fun eligibleRuns(): List<Activity> = activityRepository.findAll().filter { it.isRun() && !it.isManual && !it.isFlagged }
+    private fun eligibleRuns(): List<Activity> = activityRepository.findAll().filter { it.isRun() && ComparableRuns.eligible(it) }
 
     private fun analyze(a: Activity, laps: List<Lap>, maxHr: Int?): RunAnalysis {
         val key = TenantKey.of(Triple(a.id, maxHr, PerformanceAlgorithm.VERSION + config.hashCode()))
@@ -222,7 +223,7 @@ class PerformanceService(
             hasStream = stream != null, coverage = cleaned?.coverage ?: 0.0, validSeconds = cleaned?.validSeconds ?: 0.0,
             medianIntervalSeconds = cleaned?.medianIntervalSeconds,
             histogram = if (coverageOk) ZoneDistribution.histogram(cleaned!!.samples) else null,
-            steadyFailure = failure, ef = ef, speedCv = steadyRes.speedCv,
+            steadyFailure = failure, ef = ef, evennessPct = steadyRes.paceSpreadPct,
             drift = if (steady) DriftAnalysis.analyze(steadyRes.window, cleaned!!.hasGrade) else null,
             durability = if (steady) DurabilityProfile.analyze(cleaned!!.samples, cfg.warmupSeconds, cfg.minDurabilityMinutes * 60.0).takeIf { it.eligible } else null,
             thirds = if (coverageOk && cleaned!!.validSeconds >= LongRun.MIN_MINUTES * 60) LongRun.thirds(cleaned.samples, cfg.warmupSeconds) else null,
@@ -254,7 +255,7 @@ class PerformanceService(
         val today = today()
         val runs = eligibleRuns().sortedBy { it.startDate }
         val laps = activityRepository.findLapsForActivities(runs.map { it.id })
-        val maxHr = HrZones.estimateMaxHrForRuns(runs, ZonedDateTime.now(clock))
+        val maxHr = HrZones.resolveMaxHr(runs, garminRepository.findHeartRateZones(), ZonedDateTime.now(clock))?.maxHr
         val all = runs.map { analyze(it, laps[it.id].orEmpty(), maxHr) }
         val (set, zoneNote) = zoneSet(zonePref, maxHr)
 
@@ -415,7 +416,7 @@ class PerformanceService(
         val targets = ids.distinct().mapNotNull { id -> runs.firstOrNull { it.id == id } ?: activityRepository.findById(id)?.takeIf { it.isRun() } }
         if (targets.isEmpty()) return RunSet(emptyList(), null, "", emptyMap())
         val laps = activityRepository.findLapsForActivities(targets.map { it.id })
-        val maxHr = HrZones.estimateMaxHrForRuns(runs.ifEmpty { targets }, ZonedDateTime.now(clock))
+        val maxHr = HrZones.resolveMaxHr(runs.ifEmpty { targets }, garminRepository.findHeartRateZones(), ZonedDateTime.now(clock))?.maxHr
         val (set, note) = zoneSet(zonePref, maxHr)
         val analyses = targets.map { analyze(it, laps[it.id].orEmpty(), maxHr) }
         val zones = if (set == null) emptyMap() else analyses.filter { it.histogram != null }.associate { it.id to ZoneDistribution.seconds(it.histogram!!, set) }
@@ -426,11 +427,11 @@ class PerformanceService(
         val runs = eligibleRuns()
         val target = runs.firstOrNull { it.id == id } ?: activityRepository.findById(id)?.takeIf { it.isRun() } ?: return null
         val laps = activityRepository.findLapsForActivities((runs.map { it.id } + id).distinct())
-        val maxHr = HrZones.estimateMaxHrForRuns(runs.ifEmpty { listOf(target) }, ZonedDateTime.now(clock))
+        val maxHr = HrZones.resolveMaxHr(runs.ifEmpty { listOf(target) }, garminRepository.findHeartRateZones(), ZonedDateTime.now(clock))?.maxHr
         val (set, note) = zoneSet(zonePref, maxHr)
         val analysis = analyze(target, laps[id].orEmpty(), maxHr)
         val zoneSeconds = if (set != null && analysis.histogram != null) ZoneDistribution.seconds(analysis.histogram, set) else null
-        val profiles = (runs.filter { it.id != id } + target).distinctBy { it.id }.map { a -> profile(a, analyze(a, laps[a.id].orEmpty(), maxHr), set, !(a.isManual || a.isFlagged)) }
+        val profiles = (runs.filter { it.id != id } + target).distinctBy { it.id }.map { a -> profile(a, analyze(a, laps[a.id].orEmpty(), maxHr), set, ComparableRuns.eligible(a)) }
         val ref = profiles.first { it.activityId == id }
         val comparable = ComparableRuns.find(ref, profiles)
         val wanted = comparable.matches.map { it.run.activityId }.toSet()

@@ -612,7 +612,7 @@ object PerformancePageBuilder {
                 s.reps.map { rep -> RepBar(if (hi - lo < 1e-9) 100 else (35 + 65 * (rep.speed - lo) / (hi - lo)).toInt(), "rep ${rep.number}: ${Format.pace(rep.speed)}") },
                 s.paceFadePct?.let { if (abs(it) < 0.5) "gelijk" else if (it > 0) "%.1f %% trager".format(ROOT, it) else "%.1f %% sneller".format(ROOT, -it) } ?: "-",
                 PerformanceText.toneOf(s.paceFadePct?.let { -it }, true, 2.0),
-                s.speedCv?.let { "%.1f %%".format(ROOT, it * 100) } ?: "-",
+                s.repPaceSpreadPct?.let { "%.1f %%".format(ROOT, it) } ?: "-",
                 s.hrRiseBpm?.let { "%+.0f bpm".format(ROOT, it) } ?: "-",
             )
         }

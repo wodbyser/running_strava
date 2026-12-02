@@ -1,6 +1,7 @@
 package com.running.strava.analysis.performance
 
 import com.running.strava.analysis.Cadence
+import com.running.strava.analysis.Evenness
 import com.running.strava.analysis.HrZones
 import com.running.strava.analysis.speedMs
 import com.running.strava.domain.ActivityStream
@@ -115,7 +116,8 @@ object IntervalPerformance {
         val signature: String?,
         val reps: List<Rep>,
         val paceFadePct: Double?,
-        val speedCv: Double?,
+        /** Spread of the rep paces in % of the mean rep pace, the shared evenness formula ([Evenness]). */
+        val repPaceSpreadPct: Double?,
         val hrRiseBpm: Double?,
         val hasStatistics: Boolean,
     )
@@ -154,7 +156,7 @@ object IntervalPerformance {
             signature = signature(reps),
             reps = reps,
             paceFadePct = if (stats && first.speed > 0 && last.speed > 0) (1000 / last.speed - 1000 / first.speed) / (1000 / first.speed) * 100 else null,
-            speedCv = if (stats) Stats.cv(reps.map { it.speed }) else null,
+            repPaceSpreadPct = if (stats) Evenness.spreadPctFromSpeeds(reps.map { it.speed }) else null,
             hrRiseBpm = if (stats && first.avgHr != null && last.avgHr != null) last.avgHr - first.avgHr else null,
             hasStatistics = stats,
         )

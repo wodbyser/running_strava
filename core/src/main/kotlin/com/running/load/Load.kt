@@ -2,6 +2,7 @@ package com.running.load
 
 import com.running.strava.analysis.WeeklyVolume
 import com.running.strava.domain.ActivityStream
+import com.running.strava.domain.SessionType
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlin.math.exp
@@ -134,6 +135,29 @@ enum class SessionClass(val label: String, val severity: Int) {
     ;
 
     val hardByClass: Boolean get() = this == TEMPO || this == INTERVAL || this == RACE
+}
+
+/**
+ * The one mapping from a recognised session type to the load class. LoadService and TrainingAssessment both use it,
+ * so "interval / tempo / race" means the same on every page. [isLong] comes from the long-run rule, which needs the
+ * moving time and the recent median and therefore stays with the caller.
+ */
+fun SessionType.toSessionClass(isLong: Boolean = false): SessionClass = when (this) {
+    SessionType.RACE -> SessionClass.RACE
+    SessionType.INTERVAL -> SessionClass.INTERVAL
+    SessionType.TEMPO -> SessionClass.TEMPO
+    else -> if (isLong) SessionClass.LONG else SessionClass.EASY
+}
+
+/** One hard-session rule: the class, or a load above the owner's own 90th percentile of the previous 180 days. */
+object HardSession {
+    fun isHard(cls: SessionClass, trimp: Double?, priorTrimps: List<Double>, cfg: LoadConfig = LoadConfig.DEFAULT): Boolean {
+        if (cls.hardByClass) return true
+        val t = trimp ?: return false
+        if (priorTrimps.size < HardSessions.MIN_HISTORY) return false
+        val p90 = LoadStats.percentile(priorTrimps, cfg.hardPercentile) ?: return false
+        return t > p90
+    }
 }
 
 /**
@@ -309,11 +333,8 @@ object HardSessions {
         val sorted = sessions.sortedBy { it.date }
         val out = HashSet<Long>()
         for (s in sorted) {
-            if (s.cls.hardByClass) { out += s.id; continue }
-            val t = s.trimp ?: continue
             val prev = sorted.filter { it.trimp != null && it.date.isBefore(s.date) && !it.date.isBefore(s.date.minusDays(cfg.hardLookbackDays.toLong())) }.map { it.trimp!! }
-            val p90 = LoadStats.percentile(prev, cfg.hardPercentile)
-            if (prev.size >= MIN_HISTORY && p90 != null && t > p90) out += s.id
+            if (HardSession.isHard(s.cls, s.trimp, prev, cfg)) out += s.id
         }
         return out
     }

@@ -25,16 +25,16 @@ class RunComparisonTest {
         ef: Double? = null,
         efHr: Double? = 150.0,
         decoupling: Double? = null,
-        cv: Double? = null,
+        evenness: Double? = null,
         interval: IntervalSummary? = null,
         execution: RatingLevel? = null,
     ) = ComparedRun(
         id, type, trainer, distance, seconds, hr, terrain, temp, gap, ef, if (ef != null) efHr else null, decoupling,
-        if (decoupling != null) 2400.0 else null, cv, interval, execution,
+        if (decoupling != null) 2400.0 else null, evenness, interval, execution,
     )
 
-    private fun reps(signature: String?, speed: Double, cv: Double? = 0.02, fade: Double? = 2.0, hrr: Double? = null, protocol: RecoveryProtocol? = null) =
-        IntervalSummary(signature, 6, speed, cv, fade, hrr, protocol)
+    private fun reps(signature: String?, speed: Double, evenness: Double? = 2.0, fade: Double? = 2.0, hrr: Double? = null, protocol: RecoveryProtocol? = null) =
+        IntervalSummary(signature, 6, speed, evenness, fade, hrr, protocol)
 
     @Test
     fun `the fastest run wins speed only when the gap is larger than the GPS noise`() {
@@ -62,7 +62,7 @@ class RunComparisonTest {
 
     @Test
     fun `lower is better for decoupling and evenness`() {
-        val r = RunComparison.compare(listOf(run(1, decoupling = 6.0, cv = 0.08), run(2, decoupling = 2.0, cv = 0.03)))
+        val r = RunComparison.compare(listOf(run(1, decoupling = 6.0, evenness = 8.0), run(2, decoupling = 2.0, evenness = 3.0)))
         assertEquals(setOf(2L), r.aspect(CompareAspect.DECOUPLING).winners)
         assertEquals(setOf(2L), r.aspect(CompareAspect.EVENNESS).winners)
     }
@@ -156,7 +156,7 @@ class RunComparisonTest {
 
     @Test
     fun `evenness is not judged for interval sessions`() {
-        val r = RunComparison.compare(listOf(run(1, type = SessionType.INTERVAL, cv = 0.2), run(2, cv = 0.03)))
+        val r = RunComparison.compare(listOf(run(1, type = SessionType.INTERVAL, evenness = 20.0), run(2, evenness = 3.0)))
         assertEquals(Status.TOO_FEW, r.aspect(CompareAspect.EVENNESS).status)
     }
 

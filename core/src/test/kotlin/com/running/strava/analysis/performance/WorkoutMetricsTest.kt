@@ -136,7 +136,7 @@ class IntervalAndRecoveryTest {
         assertEquals("6 x 1000 m", s.signature)
         assertTrue(s.hasStatistics)
         assertEquals(10.0 / 230.0 * 100, s.paceFadePct!!, 1e-6)
-        assertEquals(0.0159, s.speedCv!!, 0.0003)
+        assertEquals(10.0 / 235.0 * 100, s.repPaceSpreadPct!!, 1e-6)
         assertEquals(5.0, s.hrRiseBpm!!, 1e-9)
         s.reps.forEachIndexed { i, r ->
             assertNotNull(r.hrr, "rep ${i + 1}: ${r.hrrNote}")
@@ -153,7 +153,7 @@ class IntervalAndRecoveryTest {
         assertEquals(2, s.reps.size)
         assertFalse(s.hasStatistics)
         assertNull(s.paceFadePct)
-        assertNull(s.speedCv)
+        assertNull(s.repPaceSpreadPct)
         assertNull(s.hrRiseBpm)
     }
 

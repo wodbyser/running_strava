@@ -140,10 +140,10 @@ object RunPageBuilder {
                 if (dur == null) "Alleen voor stabiele runs van minstens 75 minuten." else t?.efChangeAt60Pct?.let { "Jouw mediaan: ${"%.0f".format(ROOT, 100 + it)} % (${t.nDurability} runs)." },
             ))
             add(Metric(
-                "Temposchommeling", "stabiele-run",
-                a.speedCv?.let { "%.1f %%".format(ROOT, it * 100) } ?: "-", a.speedCv != null,
-                "Hoeveel je tempo verschilde tussen blokken van 5 minuten (variatiecoëfficiënt). Boven 10 % telt een run niet als stabiel.",
-                if (a.speedCv == null) "Niet beschikbaar: te weinig detailmetingen." else null,
+                "Tempospreiding", "stabiele-run",
+                a.evennessPct?.let { "%.1f %%".format(ROOT, it) } ?: "-", a.evennessPct != null,
+                "De spreiding van je tempo over blokken van 5 minuten: (traagste − snelste) / gemiddelde. Dezelfde maat als op de vergelijkingspagina.",
+                if (a.evennessPct == null) "Niet beschikbaar: te weinig detailmetingen." else null,
             ))
         }
 

@@ -1,5 +1,6 @@
 package com.running.strava.analysis
 
+import com.running.garmin.domain.GarminHeartRateZones
 import com.running.strava.domain.Activity
 import java.time.ZonedDateTime
 import kotlin.math.abs
@@ -235,4 +236,30 @@ object HrZones {
     /** [estimateMaxHr] over the per-run max HR of [maxHrWindow]. */
     fun estimateMaxHrForRuns(runs: List<Activity>, now: ZonedDateTime): Int? =
         estimateMaxHr(maxHrWindow(runs, now).mapNotNull { it.maxHeartrate?.toInt() })
+
+    /**
+     * The one max-HR policy. A usable Garmin setting wins, because it is a value the owner measured and entered;
+     * otherwise the app estimate. No page chooses a source on its own: the load page and every Prestaties page ask
+     * this. [garminMaxHr] is null when Garmin stored no usable setting.
+     */
+    fun resolveMaxHr(runs: List<Activity>, garminMaxHr: Int?, now: ZonedDateTime): MaxHrChoice? {
+        if (garminMaxHr != null && garminMaxHr > 0) return MaxHrChoice(garminMaxHr, MaxHrSource.GARMIN_SETTING)
+        return estimateMaxHrForRuns(runs, now)?.let { MaxHrChoice(it, MaxHrSource.APP_ESTIMATE) }
+    }
+
+    /** Same policy, over Garmin's stored settings instead of one value. */
+    fun resolveMaxHr(runs: List<Activity>, garminRows: List<GarminHeartRateZones>, now: ZonedDateTime): MaxHrChoice? =
+        resolveMaxHr(runs, garminSetting(garminRows)?.maxHr, now)
+
+    /** Garmin's own max-HR setting: the running row wins over the default row. Null when Garmin stored none. */
+    fun garminSetting(rows: List<GarminHeartRateZones>): GarminHeartRateZones? =
+        rows.firstOrNull { it.sport.equals("RUNNING", true) && (it.maxHr ?: 0) > 0 }
+            ?: rows.firstOrNull { it.sport.equals("DEFAULT", true) && (it.maxHr ?: 0) > 0 }
 }
+
+enum class MaxHrSource(val text: String) {
+    GARMIN_SETTING("Garmin-instelling"),
+    APP_ESTIMATE("app-schatting"),
+}
+
+data class MaxHrChoice(val maxHr: Int, val source: MaxHrSource)

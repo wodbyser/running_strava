@@ -1,5 +1,8 @@
 package com.running.analysis
 
+import com.running.strava.analysis.Evenness
+import com.running.strava.analysis.TrainingAssessment
+
 /** The terms on the training assessment page that really need an explanation. */
 object TrainingRatingGlossary {
     private const val PAGE = "/rate-training"
@@ -7,8 +10,10 @@ object TrainingRatingGlossary {
     private val list = listOf(
         Term(
             "gelijkmatigheid", "Gelijkmatigheid",
-            "Hoeveel de reps (bij een intervaltraining) of de kilometers (bij een duurloop) in tempo van elkaar verschilden, als percentage van het " +
-                "gemiddelde tempo. Bij reps noemt de app tot 3 % gelijkmatig, 3 tot 6 % een aandachtspunt en boven 6 % wisselend. " +
+            "Hoeveel de segmenten (rondes, of blokken van 5 minuten) in tempo van elkaar verschilden, als percentage van het " +
+                "gemiddelde tempo: (traagste − snelste) / gemiddelde. Bij een duurloop noemt de app tot ${Evenness.GOOD_PCT.toInt()} % gelijkmatig " +
+                "en tot ${Evenness.ATTENTION_PCT.toInt()} % een aandachtspunt. Bij reps gebruikt de app dezelfde formule met eigen grenzen: tot " +
+                "${TrainingAssessment.REP_SPREAD_GOOD_PCT.toInt()} % gelijk, tot ${TrainingAssessment.REP_SPREAD_ATTENTION_PCT.toInt()} % een aandachtspunt. " +
                 "Bij heuvelachtig terrein, reps korter dan 60 seconden, minder dan drie reps of een ladder geeft de app geen oordeel: " +
                 "dan zegt het tempo per ronde te weinig over de uitvoering.", PAGE,
         ),

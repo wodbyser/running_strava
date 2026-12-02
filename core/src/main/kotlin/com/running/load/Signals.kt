@@ -3,7 +3,9 @@ package com.running.load
 import com.running.garmin.recovery.Baseline
 import com.running.garmin.recovery.BaselineStatus
 import com.running.garmin.recovery.DeviationBand
+import com.running.garmin.recovery.HrvClassifier
 import com.running.garmin.recovery.NormSide
+import com.running.garmin.recovery.RecoveryWindows
 import com.running.garmin.recovery.SustainedDirection
 import java.time.LocalDate
 import kotlin.math.abs
@@ -217,12 +219,17 @@ object DailyDeviation {
         var deviating = 0
         var strong = false
         for (m in ResponseMetric.entries) {
-            val s = series.of(m)
-            val v = s[date] ?: continue
-            val b = Baseline.compute(s, date, normDays, v)
-            if (b.status != BaselineStatus.OK || b.deviation == null) continue
+            val v = series.of(m)[date] ?: continue
+            // HRV goes through the one classifier (Garmin's range when present). The others use the own median.
+            val deviation = if (m == ResponseMetric.HRV) {
+                HrvClassifier.classifyDay(
+                    series.hrv, series.hrvBalancedLow, series.hrvBalancedUpper, date, RecoveryWindows(normDays = normDays),
+                )?.signed
+            } else {
+                Baseline.compute(series.of(m), date, normDays, v).takeIf { it.status == BaselineStatus.OK }?.deviation
+            } ?: continue
             withData++
-            val outside = if (m == ResponseMetric.RESTING_HR) max(b.deviation!!, 0.0) else abs(b.deviation!!)
+            val outside = if (m == ResponseMetric.RESTING_HR) max(deviation, 0.0) else abs(deviation)
             if (outside >= 1.0) deviating++
             if (outside >= 2.0) strong = true
         }

@@ -18,6 +18,9 @@ data class RecoverySeries(
     val restingHr: Map<LocalDate, Double>,
     val sleepMinutes: Map<LocalDate, Double>,
     val bodyBatteryWake: Map<LocalDate, Double>,
+    /** Garmin's own balanced HRV range for that night, when it stored one. The one norm HRV is judged against. */
+    val hrvBalancedLow: Map<LocalDate, Int> = emptyMap(),
+    val hrvBalancedUpper: Map<LocalDate, Int> = emptyMap(),
 ) {
     fun of(m: ResponseMetric): Map<LocalDate, Double> = when (m) {
         ResponseMetric.HRV -> hrv

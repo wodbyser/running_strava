@@ -11,6 +11,7 @@ import com.running.strava.analysis.EfficiencyFactor
 import com.running.strava.analysis.Format
 import com.running.strava.analysis.speedMs
 import com.running.strava.analysis.HrZones
+import com.running.strava.analysis.MaxHrSource
 import com.running.strava.analysis.RUN_TYPES
 import com.running.strava.analysis.RunAggregates
 import com.running.strava.analysis.TrainingAssessment
@@ -49,6 +50,7 @@ class AiAnalysisService(
     private val garminProperties: com.running.config.GarminProperties? = null,
     private val caps: com.running.tenant.web.TenantCapabilities? = null,
     private val runComparisonService: RunComparisonService? = null,
+    private val garminRepository: com.running.garmin.spi.GarminRepository? = null,
 ) {
 
     companion object {
@@ -214,15 +216,19 @@ class AiAnalysisService(
 
     private fun raceSuffix(a: Activity) = if (a.workoutType == 1) " (door de gebruiker op Strava als wedstrijd gemarkeerd)" else ""
 
-    /** Same estimate as the /coach page ([HrZones.estimateMaxHr] over the last 12 months). */
+    /** Same policy as the /coach page: Garmin's setting when it exists, otherwise the p95 estimate over 12 months. */
     private fun maxHrLine(activities: List<Activity>): String {
-        val oneYearAgo = ZonedDateTime.now().minusYears(1)
+        val now = ZonedDateTime.now()
+        val oneYearAgo = now.minusYears(1)
         val perRunMax = activities.filter { it.startDate.isAfter(oneYearAgo) }.mapNotNull { it.maxHeartrate?.toInt() }
-        val est = HrZones.estimateMaxHr(perRunMax)
+        val choice = HrZones.resolveMaxHr(activities, garminRepository?.findHeartRateZones().orEmpty(), now)
             ?: return "Geschatte max. hartslag: onbekend (geen HR-data in de laatste 12 maanden)."
+        if (choice.source == MaxHrSource.GARMIN_SETTING) {
+            return "Max. hartslag: ${choice.maxHr} bpm (Garmin-instelling)."
+        }
         val method = if (perRunMax.size < 5) "hoogste max-HR van ${perRunMax.size} run(s), te weinig data voor een robuuste schatting"
         else "95e percentiel van de max-HR per run over ${perRunMax.size} runs van de laatste 12 maanden; hoogste gemeten waarde ${perRunMax.max()} bpm"
-        return "Geschatte max. hartslag: $est bpm ($method). Dit is geen max-HR-test; de echte max-HR kan hoger liggen."
+        return "Geschatte max. hartslag: ${choice.maxHr} bpm ($method). Dit is geen max-HR-test; de echte max-HR kan hoger liggen."
     }
 
     // ---------------------------------------------------------------- prompts
@@ -630,14 +636,14 @@ class AiAnalysisService(
             }
             analysisLines++
         }
-        r.speedCv?.let {
-            appendLine("- Tempo-variatie tussen 5-minutenblokken: ${"%.1f".format(Locale.ROOT, it * 100)} %")
+        r.evennessPct?.let {
+            appendLine("- Tempospreiding tussen 5-minutenblokken: ${"%.1f".format(Locale.ROOT, it)} %")
             analysisLines++
         }
         entry.compared.interval?.let { i ->
             appendLine("- Intervalopbouw: ${i.signature ?: "gemengd of ladder"} (${i.repCount} reps)")
             appendLine("- Tempo van de reps: ${Format.pace(i.repSpeed)}")
-            i.repSpeedCv?.let { appendLine("- Spreiding tussen de reps (variatiecoëfficiënt): ${"%.1f".format(Locale.ROOT, it * 100)} %") }
+            i.repEvennessPct?.let { appendLine("- Spreiding tussen de reps: ${"%.1f".format(Locale.ROOT, it)} %") }
             i.fadePct?.let { appendLine("- Verval laatste tegenover eerste rep: ${"%+.1f".format(Locale.ROOT, it)} %") }
             appendLine(
                 if (i.hrr60 != null) {

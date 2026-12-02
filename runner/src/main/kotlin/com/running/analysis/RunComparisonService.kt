@@ -106,7 +106,7 @@ class RunComparisonService(
                 signature = s.signature,
                 repCount = reps.size,
                 repSpeed = if (seconds > 0) reps.sumOf { it.distanceMeters } / seconds else 0.0,
-                repSpeedCv = s.speedCv,
+                repEvennessPct = s.repPaceSpreadPct,
                 fadePct = s.paceFadePct,
                 hrr60 = Stats.median(hrr.filter { it.protocol == protocol }.map { it.hrr60 }),
                 hrrProtocol = protocol,
@@ -126,7 +126,7 @@ class RunComparisonService(
             steadyEfHr = r.ef?.avgHr,
             decouplingPct = r.drift?.decouplingPct,
             steadySeconds = r.ef?.windowMinutes?.let { it * 60 },
-            speedCv = r.speedCv,
+            evennessPct = r.evennessPct,
             interval = interval,
             execution = assessment?.level,
         )

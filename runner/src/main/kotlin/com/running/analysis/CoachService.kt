@@ -6,6 +6,7 @@ import java.util.Locale
 import com.running.strava.analysis.BestEffortFinder
 import com.running.strava.analysis.Format
 import com.running.strava.analysis.HrZones
+import com.running.strava.analysis.MaxHrSource
 import com.running.strava.analysis.RacePredictor
 import com.running.strava.analysis.RunAggregates
 import com.running.strava.domain.Activity
@@ -22,6 +23,7 @@ import java.time.ZonedDateTime
 class CoachService(
     private val activityRepository: ActivityRepository,
     private val bestEffortService: BestEffortService,
+    private val garminRepository: com.running.garmin.spi.GarminRepository? = null,
 ) {
 
     data class HrZone(
@@ -92,13 +94,18 @@ class CoachService(
         val lapsByActivity = activityRepository.findLapsForActivities(runs.map { it.id })
 
         val perRunMax = lastYear.mapNotNull { it.maxHeartrate?.toInt() }
-        val maxHr = HrZones.estimateMaxHr(perRunMax)
+        val garminRows = garminRepository?.findHeartRateZones().orEmpty()
+        // One policy, shared with Belasting and every Prestaties page: Garmin's setting wins over the estimate.
+        val maxHrChoice = HrZones.resolveMaxHr(lastYear, garminRows, now)
+        val maxHr = maxHrChoice?.maxHr
         val rawMax = perRunMax.maxOrNull()
         val maxHrSource = when {
-            maxHr == null -> "onbekend (geen hartslagdata)"
+            maxHrChoice == null -> "onbekend (geen hartslagdata)"
+            maxHrChoice.source == MaxHrSource.GARMIN_SETTING ->
+                "Garmin-instelling (${if (HrZones.garminSetting(garminRows)?.sport.equals("RUNNING", true) == true) "hardlopen" else "standaard"})"
             perRunMax.size < 5 -> "schatting: hoogste gemeten max-HR in ${perRunMax.size} run(s) van $window (te weinig data voor een robuuste schatting)"
             else -> "schatting: 95e percentiel van de max-HR per run (${perRunMax.size} runs, $window)" +
-                (if (rawMax != null && rawMax > maxHr) "; hoogste gemeten waarde $rawMax bpm genegeerd als mogelijke meetpiek" else "") +
+                (if (rawMax != null && maxHr != null && rawMax > maxHr) "; hoogste gemeten waarde $rawMax bpm genegeerd als mogelijke meetpiek" else "") +
                 ". Een echte max-HR-test kan hoger uitkomen"
         }
 
@@ -264,7 +271,7 @@ class CoachService(
         if (maxHr != null) {
             runs.filter { a ->
                 a.workoutType != 1 && a.distance > 0 && a.movingTime > 0 &&
-                    (a.averageHeartrate ?: 0f) >= maxHr * 0.85 &&
+                    HrZones.isHardEffort(a.averageHeartrate, maxHr) &&
                     SessionClassifier.classify(lapsByActivity[a.id].orEmpty(), a.workoutType, TerrainClass.elevationPerKm(a)) == SessionType.STEADY
             }.forEach { a ->
                 result += RacePredictor.Anchor(a.distance.toDouble(), a.movingTime.toDouble(), "harde run ${formatDistance(a.distance)}, gem. HR ≥ 85% max (${date(a)})")

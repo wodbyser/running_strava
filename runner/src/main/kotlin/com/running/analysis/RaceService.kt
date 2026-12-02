@@ -178,7 +178,7 @@ class RaceService(
         val today = today()
         val acts = activityRepository.findAll().filter { it.isRun() && !it.isFlagged && !it.isManual }.sortedBy { it.startDate }
         val laps = activityRepository.findLapsForActivities(acts.map { it.id })
-        val maxHr = HrZones.estimateMaxHrForRuns(acts, java.time.ZonedDateTime.now(clock))
+        val maxHr = HrZones.resolveMaxHr(acts, garminRepository.findHeartRateZones(), java.time.ZonedDateTime.now(clock))?.maxHr
         val runs = acts.map { a ->
             val elev = TerrainClass.elevationPerKm(a)
             RaceRun(

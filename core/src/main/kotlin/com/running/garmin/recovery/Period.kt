@@ -148,18 +148,22 @@ object PeriodAnalysis {
                 if (low <= 0 || upper <= low) null else low.toDouble() to upper.toDouble()
             }
             if (ranges.size < needed) return own
-            val garmin = GarminHrvNorm.check(
+            val ownBaseline = Baseline.fromValues(
+                Baseline.windowBefore(hrv, from, w.normDays), w.normDays, Baseline.minimumCount(w.normDays), own.value, NormSide.BOTH_SIDES,
+            )
+            val c = HrvClassifier.classify(
                 own.value,
                 Baseline.median(ranges.map { it.first }).roundToInt(),
                 Baseline.median(ranges.map { it.second }).roundToInt(),
+                ownBaseline,
             ) ?: return own
             return own.copy(
                 hasData = true,
-                deviation = garmin.deviation,
-                band = garmin.band,
-                basis = ReadinessBasis.GARMIN_RANGE,
-                garminLow = garmin.low.toDouble(),
-                garminUpper = garmin.upper.toDouble(),
+                deviation = c.deviation,
+                band = c.band,
+                basis = if (c.basis == HrvBasis.GARMIN_RANGE) ReadinessBasis.GARMIN_RANGE else ReadinessBasis.OWN_NORM,
+                garminLow = c.garminLow,
+                garminUpper = c.garminUpper,
                 n = ranges.size,
             )
         }

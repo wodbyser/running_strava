@@ -61,6 +61,10 @@ Scheduled sync: daily at 06:00 (`strava.sync.cron`), guarded by token presence.
 - `core/src/test`: golden lap dataset (`GoldenLaps`), classifier/structure, best efforts, units/aggregates, models (EF, Riegel, HR zones).
 - `runner/src/test`: service tests with an in-memory `FakeActivityRepository` (no Spring context).
 - Pure calculation logic lives in `core` (`com.running.strava.analysis`, `LapClassifier`, `WorkoutStructure`); keep it Spring-free.
+- A verdict about a run exists once, in `core`: `Evenness` (one formula and thresholds for "gelijkmatig"), `HrZones.resolveMaxHr`
+  (Garmin's setting first, else the p95 estimate), `HrvClassifier` (Garmin's balanced range first, else the own median),
+  `ComparableRuns`/`RunComparison` (one comparability filter and one set of noise margins) and `HardSession`/`toSessionClass`.
+  Pages and services ask those; no page compares against its own thresholds or picks its own source.
 - `ktlint` dependency present in `buildSrc` but **not configured** in any module.
 
 ## Frontend

@@ -57,6 +57,14 @@ object ComparableRuns {
     const val MIN_MATCHES = 3
     const val MIN_DISTANCE_RATIO = 0.8
     const val MAX_DISTANCE_RATIO = 1.25
+    /** Two runs are comparable in temperature within this many degrees C (also used by the side-by-side comparison). */
+    const val TEMP_DIFF_C = 5.0
+
+    /**
+     * One definition of a run that may enter any comparison: manual entries and flagged (possibly GPS-broken) runs
+     * are never compared. The side-by-side comparison and the performance pages both ask this.
+     */
+    fun eligible(activity: com.running.strava.domain.Activity): Boolean = !activity.isManual && !activity.isFlagged
 
     data class Match(
         val run: RunProfile,

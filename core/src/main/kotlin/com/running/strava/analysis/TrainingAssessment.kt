@@ -1,5 +1,6 @@
 package com.running.strava.analysis
 
+import com.running.load.toSessionClass
 import com.running.strava.analysis.performance.TerrainClass
 import com.running.strava.domain.Activity
 import com.running.strava.domain.Lap
@@ -216,13 +217,15 @@ object TrainingAssessment {
     /**
      * [activity] is the run to judge; [laps] its laps. [allRuns] is used only for the max-HR estimate and the
      * load context; [contextRuns] holds the runs of the last [LOAD_COMPARE_DAYS] + [LOAD_DAYS] days with their laps,
-     * needed to recognise other hard sessions.
+     * needed to recognise other hard sessions. [garminMaxHr] is Garmin's own setting when it stored one; it wins
+     * over the estimate, exactly as on every other page ([HrZones.resolveMaxHr]).
      */
     fun assess(
         activity: Activity,
         laps: List<Lap>,
         allRuns: List<Activity>,
         contextRuns: List<ContextRun>,
+        garminMaxHr: Int? = null,
     ): Result {
         val elevationPerKm = TerrainClass.elevationPerKm(activity)
         val sessionType = if (laps.size > 1 || activity.workoutType == 1) {
@@ -230,7 +233,7 @@ object TrainingAssessment {
         } else {
             SessionType.STEADY
         }
-        val maxHrEstimate = HrZones.estimateMaxHrForRuns(allRuns.filter { it.isRun() }, activity.startDate)
+        val maxHrEstimate = HrZones.resolveMaxHr(allRuns.filter { it.isRun() }, garminMaxHr, activity.startDate)?.maxHr
         val avgHrPctMax = activity.averageHeartrate
             ?.takeIf { maxHrEstimate != null && maxHrEstimate!! > 0 }
             ?.let { it.toDouble() / maxHrEstimate!! * 100 }
@@ -432,15 +435,9 @@ object TrainingAssessment {
             .filter { it.movingTime >= 60 && it.distance >= 200 }
         if (valid.size < 2) return null
         val paces = valid.map { 1000.0 / it.speedMs() }
-        val mean = paces.average()
-        val spread = if (mean > 0) (paces.max() - paces.min()) / mean * 100 else null
-        val evenness = when {
-            spread == null || valid.size < 3 -> RatingTone.UNKNOWN
-            elevationPerKm > LapClassifier.HILLY_ELEVATION_PER_KM -> RatingTone.UNKNOWN
-            spread <= 8.0 -> RatingTone.GOOD
-            spread <= 15.0 -> RatingTone.ATTENTION
-            else -> RatingTone.BAD
-        }
+        val spread = Evenness.spreadPct(paces)
+        // One definition, shared with the comparison page: see [Evenness].
+        val evenness = Evenness.tone(spread, valid.size, comparable = elevationPerKm <= LapClassifier.HILLY_ELEVATION_PER_KM)
         // Decoupling ignores the warm-up; evenness above uses the whole run.
         val warmup = warmupLaps(valid, STEADY_WARMUP_SECONDS).let { drop ->
             if (drop >= valid.size) emptyList() else valid.drop(drop)
@@ -591,10 +588,9 @@ object TrainingAssessment {
             } else {
                 SessionType.STEADY
             }
-        val hardTypes = setOf(SessionType.INTERVAL, SessionType.TEMPO, SessionType.RACE)
-        val hardLast7 = last7.filter { typeOf(it) in hardTypes }
+        val hardLast7 = last7.filter { typeOf(it).toSessionClass().hardByClass }
         val labels = hardLast7.map { typeOf(it) }
-        val previous = context.filter { it.activity.startDate.isBefore(activity.startDate) && typeOf(it) in hardTypes }
+        val previous = context.filter { it.activity.startDate.isBefore(activity.startDate) && typeOf(it).toSessionClass().hardByClass }
             .maxByOrNull { it.activity.startDate }
         val previousAny = context.filter { it.activity.startDate.isBefore(activity.startDate) }.maxByOrNull { it.activity.startDate }
         val longest28 = runs.filter {

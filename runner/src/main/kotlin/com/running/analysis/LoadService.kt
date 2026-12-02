@@ -8,6 +8,7 @@ import com.running.garmin.matching.GarminActivityMatcher
 import com.running.garmin.projection.GarminActivityProjection
 import com.running.garmin.recovery.BodyBatteryAnalysis
 import com.running.garmin.recovery.DeviationBand
+import com.running.garmin.recovery.HrvClassifier
 import com.running.garmin.recovery.NormSide
 import com.running.garmin.recovery.RecoveryReport
 import com.running.garmin.recovery.RecoveryWindows
@@ -17,6 +18,7 @@ import com.running.garmin.spi.GarminRepository
 import com.running.load.*
 import com.running.strava.analysis.ActivityTime
 import com.running.strava.analysis.HrZones
+import com.running.strava.analysis.MaxHrSource
 import com.running.strava.analysis.WeeklyVolume
 import com.running.strava.analysis.isRun
 import com.running.strava.analysis.performance.CleanRun
@@ -200,18 +202,18 @@ class LoadService(
     }
 
     private fun reference(runs: List<Activity>, today: LocalDate, rows: List<GarminHeartRateZones>): HrReference? {
-        fun usable(r: GarminHeartRateZones): Boolean {
-            val max = r.maxHr
-            val rest = r.restingHr
-            return max != null && rest != null && max > rest
-        }
-        val row = rows.firstOrNull { it.sport.equals("RUNNING", true) && usable(it) }
-            ?: rows.firstOrNull { it.sport.equals("DEFAULT", true) && usable(it) }
-        if (row != null) return HrReference(row.maxHr!!, row.restingHr!!, "Garmin-instelling (${if (row.sport.equals("RUNNING", true)) "hardlopen" else "standaard"})")
-        val max = HrZones.estimateMaxHrForRuns(runs, ZonedDateTime.now(clock))
-        val garminRest = LoadStats.median(garminRepository.findRestingHr(today.minusDays(28), today).mapNotNull { it.restingHr?.toDouble() })?.toInt()
+        val row = HrZones.garminSetting(rows)
+        // One policy, shared with every Prestaties page: Garmin's measured setting wins, otherwise the app estimate.
+        val choice = HrZones.resolveMaxHr(runs, row?.maxHr, ZonedDateTime.now(clock)) ?: return null
+        val garminRest = row?.restingHr
+            ?: LoadStats.median(garminRepository.findRestingHr(today.minusDays(28), today).mapNotNull { it.restingHr?.toDouble() })?.toInt()
         val rest = garminRest ?: tokenRepository.getRestingHr()
-        return if (max != null && rest != null && max > rest) HrReference(max, rest, "app-schatting (max-HR uit je runs, rusthartslag ${if (garminRest != null) "uit Garmin" else "handmatig"})") else null
+        if (rest == null || choice.maxHr <= rest) return null
+        val source = when (choice.source) {
+            MaxHrSource.GARMIN_SETTING -> "Garmin-instelling (${if (row?.sport.equals("RUNNING", true)) "hardlopen" else "standaard"})"
+            MaxHrSource.APP_ESTIMATE -> "app-schatting (max-HR uit je runs, rusthartslag ${if (garminRest != null) "uit Garmin" else "handmatig"})"
+        }
+        return HrReference(choice.maxHr, rest, source)
     }
 
     private fun heavy(a: Activity, ref: HrReference, set: HrZoneSet?, cfg: LoadConfig): Heavy {
@@ -243,12 +245,9 @@ class LoadService(
     private fun sessionClass(a: Activity, laps: List<Lap>, medianMoving: Double?): SessionClass {
         if (!a.isRun()) return SessionClass.OTHER
         val elevPerKm = if (a.distance > 0) a.totalElevationGain / (a.distance / 1000.0) else 0.0
-        return when (SessionClassifier.classify(laps, a.workoutType, elevPerKm.toDouble())) {
-            SessionType.RACE -> SessionClass.RACE
-            SessionType.INTERVAL -> SessionClass.INTERVAL
-            SessionType.TEMPO -> SessionClass.TEMPO
-            else -> if (LongRun.isLongRun(a.workoutType, a.movingTime, medianMoving)) SessionClass.LONG else SessionClass.EASY
-        }
+        val type = SessionClassifier.classify(laps, a.workoutType, elevPerKm.toDouble())
+        val long = LongRun.isLongRun(a.workoutType, a.movingTime, medianMoving)
+        return type.toSessionClass(long)
     }
 
     private fun base(): Base {
@@ -261,7 +260,8 @@ class LoadService(
         val zoneRows = garminRepository.findHeartRateZones()
         val ref = reference(runs, today, zoneRows)
         val laps = activityRepository.findLapsForActivities(runs.map { it.id })
-        val set = HrZoneSet.garmin(zoneRows) ?: HrZones.estimateMaxHrForRuns(runs, ZonedDateTime.now(clock))?.let { HrZoneSet.app(it) }
+        val set = HrZoneSet.garmin(zoneRows)
+            ?: HrZones.resolveMaxHr(runs, zoneRows, ZonedDateTime.now(clock))?.maxHr?.let { HrZoneSet.app(it) }
 
         val runDates = runs.map { ActivityTime.localDate(it) to it.movingTime.toDouble() }
         val sessions = if (ref == null) emptyList() else used.map { a ->
@@ -350,6 +350,8 @@ class LoadService(
                 restingHr = rhr.mapNotNull { r -> r.restingHr?.let { r.calendarDate to it.toDouble() } }.toMap(),
                 sleepMinutes = sleep.mapNotNull { r -> r.sleepTimeSeconds?.let { r.calendarDate to it / 60.0 } }.toMap(),
                 bodyBatteryWake = wake.mapValues { it.value.toDouble() },
+                hrvBalancedLow = hrv.mapNotNull { r -> r.baselineBalancedLow?.let { r.calendarDate to it } }.toMap(),
+                hrvBalancedUpper = hrv.mapNotNull { r -> r.baselineBalancedUpper?.let { r.calendarDate to it } }.toMap(),
             ),
             sleepDays = sleep,
             observedDays = observed,
@@ -464,8 +466,10 @@ class LoadService(
         val monotonyP90 = LoadStats.percentile(monoHistory, b.cfg.hardPercentile)
         val (efMed, efN) = efMedian(today.minusDays(1))
         val report = recovery?.first
+        val hrvDate = report?.date ?: today.minusDays(1)
         val input = SignalInput(
-            report?.hrv?.metric?.trend?.sustained, report?.restingHr?.metric?.trend?.sustained, report?.sleepDebt?.target?.band,
+            HrvClassifier.sustained(b.series.hrv, b.series.hrvBalancedLow, b.series.hrvBalancedUpper, hrvDate, RecoveryWindows.DEFAULT),
+            report?.restingHr?.metric?.trend?.sustained, report?.sleepDebt?.target?.band,
             efMed, efN, last7, loadP90, lastMon?.monotony, monotonyP90,
         )
         val set = FatigueSignals.evaluate(input)
@@ -476,7 +480,7 @@ class LoadService(
         val hist = (1..365).map { today.minusDays(it.toLong()) }.filter { b.series.hrv.containsKey(it) || b.series.restingHr.containsKey(it) }
         val monoByWeek = b.weeks.filter { it.complete && it.knownDays == 7 && it.monotony != null }
         val counts = hist.map { d ->
-            val hrv = Trend.evaluate(b.series.hrv, d, rw).sustained
+            val hrv = HrvClassifier.sustained(b.series.hrv, b.series.hrvBalancedLow, b.series.hrvBalancedUpper, d, rw)
             val rhr = Trend.evaluate(b.series.restingHr, d, rw, NormSide.HIGHER_ONLY).sustained
             val sleepBand = SleepAnalysis.debt(b.sleepDays, d, target, rw).target?.band
             val loadP90At = LoadStats.percentile(t7.filterKeys { it.isBefore(d) && !it.isBefore(d.minusWeeks(w.bandWeeks.toLong())) }.values.toList(), b.cfg.hardPercentile)

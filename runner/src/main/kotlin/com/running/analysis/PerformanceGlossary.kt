@@ -1,5 +1,7 @@
 package com.running.analysis
 
+import com.running.strava.analysis.TrainingAssessment
+
 /** One explained term. Shown behind a "?" next to the term and in the full list at the bottom of the page. */
 data class Term(val key: String, val title: String, val text: String, val page: String = "/performance")
 
@@ -118,7 +120,8 @@ object PerformanceGlossary {
         ),
         Term(
             "spreiding", "Spreiding",
-            "Hoeveel je reptempo's onderling verschilden (variatiecoëfficiënt). Rond 1 % = heel gelijkmatig gelopen; 5 % of meer = grote verschillen tussen de reps.",
+            "De spreiding van de reptempo's: (traagste − snelste) / gemiddelde. Tot ${TrainingAssessment.REP_SPREAD_GOOD_PCT.toInt()} % noemt de app de reps gelijk, " +
+                "tot ${TrainingAssessment.REP_SPREAD_ATTENTION_PCT.toInt()} % een aandachtspunt; daarboven wisselend. Dezelfde maat als de gelijkmatigheid van een duurloop.",
         ),
         Term(
             "hr-stijging", "HR-stijging",

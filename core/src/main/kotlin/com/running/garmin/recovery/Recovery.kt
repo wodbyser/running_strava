@@ -65,15 +65,16 @@ object ReadinessAnalysis {
      */
     private fun hrvComponent(hrv: HrvResult): ReadinessComponent {
         val own = component(ReadinessKind.HRV, hrv.metric)
-        val garmin = GarminHrvNorm.check(hrv.lastNightAvg?.toDouble(), hrv.garminBalancedLow, hrv.garminBalancedUpper) ?: return own
+        val c = HrvClassifier.classify(hrv.lastNightAvg?.toDouble(), hrv.garminBalancedLow, hrv.garminBalancedUpper, hrv.metric?.primary)
+            ?: return own
         return own.copy(
             hasData = true,
-            value = garmin.value,
-            deviation = garmin.deviation,
-            band = garmin.band,
-            basis = ReadinessBasis.GARMIN_RANGE,
-            garminLow = garmin.low.toDouble(),
-            garminUpper = garmin.upper.toDouble(),
+            value = c.value,
+            deviation = c.deviation,
+            band = c.band,
+            basis = if (c.basis == HrvBasis.GARMIN_RANGE) ReadinessBasis.GARMIN_RANGE else ReadinessBasis.OWN_NORM,
+            garminLow = c.garminLow,
+            garminUpper = c.garminUpper,
         )
     }
 
