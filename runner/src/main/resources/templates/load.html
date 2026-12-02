@@ -140,13 +140,18 @@
             <h2 id="h-herstel">Belasting en herstel</h2>
             <span class="badge badge-est">app-schatting</span>
         </div>
-        <p class="lead">Boven de belasting per dag, eronder hoeveel van je herstelwaarden die ochtend afweken van je eigen norm. Zo zie je naast elkaar wat je deed en hoe je lichaam er die dag voorstond. De twee worden <strong>niet</strong> samengevoegd tot één getal.</p>
+        <p class="lead">Boven de belasting per dag, eronder hoeveel van je herstelwaarden die ochtend afweken van je eigen norm. Zo zie je naast elkaar wat je deed en hoe je lichaam er die dag voorstond. De twee worden <strong>niet</strong> samengevoegd tot één getal. Je eigen pijnlog staat als stippen op de belasting: pijn weegt zwaarder dan een goed herstelcijfer.</p>
         <th:block th:replace="~{fragments :: windowForm(${ {'norm'} }, 'herstel')}"/>
         <p class="note-xs">Klik op een staaf in de belasting om de trainingen van die dag te zien.</p>
-        <div class="chart-box chart-box--sm mt-2"><canvas id="cTlLoad" role="img" aria-label="Belasting per dag"></canvas></div>
+        <div class="chart-box chart-box--sm mt-2"><canvas id="cTlLoad" role="img" aria-label="Belasting per dag met je pijnlog"></canvas></div>
+        <p class="note mt-1" th:if="${p.pain != null}">
+            <strong>Je pijnlog:</strong> <span th:text="${p.pain.summary}">2 logs op 2 dagen</span>
+            <a href="/pain">Open de pijnlog</a>
+        </p>
+        <p class="note mt-1" th:if="${p.pain == null}">Je logde in de laatste 14 dagen geen pijn. <a href="/pain">Pijn loggen</a></p>
         <div class="chart-box chart-box--sm"><canvas id="cTlDev" role="img" aria-label="Aantal herstelwaarden buiten je norm per ochtend"></canvas></div>
         <div class="chart-box chart-box--sm"><canvas id="cTlSleep" role="img" aria-label="Minuten onder je slaapdoel per nacht"></canvas></div>
-        <p class="legend"><span>Groen: alle herstelwaarden binnen je norm</span><span>Geel: één wijkt af</span><span>Oranje: twee of meer wijken af</span><span>Donkerrood: een waarde wijkt sterk af</span><span>Grijs: te weinig data die ochtend</span></p>
+        <p class="legend"><span>Groen: alle herstelwaarden binnen je norm</span><span>Geel: één wijkt af</span><span>Oranje: twee of meer wijken af</span><span>Donkerrood: een waarde wijkt sterk af</span><span>Grijs: te weinig data die ochtend</span><span>Stip op de belasting: je pijnlog (0 tot 10)</span></p>
         <p class="note-xs">Kleur betekent afstand tot je eigen norm, niet goed of slecht. Herstelwaarden: HRV, rusthartslag, slaapduur en Body Battery bij opstaan. Bij rusthartslag telt alleen een waarde boven je norm als afwijkend.</p>
     </section>
 
@@ -282,9 +287,26 @@
             var T = C.timeline;
             if (T) {
                 var tl = document.getElementById('cTlLoad');
-                if (tl) new Chart(tl, { type: 'bar', data: { labels: T.labels, datasets: [{ label: 'Belasting', data: T.load, backgroundColor: '#2f6db0' }] }, options: Object.assign({ maintainAspectRatio: false,
-                    scales: { x: { ticks: { autoSkip: true, maxTicksLimit: 10, callback: tickLabel(T.labels) } }, y: { beginAtZero: true, title: RC.axisTitle('Belasting (punten)', 'punten') } },
-                    plugins: { legend: { display: false }, tooltip: { callbacks: { title: function (items) { return items.length ? RC.fullDate(T.labels[items[0].dataIndex]) : ''; }, label: function (c) { return c.raw == null ? null : fmt(c.raw) + ' punten'; } } } } }, RC.link(function (i) { return RC.rangeUrl(T.labels[i], T.labels[i]); })) });
+                if (tl) {
+                    function painColor(v) { return v >= 7 ? '#7a1d10' : v >= 4 ? '#c2410c' : '#d99a1c'; }
+                    var pain = T.pain || T.labels.map(function () { return null; });
+                    var sets = [{ type: 'bar', label: 'Belasting', data: T.load, backgroundColor: '#2f6db0', yAxisID: 'y' }];
+                    if (pain.some(function (v) { return v != null; })) {
+                        sets.push({ type: 'line', label: 'Pijn', data: pain, showLine: false, yAxisID: 'y2',
+                            pointRadius: pain.map(function (v) { return v == null ? 0 : 6; }), pointHoverRadius: 8,
+                            pointBackgroundColor: pain.map(function (v) { return v == null ? 'transparent' : painColor(v); }),
+                            pointBorderColor: '#ffffff', pointBorderWidth: 1 });
+                    }
+                    new Chart(tl, { data: { labels: T.labels, datasets: sets }, options: Object.assign({ maintainAspectRatio: false,
+                        scales: { x: { ticks: { autoSkip: true, maxTicksLimit: 10, callback: tickLabel(T.labels) } },
+                            y: { beginAtZero: true, title: RC.axisTitle('Belasting (punten)', 'punten') },
+                            y2: { display: pain.some(function (v) { return v != null; }), position: 'right', beginAtZero: true, max: 10, ticks: { stepSize: 2 }, grid: { drawOnChartArea: false }, title: RC.axisTitle('Pijn (0 tot 10)', 'pijn') } },
+                        plugins: { legend: { display: false }, tooltip: { callbacks: {
+                            title: function (items) { return items.length ? RC.fullDate(T.labels[items[0].dataIndex]) : ''; },
+                            afterTitle: function (items) { return items.length && T.painNames && T.painNames[items[0].dataIndex] ? T.painNames[items[0].dataIndex] : ''; },
+                            label: function (c) { return c.raw == null ? null : (c.datasetIndex === 1 ? 'Pijn: ' + fmt(c.raw) + ' van 10' : fmt(c.raw) + ' punten'); } } } } },
+                        RC.link(function (i) { return RC.rangeUrl(T.labels[i], T.labels[i]); })) });
+                }
                 var td = document.getElementById('cTlDev');
                 if (td) new Chart(td, { type: 'bar', data: { labels: T.labels, datasets: [{ label: 'Herstelwaarden buiten je norm', data: T.deviating.map(function (v) { return v === null ? 0.3 : Math.max(v, 0.08); }),
                     backgroundColor: T.deviating.map(function (v, i) { return v === null ? '#c9d1d8' : T.strong[i] ? '#7a1d10' : v === 0 ? '#2f8f5b' : v === 1 ? '#d99a1c' : '#c2410c'; }) }] }, options: { maintainAspectRatio: false,

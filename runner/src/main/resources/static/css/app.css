@@ -678,6 +678,9 @@ fieldset.filter-group legend { padding: 0; margin-bottom: 5px; }
 .field-block { margin-top: var(--sp-4); display: flex; flex-direction: column; gap: 5px; }
 .inline-form { display: flex; align-items: flex-end; gap: var(--sp-3); flex-wrap: wrap; }
 .inline-form input[type="number"] { width: 96px; }
+/* Pain journal: the note is the only field that should take the leftover width. */
+.pain-form .field-grow { flex: 1 1 16rem; min-width: 0; }
+.pain-form .field-grow input { width: 100%; }
 .form-section { border: 0; min-width: 0; }
 .form-section + .form-section { margin-top: var(--sp-5); padding-top: var(--sp-5); border-top: 1px solid var(--line); }
 .form-section > legend { font: 600 var(--fs-lg) var(--font-display); color: var(--ink); margin-bottom: var(--sp-3); padding: 0; }

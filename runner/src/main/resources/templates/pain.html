@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
+<th:block th:fragment="content">
+
+    <div class="page-head">
+        <div>
+            <h1>Pijn en klachten</h1>
+            <p th:text="${intro}">Log pijn en zie het naast je belasting.</p>
+        </div>
+        <div class="actions">
+            <a class="btn btn-secondary btn-sm" href="/load#herstel">Belasting en herstel</a>
+            <a class="btn btn-primary btn-sm" href="#log">Pijn loggen</a>
+        </div>
+    </div>
+
+    <nav class="toc" aria-label="Onderdelen van deze pagina">
+        <a href="#conclusie">Conclusie</a>
+        <a href="#cijfers">Je log in cijfers</a>
+        <a href="#verloop">Pijn naast je belasting</a>
+        <a href="#log">Pijn loggen</a>
+        <a href="#logs">Alle logs</a>
+        <a href="#begrippen">Begrippen</a>
+    </nav>
+
+    <p class="disclaimer" th:text="${safety}">Geen medische beoordeling.</p>
+    <p class="note mb-2" th:if="${windowsChanged}">Je bekijkt een aangepaste periode. <a th:href="${resetUrl}">Terug naar de standaardperiode</a></p>
+
+    <!--/* 1. Conclusion */-->
+    <section class="card hero" th:classappend="${p.hero.css}" id="conclusie" aria-labelledby="h-conclusie">
+        <div class="hero-top">
+            <h2 id="h-conclusie" class="hero-label" th:text="${p.hero.headline}">Laatste log</h2>
+            <span class="badge badge-est" title="Samenvatting van wat je zelf logde en van je eigen trainings- en herstelcijfers. Geen meting en geen diagnose.">app-schatting</span>
+        </div>
+        <p class="hero-sub" th:text="${p.hero.sub}">-</p>
+        <div class="hero-facts" th:unless="${p.hero.facts.isEmpty()}">
+            <span th:each="fact : ${p.hero.facts}"><strong th:text="${fact.first}">-</strong>: <span th:text="${fact.second}">-</span></span>
+        </div>
+        <div class="hero-conclusion" th:unless="${p.hero.lines.isEmpty()}">
+            <h3>Wat je ziet</h3>
+            <p th:each="line : ${p.hero.lines}" th:text="${line}">-</p>
+        </div>
+        <details class="explain">
+            <summary>Hoe komt deze samenvatting tot stand?</summary>
+            <div><p th:each="m : ${p.hero.method}" th:text="${m}">-</p></div>
+        </details>
+    </section>
+
+    <!--/* 2. The journal in numbers */-->
+    <section class="card perf-section" id="cijfers" aria-labelledby="h-cijfers">
+        <div class="card-head">
+            <h2 id="h-cijfers">Je log in cijfers</h2>
+            <span class="badge badge-calc" title="Geteld uit de regels die je zelf invulde.">geteld</span>
+        </div>
+        <p class="lead">Wat je zelf opschreef, zonder er iets aan te veranderen. De getallen gaan over <strong>de gekozen periode</strong>; je hele log blijft bewaard.</p>
+        <th:block th:replace="~{fragments :: windowForm(${ {'days'} }, 'cijfers')}"/>
+        <p class="note-xs mt-2" th:text="${p.periodLabel}">28 sep – 2 dec 2026</p>
+        <div class="stat-grid mt-2">
+            <div class="stat" th:each="t : ${p.tiles}" th:classappend="${t.css}">
+                <span class="label">
+                    <span th:text="${t.label}">Laatste log</span>
+                    <th:block th:if="${t.tip != null}" th:replace="~{fragments :: help(${g.get(t.tip)})}"/>
+                </span>
+                <span class="value" th:text="${t.value}">6 / 10</span>
+                <span class="stat-sub" th:text="${t.sub}">scheen · 28 nov 2026</span>
+            </div>
+        </div>
+        <p class="note mt-2" th:text="${rule}">Pijn weegt zwaarder dan een goed herstelcijfer.</p>
+    </section>
+
+    <!--/* 3. Pain against the load timeline */-->
+    <section class="card perf-section" id="verloop" aria-labelledby="h-verloop">
+        <div class="card-head">
+            <h2 id="h-verloop">Pijn naast je belasting</h2>
+            <span class="badge badge-calc" title="Je belasting is berekend uit je hartslag; je log is wat je zelf invulde.">gemengd</span>
+        </div>
+        <p class="lead">Elke stip is een log; hoger betekent meer pijn (0 tot 10). Daarachter staat je belasting per dag. Zo zie je of een zwaardere week en een log samenvielen. Dat is een <strong>verband</strong>, geen oorzaak.</p>
+        <p class="note" th:if="${p.rows.isEmpty()}" th:text="${p.emptyText}">Je hebt nog geen pijn gelogd.</p>
+        <div class="chart-box mt-2" th:unless="${p.rows.isEmpty()}"><canvas id="cPain" role="img" aria-label="Pijn per dag met je belasting per dag"></canvas></div>
+        <p class="legend" th:unless="${p.rows.isEmpty()}"><span>Blauw: belasting per dag</span><span>Licht oranje: 1 tot 3</span><span>Oranje: 4 tot 6</span><span>Donkerrood: 7 tot 10</span><span>Klik op een dag om je trainingen te zien</span></p>
+        <p class="note-xs" th:unless="${p.rows.isEmpty()}" th:text="${p.legend}">-</p>
+        <div class="note-xs mt-2">
+            Je volledige pijnlog staat ook op de tijdlijn van <a href="/load#herstel">Belasting en herstel</a>.
+        </div>
+        <details class="explain">
+            <summary>Wat de app wel en niet doet</summary>
+            <div>
+                <p>De app zet je log naast de 7 dagen ervoor: hoeveel je liep, hoe zwaar die week was tegenover je gebruikelijke week, en hoe je herstelwaarden die week van je eigen norm afweken.</p>
+                <p>Ze zegt nooit dat een training de pijn veroorzaakte, en voorspelt geen blessure. Slaap, stress, schoenen, ondergrond en toeval spelen mee.</p>
+                <p>Pijn in rust, pijn bij het stappen of pijn precies op een bot of pees is een reden om het door een arts of fysiotherapeut te laten bekijken. De app kan dat niet beoordelen.</p>
+            </div>
+        </details>
+    </section>
+
+    <!--/* 4. Logging form */-->
+    <section class="card perf-section" id="log" aria-labelledby="h-log">
+        <div class="card-head"><h2 id="h-log">Pijn loggen</h2></div>
+        <p class="lead">Vul in waar het pijn doet, hoeveel pijn het is en of het beter wordt. Eén regel per moment dat het opvalt is genoeg.</p>
+        <p class="note-xs mb-2" th:text="${formHelp}">-</p>
+        <form method="post" action="/pain/log" class="inline-form inset pain-form" aria-label="Pijn loggen">
+            <input type="hidden" name="days" th:value="${wv.get('days')}">
+            <span class="filter-group">
+                <label for="p-date">Datum</label>
+                <input type="date" id="p-date" name="date" required th:value="${p.todayIso}" th:max="${p.todayIso}">
+            </span>
+            <span class="filter-group">
+                <label for="p-spot">Waar</label>
+                <select id="p-spot" name="spot" required>
+                    <option value="" selected disabled>&mdash; kies een plek &mdash;</option>
+                    <option th:each="s : ${p.spots}" th:value="${s.first}" th:text="${s.second}">scheen</option>
+                </select>
+            </span>
+            <span class="filter-group">
+                <label for="p-severity">Pijn (0 tot 10)</label>
+                <input type="number" id="p-severity" name="severity" min="0" max="10" step="1" inputmode="numeric" required placeholder="bv. 4">
+            </span>
+            <span class="filter-group">
+                <label for="p-trend">Gaat het beter?</label>
+                <select id="p-trend" name="trend">
+                    <option value="" selected>&mdash; nog niet te zeggen &mdash;</option>
+                    <option th:each="t : ${p.trends}" th:value="${t.first}" th:text="${t.second}">gaat beter</option>
+                </select>
+            </span>
+            <span class="filter-group">
+                <label for="p-when">Wanneer</label>
+                <select id="p-when" name="when">
+                    <option value="" selected>&mdash; niet ingevuld &mdash;</option>
+                    <option th:each="w : ${p.whens}" th:value="${w.first}" th:text="${w.second}">tijdens of na het lopen</option>
+                </select>
+            </span>
+            <span class="filter-group field-grow">
+                <label for="p-note">Notitie (optioneel)</label>
+                <input type="text" id="p-note" name="note" maxlength="200" placeholder="bv. zeurend aan de binnenkant van mijn scheen">
+            </span>
+            <button type="submit" class="btn btn-primary btn-sm">Log opslaan</button>
+        </form>
+    </section>
+
+    <!--/* 5. The journal */-->
+    <section class="card perf-section" id="logs" aria-labelledby="h-logs">
+        <div class="card-head">
+            <h2 id="h-logs">Alle logs</h2>
+            <span class="badge badge-calc" th:if="${!p.rows.isEmpty()}" th:text="${p.rows.size()} + ' in deze periode'">3 in deze periode</span>
+        </div>
+        <p class="lead">Nieuwste eerst. Per regel staat wat je logde en wat je in de week ervoor deed. Een verkeerde regel verwijder je; log daarna opnieuw.</p>
+        <p class="note" th:if="${p.emptyText != ''}" th:text="${p.emptyText}">Je hebt nog geen pijn gelogd.</p>
+        <p class="note-xs" th:if="${p.olderText != null}" th:text="${p.olderText}">-</p>
+        <div class="table-wrap" data-paginate="50" th:unless="${p.rows.isEmpty()}">
+            <table>
+                <thead>
+                <tr>
+                    <th>Datum</th>
+                    <th>Waar</th>
+                    <th>Pijn</th>
+                    <th>Verloop</th>
+                    <th>Wanneer</th>
+                    <th>De week ervoor</th>
+                    <th>Herstel die week</th>
+                    <th></th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="r : ${p.rows}">
+                    <td class="nowrap">
+                        <span th:text="${r.dateText}">28 nov 2026</span>
+                        <div class="note-xs" th:text="${r.dateLong}">vrijdag 28 november 2026</div>
+                    </td>
+                    <td>
+                        <strong th:text="${r.spot}">scheen</strong>
+                        <div class="note-xs" th:if="${r.note != ''}" th:text="${r.note}">notitie</div>
+                    </td>
+                    <td><span class="pill" th:classappend="${r.severityCss}" th:text="${r.severityText}">6 van 10</span></td>
+                    <td>
+                        <span class="pill" th:classappend="${r.trendCss}" th:text="${r.trendText}">wordt erger</span>
+                        <div class="note-xs" th:if="${r.checkText != null}">
+                            <span class="pill tone-uncertain" th:text="${r.checkText}">laat nakijken</span>
+                        </div>
+                    </td>
+                    <td th:text="${r.whenText}">tijdens of na het lopen</td>
+                    <td class="note-xs">
+                        <strong th:if="${r.weekAboveUsual}" th:text="${r.weekText}">42,0 km · 5,2 u · belasting +40 % t.o.v. je gewone week</strong>
+                        <span th:unless="${r.weekAboveUsual}" th:text="${r.weekText}">42,0 km · 5,2 u</span>
+                    </td>
+                    <td class="note-xs">
+                        <strong th:if="${r.recoveryDeviating}" th:text="${r.recoveryText}">2 van 7 ochtenden buiten je norm</strong>
+                        <span th:unless="${r.recoveryDeviating}" th:text="${r.recoveryText}">binnen je norm</span>
+                    </td>
+                    <td>
+                        <form method="post" th:action="@{'/pain/' + ${r.id} + '/delete'}">
+                            <input type="hidden" name="days" th:value="${wv.get('days')}">
+                            <button type="submit" class="btn btn-secondary btn-sm">Verwijderen</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <p class="note-xs mt-2">De kolom 'De week ervoor' gaat over de 7 dagen vóór de datum van je log. 'Binnen je norm' betekent dat je herstelwaarden die week niet afweken van je eigen gewoonte; het zegt niets over de pijn.</p>
+    </section>
+
+    <!--/* 6. Glossary */-->
+    <section class="card perf-section" id="begrippen" aria-labelledby="h-begrippen">
+        <h2 id="h-begrippen">Begrippen</h2>
+        <dl class="glossary">
+            <div th:each="t : ${glossary}" th:id="'term-' + ${t.key}"><dt th:text="${t.title}">-</dt><dd th:text="${t.text}">-</dd></div>
+        </dl>
+    </section>
+
+    <script th:inline="javascript">
+        (function () {
+            if (!window.Chart) return;
+            var C = /*[[${p.chart}]]*/ {};
+            var el = document.getElementById('cPain');
+            if (!el) return;
+            var MONTHS = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+            function shortDate(iso) { var d = new Date(iso + 'T00:00:00'); return d.getDate() + ' ' + MONTHS[d.getMonth()]; }
+            function painColor(v) { return v >= 7 ? '#7a1d10' : v >= 4 ? '#c2410c' : '#d99a1c'; }
+            var colors = C.severity.map(function (v) { return v == null ? 'transparent' : painColor(v); });
+            new Chart(el, { data: { labels: C.labels, datasets: [
+                { type: 'bar', label: 'Belasting', data: C.load, backgroundColor: 'rgba(47,109,176,0.45)', yAxisID: 'y', order: 2 },
+                { type: 'line', label: 'Pijn', data: C.severity, showLine: false, yAxisID: 'y2', order: 0,
+                    pointRadius: C.severity.map(function (v) { return v == null ? 0 : 6; }), pointHoverRadius: 8,
+                    pointBackgroundColor: colors, pointBorderColor: '#ffffff', pointBorderWidth: 1 }
+            ] }, options: Object.assign({ maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+                scales: {
+                    x: { ticks: { autoSkip: true, maxTicksLimit: 10, callback: function (v) { var iso = C.labels[v]; return iso ? shortDate(iso) : ''; } } },
+                    y: { beginAtZero: true, title: RC.axisTitle('Belasting per dag (punten)', 'punten') },
+                    y2: { position: 'right', beginAtZero: true, max: 10, ticks: { stepSize: 2 }, grid: { drawOnChartArea: false }, title: RC.axisTitle('Pijn (0 tot 10)', 'pijn') }
+                },
+                plugins: {
+                    legend: { labels: { filter: function (i) { return i.text === 'Belasting'; } } },
+                    tooltip: { callbacks: {
+                        title: function (items) { return items.length ? RC.fullDate(C.labels[items[0].dataIndex]) : ''; },
+                        afterTitle: function (items) { return items.length ? C.names[items[0].dataIndex] : ''; },
+                        label: function (c) {
+                            if (c.raw == null) return null;
+                            return c.datasetIndex === 1 ? 'Pijn: ' + c.raw + ' van 10' : 'Belasting: ' + Math.round(c.raw) + ' punten';
+                        } } }
+                }
+            }, RC.link(function (i) { return RC.rangeUrl(C.labels[i], C.labels[i]); })) });
+        })();
+    </script>
+</th:block>
+</html>

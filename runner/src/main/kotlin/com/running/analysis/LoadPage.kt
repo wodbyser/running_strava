@@ -3,6 +3,9 @@ package com.running.analysis
 import com.running.garmin.recovery.DeviationBand
 import com.running.garmin.recovery.SustainedDirection
 import com.running.load.*
+import com.running.pain.PainAnalysis
+import com.running.pain.PainEntry
+import com.running.pain.PainTrend
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -39,6 +42,9 @@ data class SignalRow(val title: String, val rule: String, val state: String, val
 data class ModelView(val passed: Boolean, val headline: String, val lines: List<String>, val rows: List<Pair<String, String>>)
 data class ForecastRow(val label: String, val passed: Boolean, val text: String, val detail: String)
 
+/** The pain journal as shown on the load page: a short summary of the last two weeks plus the markers in the timeline chart. */
+data class LoadPain(val summary: String)
+
 data class LoadPage(
     val hero: LoadHero,
     val tiles: List<LoadTile>,
@@ -55,10 +61,14 @@ data class LoadPage(
     val model: ModelView,
     val forecasts: List<ForecastRow>,
     val coverage: List<String>,
+    val pain: LoadPain?,
     val charts: Map<String, Any?>,
 )
 
 object LoadPageBuilder {
+    /** Same window as the pain page: pain logged in the last two weeks always shows on the load page. */
+    const val PAIN_RECENT_DAYS = 14
+
     private fun f(v: Double?, d: Int = 1) = if (v == null) "-" else "%.${d}f".format(Locale.ROOT, v)
     private fun n0(v: Double?) = if (v == null) "-" else v.roundToInt().toString()
     private fun pct(v: Double?) = if (v == null) "-" else "%+.0f %%".format(Locale.ROOT, v)
@@ -92,7 +102,7 @@ object LoadPageBuilder {
         Stance.UNKNOWN -> "tone-none"
     }
 
-    fun hero(o: LoadOverview): LoadHero {
+    fun hero(o: LoadOverview, pain: List<PainEntry> = emptyList()): LoadHero {
         val w = o.windows
         val facts = mutableListOf<Pair<String, String>>()
         o.reference?.let { facts += "Hartslagreferentie" to "max ${it.maxHr} bpm, rust ${it.restHr} bpm (${it.source})" }
@@ -101,12 +111,16 @@ object LoadPageBuilder {
             "Belasting: elke training wordt uit de hartslag van elke seconde omgerekend naar punten (Banister). Rustdagen tellen als 0 punten.",
             "De belasting van de laatste ${w.acuteDays} dagen wordt vergeleken met je gemiddelde week van de laatste ${w.chronicDays} dagen en met je eigen weken van de laatste ${w.bandWeeks} weken.",
             "Herstel komt uit de Herstel-pagina (eigen norm van ${w.normDays} dagen). De vermoeidheidssignalen zijn zes losse controles zonder totaalscore.",
+            "Pijn komt uit je eigen pijnlog. De app telt een log nooit mee in een score en voorspelt er geen blessure mee.",
             "Alles is een schatting van de app op basis van je eigen cijfers: geen meting en geen diagnose. Er is geen risicozone en geen advies over hoeveel je moet trainen.",
         )
         if (o.reference == null || o.coverage.firstHrDate == null) {
             return LoadHero(
                 "hero-na", "Nog geen belasting te berekenen", "Er is geen hartslagreferentie of geen activiteit met hartslag gevonden.",
-                listOf("Zonder hartslag kan de app de belasting niet berekenen. Synchroniseer eerst je activiteiten (en Garmin) en kom terug."), facts, method,
+                listOfNotNull(
+                    "Zonder hartslag kan de app de belasting niet berekenen. Synchroniseer eerst je activiteiten (en Garmin) en kom terug.",
+                    PainPageBuilder.loadHeroLine(pain, o.today),
+                ), facts, method,
             )
         }
         val lines = mutableListOf<String>()
@@ -119,6 +133,14 @@ object LoadPageBuilder {
             lines += "$head (${n0(load)} punten${cmp?.let { ", $it" } ?: ""})."
             if (level == OwnLevel.HIGH || level == OwnLevel.LOW) flags++
         } else lines += "Voor de laatste ${w.acuteDays} dagen is de belasting niet te berekenen: elke dag moet bekend zijn, want een ontbrekende dag als 0 tellen maakt de week te laag."
+
+        val recentPain = PainAnalysis.recent(pain, o.today, PAIN_RECENT_DAYS)
+        val painAlert = recentPain.any { it.worthChecking || it.severity >= 7 || it.trend == PainTrend.WORSE }
+        val painNotable = recentPain.any { it.severity >= 4 }
+        PainPageBuilder.loadHeroLine(pain, o.today)?.let { line ->
+            lines += line
+            if (painAlert) flags = maxOf(flags, 2) else if (painNotable) flags = maxOf(flags, 1)
+        }
 
         val r = o.readiness
         val dev = r?.deviating
@@ -147,12 +169,14 @@ object LoadPageBuilder {
             1 -> "hero-warn"
             else -> "hero-alert"
         }
-        val head = when (flags) {
-            0 -> "Niets valt op"
-            1 -> "Eén ding wijkt af van je norm"
+        val head = when {
+            painAlert -> "Pijn staat bovenaan"
+            painNotable -> if (flags > 1) "Pijn en je cijfers vragen aandacht" else "Je logde pijn"
+            flags == 0 -> "Niets valt op"
+            flags == 1 -> "Eén ding wijkt af van je norm"
             else -> "Meerdere dingen wijken af van je norm"
         }
-        return LoadHero(css, head, "Een samenvatting van je belasting, je herstel en je vermoeidheidssignalen. ${LoadText.COLOUR_LEGEND}", lines, facts, method)
+        return LoadHero(css, head, "Een samenvatting van je belasting, je pijnlog, je herstel en je vermoeidheidssignalen. ${LoadText.COLOUR_LEGEND}", lines, facts, method)
     }
 
     fun types(o: LoadOverview): List<TypeRow> = o.readiness?.types.orEmpty().map { t ->
@@ -296,7 +320,7 @@ object LoadPageBuilder {
         return out
     }
 
-    private fun charts(o: LoadOverview): Map<String, Any?> {
+    private fun charts(o: LoadOverview, pain: List<PainEntry> = emptyList()): Map<String, Any?> {
         val band = o.acuteBand
         val median = band.median
         val sd = band.sd
@@ -326,12 +350,19 @@ object LoadPageBuilder {
             "monotony" to weeks.map { it.week.monotony }, "strain" to weeks.map { it.week.strain },
             "complete" to weeks.map { it.week.complete },
         )
+        val painByDate = pain.groupBy { it.date }
         val timeline = mapOf(
             "labels" to o.timeline.map { it.date.toString() },
             "load" to o.days.map { it.trimp },
             "deviating" to o.timeline.map { if (it.withData >= 3) it.deviating else null },
             "strong" to o.timeline.map { it.strong },
             "sleepShort" to o.timeline.map { t -> t.sleepMinutes?.let { maxOf(0.0, o.sleepTargetMinutes - it) } },
+            "pain" to o.timeline.map { t -> painByDate[t.date]?.maxOfOrNull { it.severity } },
+            "painNames" to o.timeline.map { t ->
+                painByDate[t.date].orEmpty().joinToString("; ") { p ->
+                    "pijn ${p.spot.label} ${p.severity} van 10" + (p.trend?.let { tr -> " (${tr.label})" } ?: "")
+                }
+            },
         )
         val m = o.model
         val from = o.days.firstOrNull()?.date
@@ -347,7 +378,7 @@ object LoadPageBuilder {
         return mapOf("load" to load, "weeks" to weekChart, "timeline" to timeline, "model" to model)
     }
 
-    fun build(o: LoadOverview): LoadPage {
+    fun build(o: LoadOverview, pain: List<PainEntry> = emptyList()): LoadPage {
         val w = o.windows
         val tiles = listOf(
             LoadTile("Laatste ${w.acuteDays} dagen", o.acute.sum?.let { "${n0(it)} punten" } ?: "-", o.acuteBand.level.text, "belasting", ownCss(o.acuteBand.level)),
@@ -362,14 +393,17 @@ object LoadPageBuilder {
             prog?.changePct?.let { LoadTile("Verandering", pct(it), "tegenover de week ervoor", null, "tone-none") },
             prog?.vsMean4Pct?.let { LoadTile("Tegenover 4 weken ervoor", pct(it), "gemiddelde van de 4 weken daarvoor", null, "tone-none") },
         )
+        val recentPain = PainAnalysis.recent(pain, o.today, PAIN_RECENT_DAYS)
         return LoadPage(
-            hero = hero(o), tiles = tiles, types = types(o),
+            hero = hero(o, pain), tiles = tiles, types = types(o),
             readinessNote = readinessNote(o),
             weekRows = weekRows(o), showKj = o.weeks.any { it.week.kilojoules != null }, weekTiles = weekTiles,
             signalSummary = o.signals?.let { s -> "${s.set.active} van ${s.set.signals.size} signalen actief (${s.set.withData} met data)" } ?: "Geen signalen beschikbaar",
             signalMeaning = signalMeaning(o),
             signalRows = signalRows(o), baseRate = baseRate(o), monotonyText = monotonyText(o),
-            model = model(o), forecasts = forecasts(o), coverage = coverage(o), charts = charts(o),
+            model = model(o), forecasts = forecasts(o), coverage = coverage(o),
+            pain = PainPageBuilder.stripSummary(recentPain)?.let { LoadPain(it) },
+            charts = charts(o, pain),
         )
     }
 }

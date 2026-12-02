@@ -8,6 +8,7 @@ import com.running.analysis.LoadResponsePageBuilder
 import com.running.analysis.LoadService
 import com.running.analysis.LoadText
 import com.running.analysis.LoadWindowSettings
+import com.running.analysis.PainService
 import com.running.load.LoadWindows
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
@@ -18,7 +19,10 @@ import org.springframework.web.util.UriComponentsBuilder
 
 /** Read only pages. Everything is computed on demand from stored data; nothing is written. */
 @Controller
-class LoadController(private val service: LoadService) {
+class LoadController(
+    private val service: LoadService,
+    private val painService: PainService,
+) {
 
     data class LoadData(val overview: LoadOverview, val response: LoadResponse)
 
@@ -26,10 +30,11 @@ class LoadController(private val service: LoadService) {
     fun overview(model: Model, @RequestParam params: Map<String, String>): String {
         val w = LoadWindowSettings.from(params)
         val o = service.overview(w)
+        val pain = o.days.firstOrNull()?.let { painService.between(it.date, o.today) }.orEmpty()
         model.addAttribute("title", "Belasting")
         model.addAttribute("intro", LoadText.INTRO)
         model.addAttribute("safety", LoadText.SAFETY)
-        model.addAttribute("p", LoadPageBuilder.build(o))
+        model.addAttribute("p", LoadPageBuilder.build(o, pain))
         model.addAttribute("g", LoadGlossary.terms)
         model.addAttribute("glossary", LoadGlossary.forPage("/load"))
         windowModel(model, w, "/load")

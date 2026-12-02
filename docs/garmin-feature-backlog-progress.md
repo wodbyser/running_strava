@@ -4,7 +4,7 @@ Status of every item in `docs/garmin-feature-backlog.md`. Update this file whene
 
 Plan and phase rules: `GARMIN_ROADMAP.md`. Session progress: `GARMIN_PROGRESS.md`.
 
-**Last updated:** 2026-11-07 by: nineteenth session (owner declined the `race-v2` build; #49 and #56 stay DONE on `race-v1`)
+**Last updated:** 2026-12-02 by: twenty-third session (#64 pain journal built; section E otherwise unchanged)
 
 Gate 3 note: the Phase 1 sync now stores the inputs for #1, #3, #6, #7 (Garmin sleep need only), #8, #9 (HRV, resting HR, sleep, Body Battery, stress, steps, activity references, HR zones). The Body Battery 180 s series is stored (owner decision 2026-10-25). Stress durations are already in the daily summary and are not stored twice. No analytics were built, so every item stays NOT STARTED.
 
@@ -90,7 +90,7 @@ Status values: NOT STARTED, PLANNED (phase assigned), IN PROGRESS, DONE, BLOCKED
 | 61 | Impact exposure tracking | E | Very high | Later | NOT STARTED | Separate module |
 | 62 | Recovery deficit detection | E | Very high | Later | NOT STARTED | Separate module, #4 |
 | 63 | Injury history correlation | E | Very high | Later | NOT STARTED | Owner gave history 2026-10-25 (stress fracture of the shin about 1.5 years ago, one knee dislocation, no current issues). Not recorded in the app. Needs input UI and medical-rules review |
-| 64 | Pain and symptoms journal | E | Very high | Later | NOT STARTED | New input UI, medical rules |
+| 64 | Pain and symptoms journal | E | Very high | Later | DONE | Built 2026-12-02 (`/pain`): log date, spot, severity 0 to 10, trend, when it hurts and a note; every log is shown next to the 7 days before it (load against the own usual week, recovery mornings) and as markers on the load timeline. Descriptive only, no score, no diagnosis; pain at rest/walking or on a bone spot gets a "laat nakijken" line. Shared line on `/load` and "pijn weegt zwaarder dan je herstelcijfer". Additive `pain_entry` table, no migration. Tests: `PainAnalysisTest`, `PainControllerTest`. #60 stays separate. |
 | 65 | Return-to-running monitor | E | Very high | Later | NOT STARTED | #64, professional guidance rules |
 | 66 | Warning signal detection | E | Very high | Later | NOT STARTED | Must not predict injury (section 8 rule 9) |
 | 67 | Training tolerance analysis | E | High | Later | NOT STARTED | Separate module |
@@ -118,6 +118,8 @@ Status values: NOT STARTED, PLANNED (phase assigned), IN PROGRESS, DONE, BLOCKED
 ## Log
 
 Newest first.
+
+- **2026-12-02 (twenty-third session):** #64 pain and symptoms journal built at the owner's request (`/pain`). One log per moment (date, spot, severity 0 to 10, trend, when it hurts, note), deletable; the page puts each log next to the 7 days before it (load against the own usual week, recovery mornings) and plots it on the load timeline. `PainLoad`/`PainAnalysis` stay in `core`; `PainService`, `PainPageBuilder` and `PainController` in `runner`. The app only describes ("je liep 40 % meer en logde twee keer scheenpijn"), never predicts or diagnoses; pain at rest, when walking or on a bone spot gets the caution line. `/load` hero and timeline show the journal and say pain outranks a good recovery score. No schema migration: additive `pain_entry`, `ddl-auto: update`. Tests: `PainAnalysisTest` (core) and `PainControllerTest` (runner); checked in the browser in light and dark theme. 835 offline tests pass.
 
 - **2026-11-07 (twenty-second session):** `race-v3` at the owner's request. #56: range now from the 10th to 90th percentile of the own errors (always contains the prediction); predictions are frozen daily in `race_prediction_log` and compared with later races on `/race/history`. #49 and #56 stay DONE. 547 offline tests pass.
 

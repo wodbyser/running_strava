@@ -11,6 +11,7 @@ De eigenaar is altijd `BOTH` (alles volledig, geen enkele melding). Een account 
 | `/recovery` | **niet beschikbaar** (paneel: "Deze analyse heeft Garmin-data nodig.") | volledig | volledig |
 | `/performance`, `/performance/run/{id}` | volledig | **niet beschikbaar** (paneel: "Deze analyse heeft Strava-data nodig (seconde-data per training).") | volledig |
 | `/load`, `/load/response` | gedeeltelijk: belasting uit hartslag, zonder Garmin-trainingseffect | volledig | volledig |
+| `/pain` | volledig | volledig (de week ervoor mist alleen Garmin-herstelwaarden) | volledig |
 | `/race`, `/race/history` | volledig | gedeeltelijk: voorspelling uit wedstrijdtijden, tempoplan en specificiteit missen seconde-data | volledig |
 | `/ai` | volledig | gedeeltelijk: prompt zegt expliciet dat rondes en hoogtemeters ontbreken | volledig |
 | `/next-training`, `/rate-training`, `/compare`, `/compare-runs`, `/coach` | volledig | gedeeltelijk (zelfde reden als hierboven) | volledig |
