@@ -37,6 +37,28 @@ class ModelsTest {
     }
 
     @Test
+    fun `a clear difference with only three sessions per side stays an indication`() {
+        // Three interval sessions per period can never be strong evidence, however clean the numbers look.
+        val a = listOf(0.0200, 0.0201, 0.0199)
+        val b = listOf(0.0220, 0.0221, 0.0219)
+        val r = EfVerdict.evaluate(0.0200, 0.0220, a, b, minSessions = EfVerdict.MIN_INTERVAL_SESSIONS)
+        assertEquals(EfVerdict.Status.UNCERTAIN, r.status)
+        assertEquals(com.running.evidence.Evidence.INDICATION, r.evidence)
+        assertEquals(EfVerdict.Status.INSUFFICIENT_DATA, EfVerdict.evaluate(0.0200, 0.0220, a.take(2), b, 3).status)
+    }
+
+    @Test
+    fun `a stable verdict tells whether an equivalence test confirmed the band`() {
+        val a = listOf(0.0200, 0.0201, 0.0199, 0.0200, 0.0200, 0.0200, 0.0201, 0.0199)
+        val stable = EfVerdict.evaluate(0.0200, 0.0201, a, a.map { it + 0.0001 }, 5)
+        assertEquals(EfVerdict.Status.STABLE, stable.status)
+        assertEquals(com.running.evidence.Evidence.NO_DIFFERENCE, stable.evidence)
+        // A tiny but very consistent change inside the band still passes the equivalence test; that is the only
+        // case where the page may say "confirmed inside the band".
+        assertEquals(true, stable.equivalent)
+    }
+
+    @Test
     fun `verdict threshold and spread`() {
         val a = listOf(0.0200, 0.0202, 0.0198, 0.0201, 0.0199)
         // +2.5 %: within the 3 % band

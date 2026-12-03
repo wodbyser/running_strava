@@ -1,5 +1,6 @@
 package com.running.analysis
 
+import com.running.evidence.Conclusions
 import com.running.strava.analysis.performance.TerrainClass
 import com.running.strava.analysis.performance.ZoneSource
 import com.running.strava.analysis.ActivityTime
@@ -470,7 +471,7 @@ class AiAnalysisService(
             appendLine("EF intervallen: ${result.intervalEfChangePct?.let { "%+.1f%%".format(Locale.ROOT, it) } ?: "onbekend"}")
             appendLine()
             appendLine("## Indicatie van de app $TAG_ESTIMATE")
-            appendLine("Regel: verschil <= ±${EfVerdict.THRESHOLD_PCT.toInt()}%, binnen de spreiding tussen sessies, of gepoolde EF en gemiddelde EF per sessie wijzen een andere kant op = geen duidelijke verandering; onder het minimum aantal sessies = onvoldoende data.")
+            appendLine("Regel: per sessie een tweezijdige Welch t-test met de juiste vrijheidsgraden. Sterk bewijs pas bij minstens ${Conclusions.STRONG_MIN_PER_SIDE} sessies per periode, een verschil van meer dan ±${EfVerdict.THRESHOLD_PCT.toInt()} % en een significante toets; anders een indicatie. Een verschil binnen ±${EfVerdict.THRESHOLD_PCT.toInt()} % is 'geen verschil aangetoond', niet 'bewezen gelijk'. Onder het minimum aantal sessies = onvoldoende data.")
             appendLine(result.verdict)
         }
 

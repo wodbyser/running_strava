@@ -41,7 +41,7 @@ class LoadControllerTest @Autowired constructor(private val mvc: MockMvc) {
     fun `the response page renders without any data and says the minimum`() {
         val html = mvc.perform(get("/load/response")).andExpect(status().isOk).andReturn().response.contentAsString
         assertTrue(html.contains("Geen medische beoordeling."))
-        assertTrue(html.contains("Nog geen duidelijke patronen"))
+        assertTrue(html.contains("Geen bevinding die de correctie doorstaat"))
         assertTrue(html.contains("Verband, geen oorzaak"))
         assertTrue(html.contains("id=\"begrippen\""))
         assertTrue(html.contains("Een samenvatting vraagt minstens 3"))

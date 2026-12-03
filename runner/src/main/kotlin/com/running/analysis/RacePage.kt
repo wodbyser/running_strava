@@ -395,10 +395,16 @@ object HistoryPageBuilder {
             TaperRowView(it.outcome.race.id, PerfDates.day(it.outcome.race.date), it.outcome.race.name, it.taper.load7Pct?.let { v -> "${v.roundToInt()} %" } ?: "-", it.taper.load14Pct?.let { v -> "${v.roundToInt()} %" } ?: "-", RaceFmt.pct(it.outcome.errorPct))
         }
         val ts = r.taperSummary
-        val taperText = if (ts.enough && ts.rho != null) "Rangcorrelatie tussen taper en resultaat: ${RaceFmt.d2(ts.rho)} (n = ${ts.n}, p = ${RaceFmt.d2(ts.pValue)}). " +
-            (if ((ts.pValue ?: 1.0) < 0.05) "Dat is een duidelijk verband in je eigen wedstrijden (plus = meer belasting vooraf, trager dan voorspeld). " else "Dat is geen duidelijk verband: bij zo weinig wedstrijden kan dit toeval zijn. ") +
-            "${RaceText.ASSOCIATION} Je taperde misschien meer voor belangrijke wedstrijden."
-        else "Te weinig wedstrijden om een verband te zoeken (n = ${ts.n}, minstens ${ts.needed} nodig)."
+        val tsp = ts.pValue
+        val taperText = if (ts.enough && ts.rho != null) {
+            val verdict = when (ts.evidence) {
+                com.running.evidence.Evidence.STRONG -> "Sterk bewijs voor een verband in je eigen wedstrijden (plus = meer belasting vooraf, trager dan voorspeld). "
+                com.running.evidence.Evidence.INDICATION -> "Een indicatie voor een verband, nog geen bewijs: bij weinig wedstrijden kan dit toeval zijn. "
+                else -> "Geen verband aangetoond: je eigen data laten hier geen betekenisvolle samenhang zien, wat niet hetzelfde is als bewijs dat er geen verband is. "
+            }
+            "Rangcorrelatie tussen taper en resultaat: ${RaceFmt.d2(ts.rho)} (n = ${ts.n}, kans op toeval ${RaceFmt.d2(tsp)}). " + verdict +
+                "${RaceText.ASSOCIATION} Je taperde misschien meer voor belangrijke wedstrijden."
+        } else "Te weinig wedstrijden om een verband te zoeken (n = ${ts.n}, minstens ${ts.needed} nodig)."
 
         val prepRows = r.prep.sortedByDescending { it.date }.map {
             PrepRowView(it.raceId, PerfDates.day(it.date), it.name, RaceFmt.d1(it.avgWeeklyKm), it.avgWeeklyLoad?.let { v -> v.roundToInt().toString() } ?: "-", it.longRuns.toString(), it.hardSessions.toString(), RaceFmt.d1(it.longestRunKm), it.taper7Pct?.let { v -> "${v.roundToInt()} %" } ?: "-", RaceFmt.pct(it.errorPct))

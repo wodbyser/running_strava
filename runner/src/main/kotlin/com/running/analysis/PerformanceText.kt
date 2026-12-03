@@ -74,10 +74,10 @@ object PerformanceText {
     fun efMetres(ef: Double?) = if (ef == null) "-" else "%.2f m".format(Locale.ROOT, ef * 60)
 
     fun statusText(s: EfVerdict.Status) = when (s) {
-        EfVerdict.Status.IMPROVED -> "gunstig: hoger"
-        EfVerdict.Status.DECLINED -> "ongunstig: lager"
-        EfVerdict.Status.STABLE -> "stabiel"
-        EfVerdict.Status.UNCERTAIN -> "onzeker"
+        EfVerdict.Status.IMPROVED -> "sterk bewijs: verbeterd"
+        EfVerdict.Status.DECLINED -> "sterk bewijs: verslechterd"
+        EfVerdict.Status.STABLE -> "geen verschil aangetoond"
+        EfVerdict.Status.UNCERTAIN -> "indicatie"
         EfVerdict.Status.INSUFFICIENT_DATA -> "onvoldoende data"
     }
 
@@ -278,8 +278,8 @@ object PerformancePageBuilder {
                 true -> "gunstige richting"
                 false -> "ongunstige richting"
                 null -> when (i.direction) {
-                    Direction.STABLE -> "geen duidelijk verschil"
-                    Direction.UNCERTAIN -> "verschil, maar te veel schommeling"
+                    Direction.STABLE -> "geen betekenisvolle verandering aangetoond"
+                    Direction.UNCERTAIN -> "indicatie, nog niet sterk genoeg"
                     else -> "nog te weinig runs"
                 }
             }
@@ -291,7 +291,7 @@ object PerformancePageBuilder {
             s.favourable > 0 && s.unfavourable == 0 -> "Gunstige richting: ${s.favourable} van $n indicatoren, geen enkele ongunstig"
             s.unfavourable > 0 && s.favourable == 0 -> "Ongunstige richting: ${s.unfavourable} van $n indicatoren, geen enkele gunstig"
             s.favourable > 0 -> "Gemengd beeld: ${s.favourable} gunstig, ${s.unfavourable} ongunstig"
-            else -> "Stabiel: geen indicator wijkt duidelijk af"
+            else -> "Geen enkele indicator met een betekenisvolle verandering"
         }
         val tone = when {
             !s.hasSummary -> Tone.NONE
@@ -301,7 +301,7 @@ object PerformancePageBuilder {
         }
         val d = r.windows.trendDays
         val sub = "Laatste $d dagen tegenover de $d dagen daarvoor. " +
-            "${s.stable} stabiel, ${s.uncertain} onzeker, ${s.insufficient} met te weinig data." +
+            "${s.stable} zonder verschil, ${s.uncertain} met een indicatie, ${s.insufficient} met te weinig data." +
             if (s.hasSummary) "" else " ${s.text}"
         return FitnessHero(headline, sub, tone, cards)
     }
@@ -321,11 +321,14 @@ object PerformancePageBuilder {
             val explanation = when (t.status) {
                 EfVerdict.Status.INSUFFICIENT_DATA -> "Te weinig runs voor een oordeel: minstens ${EfVerdict.MIN_EASY_RUNS} stabiele runs per periode nodig " +
                     "(nu ${t.nEarlierText()} ervoor en ${t.nB} recent)."
-                EfVerdict.Status.STABLE -> "Geen duidelijk verschil: je efficiëntie veranderde minder dan ${EfVerdict.THRESHOLD_PCT.toInt()} %."
-                EfVerdict.Status.UNCERTAIN -> "Er is een verschil van ${PerformanceText.pct(change)}, maar je runs schommelen onderling te veel om er zeker van te zijn." +
+                EfVerdict.Status.STABLE -> if (t.equivalent)
+                    "Aangetoond binnen de band: je efficiëntie veranderde minder dan ${EfVerdict.THRESHOLD_PCT.toInt()} %, en een equivalentietoets bevestigt dat het verschil binnen die band blijft."
+                else "Geen verschil aangetoond: je efficiëntie veranderde minder dan ${EfVerdict.THRESHOLD_PCT.toInt()} %. Dat is geen bewijs dat er niets veranderde; daarvoor is de equivalentietoets niet gehaald."
+                EfVerdict.Status.UNCERTAIN -> "Indicatie: er is een verschil van ${PerformanceText.pct(change)}, maar nog niet genoeg bewijs om het 'verbeterd' of 'verslechterd' te noemen." +
+                    (if (t.evidence == com.running.evidence.Evidence.INDICATION) " Daarvoor zijn minstens ${com.running.evidence.Conclusions.STRONG_MIN_PER_SIDE} runs per periode en een significante Welch t-test nodig." else "") +
                     if (t.tempCapped) " Bovendien verschilde de temperatuur meer dan 8 °C tussen beide periodes." else ""
-                EfVerdict.Status.IMPROVED -> "Je legde recent ${PerformanceText.f(change)} % meer afstand af per hartslag dan ervoor: gunstig."
-                EfVerdict.Status.DECLINED -> "Je legde recent ${PerformanceText.f(change?.let { -it })} % minder afstand af per hartslag dan ervoor: ongunstig."
+                EfVerdict.Status.IMPROVED -> "Sterk bewijs: je legde recent ${PerformanceText.f(change)} % meer afstand af per hartslag dan ervoor: gunstig."
+                EfVerdict.Status.DECLINED -> "Sterk bewijs: je legde recent ${PerformanceText.f(change?.let { -it })} % minder afstand af per hartslag dan ervoor: ongunstig."
             }
             EfCompare(
                 stratum = t.stratum.text, windowDays = t.windowDays,

@@ -1,5 +1,8 @@
 package com.running.strava.analysis.performance
 
+import com.running.evidence.Conclusions
+import com.running.evidence.EffectDirection
+import com.running.evidence.Evidence
 import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.sqrt
@@ -39,8 +42,8 @@ data class PerformanceConfig(
 enum class Direction(val text: String) {
     HIGHER("hoger"),
     LOWER("lager"),
-    STABLE("stabiel"),
-    UNCERTAIN("onzeker"),
+    STABLE("geen verschil aangetoond"),
+    UNCERTAIN("indicatie"),
     INSUFFICIENT("onvoldoende data"),
 }
 
@@ -71,8 +74,8 @@ object Stats {
 
 /**
  * Verdict on the difference of per-run values (percentage points, bpm) between an earlier window A and a recent
- * window B. Same logic as the EF verdict (threshold and 2 standard errors) but on an absolute difference, because
- * a percentage of a percentage is meaningless. APP HEURISTIC.
+ * window B, through the one evidence layer. APP HEURISTIC. A difference inside the practical [threshold] is stable;
+ * a difference beyond it is only strong evidence with enough observations and a significant Welch t-test.
  */
 object DifferenceTrend {
     data class Result(
@@ -82,20 +85,24 @@ object DifferenceTrend {
         val nB: Int,
         val medianA: Double?,
         val medianB: Double?,
+        val evidence: Evidence = Evidence.INSUFFICIENT,
+        val effectG: Double? = null,
+        val pValue: Double? = null,
     )
 
     fun evaluate(a: List<Double>, b: List<Double>, minN: Int, threshold: Double): Result {
         val medA = Stats.median(a)
         val medB = Stats.median(b)
-        if (a.size < minN || b.size < minN) return Result(Direction.INSUFFICIENT, null, a.size, b.size, medA, medB)
-        val diff = b.average() - a.average()
-        val se = sqrt((Stats.sd(a) ?: 0.0).pow(2) / a.size + (Stats.sd(b) ?: 0.0).pow(2) / b.size)
-        val direction = when {
-            abs(diff) <= threshold -> Direction.STABLE
-            abs(diff) < 2 * se -> Direction.UNCERTAIN
-            diff > 0 -> Direction.HIGHER
-            else -> Direction.LOWER
+        val conclusion = Conclusions.compareAbsolute(a, b, minN, threshold, threshold)
+        val direction = when (conclusion.evidence) {
+            Evidence.INSUFFICIENT -> Direction.INSUFFICIENT
+            Evidence.STRONG -> if (conclusion.direction == EffectDirection.HIGHER) Direction.HIGHER else Direction.LOWER
+            Evidence.NO_DIFFERENCE -> Direction.STABLE
+            Evidence.INDICATION -> Direction.UNCERTAIN
         }
-        return Result(direction, diff, a.size, b.size, medA, medB)
+        return Result(
+            direction, conclusion.effect.absoluteChange, a.size, b.size, medA, medB,
+            conclusion.evidence, conclusion.effect.hedgesG, conclusion.pValue,
+        )
     }
 }

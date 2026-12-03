@@ -1,5 +1,7 @@
 package com.running.race
 
+import com.running.evidence.Conclusions
+import com.running.evidence.Evidence
 import com.running.load.HardSessions
 import com.running.load.LoadSession
 import com.running.load.LoadStats
@@ -21,13 +23,14 @@ object Taper {
         return TaperResult(pct(short.sum, shortDays), pct(long.sum, longDays), base)
     }
 
-    data class Summary(val n: Int, val enough: Boolean, val needed: Int, val rho: Double?, val pValue: Double?)
+    data class Summary(val n: Int, val enough: Boolean, val needed: Int, val rho: Double?, val pValue: Double?, val evidence: Evidence = Evidence.INSUFFICIENT)
 
     /** Rank correlation of taper % with the result (actual against predicted, %), only from [RaceConfig.minTaperRaces] races. */
     fun summary(pairs: List<Pair<Double, Double>>, cfg: RaceConfig = RaceConfig.DEFAULT): Summary {
         val enough = pairs.size >= cfg.minTaperRaces
         val perm = if (enough) LoadStats.spearmanPermutation(pairs.map { it.first }, pairs.map { it.second }, cfg.resamples, cfg.seed) else null
-        return Summary(pairs.size, enough, cfg.minTaperRaces, perm?.statistic, perm?.pValue)
+        val evidence = Conclusions.correlation(perm?.statistic, perm?.pValue, pairs.size, cfg.minTaperRaces).evidence
+        return Summary(pairs.size, enough, cfg.minTaperRaces, perm?.statistic, perm?.pValue, evidence)
     }
 }
 

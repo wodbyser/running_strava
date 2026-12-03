@@ -141,7 +141,7 @@ class ResponseTest {
 
     @Test
     fun `recovery time is the first stable morning inside the own norm`() {
-        val sessions = tempoSessions(8)
+        val sessions = tempoSessions(15)
         val dates = sessions.map { it.date }
         val hrv = withDeviation(50.0, dates, mapOf(1 to -10.0))
         val rhr = withDeviation(50.0, dates, mapOf(1 to 8.0))
@@ -151,13 +151,13 @@ class ResponseTest {
 
     @Test
     fun `no measurable deviation when morning 1 is already within the norm`() {
-        val sessions = tempoSessions(8)
+        val sessions = tempoSessions(15)
         assertEquals(RecoveryTime.NoDeviation, analyzer(sessions, flat(50.0)).recoveryTime(SessionClass.TEMPO))
     }
 
     @Test
     fun `longer than the horizon when the deviation lasts`() {
-        val sessions = tempoSessions(8, spacing = 12)
+        val sessions = tempoSessions(15, spacing = 12)
         val dates = sessions.map { it.date }
         val long = (1..5).associateWith { -10.0 }
         val hrv = withDeviation(50.0, dates, long)
@@ -168,8 +168,8 @@ class ResponseTest {
     @Test
     fun `recovery time abstains below the minimum`() {
         val t = analyzer(tempoSessions(7), flat(50.0)).recoveryTime(SessionClass.TEMPO)
-        assertEquals(RecoveryTime.Insufficient(7, 8), t)
-        assertEquals(RecoveryTime.Insufficient(0, 8), analyzer(emptyList(), flat(50.0)).recoveryTime(SessionClass.INTERVAL))
+        assertEquals(RecoveryTime.Insufficient(7, 15), t)
+        assertEquals(RecoveryTime.Insufficient(0, 15), analyzer(emptyList(), flat(50.0)).recoveryTime(SessionClass.INTERVAL))
     }
 
     @Test

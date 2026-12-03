@@ -18,11 +18,12 @@ object CompareGlossary {
                 "De app vergelijkt rustige weglopen met hartslag en intervalsessies met hartslag uit beide periodes.",
         ),
         Term(
-            "oordeel", "Gunstig, stabiel, onzeker",
+            "oordeel", "Sterk bewijs, indicatie, onvoldoende data",
             "De app geeft pas een oordeel vanaf 5 rustige lopen of 3 intervalsessies met hartslag per periode. Het verschil moet " +
-                "groter zijn dan 3 % én groter dan de normale schommeling tussen je trainingen. Onzeker: er is een verschil, maar " +
-                "je trainingen schommelen te veel om er zeker van te zijn. Alle drempels zijn voorstellen van de app, niet " +
-                "wetenschappelijk vastgelegd.",
+                "groter zijn dan 3 % én groter dan de normale schommeling tussen je trainingen, en een statistische toets moet het " +
+                "bevestigen: dan pas heet het 'sterk bewijs'. Zijn er te weinig trainingen of schommelen ze te veel, dan blijft het bij " +
+                "een 'indicatie'. 'Geen verschil aangetoond' betekent dat de verandering binnen de band blijft; dat is geen bewijs dat " +
+                "er niets veranderde. Alle drempels zijn voorstellen van de app, niet wetenschappelijk vastgelegd.",
         ),
         // Reuse the existing explanation of how the app recognises a session type.
         PerformanceGlossary.terms.getValue("sessietype"),

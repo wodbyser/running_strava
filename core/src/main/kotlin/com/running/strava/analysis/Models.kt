@@ -1,5 +1,8 @@
 package com.running.strava.analysis
 
+import com.running.evidence.Conclusion
+import com.running.evidence.Conclusions
+import com.running.evidence.Evidence
 import com.running.garmin.domain.GarminHeartRateZones
 import com.running.strava.domain.Activity
 import java.time.ZonedDateTime
@@ -50,14 +53,14 @@ object EfficiencyFactor {
 }
 
 /**
- * App verdict on an EF change between two periods. HEURISTIC:
+ * App verdict on an EF change between two periods. HEURISTIC, through the one evidence layer ([Conclusions]):
  * - fewer than [minSessions] sessions with HR in either period → INSUFFICIENT_DATA;
- * - pooled change AND per-session-mean change both within ±[THRESHOLD_PCT] % → STABLE;
- * - pooled and per-session-mean change point in opposite directions, or only one of them exceeds the
- *   threshold → UNCERTAIN (the statistics disagree);
- * - difference of the per-session means smaller than 2 standard errors (≈ 95 %, Welch) → UNCERTAIN;
- * - else IMPROVED / DECLINED, with the direction taken from the per-session means (which then agrees with
- *   the pooled change).
+ * - a Welch t-test (correct degrees of freedom) with a difference of at least [THRESHOLD_PCT] % and a Hedges' g of
+ *   at least 0.2 → IMPROVED / DECLINED, but only with at least [Conclusions.STRONG_MIN_PER_SIDE] sessions per period;
+ *   below that it stays an indication (UNCERTAIN), however clean the numbers look;
+ * - when the pooled and per-session change both stay inside ±[THRESHOLD_PCT] % → STABLE (no meaningful change shown,
+ *   which is not the same as proven equal);
+ * - everything else is UNCERTAIN with [Evidence.INDICATION].
  */
 object EfVerdict {
     const val THRESHOLD_PCT = 3.0
@@ -73,6 +76,13 @@ object EfVerdict {
         val nB: Int,
         val sdA: Double?,
         val sdB: Double?,
+        /** The evidence class behind [status]; UNCERTAIN and STABLE both carry one, so the page can say why. */
+        val evidence: Evidence = Evidence.INSUFFICIENT,
+        /** Hedges' g of the per-session values. */
+        val effectG: Double? = null,
+        val pValue: Double? = null,
+        /** True only when an equivalence test shows the change stays inside the practical band. */
+        val equivalent: Boolean = false,
     )
 
     fun evaluate(pooledA: Double?, pooledB: Double?, perSessionA: List<Double>, perSessionB: List<Double>, minSessions: Int): Result {
@@ -80,28 +90,25 @@ object EfVerdict {
         val nB = perSessionB.size
         val sdA = sd(perSessionA)
         val sdB = sd(perSessionB)
-        if (pooledA == null || pooledB == null || pooledA == 0.0 || nA < minSessions || nB < minSessions) {
-            val change = if (pooledA != null && pooledB != null && pooledA != 0.0) (pooledB - pooledA) / pooledA * 100 else null
-            return Result(Status.INSUFFICIENT_DATA, change, nA, nB, sdA, sdB)
+        val conclusion: Conclusion = Conclusions.compare(perSessionA, perSessionB, minSessions, THRESHOLD_PCT, THRESHOLD_PCT)
+        val change = if (pooledA != null && pooledB != null && pooledA != 0.0) (pooledB - pooledA) / pooledA * 100 else null
+        if (pooledA == null || pooledB == null || pooledA == 0.0 || conclusion.evidence == Evidence.INSUFFICIENT) {
+            return Result(Status.INSUFFICIENT_DATA, change, nA, nB, sdA, sdB, conclusion.evidence, conclusion.effect.hedgesG, conclusion.pValue)
         }
-        val change = (pooledB - pooledA) / pooledA * 100
-        // Direction and significance are both judged on the per-session means (the statistic the spread belongs
-        // to). The pooled change (shown to the user) must point the same way and exceed the threshold; if the two
-        // statistics disagree in sign the data do not support a direction → UNCERTAIN.
-        val meanA = perSessionA.average()
-        val meanB = perSessionB.average()
-        val diff = meanB - meanA
-        val sessionChange = if (meanA != 0.0) diff / meanA * 100 else 0.0
-        val se = sqrt((sdA ?: 0.0).pow(2) / nA + (sdB ?: 0.0).pow(2) / nB)
+        val sessionChange = conclusion.effect.pctChange
+        val sessionDiff = conclusion.effect.absoluteChange
+        // Direction and significance are judged on the per-session means. The pooled change (shown to the user) must
+        // point the same way and exceed the band; if the two statistics disagree the data do not support a direction.
+        val agree = change != null && sessionDiff != null && sign(change) == sign(sessionDiff)
+        val strong = conclusion.evidence == Evidence.STRONG && agree && change != null &&
+            abs(change) > THRESHOLD_PCT && abs(sessionChange ?: 0.0) > THRESHOLD_PCT
         val status = when {
-            abs(change) <= THRESHOLD_PCT && abs(sessionChange) <= THRESHOLD_PCT -> Status.STABLE
-            sign(change) != sign(diff) -> Status.UNCERTAIN
-            abs(change) <= THRESHOLD_PCT || abs(sessionChange) <= THRESHOLD_PCT -> Status.UNCERTAIN
-            abs(diff) < 2 * se -> Status.UNCERTAIN
-            diff > 0 -> Status.IMPROVED
-            else -> Status.DECLINED
+            strong -> if (sessionDiff!! > 0) Status.IMPROVED else Status.DECLINED
+            conclusion.evidence == Evidence.NO_DIFFERENCE && agree && change != null && abs(change) <= THRESHOLD_PCT &&
+                abs(sessionChange ?: 0.0) <= THRESHOLD_PCT -> Status.STABLE
+            else -> Status.UNCERTAIN
         }
-        return Result(status, change, nA, nB, sdA, sdB)
+        return Result(status, change, nA, nB, sdA, sdB, conclusion.evidence, conclusion.effect.hedgesG, conclusion.pValue, conclusion.equivalent)
     }
 
     /** Sample standard deviation (n - 1), null for fewer than 2 values. */

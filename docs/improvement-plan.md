@@ -187,6 +187,59 @@ conclusie.
 
 **Zeer hoge prioriteit --- Algoritme**
 
+**Status: geïmplementeerd (3 december 2026).** Er is één laag in `core` die alle conclusies
+classificeert: `com.running.evidence` met `Evidence` (de vier klassen), `Conclusions` (de regels) en
+`EvidenceStats` (de statistiek). Geen enkele pagina of service verzint nog een eigen drempel of
+vertrouwenswoord.
+
+-   `EvidenceStats` rekent met een echte t-verdeling (onvolledige bètafunctie), dus de p-waarden zijn
+    geen normaalbenadering. Welch t-test met Welch-Satterthwaite-vrijheidsgraden, Hedges' g (met
+    kleine-steekproefcorrectie), TOST-equivalentietoets (twee groepen en één groep) en Holm-correctie.
+-   `EfVerdict` (rustige lopen en intervallen, ook op `/performance` en `/compare`): sterk bewijs pas bij
+    minstens 5 sessies per periode, een verschil van meer dan ±3 % én een significante Welch-toets.
+    Drie tegen drie is dus altijd een indicatie, hoe strak de getallen ook lijken. Binnen de band is
+    "geen verschil aangetoond"; alleen als de equivalentietoets de band bevestigt, zegt de pagina dat
+    expliciet ("aangetoond binnen de band").
+-   `DifferenceTrend` (ontkoppeling, hartslagdrift, duurzaamheid) gebruikt dezelfde laag op een absolute
+    schaal. `Direction.STABLE` heet nu "geen verschil aangetoond" en `UNCERTAIN` "indicatie".
+-   Reactie op trainingen: `MorningStat`, `RestChange` en `FatigueGroup` krijgen een `evidence`-klasse
+    naast hun marge, met de p-waarde en (waar zinvol) Hedges' g. De tabellen en grafiektooltips tonen
+    de klasse in plaats van "duidelijk verschil".
+-   `/load/response` bevindingen: elke getoonde toets is kandidaat en Holm corrigeert over de hele
+    familie (alle cellen, plus de blok- en vertragingsanalyse). Alleen wat de correctie doorstaat
+    komt bovenaan; de kop zegt dan ook "De sterkste bevindingen" of "Geen bevinding die de correctie
+    doorstaat".
+-   `BlockEffect` (welk soort training voorspelt de efficiëntie erna) corrigeert de drie soorten samen
+    met Holm en gebruikt een partiële rangcorrelatie (de efficiëntie van het blok zelf eruit), zodat
+    regressie naar het gemiddelde geen "verband" meer oplevert. De vertragingsanalyse haalt haar
+    p-waarde uit de permutatieverdeling van de sterkste correlatie.
+-   "Terug binnen je norm" na een training: `RecoveryTime` gebruikt nu een equivalentietoets (TOST,
+    marge ±0,5 SD) en eist minstens 15 losstaande trainingen met zowel HRV als rusthartslag
+    (`minRecoveryEquivalence`). Geen bewijs voor een afwijking is niet genoeg; bij te weinig metingen
+    zegt de pagina "onvoldoende data" en valt `SessionReadiness` terug op de vaste 2/3 dagen.
+-   De taper-correlatie op de wedstrijdpagina krijgt dezelfde klassen en een permutatie-p.
+-   Uitleg in gewone taal: het begrip "bewijs" staat in de begrippenlijst (sterk bewijs, indicatie,
+    geen verschil, onvoldoende data, Holm, TOST). De waarschuwing "Verband, geen oorzaak." blijft.
+-   De kop van `/compare` laat een indicatie niet meer verdwijnen achter een "geen verschil" aan de
+    andere kant; de woordenlijst van `/performance` en `/compare` ("Gunstig, stabiel, onzeker") is
+    herschreven naar de vier klassen, zodat de uitleg bij het cijfer hetzelfde zegt als de pagina.
+-   Tests: nieuw `EvidenceStatsTest` en `ConclusionsTest` (t-verdeling, Hedges' g, Holm, TOST, de vier
+    klassen, 3 tegen 3 = indicatie); `ModelsTest`, `ResponseTest` en `LoadControllerTest` bijgewerkt.
+    Core- en runner-tests groen.
+
+Gecontroleerd op de echte database: de oude commit (`fb6da83`) en de nieuwe code draaiden naast elkaar
+tegen dezelfde Postgres, waarna de tekst van `/performance`, `/compare`, `/load/response`, `/blocks` en
+`/race/history` regel per regel is vergeleken. De cijfers bleven gelijk, de oordelen niet: op `/compare`
+werd "Intervallen sneller bij dezelfde hartslag" een indicatie, de hersteltijd vraagt nu 15 ochtenden in
+plaats van 8, en de kop van `/load/response` toont na de Holm-correctie andere bevindingen (HRV na een
+rustdag en na een zware training, en de vertraging van 2 weken). De visuele controle in een browser
+(`ui-guidelines.md` §7) staat nog open: de browse-extensie was tijdens de controle offline.
+
+Openstaand besluit: op `/load/response` heet +2,9 % efficiëntie bij "alle herstelwaarden binnen je norm"
+(marge +2,1 tot +4,5 %, n = 70) "geen verschil aangetoond", omdat de app 3 % als grens voor
+"betekenisvol" gebruikt. Dat is streng; de vraag is of zo'n geval apart benoemd moet worden
+("kleiner dan de drempel van 3 %") in plaats van als "geen verschil".
+
 Ik vind dit een van de interessantste verbeteringen die je kunt maken.
 
 Je app geeft momenteel op bepaalde plaatsen een conclusie zoals:

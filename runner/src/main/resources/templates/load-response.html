@@ -239,12 +239,12 @@
                         plugins: { legend: { display: i === 0, labels: { boxWidth: 10 } }, tooltip: { callbacks: { label: function (c) {
                             var s = c.dataset._s, k = c.dataIndex;
                             if (s.z[k] === null) return s.label + ': geen data';
-                            return s.label + ': ' + (s.diff[k] >= 0 ? '+' : '') + fmt(s.diff[k]) + ' ' + m.unit + ' (' + fmt(s.z[k], 2) + ' SD, marge ' + fmt(s.lo[k], 2) + ' tot ' + fmt(s.hi[k], 2) + '), n = ' + s.n[k] + ', ' + s.verdict[k];
+                            return s.label + ': ' + (s.diff[k] >= 0 ? '+' : '') + fmt(s.diff[k]) + ' ' + m.unit + ' (' + fmt(s.z[k], 2) + ' SD, marge ' + fmt(s.lo[k], 2) + ' tot ' + fmt(s.hi[k], 2) + '), n = ' + s.n[k] + ', ' + s.evidence[k];
                         } } } } } });
                 });
             }
 
-            function rangeBars(id, labels, median, lo, hi, n, verdict, unit, minN) {
+            function rangeBars(id, labels, median, lo, hi, n, verdict, evidence, unit, minN) {
                 var el = document.getElementById(id); if (!el) return;
                 var cols = labels.map(function (_, i) { return verdict[i] === 'onvoldoende data' ? '#c9d1d855' : verdict[i] === 'duidelijk verschil' ? '#c2410c' : '#8aa6a0'; });
                 var whisk = { id: 'whisk', afterDatasetsDraw: function (chart) {
@@ -258,9 +258,9 @@
                 var ymin = all.length ? Math.min(0, Math.min.apply(null, all)) - pad : -1, ymax = all.length ? Math.max(0, Math.max.apply(null, all)) + pad : 1;
                 new Chart(el, { type: 'bar', data: { labels: labels, datasets: [{ data: median, backgroundColor: cols }] }, plugins: [whisk], options: { maintainAspectRatio: false,
                     scales: { x: { ticks: { callback: function (v) { var s = labels[v] || ''; return s.length > 18 ? s.slice(0, 17) + '…' : s; } } }, y: { min: ymin, max: ymax, title: RC.axisTitle('Verandering (' + unit + ')', unit) } },
-                    plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { var i = c.dataIndex; return median[i] === null ? 'geen data' : (median[i] >= 0 ? '+' : '') + fmt(median[i]) + ' ' + unit + ' (marge ' + fmt(lo[i]) + ' tot ' + fmt(hi[i]) + '), n = ' + n[i] + ', ' + verdict[i]; } } } } } });
+                    plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { var i = c.dataIndex; return median[i] === null ? 'geen data' : (median[i] >= 0 ? '+' : '') + fmt(median[i]) + ' ' + unit + ' (marge ' + fmt(lo[i]) + ' tot ' + fmt(hi[i]) + '), n = ' + n[i] + ', ' + evidence[i]; } } } } } });
             }
-            if (C.rest) C.rest.forEach(function (m, i) { rangeBars('cRest' + i, m.labels, m.median, m.lo, m.hi, m.n, m.verdict, m.unit); });
+            if (C.rest) C.rest.forEach(function (m, i) { rangeBars('cRest' + i, m.labels, m.median, m.lo, m.hi, m.n, m.verdict, m.evidence, m.unit); });
 
             function simpleBars(id, labels, data, enough, unit, color) {
                 var el = document.getElementById(id); if (!el) return;

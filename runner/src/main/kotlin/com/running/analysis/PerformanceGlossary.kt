@@ -32,10 +32,12 @@ object PerformanceGlossary {
                 "Pas vanaf 5 runs in elke periode geeft de app een oordeel. Je kunt de lengte van de periodes per onderdeel aanpassen.",
         ),
         Term(
-            "oordeel", "Gunstig, stabiel, onzeker",
-            "Gunstig of ongunstig: het verschil is groter dan de drempel (3 % voor EF) én groter dan de normale schommeling tussen je runs. " +
-                "Stabiel: het verschil is kleiner dan de drempel. Onzeker: er is een verschil, maar je runs schommelen te veel om er zeker van te zijn. " +
-                "Onvoldoende data: te weinig runs in een van beide periodes. Alle drempels zijn voorstellen van de app, niet wetenschappelijk vastgelegd.",
+            "oordeel", "Sterk bewijs, indicatie, onvoldoende data",
+            "Sterk bewijs: het verschil is groter dan de drempel (3 % voor EF), groter dan de normale schommeling tussen je runs én " +
+                "statistisch aangetoond met een Welch t-test, met genoeg runs aan beide kanten. Indicatie: er lijkt een verschil, maar " +
+                "er zijn te weinig runs of te veel schommeling om het 'aangetoond' te noemen. Geen verschil aangetoond: de verandering " +
+                "blijft binnen de band; dat is geen bewijs dat er niets veranderde. Onvoldoende data: te weinig runs in een van beide " +
+                "periodes. Alle drempels zijn voorstellen van de app, niet wetenschappelijk vastgelegd.",
         ),
         Term(
             "gap", "GAP (hellingsgecorrigeerd tempo)",

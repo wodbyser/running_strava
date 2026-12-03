@@ -201,10 +201,10 @@ object BlocksPage {
         out += Line(
             "Conditie",
             when (easy.status) {
-                EfVerdict.Status.IMPROVED -> "Rustige lopen waren in blok B efficiënter bij dezelfde hartslag (${PerformanceText.pct(easy.changePct)})."
-                EfVerdict.Status.DECLINED -> "Rustige lopen waren in blok B minder efficiënt bij dezelfde hartslag (${PerformanceText.pct(easy.changePct)})."
-                EfVerdict.Status.STABLE -> "De efficiëntie van rustige lopen bleef gelijk."
-                EfVerdict.Status.UNCERTAIN -> "Het verschil in efficiëntie is niet eenduidig."
+                EfVerdict.Status.IMPROVED -> "Sterk bewijs: rustige lopen waren in blok B efficiënter bij dezelfde hartslag (${PerformanceText.pct(easy.changePct)})."
+                EfVerdict.Status.DECLINED -> "Sterk bewijs: rustige lopen waren in blok B minder efficiënt bij dezelfde hartslag (${PerformanceText.pct(easy.changePct)})."
+                EfVerdict.Status.STABLE -> "Geen verschil aangetoond in de efficiëntie van rustige lopen."
+                EfVerdict.Status.UNCERTAIN -> "Indicatie van een verschil in efficiëntie, maar nog niet genoeg bewijs."
                 EfVerdict.Status.INSUFFICIENT_DATA -> "Te weinig rustige lopen met hartslag voor een oordeel."
             },
         )

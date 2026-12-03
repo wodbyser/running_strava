@@ -1,15 +1,18 @@
 package com.running.load
 
+import com.running.evidence.Conclusions
+import com.running.evidence.Evidence
+import com.running.evidence.EvidenceStats
 import com.running.garmin.recovery.Baseline
 import com.running.garmin.recovery.BaselineStatus
 import java.time.LocalDate
 import kotlin.math.abs
 
-enum class ResponseMetric(val label: String, val unit: String) {
-    HRV("HRV", "ms"),
-    RESTING_HR("Rusthartslag", "bpm"),
-    SLEEP("Slaapduur", "min"),
-    BODY_BATTERY("Body Battery bij opstaan", "punten"),
+enum class ResponseMetric(val label: String, val unit: String, val meaningful: Double) {
+    HRV("HRV", "ms", 1.0),
+    RESTING_HR("Rusthartslag", "bpm", 1.0),
+    SLEEP("Slaapduur", "min", 5.0),
+    BODY_BATTERY("Body Battery bij opstaan", "punten", 3.0),
 }
 
 /** Garmin morning values by their own `calendarDate` (HRV, resting HR and sleep belong to the wake-up date). */
@@ -49,21 +52,49 @@ data class MorningStat(
     val highZ: Double?,
     val medianDiff: Double?,
     val verdict: Verdict,
+    /** Two-sided one-sample t p-value of the z deviates against 0 (uncorrected). */
+    val pValue: Double? = null,
+    val effectD: Double? = null,
+    val evidence: Evidence = Evidence.INSUFFICIENT,
+    /** True when the deviates are provably within ±0.5 SD (equivalence), so the app may say "within norm". */
+    val equivalent: Boolean = false,
 )
 
 data class MetricResponse(val metric: ResponseMetric, val mornings: List<MorningStat>)
 
 object ResponseStats {
-    /** The shared group rule (design 2.3): a difference only when n is enough and the bootstrap interval excludes 0. */
-    fun verdict(n: Int, interval: LoadStats.Interval?, minN: Int): Verdict = when {
+    /** Standardized equivalence margin used everywhere for "within the own norm" (TOST, ±0.5 SD). */
+    const val EQUIVALENCE_SD = 0.5
+    /** Smallest deviation in SD that counts as meaningful for the evidence class. */
+    const val MEANINGFUL_SD = 0.5
+
+    /**
+     * The shared group rule (design 2.3): a difference only when the t-test is significant and the bootstrap
+     * interval excludes 0. Never "no difference" from a non-significant test alone; [evidence] keeps the nuance.
+     */
+    fun verdict(n: Int, interval: LoadStats.Interval?, pValue: Double?, minN: Int): Verdict = when {
         n < minN || interval == null -> Verdict.INSUFFICIENT
-        interval.excludesZero -> Verdict.DIFFERENT
+        pValue != null && pValue < Conclusions.ALPHA && interval.excludesZero -> Verdict.DIFFERENT
         else -> Verdict.NOT_CLEAR
+    }
+
+    fun evidence(n: Int, interval: LoadStats.Interval?, pValue: Double?, minN: Int, meaningful: Double = MEANINGFUL_SD): Evidence = when {
+        n < minN || interval == null -> Evidence.INSUFFICIENT
+        pValue != null && pValue < Conclusions.ALPHA && interval.excludesZero && abs(interval.median) >= meaningful -> Evidence.STRONG
+        abs(interval.median) >= meaningful || (pValue != null && pValue < Conclusions.ALPHA) -> Evidence.INDICATION
+        else -> Evidence.NO_DIFFERENCE
     }
 
     fun summarize(z: List<Double>, diff: List<Double>, morning: Int, minN: Int, cfg: LoadConfig): MorningStat {
         val ci = LoadStats.bootstrapMedian(z, cfg.resamples, cfg.seed)
-        return MorningStat(morning, z.size, ci?.median, ci?.low, ci?.high, LoadStats.median(diff), verdict(z.size, ci, minN))
+        val t = EvidenceStats.oneSample(z)
+        val p = t?.pValue
+        val eq = if (z.size >= minN) EvidenceStats.tostOneSample(z, EQUIVALENCE_SD) else null
+        return MorningStat(
+            morning, z.size, ci?.median, ci?.low, ci?.high, LoadStats.median(diff),
+            verdict(z.size, ci, p, minN), p, EvidenceStats.standardizedMean(z),
+            evidence(z.size, ci, p, minN), eq != null && eq < Conclusions.ALPHA,
+        )
     }
 }
 
@@ -179,7 +210,8 @@ class ResponseAnalyzer(
 
     fun recoveryTime(cls: SessionClass): RecoveryTime {
         val iso = isolated(cls, w.recoveryHorizon)
-        if (iso.size < cfg.minIsolated) return RecoveryTime.Insufficient(iso.size, cfg.minIsolated)
+        val needed = cfg.minRecoveryEquivalence
+        if (iso.size < needed) return RecoveryTime.Insufficient(iso.size, needed)
         var bestN = 0
         val perMorning = (1..w.recoveryHorizon).map { k ->
             val both = iso.mapNotNull { d ->
@@ -188,17 +220,19 @@ class ResponseAnalyzer(
                 if (h != null && r != null) h.z to r.z else null
             }
             bestN = maxOf(bestN, both.size)
-            if (both.size < cfg.minIsolated) null else {
-                val h = LoadStats.bootstrapMedian(both.map { it.first }, cfg.resamples, cfg.seed)!!
-                val r = LoadStats.bootstrapMedian(both.map { it.second }, cfg.resamples, cfg.seed)!!
-                fun ok(i: LoadStats.Interval) = !i.excludesZero && abs(i.median) < 0.5
-                ok(h) && ok(r)
+            if (both.size < needed) {
+                null
+            } else {
+                // Equivalence (TOST, ±0.5 SD), not "no proof of a deviation": only then may the app say "within norm".
+                val h = EvidenceStats.tostOneSample(both.map { it.first }, ResponseStats.EQUIVALENCE_SD) ?: 1.0
+                val r = EvidenceStats.tostOneSample(both.map { it.second }, ResponseStats.EQUIVALENCE_SD) ?: 1.0
+                h < Conclusions.ALPHA && r < Conclusions.ALPHA
             }
         }
         for (k in 1 until w.recoveryHorizon) {
             if (perMorning[k - 1] == true && perMorning[k] == true) return if (k == 1) RecoveryTime.NoDeviation else RecoveryTime.Mornings(k)
         }
-        return if (perMorning.all { it == null }) RecoveryTime.Insufficient(bestN, cfg.minIsolated) else RecoveryTime.Longer(w.recoveryHorizon)
+        return if (perMorning.all { it == null }) RecoveryTime.Insufficient(bestN, needed) else RecoveryTime.Longer(w.recoveryHorizon)
     }
 }
 
@@ -211,7 +245,16 @@ enum class DayKind(val label: String) {
     SECOND_REST("Tweede rustdag op rij"),
 }
 
-data class RestChange(val metric: ResponseMetric, val n: Int, val medianChange: Double?, val low: Double?, val high: Double?, val verdict: Verdict)
+data class RestChange(
+    val metric: ResponseMetric,
+    val n: Int,
+    val medianChange: Double?,
+    val low: Double?,
+    val high: Double?,
+    val verdict: Verdict,
+    val pValue: Double? = null,
+    val evidence: Evidence = Evidence.INSUFFICIENT,
+)
 
 data class RestGroup(
     val kind: DayKind,
@@ -273,7 +316,12 @@ object RestDays {
                     if (a != null && b != null) b - a else null
                 }
                 val ci = LoadStats.bootstrapMedian(values, cfg.resamples, cfg.seed)
-                RestChange(m, values.size, ci?.median, ci?.low, ci?.high, ResponseStats.verdict(values.size, ci, cfg.minRestDays))
+                val p = EvidenceStats.oneSample(values)?.pValue
+                RestChange(
+                    m, values.size, ci?.median, ci?.low, ci?.high,
+                    ResponseStats.verdict(values.size, ci, p, cfg.minRestDays), p,
+                    ResponseStats.evidence(values.size, ci, p, cfg.minRestDays, meaningful = m.meaningful),
+                )
             }
             RestGroup(k, list.size, list.count { d -> byDay[d].orEmpty().any { !it.isRun } || d in otherActivityDays },
                 changes, LoadStats.median(list.mapNotNull { series.sleepMinutes[it.plusDays(1)] }))

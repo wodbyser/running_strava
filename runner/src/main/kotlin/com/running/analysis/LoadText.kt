@@ -75,7 +75,7 @@ object LoadGlossary {
         Term(
             "marge", "Onzekerheidsmarge",
             "Een verschil is maar echt als het groter is dan het toeval. De app berekent daarom een marge (een zogeheten bootstrap-interval, 95 %). " +
-                "Zit het getal 0 in die marge, dan is er geen duidelijk verschil. Hoe minder trainingen, hoe breder de marge.",
+                "Zit het getal 0 in die marge, dan is er geen betekenisvol verschil aangetoond (dat is niet hetzelfde als bewijs dat er niets veranderde). Hoe minder trainingen, hoe breder de marge.",
             R,
         ),
         Term(
@@ -110,6 +110,14 @@ object LoadGlossary {
             "verband", "Verband, geen oorzaak",
             "Dat twee dingen samen voorkomen betekent niet dat het ene het andere veroorzaakt. Slaap, ziekte, stress, weer en andere trainingen spelen mee. " +
                 "De app toont wat je geschiedenis laat zien, geen advies over hoeveel je moet trainen.",
+            R,
+        ),
+        Term(
+            "bewijs", "Sterk bewijs, indicatie of onvoldoende data",
+            "De app oordeelt pas 'sterk bewijs' als er genoeg metingen zijn, het verschil groot genoeg is om ertoe te doen én een statistische toets (Welch t-test) " +
+                "het verschil bevestigt. Zijn er te weinig metingen of is de spreiding te groot, dan blijft het bij 'indicatie'. 'Geen verschil' betekent dat de data " +
+                "geen betekenisvolle verandering laten zien, niet dat er zeker geen verschil is. Alleen als een equivalentietoets aantoont dat een waarde binnen je band blijft, " +
+                "zegt de app dat je weer binnen je norm bent. Bij veel vergelijkingen tegelijk corrigeert de app voor toeval (Holm).",
             R,
         ),
     )

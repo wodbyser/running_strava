@@ -1,5 +1,6 @@
 package com.running.strava.analysis.performance
 
+import com.running.evidence.Evidence
 import com.running.strava.analysis.EfVerdict
 import com.running.strava.analysis.EfficiencyFactor
 import java.time.LocalDate
@@ -57,6 +58,11 @@ data class EfTrend(
     val status: EfVerdict.Status,
     /** The verdict was limited to UNCERTAIN because the temperature differed too much between the windows. */
     val tempCapped: Boolean,
+    val evidence: Evidence = Evidence.INSUFFICIENT,
+    val effectG: Double? = null,
+    val pValue: Double? = null,
+    /** True when an equivalence test shows the change stays inside ±the practical band. */
+    val equivalent: Boolean = false,
 ) {
     val direction: Direction get() = when (status) {
         EfVerdict.Status.IMPROVED -> Direction.HIGHER
@@ -105,6 +111,10 @@ object EfIndex {
             changePct = verdict.changePct,
             status = if (capped) EfVerdict.Status.UNCERTAIN else verdict.status,
             tempCapped = capped,
+            evidence = if (capped) Evidence.INDICATION else verdict.evidence,
+            effectG = verdict.effectG,
+            pValue = verdict.pValue,
+            equivalent = !capped && verdict.equivalent,
         )
     }
 
@@ -158,8 +168,8 @@ object FitnessView {
         val withVerdict = indicators.size - insufficient
         val has = withVerdict >= MIN_INDICATORS
         val text = if (has) {
-            "Van ${indicators.size} indicatoren: $fav in gunstige richting, $unfav in ongunstige richting, $stable stabiel, " +
-                "$uncertain onzeker, $insufficient onvoldoende data."
+            "Van ${indicators.size} indicatoren: $fav in gunstige richting, $unfav in ongunstige richting, $stable zonder verschil, " +
+                "$uncertain met een indicatie, $insufficient met onvoldoende data."
         } else {
             "Onvoldoende data voor een samenvatting (minstens $MIN_INDICATORS indicatoren met een oordeel nodig, nu $withVerdict)."
         }

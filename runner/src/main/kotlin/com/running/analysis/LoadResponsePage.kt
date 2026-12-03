@@ -1,9 +1,13 @@
 package com.running.analysis
 
+import com.running.evidence.Conclusions
+import com.running.evidence.Evidence
+import com.running.evidence.EvidenceStats
 import com.running.load.*
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 data class ResponseRow(val cells: List<String>, val css: String = "")
 data class ResponseTable(val head: List<String>, val rows: List<ResponseRow>)
@@ -40,26 +44,29 @@ object LoadResponsePageBuilder {
     private val ordinal = mapOf(1 to "eerste", 2 to "tweede", 3 to "derde", 4 to "vierde", 5 to "vijfde")
     private fun morning(k: Int) = "${ordinal[k] ?: "${k}e"} ochtend"
 
-    private fun verdictCss(v: Verdict) = when (v) {
-        Verdict.DIFFERENT -> "tone-uncertain"
-        Verdict.NOT_CLEAR -> "tone-neutral"
-        Verdict.INSUFFICIENT -> "tone-none"
-    }
-
-    private fun metricUnit(m: ResponseMetric) = m.unit
-
-    /** "−4.5 ms (z −1.35)" with the verdict word. */
-    private fun cell(st: MorningStat, unit: String) = when {
-        st.verdict == Verdict.INSUFFICIENT && st.n == 0 -> "geen data"
-        st.verdict == Verdict.INSUFFICIENT -> "n = ${st.n}: onvoldoende data"
-        else -> "${s(st.medianDiff)} $unit (${s(st.medianZ, 2)} SD) · n = ${st.n} · ${st.verdict.text}"
-    }
-
     private fun direction(z: Double, lowerWord: String = "lager", higherWord: String = "hoger") = if (z < 0) lowerWord else higherWord
+
+    /** Compact class label for a table cell; "no difference" stays silent and is explained in the section note. */
+    private fun classLabel(e: Evidence) = when (e) {
+        Evidence.STRONG -> " · sterk bewijs"
+        Evidence.INDICATION -> " · indicatie"
+        Evidence.INSUFFICIENT -> " · onvoldoende data"
+        Evidence.NO_DIFFERENCE -> ""
+    }
+
+    private const val NO_LABEL_NOTE =
+        " Staat er geen label bij een getal, dan is er geen betekenisvolle verandering aangetoond; dat is niet hetzelfde als bewijs dat er niets veranderde."
+
+    /** "−4.5 ms (z −1.35)" with the evidence class. */
+    private fun cell(st: MorningStat, unit: String) = when {
+        st.evidence == Evidence.INSUFFICIENT && st.n == 0 -> "geen data"
+        st.evidence == Evidence.INSUFFICIENT -> "n = ${st.n}: onvoldoende data"
+        else -> "${s(st.medianDiff)} $unit (${s(st.medianZ, 2)} SD) · n = ${st.n}${classLabel(st.evidence)}"
+    }
 
     fun build(r: LoadResponse): ResponsePage {
         val findings = findings(r)
-        val headline = if (findings.isEmpty()) "Nog geen duidelijke patronen" else "De duidelijkste bevindingen uit je geschiedenis"
+        val headline = if (findings.isEmpty()) "Geen bevinding die de correctie doorstaat" else "De sterkste bevindingen uit je geschiedenis"
         val period = listOfNotNull(
             r.firstGarminDay?.let { "Garmin-herstelwaarden zijn er vanaf ${PerfDates.day(it)}; reacties daarvoor kunnen niet berekend worden." }
                 ?: "Er zijn nog geen Garmin-herstelwaarden, dus geen reacties te berekenen.",
@@ -72,35 +79,71 @@ object LoadResponsePageBuilder {
 
     // ------------------------------------------------------------------ findings
 
+    private data class Finding(val pValue: Double?, val strength: Double, val strong: Boolean, val text: String)
+
+    /**
+     * The headline findings. Every response cell the page shows is one family; Holm's correction over that whole
+     * family decides which ones may be called strong evidence. A raw p < 0.05 is not enough: with tens of cells
+     * something looks significant by chance alone. Only findings that are also strong by effect size and margin
+     * survive. Effect size and n are in the sentence, so the reader can judge the size.
+     *
+     * The block effect and the adaptation lag were already corrected inside their own section (Holm over the three
+     * training types, permutation p for the lag), so they do not enter this family a second time.
+     */
     private fun findings(r: LoadResponse): List<String> {
-        data class F(val weight: Double, val text: String)
-        val out = mutableListOf<F>()
+        val family = mutableListOf<Finding>()
         for (c in r.classes) for (m in c.metrics) for (st in m.mornings) {
-            val z = st.medianZ
-            if (st.verdict == Verdict.DIFFERENT && z != null) {
-                out += F(abs(z) * kotlin.math.sqrt(st.n.toDouble()),
-                    "Na ${c.cls.label.lowercase()}-trainingen lag je ${m.metric.label} de ${morning(st.morning)} gemiddeld ${f(abs(st.medianDiff ?: 0.0))} ${m.metric.unit} " +
-                        "${direction(z)} dan je norm (n = ${st.n}, marge ${s(st.lowZ)} tot ${s(st.highZ)} SD). Verband, geen oorzaak.")
-            }
+            val z = st.medianZ ?: continue
+            if (st.n < MIN_PLOT_N) continue
+            family += Finding(st.pValue, abs(z) * sqrt(st.n.toDouble()), st.evidence == Evidence.STRONG,
+                "Sterk bewijs: na ${c.cls.label.lowercase()}-trainingen lag je ${m.metric.label} de ${morning(st.morning)} gemiddeld " +
+                    "${f(abs(st.medianDiff ?: 0.0))} ${m.metric.unit} ${direction(z)} dan je norm " +
+                    "(n = ${st.n}, effect ${s(st.effectD, 2)} SD, marge ${s(st.lowZ)} tot ${s(st.highZ)} SD). Verband, geen oorzaak.")
         }
         for (g in r.rest) for (c in g.changes) {
-            val ch = c.medianChange
-            if (c.verdict == Verdict.DIFFERENT && ch != null && g.kind != DayKind.EASY) {
-                out += F(abs(ch) * 0.5 + 1, "Na een dag in de categorie '${g.kind.label.lowercase()}' veranderde je ${c.metric.label} gemiddeld ${s(ch)} ${c.metric.unit} tot de volgende ochtend (n = ${c.n}). Verband, geen oorzaak.")
-            }
+            val ch = c.medianChange ?: continue
+            if (g.kind == DayKind.EASY) continue
+            family += Finding(c.pValue, abs(ch) * 0.5 + 1, c.evidence == Evidence.STRONG,
+                "Sterk bewijs: na een dag in de categorie '${g.kind.label.lowercase()}' veranderde je ${c.metric.label} gemiddeld " +
+                    "${s(ch)} ${c.metric.unit} tot de volgende ochtend (n = ${c.n}). Verband, geen oorzaak.")
         }
-        for (g in r.longRuns) for (m in g.metrics) m.mornings.firstOrNull { it.verdict == Verdict.DIFFERENT }?.let { st ->
-            out += F(abs(st.medianZ ?: 0.0) * 2, "Na lange duurlopen van ${g.label} lag je ${m.metric.label} de ${morning(st.morning)} gemiddeld ${direction(st.medianZ ?: 0.0)} dan je norm (n = ${st.n}). Verband, geen oorzaak.")
+        for (g in r.longRuns) for (m in g.metrics) {
+            val st = m.mornings.firstOrNull() ?: continue
+            val z = st.medianZ ?: continue
+            if (st.n < MIN_PLOT_N) continue
+            family += Finding(st.pValue, abs(z) * sqrt(st.n.toDouble()), st.evidence == Evidence.STRONG,
+                "Sterk bewijs: na lange duurlopen van ${g.label} lag je ${m.metric.label} de ${morning(st.morning)} gemiddeld " +
+                    "${direction(z)} dan je norm (n = ${st.n}, effect ${s(st.effectD, 2)} SD). Verband, geen oorzaak.")
         }
         for (g in r.fatigue.byLoad + r.fatigue.byReadiness) {
-            val med = g.median
-            if (g.verdict == Verdict.DIFFERENT && med != null) {
-                out += F(abs(med), "Stabiele runs bij '${g.label.lowercase()}' waren gemiddeld ${f(abs(med))} % ${if (med < 0) "minder" else "meer"} efficiënt dan je eigen niveau (n = ${g.n}). Verband, geen oorzaak.")
-            }
+            val med = g.median ?: continue
+            family += Finding(g.pValue, abs(med), g.evidence == Evidence.STRONG,
+                "Sterk bewijs: stabiele runs bij '${g.label.lowercase()}' waren gemiddeld ${f(abs(med))} % " +
+                    "${if (med < 0) "minder" else "meer"} efficiënt dan je eigen niveau (n = ${g.n}, effect ${f(abs(g.effectG ?: 0.0), 2)}). Verband, geen oorzaak.")
         }
-        for (e in r.blocks.effects) if (e.verdict == "verband gevonden") out += F(5.0, "Blokken van 4 weken met een groter aandeel ${e.cls.label.lowercase()} werden gevolgd door een ${if ((e.rho ?: 0.0) > 0) "betere" else "mindere"} efficiëntie (rangcorrelatie ${f(e.rho, 2)}, n = ${e.n} blokken). Verband, geen oorzaak.")
-        if (r.lag.found) out += F(4.0, "Een verandering in je belasting ging samen met een verandering in je efficiëntie ${r.lag.bestLag} weken later (correlatie ${f(r.lag.bestCorrelation, 2)}, ${r.lag.weeksUsed} weken). Verband, geen oorzaak.")
-        return out.sortedByDescending { it.weight }.take(3).map { it.text }
+        val adjusted = EvidenceStats.holm(family.map { it.pValue })
+        val corrected = family.indices
+            .filter { adjusted[it] != null && adjusted[it]!! < Conclusions.ALPHA && family[it].strong }
+            .map { Finding(adjusted[it], family[it].strength, true, family[it].text) }
+        val own = mutableListOf<Finding>()
+        for (e in r.blocks.effects) {
+            val rho = e.rho ?: continue
+            val pAdj = e.pAdjusted ?: continue
+            if (e.evidence != Evidence.STRONG || e.confounded) continue
+            own += Finding(pAdj, abs(rho) * sqrt(e.n.toDouble()), true,
+                "Sterk bewijs: blokken van 4 weken met een groter aandeel ${e.cls.label.lowercase()} werden vaker gevolgd door een " +
+                    "${if (rho > 0) "betere" else "mindere"} efficiëntie in het blok erna (partiële rangcorrelatie ${f(rho, 2)}, n = ${e.n} blokken). Verband, geen oorzaak.")
+        }
+        val lag = r.lag
+        lag.bestCorrelation?.let { rho ->
+            if (lag.found) own += Finding(lag.pValue, abs(rho) * sqrt(lag.weeksUsed.toDouble()), true,
+                "Sterk bewijs: een verandering in je belasting ging samen met een verandering in je efficiëntie ${lag.bestLag} weken later " +
+                    "(correlatie ${f(rho, 2)}, ${lag.weeksUsed} weken). Verband, geen oorzaak.")
+        }
+        return (corrected + own)
+            .sortedWith(compareBy({ it.pValue ?: 1.0 }, { -it.strength }))
+            .take(3)
+            .map { it.text }
     }
 
     // ------------------------------------------------------------------ #5
@@ -110,14 +153,15 @@ object LoadResponsePageBuilder {
         val rows = r.classes.map { c ->
             ResponseRow(
                 listOf(c.cls.label, "${c.isolated} van ${c.sessions}${if (c.enough) "" else " (te weinig)"}") +
-                    c.metrics.map { m -> m.mornings.joinToString(" | ") { st -> if (st.n == 0) "-" else "${s(st.medianDiff)} (n ${st.n})" } },
+                    c.metrics.map { m -> m.mornings.joinToString(" | ") { st -> if (st.n == 0) "-" else "${s(st.medianDiff)} (n ${st.n})${classLabel(st.evidence)}" } },
             )
         }
         return ResponseSection(
             "Hoe liggen je HRV, rusthartslag, slaap en Body Battery in de ochtenden ná een training, vergeleken met je eigen norm van de ${r.windows.normDays} dagen voor die training? " +
                 "Gebruikt worden alleen losstaande trainingen en de ${r.windows.followUpMornings} ochtenden erna. Dag, rustdag en eigen norm worden altijd gelijk behandeld.",
-            "Een verschil telt alleen als de onzekerheidsmarge 0 niet bevat en er minstens ${LoadConfig.DEFAULT.minIsolated} trainingen zijn. Het verschil is in de eenheid van de waarde, tussen haakjes het aantal trainingen met een meting. " +
-                "Per soort training staan de ochtenden 1, 2, 3 achter elkaar. ${LoadText.ASSOCIATION}",
+            "Een verschil telt alleen als een Welch t-test (met de juiste vrijheidsgraden) significant is én de onzekerheidsmarge 0 niet bevat. " +
+                "Daarvoor zijn minstens ${LoadConfig.DEFAULT.minIsolated} losstaande trainingen nodig; met minder zegt de app 'onvoldoende data'. Het verschil is in de eenheid van de waarde, tussen haakjes het aantal trainingen met een meting. " +
+                "Per soort training staan de ochtenden 1, 2, 3 achter elkaar.$NO_LABEL_NOTE ${LoadText.ASSOCIATION}",
             ResponseTable(head, rows),
         )
     }
@@ -126,16 +170,18 @@ object LoadResponsePageBuilder {
         val rows = r.recoveryTimes.map { c ->
             val t = c.time
             val text = when (t) {
-                is RecoveryTime.Insufficient -> "onvoldoende data (${t.n} losstaande trainingen met beide metingen, minstens ${t.needed})"
-                RecoveryTime.NoDeviation -> "geen meetbare afwijking: al de eerste ochtend binnen je norm"
-                is RecoveryTime.Mornings -> "typisch terug binnen je norm na ${t.mornings} ochtenden"
+                is RecoveryTime.Insufficient -> "onvoldoende data (${t.n} losstaande trainingen met beide metingen, minstens ${t.needed} nodig voor een equivalentietoets)"
+                RecoveryTime.NoDeviation -> "aangetoond binnen je norm: al de eerste ochtend"
+                is RecoveryTime.Mornings -> "aangetoond binnen je norm na ${t.mornings} ochtenden"
                 is RecoveryTime.Longer -> "langer dan ${t.horizon} ochtenden, of niet meetbaar (de reeks wisselt te veel of ligt structureel naast je norm)"
             }
             ResponseRow(listOf(c.cls.label, text))
         }
         return ResponseSection(
             "Na hoeveel ochtenden zijn je HRV en rusthartslag na een training weer binnen je eigen norm? Dit is jouw eigen patroon, niet de 'hersteltijd' van Garmin en geen voorschrift.",
-            "Regel: de eerste ochtend waarop zowel HRV als rusthartslag binnen je norm liggen (marge bevat 0 en mediaan minder dan een halve SD ernaast) en de ochtend erna ook. " +
+            "Regel: een equivalentietoets (TOST, marge ±0,5 SD) moet aantonen dat zowel HRV als rusthartslag binnen je norm liggen, op twee ochtenden na elkaar. " +
+                "Daarvoor zijn minstens ${LoadConfig.DEFAULT.minRecoveryEquivalence} losstaande trainingen met beide metingen nodig. " +
+                "Geen bewijs voor een afwijking is niet hetzelfde als hersteld: bij te weinig metingen zegt de app daarom 'onvoldoende data' in plaats van 'terug binnen je norm'. " +
                 "Een resultaat als 'langer dan ${r.windows.recoveryHorizon} ochtenden' kan ook betekenen dat je reeks structureel iets naast je norm ligt, ook na rustige trainingen.",
             ResponseTable(listOf("Soort training", "Jouw hersteltijd"), rows),
         )
@@ -148,7 +194,7 @@ object LoadResponsePageBuilder {
         val rows = r.rest.map { g ->
             ResponseRow(
                 listOf("${g.kind.label}${if (g.withOtherActivity > 0) " (${g.withOtherActivity} met andere activiteit)" else ""}", g.days.toString()) +
-                    g.changes.map { c -> if (c.n == 0) "geen data" else if (c.verdict == Verdict.INSUFFICIENT) "n = ${c.n}: onvoldoende data" else "${s(c.medianChange)} ${c.metric.unit} · n = ${c.n} · ${c.verdict.text}" } +
+                    g.changes.map { c -> if (c.n == 0) "geen data" else if (c.evidence == Evidence.INSUFFICIENT) "n = ${c.n}: onvoldoende data" else "${s(c.medianChange)} ${c.metric.unit} · n = ${c.n}${classLabel(c.evidence)}" } +
                     listOf(g.medianSleepMinutes?.let { "${(it / 60).toInt()}:${"%02d".format((it % 60).toInt())} u" } ?: "-"),
             )
         }
@@ -156,7 +202,7 @@ object LoadResponsePageBuilder {
             "Wat verandert er in je ochtendwaarden over de nacht ná een rustdag, vergeleken met de nacht na een rustige run of een zware training? " +
                 "Een rustdag is een dag zonder run waarvan de app weet dat je niet liep (de watch was om); een dag zonder gegevens telt niet als rustdag. " +
                 "Wandelen of een andere sport mag, die dagen zijn gemarkeerd.",
-            "Verschil = ochtend erna min de ochtend zelf. Minstens ${LoadConfig.DEFAULT.minRestDays} dagen met beide metingen per groep, anders onvoldoende data. De slaap van de nacht erna staat erbij zodat je ziet of een groep gewoon langer sliep. ${LoadText.ASSOCIATION}",
+            "Verschil = ochtend erna min de ochtend zelf. Minstens ${LoadConfig.DEFAULT.minRestDays} dagen met beide metingen per groep, anders onvoldoende data. De slaap van de nacht erna staat erbij zodat je ziet of een groep gewoon langer sliep.$NO_LABEL_NOTE ${LoadText.ASSOCIATION}",
             ResponseTable(head, rows),
         )
     }
@@ -212,7 +258,7 @@ object LoadResponsePageBuilder {
             "Waarom zie je maar weinig? Je hebt $total lange duurlopen van minstens 75 minuten. Daarvan staan er $isolated los (zonder andere harde training in de ${r.windows.isolationDays} dagen ervoor en de ${r.windows.followUpMornings} dagen erna). " +
                 "Alleen die tellen mee, want anders weet je niet of de reactie van de lange duurloop komt. Daarna valt er nog af wat geen HRV- of rusthartslagmeting had op de ochtend erna.",
             "Een staaf in de grafiek verschijnt pas bij minstens $MIN_PLOT_N ochtenden met meting. Een groep krijgt pas een oordeel bij minstens ${LoadConfig.DEFAULT.minLongRunsGroup} losstaande lange duurlopen " +
-                "(in de tabel staat 'te weinig' als dat niet haalbaar is). Een ontbrekende staaf betekent dus 'te weinig data', geen 0. Een staaf van +0.0 is wel echt: geen verschil met je norm.",
+                "(in de tabel staat 'te weinig' als dat niet haalbaar is). Een ontbrekende staaf betekent dus 'te weinig data', geen 0. Een staaf van +0,0 betekent dat de gemiddelde afwijking nul was; of dat 'geen verschil' is, hangt van de marge en het aantal metingen af (zie de tabel).$NO_LABEL_NOTE",
         )
         return ResponseSection(
             "Hoe reageert je lichaam na een lange duurloop van 75 tot 90, 90 tot 105, 105 tot 120 of meer dan 120 minuten? De app kiest geen 'beste lengte'.",
@@ -229,11 +275,11 @@ object LoadResponsePageBuilder {
         if (!fa.enough) {
             return ResponseSection("Ben je minder efficiënt op stabiele runs als je al veel belasting achter de rug hebt of je herstelwaarden afwijken?", null, null, listOf("Onvoldoende data: ${fa.reason}."))
         }
-        fun row(g: FatigueGroup) = ResponseRow(listOf(g.label, g.n.toString(), if (g.verdict == Verdict.INSUFFICIENT) "onvoldoende data" else "${s(g.median)} %", if (g.low != null) "${s(g.low)} tot ${s(g.high)} %" else "-", g.verdict.text))
+        fun row(g: FatigueGroup) = ResponseRow(listOf(g.label, g.n.toString(), if (g.evidence == Evidence.INSUFFICIENT) "onvoldoende data" else "${s(g.median)} %", if (g.low != null) "${s(g.low)} tot ${s(g.high)} %" else "-", g.evidence.short))
         val rows = (fa.byLoad + fa.byReadiness).map(::row)
         return ResponseSection(
             "Hoe efficiënt je liep (meter per hartslag) op je stabiele runs, vergeleken met wat gewoon is voor jou in de 90 dagen ervoor. Een plus betekent efficiënter dan je eigen niveau (meer meters per hartslag), een min minder efficiënt. 0 % is precies je eigen niveau. " +
-                "De runs zijn gegroepeerd naar de belasting van de 3 dagen ervoor en naar hoeveel herstelwaarden die ochtend afweken.",
+                "De runs zijn gegroepeerd naar de belasting van de 3 dagen ervoor en naar hoeveel herstelwaarden die ochtend afweken. 'Geen verschil aangetoond' betekent dat de data geen betekenisvolle verandering laten zien, niet dat er bewezen geen verschil is.",
             "${fa.n} stabiele runs, minstens ${LoadConfig.DEFAULT.minFatigueGroup} per groep. De app rekent geen 'moeheidsvrije efficiëntie' uit: de groepen zijn de correctie. ${LoadText.ASSOCIATION}",
             ResponseTable(listOf("Groep", "Runs", "Verschil met je eigen niveau (+ efficiënter, - minder efficiënt)", "Onzekerheidsmarge", "Oordeel"), rows),
         )
@@ -262,38 +308,42 @@ object LoadResponsePageBuilder {
         val b = r.blocks
         val rows = b.effects.map { e ->
             val rho = e.rho
-            val p = e.pValue
+            val pAdj = e.pAdjusted
             val verdict = when {
-                rho == null || p == null -> "te weinig blokken om iets te zeggen"
-                p < 0.05 && rho > 0 -> "duidelijk verband: blokken met meer ${e.cls.label.lowercase()} werden vaker gevolgd door een betere efficiëntie"
-                p < 0.05 -> "duidelijk verband: blokken met meer ${e.cls.label.lowercase()} werden vaker gevolgd door een slechtere efficiëntie"
-                else -> "geen duidelijk verband: het verschil is te klein om meer te zijn dan toeval"
-            } + if (e.confounded) " (viel samen met totale belasting, effect niet te scheiden)" else ""
+                e.confounded -> "niet te scheiden van je totale belasting; de app zegt hier niets"
+                rho == null || pAdj == null -> "te weinig blokken om iets te zeggen"
+                e.evidence == Evidence.STRONG && rho > 0 -> "sterk bewijs: meer ${e.cls.label.lowercase()} hing samen met een betere efficiëntie erna"
+                e.evidence == Evidence.STRONG -> "sterk bewijs: meer ${e.cls.label.lowercase()} hing samen met een slechtere efficiëntie erna"
+                e.evidence == Evidence.INDICATION -> "indicatie voor een verband; nog niet sterk genoeg na correctie voor meervoudig toetsen"
+                else -> "geen verband aangetoond"
+            }
             ResponseRow(listOf(
                 e.cls.label, e.n.toString(), if (rho == null) "-" else f(rho, 2),
-                if (p == null) "-" else "${(p * 100).roundToInt()} %", verdict,
+                if (pAdj == null) "-" else "${(pAdj * 100).roundToInt()} %", verdict,
             ))
         }
         val lines = mutableListOf<String>()
-        lines += if (!b.enough) "Onvoldoende data: ${b.usable} bruikbare blokken van 4 weken, minstens ${b.needed} nodig. Zolang dat zo is staat hier 'onvoldoende data' of 'geen duidelijk verband'."
+        lines += if (!b.enough) "Onvoldoende data: ${b.usable} bruikbare blokken van 4 weken, minstens ${b.needed} nodig. Zolang dat zo is staat hier 'onvoldoende data'."
         else "Vergeleken zijn ${b.usable} blokken van 4 weken, elk met het blok erna."
-        val found = b.effects.filter { (it.pValue ?: 1.0) < 0.05 }
-        if (b.enough) lines += if (found.isEmpty()) "Conclusie: bij geen enkel soort training zie je een duidelijk verband tussen hoeveel ervan je deed en hoe je efficiëntie daarna veranderde. Dat betekent niet dat training niet werkt, maar dat je eigen data dit niet aantoont."
-        else "Conclusie: een duidelijk verband zie je bij ${found.joinToString(", ") { it.cls.label.lowercase() }}. Zie de tabel voor de richting."
+        val found = b.effects.filter { it.evidence == Evidence.STRONG && !it.confounded }
+        if (b.enough) {
+            lines += if (found.isEmpty()) "Conclusie: geen enkel verband overleeft de correctie voor meervoudig toetsen. Dat betekent niet dat training niet werkt, maar dat je eigen data dit niet aantoont."
+            else "Conclusie: sterk bewijs voor een verband bij ${found.joinToString(", ") { it.cls.label.lowercase() }}. Zie de tabel voor de richting."
+        }
         val l = r.lag
         lines += when {
             !l.enough -> "Vertraging: ${l.reason}."
             l.found -> "Vertraging: een verandering in je belasting werd gevolgd door een verandering in je efficiëntie ongeveer ${l.bestLag} weken later. De correlatie is ${f(l.bestCorrelation, 2)}" +
                 " (0 = geen verband, ${if ((l.bestCorrelation ?: 0.0) >= 0) "positief: meer belasting ging samen met hogere efficiëntie later" else "negatief: meer belasting ging samen met lagere efficiëntie later"}). " +
-                "Dat is sterker dan toeval zou geven: in 2000 willekeurig door elkaar geschudde reeksen bleef de correlatie in 95 % van de gevallen onder ${f(l.threshold, 2)}. Gebaseerd op ${l.weeksUsed} weken."
-            else -> "Vertraging: geen duidelijke vertraging gevonden. De sterkste correlatie (${f(l.bestCorrelation, 2)}) bleef onder wat toeval ook kan geven (${f(l.threshold, 2)}), over ${l.weeksUsed} weken."
+                "Dat is sterker dan toeval zou geven: in 2000 willekeurig door elkaar geschudde reeksen bleef de sterkste correlatie in 95 % van de gevallen onder ${f(l.threshold, 2)}. Gebaseerd op ${l.weeksUsed} weken."
+            else -> "Vertraging: geen meetbare vertraging aangetoond. De sterkste correlatie (${f(l.bestCorrelation, 2)}) bleef onder wat toeval ook kan geven (${f(l.threshold, 2)}), over ${l.weeksUsed} weken."
         }
         return ResponseSection(
             "Welk soort training ging samen met een betere efficiëntie, en hoeveel weken later zie je dat? De app vergelijkt blokken van 4 weken met meer of minder interval, tempo en lange duurlopen " +
                 "met hoe je efficiëntie (meter per hartslag) in het blok erna veranderde. Daarnaast kijkt ze of een verandering in belasting pas na een aantal weken in je efficiëntie zichtbaar wordt.",
-            "Verband (correlatie) loopt van -1 tot 1: 0 is geen verband, hoe verder van 0 hoe sterker. 'Kans dat het toeval is' komt uit een test waarbij de uitkomsten 2000 keer door elkaar werden geschud: " +
-                "onder 5 % noemt de app het een duidelijk verband. ${LoadText.ASSOCIATION}",
-            ResponseTable(listOf("Soort training", "Blokken", "Verband met verandering erna", "Kans dat het toeval is", "Oordeel"), rows),
+            "Verband (partiële rangcorrelatie) loopt van -1 tot 1: 0 is geen verband, hoe verder van 0 hoe sterker. De efficiëntie van het blok zelf wordt eruit gehaald, zodat een blok dat toevallig al goed liep niet automatisch als 'voorspellend' telt. " +
+                "De drie soorten training worden samen gecorrigeerd (Holm): 'Kans dat het toeval is' is die gecorrigeerde kans. Onder 5 % noemt de app het sterk bewijs; daarboven hooguit een indicatie. ${LoadText.ASSOCIATION}",
+            ResponseTable(listOf("Soort training", "Blokken", "Verband met verandering erna", "Kans dat het toeval is (gecorrigeerd)", "Oordeel"), rows),
             lines,
         )
     }
@@ -330,6 +380,7 @@ object LoadResponsePageBuilder {
         "z" to stats.map { if (it.n >= MIN_PLOT_N) it.medianZ else null }, "lo" to stats.map { if (it.n >= MIN_PLOT_N) it.lowZ else null },
         "hi" to stats.map { if (it.n >= MIN_PLOT_N) it.highZ else null },
         "n" to stats.map { it.n }, "diff" to stats.map { it.medianDiff }, "verdict" to stats.map { it.verdict.text },
+        "evidence" to stats.map { it.evidence.short },
     )
 
     private fun charts(r: LoadResponse): Map<String, Any?> {
@@ -349,6 +400,7 @@ object LoadResponsePageBuilder {
                 "hi" to r.rest.map { g -> g.changes.first { it.metric == m }.high },
                 "n" to r.rest.map { g -> g.changes.first { it.metric == m }.n },
                 "verdict" to r.rest.map { g -> g.changes.first { it.metric == m }.verdict.text },
+                "evidence" to r.rest.map { g -> g.changes.first { it.metric == m }.evidence.short },
             )
         }
         val long = mapOf(

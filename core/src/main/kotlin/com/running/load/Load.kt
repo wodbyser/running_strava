@@ -22,6 +22,8 @@ data class LoadConfig(
     val minKnownShare: Double = 0.70,
     val minWeeksBefore: Int = 4,
     val minIsolated: Int = 8,
+    /** Mornings with both HRV and resting HR needed before an equivalence test may say "back within norm". */
+    val minRecoveryEquivalence: Int = 15,
     val minRestDays: Int = 15,
     val minDeloadSummary: Int = 3,
     val minForecastHistory: Int = 120,

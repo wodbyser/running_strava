@@ -188,8 +188,9 @@ object ComparisonPage {
             intUp -> "Intervallen sneller bij dezelfde hartslag"
             easyDown -> "Rustige lopen minder efficiënt bij dezelfde hartslag"
             intDown -> "Intervallen minder snel bij dezelfde hartslag"
-            easy == EfVerdict.Status.STABLE || interval == EfVerdict.Status.STABLE -> "Geen duidelijke verandering"
-            easy == EfVerdict.Status.UNCERTAIN || interval == EfVerdict.Status.UNCERTAIN -> "Een verschil, maar niet eenduidig"
+            // An indication on one side must not disappear behind a "no difference" on the other side.
+            easy == EfVerdict.Status.UNCERTAIN || interval == EfVerdict.Status.UNCERTAIN -> "Een indicatie van verschil, nog geen bewijs"
+            easy == EfVerdict.Status.STABLE || interval == EfVerdict.Status.STABLE -> "Geen verschil aangetoond"
             else -> "Nog te weinig data voor een oordeel"
         }
     }
@@ -294,17 +295,17 @@ object ComparisonPage {
     private fun summary(status: EfVerdict.Status, nA: Int, nB: Int, min: Int, unit: String): String = when (status) {
         EfVerdict.Status.INSUFFICIENT_DATA ->
             "Te weinig data voor een oordeel: minstens $min per periode nodig, nu $nA en $nB $unit met hartslag."
-        EfVerdict.Status.STABLE -> "Stabiel: het verschil blijft binnen de normale schommeling."
-        EfVerdict.Status.UNCERTAIN -> "Er is een verschil, maar het valt binnen de spreiding tussen je trainingen. Geen duidelijke richting."
-        EfVerdict.Status.IMPROVED -> "Hoger in periode B dan in periode A: een indicatie van verbetering."
-        EfVerdict.Status.DECLINED -> "Lager in periode B dan in periode A: een indicatie van achteruitgang."
+        EfVerdict.Status.STABLE -> "Geen verschil aangetoond: de verandering blijft binnen de band van ±${EfVerdict.THRESHOLD_PCT.toInt()} %. Dat is geen bewijs dat er niets veranderde."
+        EfVerdict.Status.UNCERTAIN -> "Een indicatie van een verschil, maar nog niet genoeg bewijs: te weinig sessies of te veel spreiding voor 'verbeterd' of 'verslechterd'."
+        EfVerdict.Status.IMPROVED -> "Hoger in periode B dan in periode A: sterk bewijs na een Welch t-test met genoeg sessies."
+        EfVerdict.Status.DECLINED -> "Lager in periode B dan in periode A: sterk bewijs na een Welch t-test met genoeg sessies."
     }
 
     private fun pill(status: EfVerdict.Status): String = when (status) {
-        EfVerdict.Status.IMPROVED -> "efficiënter"
-        EfVerdict.Status.DECLINED -> "minder efficiënt"
-        EfVerdict.Status.STABLE -> "stabiel"
-        EfVerdict.Status.UNCERTAIN -> "onzeker"
+        EfVerdict.Status.IMPROVED -> "verbeterd"
+        EfVerdict.Status.DECLINED -> "verslechterd"
+        EfVerdict.Status.STABLE -> "geen verschil"
+        EfVerdict.Status.UNCERTAIN -> "indicatie"
         EfVerdict.Status.INSUFFICIENT_DATA -> "te weinig data"
     }
 

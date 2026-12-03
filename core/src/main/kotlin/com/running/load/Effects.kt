@@ -1,5 +1,8 @@
 package com.running.load
 
+import com.running.evidence.Conclusions
+import com.running.evidence.Evidence
+import com.running.evidence.EvidenceStats
 import com.running.garmin.recovery.Baseline
 import com.running.garmin.recovery.BaselineStatus
 import com.running.strava.analysis.WeeklyVolume
@@ -77,7 +80,17 @@ object Deload {
 
 // ------------------------------------------------------------------ #31 fatigue-adjusted performance
 
-data class FatigueGroup(val label: String, val n: Int, val median: Double?, val low: Double?, val high: Double?, val verdict: Verdict)
+data class FatigueGroup(
+    val label: String,
+    val n: Int,
+    val median: Double?,
+    val low: Double?,
+    val high: Double?,
+    val verdict: Verdict,
+    val pValue: Double? = null,
+    val evidence: Evidence = Evidence.INSUFFICIENT,
+    val effectG: Double? = null,
+)
 
 data class FatigueAdjustedReport(
     val n: Int,
@@ -123,7 +136,11 @@ object FatigueAdjusted {
         }
         fun group(label: String, list: List<Obs>): FatigueGroup {
             val ci = LoadStats.bootstrapMedian(list.map { it.relDiff }, cfg.resamples, cfg.seed)
-            return FatigueGroup(label, list.size, ci?.median, ci?.low, ci?.high, ResponseStats.verdict(list.size, ci, cfg.minFatigueGroup))
+            val c = Conclusions.oneSample(list.map { it.relDiff }, cfg.minFatigueGroup, meaningful = 3.0, equivalenceMargin = 3.0)
+            return FatigueGroup(
+                label, list.size, ci?.median, ci?.low, ci?.high,
+                ResponseStats.verdict(list.size, ci, c.pValue, cfg.minFatigueGroup), c.pValue, c.evidence, c.effect.hedgesG,
+            )
         }
         val ratios = obs.mapNotNull { it.loadRatio }
         val t1 = LoadStats.percentile(ratios, 1.0 / 3)
@@ -154,7 +171,18 @@ data class Block(
     val nextChange: Double?,
 )
 
-data class ClassEffect(val cls: SessionClass, val n: Int, val rho: Double?, val pValue: Double?, val loadRho: Double?, val confounded: Boolean, val verdict: String)
+data class ClassEffect(
+    val cls: SessionClass,
+    val n: Int,
+    val rho: Double?,
+    val pValue: Double?,
+    val loadRho: Double?,
+    val confounded: Boolean,
+    val verdict: String,
+    /** Holm-corrected p-value across the three training classes. */
+    val pAdjusted: Double? = null,
+    val evidence: Evidence = Evidence.INSUFFICIENT,
+)
 
 data class BlockReport(val blocks: List<Block>, val effects: List<ClassEffect>, val usable: Int, val needed: Int, val enough: Boolean)
 
@@ -186,16 +214,72 @@ object BlockEffect {
 
     fun analyze(blocks: List<Block>, cfg: LoadConfig): BlockReport {
         val usable = blocks.filter { it.nextChange != null && it.sessions > 0 }
-        val effects = CLASSES.map { c ->
-            val rows = usable.filter { it.trimp != null }
-            if (rows.size < cfg.minBlocks) return@map ClassEffect(c, rows.size, null, null, null, false, "onvoldoende data")
+        val rows = usable.filter { it.trimp != null }
+        if (rows.size < cfg.minBlocks) {
+            return BlockReport(blocks, CLASSES.map { ClassEffect(it, rows.size, null, null, null, false, "onvoldoende data") }, usable.size, cfg.minBlocks, false)
+        }
+        val raw = CLASSES.map { c ->
             val share = rows.map { it.counts.getValue(c).toDouble() / it.sessions }
-            val perm = LoadStats.spearmanPermutation(share, rows.map { it.nextChange!! }, cfg.resamples, cfg.seed)
+            val change = rows.map { it.nextChange!! }
+            val efNow = rows.map { it.efMedian ?: 0.0 }
+            val perm = partialPermutation(share, change, efNow, cfg.resamples, cfg.seed)
             val loadRho = LoadStats.spearman(share, rows.map { it.trimp!! })
             val confounded = loadRho != null && kotlin.math.abs(loadRho) >= 0.5
-            ClassEffect(c, rows.size, perm?.statistic, perm?.pValue, loadRho, confounded, if (perm != null && perm.pValue < 0.05) "verband gevonden" else "geen duidelijk verband")
+            Triple(c, share to perm, loadRho to confounded)
+        }
+        val adjusted = EvidenceStats.holm(raw.map { it.second.second?.pValue })
+        val effects = raw.mapIndexed { i, (c, _, rest) ->
+            val (loadRho, confounded) = rest
+            val perm = raw[i].second.second
+            val rho = perm?.statistic
+            val pAdj = adjusted[i]
+            val concl = Conclusions.correlation(rho, pAdj, rows.size, cfg.minBlocks, strongMinN = cfg.minBlocks)
+            val evidence = if (confounded) Evidence.INSUFFICIENT else concl.evidence
+            val verdict = when {
+                confounded -> "niet te scheiden van je belasting"
+                evidence == Evidence.INSUFFICIENT -> "onvoldoende data"
+                evidence == Evidence.STRONG -> "sterk bewijs voor een verband"
+                evidence == Evidence.INDICATION -> "indicatie voor een verband"
+                else -> "geen verband aangetoond"
+            }
+            ClassEffect(c, rows.size, rho, perm?.pValue, loadRho, confounded, verdict, pAdj, evidence)
         }
         return BlockReport(blocks, effects, usable.size, cfg.minBlocks, usable.count { it.trimp != null } >= cfg.minBlocks)
+    }
+
+    /**
+     * Partial Spearman correlation of the interval share with the change in the next block, controlling for the EF
+     * level of the block itself. Without that control the outcome `EF(next) - EF(this)` contains `-EF(this)`, so any
+     * variable that happens to track the current level looks predictive (regression to the mean). The p-value comes
+     * from a permutation test in which the outcome is shuffled.
+     */
+    private fun partialPermutation(x: List<Double>, y: List<Double>, z: List<Double>, resamples: Int, seed: Long): LoadStats.Permutation? {
+        val observed = partialSpearman(x, y, z) ?: return null
+        val rnd = Random(seed)
+        val mutable = y.toMutableList()
+        var extreme = 0
+        for (r in 0 until resamples) {
+            mutable.shuffle(rnd)
+            val c = partialSpearman(x, mutable, z) ?: continue
+            if (kotlin.math.abs(c) >= kotlin.math.abs(observed) - 1e-12) extreme++
+        }
+        return LoadStats.Permutation(observed, (extreme + 1.0) / (resamples + 1.0), x.size)
+    }
+
+    private fun partialSpearman(x: List<Double>, y: List<Double>, z: List<Double>): Double? {
+        if (x.size < 4 || y.size != x.size || z.size != x.size) return null
+        val rx = LoadStats.ranks(x)
+        val ry = LoadStats.ranks(y)
+        val rz = LoadStats.ranks(z)
+        val meanZ = rz.average()
+        val sxx = rz.sumOf { (it - meanZ) * (it - meanZ) }
+        if (sxx <= 1e-12) return LoadStats.spearman(x, y)
+        fun residual(r: List<Double>): List<Double> {
+            val mean = r.average()
+            val slope = rz.indices.sumOf { (rz[it] - meanZ) * (r[it] - mean) } / sxx
+            return r.indices.map { r[it] - mean - slope * (rz[it] - meanZ) }
+        }
+        return LoadStats.pearson(residual(rx), residual(ry)) ?: 0.0
     }
 }
 
@@ -324,6 +408,8 @@ data class AdaptationLagReport(
     val threshold: Double?,
     val found: Boolean,
     val reason: String?,
+    /** p-value of the strongest correlation against the permutation distribution of the maximum. */
+    val pValue: Double? = null,
 )
 
 object AdaptationLag {
@@ -371,7 +457,9 @@ object AdaptationLag {
         }
         stats.sort()
         val threshold = stats[(0.95 * (stats.size - 1)).toInt()]
-        val found = kotlin.math.abs(best.correlation!!) > threshold
-        return AdaptationLagReport(used, true, lags, if (found) best.lagWeeks else null, best.correlation, threshold, found, if (found) null else "geen meetbare vertraging gevonden")
+        val observed = kotlin.math.abs(best.correlation!!)
+        val p = (stats.count { it >= observed - 1e-12 } + 1.0) / (stats.size + 1.0)
+        val found = p < Conclusions.ALPHA
+        return AdaptationLagReport(used, true, lags, if (found) best.lagWeeks else null, best.correlation, threshold, found, if (found) null else "geen meetbare vertraging gevonden", p)
     }
 }
