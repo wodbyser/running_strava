@@ -103,6 +103,18 @@ data class GarminProperties(
         val specificityMinutes: Int = 20,
         val longestRunShare: Double = 0.75,
         val rangeTrimPct: Double = 10.0,
+        val recencyHalfLifeDays: Double = 42.0,
+        val minModelRaces: Int = 6,
+        val minPersonalRaces: Int = 5,
+        val minExponentPairs: Int = 3,
+        val minExponentSpan: Double = 1.8,
+        val exponentHalfLifeDays: Double = 120.0,
+        val exponentShrinkPairs: Double = 2.0,
+        val personalGainPct: Double = 2.0,
+        val exponentProfileDays: Int = 365,
+        val rangeBandRatio: Double = 1.5,
+        val minBandErrors: Int = 3,
+        val rangeWidenPctPerDoubling: Double = 1.0,
         val logMaxAgeDays: Int = 14,
         /** Daily freeze of the predictions (read by `@Scheduled`, "-" switches it off). */
         val logCron: String = "0 0 7 * * *",
@@ -112,7 +124,11 @@ data class GarminProperties(
         fun toConfig() = com.running.race.RaceConfig(
             minOwnErrorRaces = minOwnErrorRaces, minTaperRaces = minTaperRaces, minGroupRaces = minGroupRaces, minPacingRaces = minPacingRaces,
             minFeasibilityWeeks = minFeasibilityWeeks, calmStartPct = calmStartPct, specificityMinutes = specificityMinutes, longestRunShare = longestRunShare,
-            rangeTrimPct = rangeTrimPct, logMaxAgeDays = logMaxAgeDays,
+            rangeTrimPct = rangeTrimPct, recencyHalfLifeDays = recencyHalfLifeDays, minModelRaces = minModelRaces,
+            minPersonalRaces = minPersonalRaces, minExponentPairs = minExponentPairs, minExponentSpan = minExponentSpan,
+            exponentHalfLifeDays = exponentHalfLifeDays, exponentShrinkPairs = exponentShrinkPairs, personalGainPct = personalGainPct,
+            exponentProfileDays = exponentProfileDays, rangeBandRatio = rangeBandRatio,
+            minBandErrors = minBandErrors, rangeWidenPctPerDoubling = rangeWidenPctPerDoubling, logMaxAgeDays = logMaxAgeDays,
         )
     }
 

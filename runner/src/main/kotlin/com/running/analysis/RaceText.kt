@@ -76,20 +76,22 @@ object RaceGlossary {
         Term(
             "riegel", "Riegel-voorspelling",
             "Een bekende formule: tijd op de nieuwe afstand = je tijd × (nieuwe afstand ÷ afstand van het anker)^1,06. Ze gaat uit van een volle inspanning en van gelijke training voor elke afstand. " +
-                "De app rekent dit uit voor elk anker en neemt de middelste waarde. Voor de marathon is de formule vaak te optimistisch.",
+                "De app rekent dit uit voor elk anker en neemt de middelste waarde. Zijn er genoeg eigen wegwedstrijden over een breed afstandsbereik, dan toetst de app eerst of een eigen exponent " +
+                "(tussen 1,06 en 1,12) en extra gewicht voor recentere ankers echt beter voorspellen; alleen dan gebruikt ze die. Voor de marathon is de formule vaak te optimistisch.",
             P,
         ),
         Term(
             "anker", "Anker",
             "Een inspanning waarop een voorspelling steunt: een wedstrijd, het snelste stuk van een standaardafstand (1, 5, 10 km, halve marathon, marathon) binnen een run, of een harde, gelijkmatige run. " +
-                "Intervalreeksen zijn nooit een anker. Trailwedstrijden ook niet. Alleen ankers van de gekozen periode tellen, en voor een wedstrijd alleen ankers van vóór die dag.",
+                "Intervalreeksen zijn nooit een anker. Trailwedstrijden ook niet, en een wedstrijd telt niet ook nog eens mee als snelste stuk van zichzelf. " +
+                "Alleen ankers van de gekozen periode tellen, en voor een wedstrijd alleen ankers van vóór die dag.",
             P,
         ),
         Term(
             "bandbreedte", "Bandbreedte",
-            "Het bereik waarbinnen je tijd waarschijnlijk valt. Met genoeg eigen wedstrijden komt het uit de afwijkingen van je eerdere voorspellingen, zonder de 10 % meest extreme aan elke kant, " +
-                "zodat één uitschieter het niet bepaalt. De voorspelde tijd valt er altijd binnen. " +
-                "Met te weinig wedstrijden is het enkel de spreiding tussen je ankers, en dat is een zwakkere maat.",
+            "Het bereik waarbinnen je tijd waarschijnlijk valt. Met genoeg eigen wedstrijden komt het per afstand uit de afwijkingen van je eerdere voorspellingen bij wedstrijden van ongeveer die afstand, " +
+                "zonder de 10 % meest extreme aan elke kant, zodat één uitschieter het niet bepaalt. Zijn er voor die afstand minder dan drie zulke wedstrijden, dan verbreedt de app de band voor het verschil in afstand. " +
+                "De voorspelde tijd valt er altijd binnen. Met minder dan vijf wedstrijden in totaal is het enkel de spreiding tussen je ankers, en dat is een zwakkere maat.",
             P,
         ),
         Term(

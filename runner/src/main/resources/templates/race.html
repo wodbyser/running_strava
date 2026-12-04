@@ -104,13 +104,15 @@
                 <span class="value" th:text="${t.time}">19:45</span>
                 <span class="stat-sub" th:if="${t.has}">Bandbreedte <span th:text="${t.range}">-</span></span>
                 <span class="stat-sub" th:if="${t.has}"><span th:text="${t.pace}">-</span> per km (<span th:text="${t.paceRange}">-</span>)</span>
-                <span class="stat-sub" th:if="${t.has}">op basis van <span th:text="${t.rangeBasis}">-</span>; <span th:text="${t.anchorCount}">0</span> ankers</span>
+                <span class="stat-sub" th:if="${t.has}">op basis van <span th:text="${t.rangeBasis}">-</span><th:block th:if="${t.rangeN > 0}"> (<span th:text="${t.rangeN}">0</span> eerdere wedstrijden)</th:block>; <span th:text="${t.anchorCount}">0</span> ankers (<span th:text="${t.raceAnchorText}">waarvan 0 wedstrijden</span>)</span>
+                <span class="stat-sub" th:if="${t.lastRaceText != null}" th:text="${t.lastRaceText}">-</span>
                 <span class="stat-sub" th:if="${t.criticalSpeed != null}">Tweede methode (kritische snelheid)<th:block th:replace="~{fragments :: help(${g['kritische-snelheid']})}"/>: <strong th:text="${t.criticalSpeed}">-</strong></span>
                 <span class="stat-sub" th:if="${t.goalPace != null}">Tempo van je doel: <strong th:text="${t.goalPace}">-</strong> per km</span>
                 <span class="stat-sub" th:each="n : ${t.notes}" th:text="${n}">-</span>
                 <span class="stat-sub" th:if="${t.why != null}" th:text="${t.why}">-</span>
             </div>
         </div>
+        <p class="note mt-2" th:each="l : ${p.modelLines}" th:text="${l}">-</p>
         <p class="note-xs mt-2" th:text="${predictionNote}">-</p>
 
         <h3 class="mt-2">Hoe de voorspelling evolueerde</h3>

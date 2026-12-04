@@ -132,7 +132,24 @@ object RacePredictor {
     const val MIN_VALID_SECONDS = 210.0
     const val MAX_VALID_SECONDS = 230.0 * 60
 
-    data class Anchor(val distanceMeters: Double, val seconds: Double, val source: String)
+    /** How the single-anchor predictions are combined (race-v4). */
+    enum class Weighting { PLAIN, RECENCY }
+
+    /**
+     * The prediction model: exponent and weighting. [halfLifeDays] is only used with [Weighting.RECENCY]: an anchor's weight is
+     * exp(-ageDays / halfLifeDays). The default is the Phase A model, so existing callers keep their behaviour.
+     */
+    data class Model(
+        val exponent: Double = RIEGEL_EXPONENT,
+        val weighting: Weighting = Weighting.PLAIN,
+        val halfLifeDays: Double = 42.0,
+    ) {
+        companion object {
+            val DEFAULT = Model()
+        }
+    }
+
+    data class Anchor(val distanceMeters: Double, val seconds: Double, val source: String, val ageDays: Int = 0)
 
     data class Prediction(
         val targetMeters: Double,
@@ -144,23 +161,26 @@ object RacePredictor {
         val outsideValidRange: Boolean,
     )
 
-    fun riegel(knownSeconds: Double, knownMeters: Double, targetMeters: Double): Double =
-        knownSeconds * (targetMeters / knownMeters).pow(RIEGEL_EXPONENT)
+    fun riegel(knownSeconds: Double, knownMeters: Double, targetMeters: Double, exponent: Double = RIEGEL_EXPONENT): Double =
+        knownSeconds * (targetMeters / knownMeters).pow(exponent)
 
-    /** Median of the Riegel predictions from all valid anchors within 0.4-2.5x of the target, or null if < 2. */
-    fun predict(targetMeters: Double, anchors: List<Anchor>): Prediction? {
+    /** Weighted median of the Riegel predictions from all valid anchors within 0.4-2.5x of the target, or null if < 2. */
+    fun predict(targetMeters: Double, anchors: List<Anchor>, model: Model = Model.DEFAULT): Prediction? {
         val usable = anchors.filter {
             it.distanceMeters > 0 && it.seconds >= MIN_VALID_SECONDS && it.seconds <= MAX_VALID_SECONDS &&
                 (targetMeters / it.distanceMeters) in MIN_RATIO..MAX_RATIO
         }
         if (usable.size < MIN_ANCHORS) return null
-        val predictions = usable.map { riegel(it.seconds, it.distanceMeters, targetMeters) }.sorted()
-        val median = median(predictions)
+        val predictions = usable.map { riegel(it.seconds, it.distanceMeters, targetMeters, model.exponent) }
+        val median = when (model.weighting) {
+            Weighting.PLAIN -> median(predictions.sorted())
+            Weighting.RECENCY -> weightedMedian(predictions, usable.map { kotlin.math.exp(-it.ageDays.toDouble() / model.halfLifeDays) })
+        }
         return Prediction(
             targetMeters = targetMeters,
             seconds = median,
-            lowSeconds = predictions.first(),
-            highSeconds = predictions.last(),
+            lowSeconds = predictions.min(),
+            highSeconds = predictions.max(),
             anchors = usable,
             outsideValidRange = median < MIN_VALID_SECONDS || median > MAX_VALID_SECONDS,
         )
@@ -169,6 +189,20 @@ object RacePredictor {
     fun median(sorted: List<Double>): Double {
         val n = sorted.size
         return if (n % 2 == 1) sorted[n / 2] else (sorted[n / 2 - 1] + sorted[n / 2]) / 2
+    }
+
+    /** Median where every value carries a weight. Zero or negative weights are ignored. */
+    fun weightedMedian(values: List<Double>, weights: List<Double>): Double {
+        require(values.size == weights.size) { "values and weights must have the same size" }
+        val pairs = values.zip(weights).filter { it.second > 0 }.sortedBy { it.first }
+        if (pairs.isEmpty()) return median(values)
+        val total = pairs.sumOf { it.second }
+        var acc = 0.0
+        for ((v, w) in pairs) {
+            acc += w
+            if (acc >= total / 2) return v
+        }
+        return pairs.last().first
     }
 
     /** Avoid false precision: 5 s below 20 min, 15 s below 1 h, whole minutes above. */

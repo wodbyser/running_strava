@@ -680,3 +680,74 @@ Tests: 547 pass (core 399, runner 148); new: trimmed range (hand-computed, the o
 prediction), log selection (latest row, race day excluded, 14-day limit, other distance, trail), entries and summary, service freeze with default
 and custom periods, scheduled freeze equals the page. `/race` and `/race/history` checked in headless Chrome on the local copy (port 8091).
 No Garmin or Strava call.
+
+## 14. race-v4: recency, de-duplicated anchors, personal exponent and per-distance margins (2026-12-04, owner request 1.4)
+
+Owner request in `docs/improvement-plan.md` section 1.4, with one condition: only build what the existing walk-forward validation shows to be
+better ("een complexer model is niet automatisch een beter model"). Version `race-v4`; the point estimate, the range and the shown anchor
+information can all change.
+
+### 14.1 What was validated first
+
+Walk-forward on the owner's 11 road races (every race predicted from anchors dated before it; 180-day window; max HR 197). Mean absolute
+error of the point estimate:
+
+| Variant | MAE |
+|---|---|
+| current race-v3 (plain median, fixed 1,06) | 6,15 % |
+| de-duplicated anchors only | 6,27 % |
+| recency, half-life 42 days | 5,01 % |
+| recency, half-life 60 / 90 / 120 days | ~5,1 % |
+| recency + personal exponent (shrunk) | 5,3 % |
+
+- Recency with a half-life of 42 days is the only variant that clearly wins. It is therefore the default half-life, and the app still compares
+  it with the plain median on the runner's own races before using it.
+- De-duplication alone does not improve the error; it is a correctness fix (a race is one maximal effort, not also a training segment) and is
+  always on.
+- The personal exponent did not beat recency, and the fit has only 0-14 usable pairs depending on the date. It is only used when there are
+  enough races, enough pairs and a wide enough span, and when it wins walk-forward by at least 2 %. On today's data: 4 races in the last year and 5 usable pairs, so 1,06 stays.
+- The sample is small: 4 races in the 7-15 km band, 5 in 15-30 km and none in 30-50 km. The evidence for recency is weak in absolute terms, so
+  the page shows the comparison (races, MAE with and without recency) instead of claiming a better model.
+
+The per-distance margin was not validated as an accuracy claim. It changes what the range means (own errors at comparable distances instead of
+one pooled range), which is a construction choice, not a model that can be "better" on 11 races.
+
+### 14.2 Rules
+
+- **Recency** (`garmin.race.recency-half-life-days`, default 42): weight `exp(-ageDays / halfLife)` in the weighted median. `ageDays` is the
+  distance between the anchor and the reference date and is carried on `RaceAnchor`. Only used when the walk-forward MAE of the recency median
+  is strictly lower than that of the plain median on at least `min-model-races` (default 6) races.
+- **De-duplication** (always): the best effort per standard distance comes from training runs only, so a race can never also be its own best
+  segment. A slower training segment can still be the second anchor.
+- **Personal exponent** (`garmin.race.*`): fit `ln(t2/t1) / ln(d2/d1)` on road-race pairs with a distance ratio of at
+  least 1,5, recency-weighted (half-life 120 days), races of the last 365 days only. Median slope, shrunk towards 1,06 with two pseudo-pairs,
+  clamped to 1,06-1,12. Needs at least 5 races, 3 pairs and a span of 1,8x; only used when it beats the fixed 1,06 by at least 2 % in
+  walk-forward. Otherwise the standard 1,06 stays.
+- **Margins per distance**: own walk-forward errors within 1,5x of the target distance, trimmed at 10 % per side. Fewer than 3 comparable races:
+  use all errors and widen by 1 % per doubling of the distance gap (`range-widen-pct-per-doubling`). Fewer than 5 races in total: the anchor
+  spread, as before. The prediction is always inside the range.
+- **Shown information**: each tile shows the basis of its range, the number of earlier races behind it, the number of usable anchors and how
+  many of those are races. A model line under the tiles gives the chosen weighting, the walk-forward comparison and why the exponent is or is
+  not personal.
+
+### 14.3 Effect on today's page (owner's data, 2026-12-04)
+
+- Model: recency (11 races, 5,0 % vs 6,1 % MAE), exponent 1,06 (4 races in the last year, not enough).
+- 5 km 19:20, range 16:50-19:30 (11 earlier races, widened; only 2 races near 5 km), 2 anchors, 0 races.
+- 10 km 40:15, range 39:30-40:15 (4 races, own band), 4 anchors, 1 race.
+- Half marathon 1:29:00, range 1:15:00-1:29:00 (5 races, own band), 3 anchors, 1 race.
+- Marathon 3:06:00, range 2:40:00-3:09:00 (11 races, widened; no marathon), 2 anchors, 1 race.
+
+The 5 km and marathon ranges are wide because there are almost no races at those distances; that is the honest consequence and the tile says
+so. The 5 km and marathon still share the pooled errors, separated only by the distance-gap widening. More races at 5 km and a first marathon
+will separate them further. Open point, not built: a band that uses 2 comparable races with an explicit small-sample widening.
+
+### 14.4 Build
+
+- Core: `RaceModel`/`ModelChoice`/`RaceModelFitter` (`Model.kt`), recency weighting in `RacePredictor` (`Models.kt`), `ageDays` and
+  de-duplication in `Anchors`, `Accuracy.distanceRange` and `RangeBasis`, version `race-v4`.
+- Runner: `RaceService` fits the model per reference date (overview, forecast, weekly series, fitness block, history, daily log), `RacePage`
+  shows the model line and the anchor counts, `RaceText` updates the glossary, `GarminProperties.Race` exposes the new thresholds.
+- Tests: core `ModelTest` (de-duplication, weighted median, exponent fit and gating, recency only after it wins) and updated `RaceTest` range
+  tests (per-distance band, widening, trim 0, prediction always inside); runner tests updated for the version and the new range basis. All
+  tests pass. `/race` checked in headless Chrome against the local PostgreSQL copy; no Garmin or Strava call.

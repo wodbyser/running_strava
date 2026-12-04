@@ -1,5 +1,7 @@
 # Improvement proposals: calculations, conclusions and UI/UX
 
+> **Status: background reference, not the active list.** The active improvements and the source of truth are in [`improvement-plan.md`](improvement-plan.md). Read this file only when a specific item in that plan needs the detailed analysis (file references, line numbers, formulas). Do not read it for an overview of open work.
+
 > Korte, Nederlandstalige versie met prioriteiten per punt: [`verbeterpunten.md`](verbeterpunten.md).
 > Dit bestand blijft de technische versie met bestanden en regelnummers.
 

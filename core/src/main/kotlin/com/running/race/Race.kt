@@ -7,9 +7,10 @@ import com.running.strava.analysis.performance.CriticalSpeed
 import com.running.strava.analysis.performance.TerrainClass
 import com.running.strava.domain.SessionType
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 object RaceAlgorithm {
-    const val VERSION = "race-v3"
+    const val VERSION = "race-v4"
 }
 
 /** All thresholds are PROPOSALS (design section 2.6), UNVERIFIED, and configurable via `garmin.race.*`. */
@@ -27,6 +28,28 @@ data class RaceConfig(
     val goalMatchTolerance: Double = 0.10,
     /** Share of the own errors left out at each side of the range (race-v3). */
     val rangeTrimPct: Double = 10.0,
+    /** Recency weighting (race-v4): an anchor loses this many days of relevance per half-life. */
+    val recencyHalfLifeDays: Double = 42.0,
+    /** The weighting and the personal exponent are only used when walk-forward shows them better on at least this many races. */
+    val minModelRaces: Int = 6,
+    /** A personal exponent needs at least this many road races over a span of [minExponentSpan] times the shortest distance. */
+    val minPersonalRaces: Int = 5,
+    val minExponentPairs: Int = 3,
+    val minExponentSpan: Double = 1.8,
+    /** Races older than this do not describe the current endurance profile. */
+    val exponentProfileDays: Int = 365,
+    /** Recency half-life of the race pairs used for the personal exponent. */
+    val exponentHalfLifeDays: Double = 120.0,
+    /** Shrink the fitted exponent towards 1.06 with this many pseudo-pairs. */
+    val exponentShrinkPairs: Double = 2.0,
+    /** The personal exponent must beat the fixed one by at least this share (percent) in walk-forward. */
+    val personalGainPct: Double = 2.0,
+    /** A range from own errors uses only races within this distance ratio of the target. */
+    val rangeBandRatio: Double = 1.5,
+    /** Below this many comparable errors the own-error range is widened for the distance gap. */
+    val minBandErrors: Int = 3,
+    /** Extra half-width per doubling of the distance between the target and the nearest own error (percent). */
+    val rangeWidenPctPerDoubling: Double = 1.0,
     /** A logged prediction counts for a race only when it was logged at most this many days before the race. */
     val logMaxAgeDays: Int = 14,
     val resamples: Int = 2000,
@@ -109,29 +132,42 @@ data class RaceAnchor(
     val distanceMeters: Double,
     val seconds: Double,
     val elevationPerKm: Double,
+    /** Days between this anchor and the reference date it was collected for (race-v4 recency weighting). */
+    val ageDays: Int = 0,
 ) {
     @get:JsonIgnore
-    val asPredictorAnchor: RacePredictor.Anchor get() = RacePredictor.Anchor(distanceMeters, seconds, kind.text)
+    val asPredictorAnchor: RacePredictor.Anchor
+        get() = RacePredictor.Anchor(distanceMeters, seconds, kind.text, ageDays)
 }
 
 /**
- * Anchors of Phase A (audit Q6: continuous efforts only) with two additions: trail races never count (design 2.2) and the
- * window is adjustable (default 180 days). Anchors are always dated strictly BEFORE [asOf] (walk-forward rule, design 2.4).
+ * Anchors of Phase A (audit Q6: continuous efforts only) with three additions: trail races never count (design 2.2), the window is
+ * adjustable (default 180 days) and a race is never also used as a best effort of itself (race-v4). Anchors are always dated strictly
+ * BEFORE [asOf] (walk-forward rule, design 2.4).
  */
 object Anchors {
     fun collect(runs: List<RaceRun>, asOf: LocalDate, windowDays: Int, maxHr: Int?): List<RaceAnchor> {
         val from = asOf.minusDays(windowDays.toLong())
         val inWindow = runs.filter { !it.date.isBefore(from) && it.date.isBefore(asOf) && !Races.isTrailRace(it) }
         val out = ArrayList<RaceAnchor>()
+        val races = inWindow.filter { Races.isRace(it) }
+        val raceIds = races.map { it.id }.toSet()
+        fun age(date: LocalDate) = ChronoUnit.DAYS.between(date, asOf).toInt()
 
-        inWindow.filter { Races.isRace(it) }.sortedBy { it.startEpochSeconds }.forEach {
-            out += RaceAnchor(AnchorKind.RACE, it.date, it.id, it.name, it.distanceMeters, it.movingSeconds.toDouble(), it.elevationPerKm)
+        races.sortedBy { it.startEpochSeconds }.forEach {
+            out += RaceAnchor(AnchorKind.RACE, it.date, it.id, it.name, it.distanceMeters, it.movingSeconds.toDouble(), it.elevationPerKm, age(it.date))
         }
 
+        // A race is one maximal effort: its internal segments may not count again. The best effort per distance therefore comes
+        // from training runs only, so a slower training segment can still be the second anchor.
         BestEffortFinder.STANDARD_DISTANCES.forEach { (_, meters) ->
-            val best = inWindow.filter { !it.isTrainer }.mapNotNull { r -> r.efforts[meters]?.let { r to it } }.minByOrNull { it.second }
+            val best = inWindow.filter { !it.isTrainer && it.id !in raceIds }.mapNotNull { r -> r.efforts[meters]?.let { r to it } }
+                .minByOrNull { it.second }
             if (best != null && best.second >= RacePredictor.MIN_VALID_SECONDS) {
-                out += RaceAnchor(AnchorKind.BEST_EFFORT, best.first.date, best.first.id, best.first.name, meters, best.second, best.first.elevationPerKm)
+                out += RaceAnchor(
+                    AnchorKind.BEST_EFFORT, best.first.date, best.first.id, best.first.name, meters, best.second, best.first.elevationPerKm,
+                    age(best.first.date),
+                )
             }
         }
 
@@ -140,14 +176,16 @@ object Anchors {
                 !Races.isRace(it) && it.distanceMeters > 0 && it.movingSeconds > 0 &&
                     (it.avgHr ?: 0.0) >= maxHr * com.running.strava.analysis.HrZones.HARD_EFFORT_FRACTION && it.sessionType == SessionType.STEADY
             }.sortedBy { it.startEpochSeconds }.forEach {
-                out += RaceAnchor(AnchorKind.HARD_RUN, it.date, it.id, it.name, it.distanceMeters, it.movingSeconds.toDouble(), it.elevationPerKm)
+                out += RaceAnchor(
+                    AnchorKind.HARD_RUN, it.date, it.id, it.name, it.distanceMeters, it.movingSeconds.toDouble(), it.elevationPerKm, age(it.date),
+                )
             }
         }
         return out
     }
 }
 
-/** A prediction (#49). Times are the Phase A numbers: median of the Riegel predictions of every anchor within 0.4 to 2.5 x. */
+/** A prediction (#49). The point estimate is the (recency-weighted) median of the Riegel predictions of every anchor within 0.4 to 2.5 x. */
 data class RacePrediction(
     val targetMeters: Double,
     /** Median, rounded for display (5 s below 20 min, 15 s below 1 h, whole minutes above). */
@@ -160,9 +198,14 @@ data class RacePrediction(
     val marathonWarning: Boolean,
     /** The most recent road race at the target distance or longer when its Riegel time capped the median (race-v2), else null. */
     val cappedBy: RaceAnchor? = null,
+    /** Which weighting and exponent produced this number (race-v4). */
+    val model: RaceModel = RaceModel(),
 ) {
     val secondsPerKm: Double get() = seconds / (targetMeters / 1000)
+    /** The usable anchors that are races, for the "underlying race anchors" line. */
+    val raceAnchorCount: Int get() = anchors.count { it.kind == AnchorKind.RACE }
 }
+
 
 data class WeekPrediction(val weekStart: LocalDate, val seconds: Map<Double, Double?>)
 
@@ -174,21 +217,21 @@ object Prediction {
     val STANDARD: List<Double> = listOf(5000.0, 10000.0, 21097.5, 42195.0)
 
     /** Null when fewer than [RacePredictor.MIN_ANCHORS] anchors lie within 0.4 to 2.5 x of the target. */
-    fun predict(targetMeters: Double, anchors: List<RaceAnchor>): RacePrediction? {
-        val p = RacePredictor.predict(targetMeters, anchors.map { it.asPredictorAnchor }) ?: return null
+    fun predict(targetMeters: Double, anchors: List<RaceAnchor>, model: RaceModel = RaceModel()): RacePrediction? {
+        val p = RacePredictor.predict(targetMeters, anchors.map { it.asPredictorAnchor }, model.predictor) ?: return null
         val used = anchors.filter { a ->
             a.distanceMeters > 0 && a.seconds >= RacePredictor.MIN_VALID_SECONDS && a.seconds <= RacePredictor.MAX_VALID_SECONDS &&
                 (targetMeters / a.distanceMeters) in RacePredictor.MIN_RATIO..RacePredictor.MAX_RATIO
         }
         val capAnchor = capAnchor(targetMeters, anchors)
-        val cap = capAnchor?.let { RacePredictor.riegel(it.seconds, it.distanceMeters, targetMeters) }
+        val cap = capAnchor?.let { RacePredictor.riegel(it.seconds, it.distanceMeters, targetMeters, model.exponent) }
         val capped = cap != null && cap < p.seconds
         val raw = if (capped) cap!! else p.seconds
         val low = minOf(p.lowSeconds, raw)
         return RacePrediction(
             targetMeters, RacePredictor.roundSeconds(raw), raw, RacePredictor.roundSeconds(low), RacePredictor.roundSeconds(p.highSeconds),
             used, raw < RacePredictor.MIN_VALID_SECONDS || raw > RacePredictor.MAX_VALID_SECONDS, targetMeters >= 40_000.0,
-            if (capped) capAnchor else null,
+            if (capped) capAnchor else null, model,
         )
     }
 
@@ -214,12 +257,14 @@ object Prediction {
         return if (t in CriticalSpeed.MIN_SECONDS..CriticalSpeed.MAX_SECONDS) t else null
     }
 
-    /** Predictions of every Monday from [firstMonday] to [lastMonday], each from anchors dated before that Monday only. */
+    /** Predictions of every Monday from [firstMonday] to [lastMonday], each from anchors and a model fitted before that Monday only. */
     fun weekly(
         runs: List<RaceRun>, firstMonday: LocalDate, lastMonday: LocalDate, distances: List<Double>, windowDays: Int, maxHr: Int?,
+        cfg: RaceConfig = RaceConfig.DEFAULT,
     ): List<WeekPrediction> = generateSequence(firstMonday) { it.plusWeeks(1) }.takeWhile { !it.isAfter(lastMonday) }.map { monday ->
         val anchors = Anchors.collect(runs, monday, windowDays, maxHr)
-        WeekPrediction(monday, distances.associateWith { d -> predict(d, anchors)?.rawSeconds })
+        val model = RaceModelFitter.choose(runs, monday, windowDays, maxHr, cfg).model
+        WeekPrediction(monday, distances.associateWith { d -> predict(d, anchors, model)?.rawSeconds })
     }.toList()
 
     /** The pace of a longer distance must not be faster than the pace of a shorter one. Returns the pairs that break the rule. */

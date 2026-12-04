@@ -1,5 +1,7 @@
 # Verbeterpunten voor Running Coach
 
+> **Source of truth for active improvements.** This file is the only current list of improvements. Other improvement documents ([`verbeterpunten.md`](verbeterpunten.md), [`improvement-proposals.md`](improvement-proposals.md)) are background reference; consult them only for detail on a specific item here.
+
 Ik heb beide documenten bekeken: de korte review en de technische versie
 met concrete bestanden, regelnummers en voorgestelde oplossingen.
 
@@ -297,6 +299,57 @@ hersteld is enkel omdat je geen afwijking meer kunt aantonen.
 
 ## 1.4. Verbeter het wedstrijdvoorspellingsmodel
 
+**Status: geïmplementeerd (4 december 2026) als `race-v4`.** De vier punten zijn gebouwd, maar steeds achter een poort: alleen wat de
+bestaande walk-forward-validatie op je eigen wegwedstrijden echt beter maakt, wordt gebruikt. De volledige onderbouwing, formules en
+drempels staan in `docs/garmin-phase-5-design.md` sectie 14.
+
+**Wat de validatie zei** (11 wegwedstrijden, elke wedstrijd voorspeld uit alleen oudere ankers; gemiddelde absolute fout van de
+tijdvoorspelling):
+
+| Variant | Gemiddelde fout |
+|---|---|
+| race-v3 (gewone mediaan, vaste 1,06) | 6,15 % |
+| alleen dubbele ankers eruit | 6,27 % |
+| **recency, halfwaardetijd 42 dagen** | **5,01 %** |
+| recency, halfwaardetijd 60 / 90 / 120 dagen | ~5,1 % |
+| recency + persoonlijke exponent | 5,3 % |
+
+-   **Recency** (`w = e^(−leeftijd/42)`, leeftijd in dagen) is de enige duidelijke winnaar en staat daarom aan. De app gebruikt hem alleen
+    als hij op jouw eigen races opnieuw wint: minstens 6 wegwedstrijden en een strikt lagere fout dan de gewone mediaan. Op een kleine
+    dataset blijft dus de gewone mediaan gelden.
+-   **Dubbele ankers** zijn altijd weg: het beste stuk per standaardafstand komt alleen uit trainingen, dus een wedstrijd is nooit ook
+    zijn eigen beste segment. Een langzamer trainingselement kan wel het tweede anker zijn. Dit is een correctheidfix, geen accuratesse-winst.
+-   **Persoonlijke exponent** wordt alleen gefit bij minstens 5 wegwedstrijden in het laatste jaar, minstens 3 bruikbare paren over een
+    afstandsverhouding van 1,5× en een spanne van 1,8×. Hij wordt recency-gewogen (halfwaardetijd 120 dagen), naar 1,06 geschaald en
+    begrensd op 1,06–1,12, en pas gebruikt als hij walk-forward minstens 2 % beter is. Op jouw data nu: 4 wedstrijden in het laatste jaar
+    (5 paren), dus **1,06 blijft**.
+-   **Marges per afstand**: de eigen fouten van wedstrijden binnen 1,5× de doeldatum, 10 % trim per kant. Minder dan 3 vergelijkbare
+    races: alle fouten, verbreed met 1 % per verdubbeling van het afstandsverschil. Minder dan 5 races in totaal: alleen de ankerspreiding,
+    zoals in race-v3. De voorspelling valt altijd binnen de band.
+-   **Wat je ziet**: onder elke tijd staat de basis van de band, het aantal eerdere wedstrijden, het aantal bruikbare ankers en hoeveel
+    daarvan wedstrijden zijn, plus de recentste wedstrijd. Daaronder staat het model met de walk-forward-vergelijking ("op je 11 eerdere
+    wegwedstrijden zat die methode gemiddeld 5,0 % ernaast, de gewone mediaan 6,1 %") en waarom de exponent wel of niet persoonlijk is.
+
+**Wat het nu oplevert** (jouw data, 4 december 2026): 5 km 19:20 (16:50–19:30, 2 ankers, 0 wedstrijden), 10 km 40:15 (39:30–40:15,
+4 ankers, 1 wedstrijd), halve marathon 1:29:00 (1:15:00–1:29:00, 3 ankers, 1 wedstrijd), marathon 3:06:00 (2:40:00–3:09:00, 2 ankers,
+1 wedstrijd).
+
+**Beperkingen, bewust niet verstopt:**
+
+-   De steekproef is klein: 4 wedstrijden in de band 7–15 km, 5 in 15–30 km en geen in 30–50 km. De recency-winst is daarom in absolute
+    zin zwak bewijs; de pagina toont de vergelijking in plaats van "beter model" te beweren.
+-   De bandbreedte per afstand is **niet** walk-forward gevalideerd als accuratesseclaim. Ze verandert de betekenis van de band (eigen
+    fouten op vergelijkbare afstanden in plaats van één gepoolde band); dat is een constructiekeuze, geen model dat op 11 races "beter" kan zijn.
+-   5 km en marathon delen nog deels dezelfde verzamelde fouten, alleen gescheiden door de afstandsverbreding. Meer 5 km-wedstrijden en een
+    eerste marathon zullen ze verder uit elkaar trekken. Open punt: een band die 2 vergelijkbare races gebruikt met een expliciete
+    klein-steekproefverbreding.
+
+**Technisch:** core `RaceModel`/`ModelChoice`/`RaceModelFitter` (`race/Model.kt`), recency in `RacePredictor`, `ageDays` en de-duplicatie in
+`Anchors`, `Accuracy.distanceRange`/`RangeBasis`; runner past het model per referentiedatum toe (overzicht, grafiek, fitheid, historie,
+dagelijkse log), `RacePage`/`race.html` tonen model en ankertellingen, glossary bijgewerkt, `garmin.race.*` uitgebreid. Algoritmeversie
+`race-v4`; core- en runner-tests groen, inclusief nieuwe tests voor de-duplicatie, de gewogen mediaan, de exponentfit en de poorten, en de
+band per afstand.
+
 **Hoge prioriteit --- Algoritme**
 
 Hier zou ik behoorlijk wat werk in investeren.
@@ -396,6 +449,86 @@ TRIMP toch een heel andere belasting kunnen vertegenwoordigen.
 
 Let wel: mechanische belasting kun je niet rechtstreeks uit GPS en
 hartslag meten. Noem dit dus een schatting.
+
+### 1.6. GAP-gecorrigeerde efficiëntie daadwerkelijk gebruiken
+
+**Hoge prioriteit — Algoritme**
+
+De applicatie berekent GAP (Grade Adjusted Pace), maar de belangrijkste prestatievergelijkingen moeten ook daadwerkelijk rekening houden met hoogteverschillen.
+
+Gewone EF (Efficiency Factor) kan misleidend zijn wanneer trainingen met verschillende hoogteprofielen worden vergeleken.
+
+Verbeteringen:
+
+- Gebruik GAP-gecorrigeerde EF voor prestatievergelijkingen wanneer voldoende betrouwbare hoogtegegevens beschikbaar zijn.
+- Behoud gewone EF als fallback wanneer GAP niet betrouwbaar berekend kan worden.
+- Maak duidelijk wanneer een vergelijking op gewone EF of GAP-EF gebaseerd is.
+- Gebruik dezelfde vergelijkingslogica op alle relevante pagina's.
+- Voorkom dat een verschil in terrein ten onrechte als een verbetering of achteruitgang van de conditie wordt geïnterpreteerd.
+
+### 1.7. Herstelclassificaties nauwkeuriger maken
+
+**Hoge prioriteit — Algoritme**
+
+De herstelanalyse moet niet alleen afwijkingen detecteren, maar ook voorkomen dat normale schommelingen te vaak als negatieve signalen worden beschouwd.
+
+Verbeteringen:
+
+- Herbekijk de huidige standaarddeviatiedrempel van 1 SD voor herstelmetingen.
+- Onderzoek strengere drempels, bijvoorbeeld 1,5 SD voor afwijkingen en 2,5 SD voor sterke afwijkingen.
+- Kalibreer deze drempels op basis van historische gegevens.
+- Behandel hogere slaapduur en hogere Body Battery niet automatisch als negatieve afwijkingen.
+- Maak onderscheid tussen een afwijkende individuele meting en meerdere gelijktijdige negatieve herstelindicatoren.
+- Gebruik de bestaande centrale HRV-classificatie als enige bron voor HRV-beoordelingen.
+
+Het doel is minder onnodige waarschuwingen en betrouwbaardere herstelconclusies.
+
+### 1.8. Critical Speed betrouwbaarder valideren
+
+**Middel-hoge prioriteit — Algoritme**
+
+De huidige kwaliteitscontrole van Critical Speed moet niet uitsluitend vertrouwen op R².
+
+Een hoge R² garandeert niet dat de berekende Critical Speed ook daadwerkelijk goede voorspellingen oplevert.
+
+Verbeteringen:
+
+- Gebruik walk-forward prediction error als aanvullende kwaliteitscontrole.
+- Toon de voorspellingsfout bij Critical Speed.
+- Houd rekening met het aantal beschikbare inspanningen en de spreiding van de gebruikte afstanden.
+- Toon wanneer onvoldoende betrouwbare gegevens beschikbaar zijn.
+- Gebruik Critical Speed alleen voor tempozones en analyses wanneer de validatie voldoende betrouwbaar is.
+
+Een complexer model is niet automatisch beter. De werkelijke voorspellingsfout moet bepalen of de berekening bruikbaar is.
+
+### 1.9. Intervalanalyse verder verfijnen
+
+**Middel-hoge prioriteit — Algoritme**
+
+De intervalanalyse moet beter kunnen beoordelen hoe consistent een training werd uitgevoerd.
+
+Verbeteringen:
+
+- Gebruik de variatiecoëfficiënt voor de spreiding tussen vergelijkbare intervallen.
+- Bereken fade over meerdere vergelijkbare herhalingen in plaats van uitsluitend het eerste en laatste interval te vergelijken.
+- Houd rekening met verschillen in intervalduur en herstelpauzes.
+- Maak onderscheid tussen tempoverval en hartslagverloop.
+- Sluit opwarmingsintervallen, cooling-down en onvolledige herhalingen correct uit.
+
+De beoordeling moet rekening houden met het type intervaltraining. Een korte snelheidstraining mag niet op dezelfde manier beoordeeld worden als lange tempointervallen.
+
+### 1.10. Duurzaamheid en hartslagherstel verbeteren
+
+**Middel prioriteit — Algoritme**
+
+Onderzoek enkele concrete verbeteringen aan bestaande berekeningen:
+
+- Verschuif de baseline voor duurzaamheidsanalyses van minuut 10–20 naar minuut 20–30 wanneer de training voldoende lang is en de data betrouwbaar zijn.
+- Gebruik bij hartslagherstel een representatievere meetperiode, bijvoorbeeld de laatste 30 seconden van de inspanning in plaats van uitsluitend de laatste 15 seconden.
+- Houd rekening met ontbrekende of onbetrouwbare hartslagmetingen.
+- Maak duidelijk wanneer een training te kort is voor een betrouwbare duurzaamheidsanalyse.
+
+Valideer deze aanpassingen op historische trainingen voordat de nieuwe berekeningen standaard gebruikt worden.
 
 # 2. Functionaliteiten die ik daadwerkelijk zou toevoegen
 
@@ -546,6 +679,60 @@ ik belangrijk.
 
 Je wilt vermijden dat één foutieve hartslagmeting al je andere analyses
 beïnvloedt.
+
+### 2.6. Wedstrijdvoorbereiding als afzonderlijke workflow
+
+**Middel-hoge prioriteit — Functionaliteit**
+
+Maak het mogelijk om een doelwedstrijd centraal op te volgen.
+
+De gebruiker moet een wedstrijd kunnen selecteren met:
+
+- Wedstrijddatum.
+- Afstand.
+- Gewenste eindtijd.
+- Gewenst wedstrijdtempo.
+
+De applicatie combineert vervolgens:
+
+- Huidige wedstrijdvoorspelling.
+- Historische wedstrijdresultaten.
+- Recente trainingsprestaties.
+- Trainingsbelasting.
+- Herstelstatus.
+- Ontwikkeling van de conditie richting de wedstrijd.
+
+Toon de evolutie richting het wedstrijddoel en maak duidelijk of de voorspelling daadwerkelijk verbetert.
+
+Laat de applicatie geen trainingsschema of prestatieverbetering beloven die niet door de beschikbare gegevens wordt ondersteund.
+
+### 2.7. Automatisch verklaren van afwijkende trainingen
+
+**Hoge functionele waarde — Functionaliteit**
+
+Wanneer een training sterk afwijkt van de gebruikelijke prestaties, moet de applicatie proberen te verklaren waarom.
+
+Bijvoorbeeld:
+
+- Lagere efficiëntie dan normaal.
+- Hogere hartslag bij hetzelfde tempo.
+- Onverwacht tempoverval.
+- Slechtere intervalconsistentie.
+- Afwijkende herstelwaarden na de training.
+
+Combineer daarvoor relevante gegevens zoals:
+
+- Hoogtemeters en terrein.
+- Temperatuur indien beschikbaar.
+- Gemiddelde hartslag.
+- Tempo en GAP.
+- Trainingsbelasting.
+- Herstelmetingen.
+- Vergelijkbare historische trainingen.
+
+Maak onderscheid tussen vastgestelde oorzaken, mogelijke verklaringen en factoren die niet te bepalen zijn.
+
+Het doel is niet om iedere afwijking een oorzaak toe te kennen, maar om de gebruiker sneller inzicht te geven in wat er mogelijk gebeurd is.
 
 # 3. Frontend UI/UX: wat ik fundamenteel zou veranderen
 
@@ -731,6 +918,40 @@ Ook zou ik de AI expliciet laten onderscheiden tussen:
 Dat sluit goed aan bij het bestaande principe van je applicatie: geen
 conclusies presenteren die de data niet ondersteunt.
 
+### 3.6. Kleine maar belangrijke UX-problemen oplossen
+
+**Hoge prioriteit — Frontend**
+
+Naast de grote dashboard- en navigatieverbeteringen moeten ook concrete gebruiksproblemen aangepakt worden.
+
+Verbeteringen:
+
+- Gebruik consistente datumformaten en volledige jaartallen in grafieken, bijvoorbeeld `okt 2026` in plaats van `okt 26`.
+- Zorg dat ontbrekende waarden visueel verschillen van nulwaarden.
+- Maak badgebetekenissen ook zonder hover duidelijk, zodat mobiele gebruikers dezelfde informatie krijgen.
+- Gebruik niet uitsluitend kleuren om positieve, neutrale en negatieve statussen aan te geven.
+- Uniformiseer terminologie, labels, statussen en badges over alle pagina's.
+- Verwijder dubbele informatie die op verschillende pagina's hetzelfde wordt weergegeven.
+- Zorg voor consistente laadindicatoren bij pagina's en berekeningen.
+- Maak foutmeldingen begrijpelijk en bruikbaar voor de eindgebruiker.
+
+### 3.7. Grafieken en frontendprestaties verbeteren
+
+**Middel prioriteit — Frontend**
+
+Naast interactie moeten grafieken betrouwbaar en efficiënt laden.
+
+Verbeteringen:
+
+- Voorzie grafiekbibliotheken indien mogelijk van een fallback wanneer externe CDN-resources niet beschikbaar zijn.
+- Voorkom onnodige volledige paginavernieuwingen bij acties zoals backfills.
+- Gebruik duidelijke laadstatussen bij het ophalen van historische gegevens.
+- Voorkom dat grafieken onnodig opnieuw berekend of gerenderd worden.
+- Maak grafieken bruikbaar op kleinere schermen.
+- Gebruik consistente assen, eenheden en datumformaten.
+
+De focus ligt op een snellere en betrouwbaardere gebruikerservaring, niet op het toevoegen van meer grafieken.
+
 # 4. Nog enkele concrete algoritmische verbeteringen
 
 Naast de grote veranderingen hierboven zou ik deze zaken zeker meenemen.
@@ -773,6 +994,24 @@ Naast de grote veranderingen hierboven zou ik deze zaken zeker meenemen.
   Kritische snelheid      Walk-forward-fout gebruiken  Midden
                           als kwaliteitsfilter         
   ----------------------------------------------------------------------------
+
+
+| Onderdeel | Verbetering | Prioriteit |
+|---|---|---|
+| GAP-EF | Daadwerkelijk gebruiken voor terreinonafhankelijke prestatievergelijkingen | Hoog |
+| Herstel | Waarschuwingsdrempels historisch kalibreren | Hoog |
+| Critical Speed | Walk-forward prediction error gebruiken | Hoog |
+| Intervalanalyse | Fade over meerdere vergelijkbare intervallen berekenen | Midden |
+| Hartslagherstel | Representatievere meetperiode gebruiken | Midden |
+| Duurzaamheid | Baseline verschuiven naar minuut 20–30 indien geschikt | Midden |
+| Racepacing | Hoogteverschillen meenemen bij pacingbeoordelingen | Midden |
+| Temperatuur | Ontbrekende temperatuurgegevens expliciet behandelen | Midden |
+| Trainingsvergelijking | Alleen voldoende vergelijkbare trainingen gebruiken | Hoog |
+| Statistiek | Multiple-testing-correctie toepassen waar relevant | Hoog |
+| Weekvolume | Alleen volledige weken gebruiken voor vergelijkbare weekgemiddelden | Midden |
+| Evidence | Verschillen onder de ingestelde relevantiedrempel expliciet classificeren | Midden |
+
+Belangrijke voorwaarde: controleer eerst of deze problemen nog bestaan in de huidige code. Sommige onderdelen kunnen ondertussen al gedeeltelijk of volledig geïmplementeerd zijn.
 
 # 5. Wat zou ik als eerste implementeren?
 
@@ -836,6 +1075,19 @@ Deze bestaande zaken zijn juist sterke punten:
 Vooral het principe dat een nieuw voorspellingsmodel eerst beter moet
 presteren dan een naïeve baseline vind ik uitstekend.
 
+Bij iedere nieuwe algoritmische verbetering zou ik deze regels hanteren:
+
+- Vergelijk de nieuwe berekening met de bestaande implementatie op historische gegevens.
+- Gebruik walk-forward-validatie wanneer er sprake is van voorspellingen.
+- Controleer hoeveel historische trainingsbeoordelingen door de wijziging veranderen.
+- Voorkom regressies in bestaande berekeningen.
+- Gebruik dezelfde centrale definities op alle pagina's.
+- Toon onvoldoende gegevens wanneer een betrouwbare conclusie niet mogelijk is.
+- Maak onderscheid tussen gemeten gegevens, berekende waarden en modelschattingen.
+- Introduceer geen nieuwe score wanneer die geen duidelijke functionele meerwaarde biedt.
+
+Een wijziging mag niet automatisch als verbetering beschouwd worden omdat ze meer statistische complexiteit bevat. De nieuwe implementatie moet aantoonbaar betere of betrouwbaardere resultaten opleveren.
+
 # 7. Mijn uiteindelijke top 5
 
 Als ik de volledige applicatie mocht doorontwikkelen, zou ik persoonlijk
@@ -887,3 +1139,28 @@ onderbouwing.
 
 Dat is voor mij het verschil tussen een dashboard met heel veel
 hardloopdata en een echte persoonlijke Running Coach.
+
+
+## 2. Aanvullende functionele mogelijkheden
+
+*Toevoegen na §2.4 Dynamische trainingszones.*
+
+### 2.5. Een trainingskalender met geplande versus uitgevoerde trainingen
+
+**Middel-hoge prioriteit — Functionaliteit**
+
+Voeg een centrale trainingskalender toe waarin de gebruiker zijn trainingsplanning en uitgevoerde activiteiten kan opvolgen.
+
+Functionaliteiten:
+
+- Geplande trainingen per dag.
+- Uitgevoerde trainingen per dag.
+- Rustdagen.
+- Gemiste trainingen.
+- Verplaatste trainingen.
+- Wekelijks en maandelijks trainingsvolume.
+- Overzicht van belangrijke wedstrijden en trainingsdoelen.
+
+Maak visueel duidelijk onderscheid tussen gepland, aanbevolen en daadwerkelijk uitgevoerd.
+
+De kalender moet informatie uit bestaande trainingsgegevens hergebruiken en geen afzonderlijke, tegenstrijdige bron van trainingsinformatie worden.

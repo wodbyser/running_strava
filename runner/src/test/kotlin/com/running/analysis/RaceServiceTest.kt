@@ -8,11 +8,13 @@ import com.running.config.GarminProperties
 import com.running.garmin.domain.GarminHeartRateZones
 import com.running.garmin.domain.GarminSource
 import com.running.garmin.spi.GarminRepository
+import com.running.race.RaceAlgorithm
 import com.running.race.RaceGoal
 import com.running.race.RaceGoalRepository
 import com.running.race.LoggedPrediction
 import com.running.race.PredictionLogRepository
 import com.running.race.RaceWindows
+import com.running.race.RangeBasis
 import com.running.strava.db.StravaTokenRepositoryImpl
 import com.running.strava.domain.Activity
 import com.running.strava.domain.ActivityStream
@@ -84,7 +86,7 @@ class RaceServiceTest {
     @Test
     fun `the overview predicts from the marked races and lists every race with a walk forward outcome`() {
         val o = service(races + (0 until 20).map { easy(100L + it, 1L + it * 3) }).overview()
-        assertEquals("race-v3", o.algorithmVersion)
+        assertEquals(RaceAlgorithm.VERSION, o.algorithmVersion)
         assertEquals(4, o.raceCount)
         val p5 = o.forecasts.first { it.distanceMeters == 5000.0 }.prediction!!
         assertTrue(p5.anchors.size >= 2)
@@ -217,7 +219,7 @@ class RaceServiceTest {
             logger.level = old
         }
         val text = appender.list.joinToString("\n") { it.formattedMessage }
-        assertTrue(text.contains("race-v3"))
+        assertTrue(text.contains(RaceAlgorithm.VERSION))
         listOf("run 1", "Kerstloop", "1150", "1200", "2520").forEach { assertFalse(text.contains(it), it) }
     }
 
@@ -229,7 +231,7 @@ class RaceServiceTest {
         assertTrue(log.rows.isEmpty())
         val o = s.overview()
         assertTrue(log.rows.isNotEmpty())
-        assertTrue(log.rows.all { it.date == today && it.algorithmVersion == "race-v3" })
+        assertTrue(log.rows.all { it.date == today && it.algorithmVersion == RaceAlgorithm.VERSION })
         val p5 = o.forecasts.first { it.distanceMeters == 5000.0 }.prediction!!
         assertEquals(p5.rawSeconds, log.rows.first { it.distanceMeters == 5000.0 }.seconds, 1e-9)
         assertEquals(0, o.loggedSummary.n)

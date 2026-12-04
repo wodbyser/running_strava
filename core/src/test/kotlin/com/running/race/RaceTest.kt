@@ -211,11 +211,14 @@ class WalkForwardTest {
     private fun outcome(err: Double?, base: Double? = null): RaceOutcome =
         RaceOutcome(R.race(1, R.D0, 5000.0, 1200), false, 1000.0, 2, err, 1000.0, base)
 
+    private fun outcomeAt(meters: Double, err: Double): RaceOutcome =
+        RaceOutcome(R.race(1, R.D0, meters, 1200), false, 1000.0, 2, err, 1000.0, null)
+
     @Test
     fun `four races give no own range, five give the trimmed 10 to 90 percentile range`() {
         val four = Accuracy.summary(listOf(-2.0, -1.0, 0.0, 3.0).map { outcome(it) })
         assertFalse(four.enough)
-        assertNull(Accuracy.range(1000.0, four))
+        assertNull(Accuracy.distanceRange(5000.0, 1000.0, listOf(-2.0, -1.0, 0.0, 3.0).map { outcome(it) }, emptyList()))
         val five = Accuracy.summary(listOf(-2.0, -1.0, 0.0, 3.0, 5.0).map { outcome(it) })
         assertTrue(five.enough)
         assertEquals(0.0, five.medianErrorPct)
@@ -224,30 +227,42 @@ class WalkForwardTest {
         // type 7 percentiles: position 0.4 and 3.6 of the sorted errors
         assertEquals(-1.6, five.rangeLowPct!!, 1e-9)
         assertEquals(4.2, five.rangeHighPct!!, 1e-9)
-        val (lo, hi) = Accuracy.range(1000.0, five)!!
-        assertEquals(984.0, lo, 1e-9)
-        assertEquals(1042.0, hi, 1e-9)
+        val range = Accuracy.distanceRange(5000.0, 1000.0, listOf(-2.0, -1.0, 0.0, 3.0, 5.0).map { outcome(it) }, emptyList())!!
+        assertEquals(RangeBasis.OWN_ERRORS, range.basis)
+        assertEquals(5, range.n)
+        assertEquals(984.0, range.lowSeconds, 1e-9)
+        assertEquals(1042.0, range.highSeconds, 1e-9)
     }
 
     @Test
-    fun `one outlier no longer sets the edge of the range, on the owner's eleven race-v2 errors`() {
-        val errors = listOf(-18.4, -2.5, -2.1, 1.5, -10.1, -0.4, -7.8, -1.1, -3.2, -10.6, -9.4)
-        val s = Accuracy.summary(errors.map { outcome(it) })
-        assertEquals(-10.6, s.rangeLowPct!!, 1e-9)
-        assertEquals(-0.4, s.rangeHighPct!!, 1e-9)
-        val (lo, hi) = Accuracy.range(1160.0, s)!!
-        assertEquals(1160.0 * 0.894, lo, 1e-9)
-        assertEquals(1160.0, hi, 1e-9)
+    fun `each distance gets its own margin, widened when that band has too few races`() {
+        val outcomes = listOf(
+            outcomeAt(5000.0, -1.0), outcomeAt(5000.0, 0.5), outcomeAt(5000.0, 1.0),
+            outcomeAt(21097.5, -10.0), outcomeAt(21097.5, -8.0), outcomeAt(21097.5, -9.0),
+        )
+        // 5 km: three comparable races, so the tight 5 km errors set the margin, not the half marathons.
+        val five = Accuracy.distanceRange(5000.0, 1200.0, outcomes, emptyList())!!
+        assertEquals(RangeBasis.OWN_ERRORS, five.basis)
+        assertEquals(3, five.n)
+        assertTrue(five.lowSeconds > 1150.0)
+        assertTrue(five.highSeconds < 1250.0)
+        // 10 km has no comparable race: it uses all errors and is widened for the distance gap.
+        val ten = Accuracy.distanceRange(10000.0, 2400.0, outcomes, emptyList())!!
+        assertEquals(RangeBasis.OWN_ERRORS_WIDENED, ten.basis)
+        assertEquals(6, ten.n)
+        assertTrue(ten.lowSeconds < 2400.0 * 0.95)
     }
 
     @Test
     fun `the range always contains the prediction and trim 0 gives the old min to max range`() {
         val allFast = Accuracy.summary(listOf(-9.0, -8.0, -7.0, -6.0, -5.0).map { outcome(it) })
-        val (lo, hi) = Accuracy.range(1000.0, allFast)!!
-        assertTrue(lo < 1000.0)
-        assertEquals(1000.0, hi, 1e-9)
-        val untrimmed = Accuracy.summary(listOf(-2.0, -1.0, 0.0, 3.0, 5.0).map { outcome(it) }, RaceConfig(rangeTrimPct = 0.0))
-        assertEquals(980.0 to 1050.0, Accuracy.range(1000.0, untrimmed))
+        val fast = Accuracy.distanceRange(5000.0, 1000.0, listOf(-9.0, -8.0, -7.0, -6.0, -5.0).map { outcome(it) }, emptyList())!!
+        assertTrue(fast.lowSeconds < 1000.0)
+        assertEquals(1000.0, fast.highSeconds, 1e-9)
+        val untrimmed = listOf(-2.0, -1.0, 0.0, 3.0, 5.0).map { outcome(it) }
+        val zero = Accuracy.distanceRange(5000.0, 1000.0, untrimmed, emptyList(), RaceConfig(rangeTrimPct = 0.0))!!
+        assertEquals(980.0, zero.lowSeconds, 1e-9)
+        assertEquals(1050.0, zero.highSeconds, 1e-9)
     }
 
     @Test

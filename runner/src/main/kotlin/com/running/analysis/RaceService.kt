@@ -34,11 +34,6 @@ import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.util.concurrent.ConcurrentHashMap
 
-enum class RangeBasis(val text: String) {
-    OWN_ERRORS("de afwijkingen van je eigen eerdere voorspellingen"),
-    ANCHOR_SPREAD("alleen de spreiding van je ankers"),
-}
-
 /** One distance: the Riegel prediction, its range, the critical speed time beside it (5 km and shorter) and the anchors behind it. */
 data class DistanceForecast(
     val distanceMeters: Double,
@@ -47,7 +42,15 @@ data class DistanceForecast(
     val rangeLowSeconds: Double?,
     val rangeHighSeconds: Double?,
     val rangeBasis: RangeBasis,
+    /** Own errors behind the range (0 when it is only the anchor spread). */
+    val rangeN: Int,
     val criticalSpeedSeconds: Double?,
+    /** The model that produced the point estimate (race-v4). */
+    val model: RaceModel,
+    /** Most recent race in the anchor window, for the freshness line. */
+    val lastRaceDate: LocalDate?,
+    /** Usable anchors that are races. */
+    val raceAnchorCount: Int,
 )
 
 data class PlanView(
@@ -99,6 +102,9 @@ data class RaceOverview(
     val maxHr: Int?,
     val anchors: List<RaceAnchor>,
     val forecasts: List<DistanceForecast>,
+    /** The recency/exponent choice for today, with the walk-forward comparison behind it (race-v4). */
+    val modelChoice: ModelChoice,
+    val model: RaceModel,
     val paceViolations: List<Pair<Double, Double>>,
     val outcomes: List<RaceOutcome>,
     val accuracy: AccuracySummary,
@@ -209,23 +215,26 @@ class RaceService(
         val snapshot = loadService.snapshot()
         val goals = goalRepository.findAll()
 
-        val outcomes = Accuracy.outcomes(b.runs, w.anchorDays, b.maxHr)
+        val outcomes = Accuracy.outcomes(b.runs, w.anchorDays, b.maxHr, cfg)
         val accuracy = Accuracy.summary(outcomes, cfg)
         val anchors = Anchors.collect(b.runs, today.plusDays(1), w.anchorDays, b.maxHr)
+        val choice = RaceModelFitter.choose(b.runs, today.plusDays(1), w.anchorDays, b.maxHr, cfg)
+        val model = choice.model
 
         val focusGoal = goals.filter { !it.date.isBefore(today) }.minByOrNull { it.date }
         val distances = distances(goals, today)
-        val forecasts = distances.map { forecast(it, anchors, accuracy, perf.cs.outcome) }
+        val forecasts = distances.map { forecast(it, anchors, outcomes, perf.cs.outcome, model, cfg) }
         if (w == RaceWindows.DEFAULT) record(today, forecasts)
         val violations = Prediction.paceViolations(forecasts.mapNotNull { it.prediction }.filter { it.targetMeters in Prediction.STANDARD })
 
         val horizonWeeks = maxOf(w.chartWeeks, 52)
         val firstMonday = WeeklyVolume.weekStart(today).minusWeeks(horizonWeeks.toLong())
-        val weekly = Prediction.weekly(b.runs, firstMonday, WeeklyVolume.weekStart(today), distances, w.anchorDays, b.maxHr)
+        val weekly = Prediction.weekly(b.runs, firstMonday, WeeklyVolume.weekStart(today), distances, w.anchorDays, b.maxHr, cfg)
 
         val goalViews = goals.map { g ->
             val past = g.date.isBefore(today)
-            val f = if (past) null else forecasts.firstOrNull { it.distanceMeters == g.distanceMeters } ?: forecast(g.distanceMeters, anchors, accuracy, perf.cs.outcome)
+            val f = if (past) null else forecasts.firstOrNull { it.distanceMeters == g.distanceMeters }
+                ?: forecast(g.distanceMeters, anchors, outcomes, perf.cs.outcome, model, cfg)
             val daysToGo = ChronoUnit.DAYS.between(today, g.date)
             val target = g.targetSeconds
             val feas = if (f?.prediction != null && target != null && f.rangeLowSeconds != null && f.rangeHighSeconds != null) {
@@ -255,8 +264,10 @@ class RaceService(
 
         // fitness block (#50)
         val refDistance = focus?.goal?.distanceMeters ?: 5000.0
-        val now = Prediction.predict(refDistance, anchors)?.rawSeconds
-        val before = Prediction.predict(refDistance, Anchors.collect(b.runs, today.minusWeeks(w.trendWeeks.toLong()), w.anchorDays, b.maxHr))?.rawSeconds
+        val now = Prediction.predict(refDistance, anchors, model)?.rawSeconds
+        val beforeDate = today.minusWeeks(w.trendWeeks.toLong())
+        val beforeModel = RaceModelFitter.choose(b.runs, beforeDate, w.anchorDays, b.maxHr, cfg).model
+        val before = Prediction.predict(refDistance, Anchors.collect(b.runs, beforeDate, w.anchorDays, b.maxHr), beforeModel)?.rawSeconds
         val goalSpeed = focus?.goal?.targetSeconds?.let { focus.goal.distanceMeters / it }
         val specificSeconds = goalSpeed?.let { specific(b, today, w.specificWeeks, it, cfg) }
         val longest = b.runs.filter { !it.date.isBefore(today.minusWeeks(w.specificWeeks.toLong())) && !it.date.isAfter(today) }.maxOfOrNull { it.distanceMeters }
@@ -276,7 +287,7 @@ class RaceService(
         val logged = logged(b, cfg)
 
         val overview = RaceOverview(
-            RaceAlgorithm.VERSION, today, w, b.runs.size, outcomes.size, b.maxHr, anchors, forecasts, violations, outcomes, accuracy, weekly,
+            RaceAlgorithm.VERSION, today, w, b.runs.size, outcomes.size, b.maxHr, anchors, forecasts, choice, model, violations, outcomes, accuracy, weekly,
             goalViews, focus, plan, pacing, fitness, recovery, specificSeconds, raceWeek, hiddenDays, Candidates.find(b.runs),
             logged.first, logged.second,
         )
@@ -292,14 +303,23 @@ class RaceService(
     private fun distances(goals: List<RaceGoal>, today: LocalDate): List<Double> =
         (Prediction.STANDARD + goals.filter { !it.date.isBefore(today) }.map { it.distanceMeters }).distinct().sorted()
 
-    private fun forecast(distance: Double, anchors: List<RaceAnchor>, accuracy: AccuracySummary, cs: CriticalSpeed.Outcome?): DistanceForecast {
-        val p = Prediction.predict(distance, anchors)
-        val own = p?.let { Accuracy.range(it.rawSeconds, accuracy) }
-        val low = own?.first ?: p?.lowSeconds
-        val high = own?.second ?: p?.highSeconds
+    private fun forecast(
+        distance: Double,
+        anchors: List<RaceAnchor>,
+        outcomes: List<RaceOutcome>,
+        cs: CriticalSpeed.Outcome?,
+        model: RaceModel,
+        cfg: RaceConfig,
+    ): DistanceForecast {
+        val p = Prediction.predict(distance, anchors, model)
+        val range = p?.let { Accuracy.distanceRange(distance, it.rawSeconds, outcomes, anchors, cfg, model) }
+        val lastRace = anchors.filter { it.kind == AnchorKind.RACE }.maxOfOrNull { it.date }
         return DistanceForecast(
-            distance, distance in Prediction.STANDARD, p, low?.let { RacePredictorRound.round(it) }, high?.let { RacePredictorRound.round(it) },
-            if (own != null) RangeBasis.OWN_ERRORS else RangeBasis.ANCHOR_SPREAD, Prediction.criticalSpeedSeconds(distance, cs),
+            distance, distance in Prediction.STANDARD, p,
+            (range?.lowSeconds ?: p?.lowSeconds)?.let { RacePredictorRound.round(it) },
+            (range?.highSeconds ?: p?.highSeconds)?.let { RacePredictorRound.round(it) },
+            range?.basis ?: RangeBasis.ANCHOR_SPREAD, range?.n ?: 0,
+            Prediction.criticalSpeedSeconds(distance, cs), model, lastRace, p?.raceAnchorCount ?: 0,
         )
     }
 
@@ -335,9 +355,10 @@ class RaceService(
         val b = base()
         val cfg = config
         val w = RaceWindows.DEFAULT
-        val accuracy = Accuracy.summary(Accuracy.outcomes(b.runs, w.anchorDays, b.maxHr), cfg)
+        val outcomes = Accuracy.outcomes(b.runs, w.anchorDays, b.maxHr, cfg)
         val anchors = Anchors.collect(b.runs, b.today.plusDays(1), w.anchorDays, b.maxHr)
-        val forecasts = distances(goalRepository.findAll(), b.today).map { forecast(it, anchors, accuracy, null) }
+        val model = RaceModelFitter.choose(b.runs, b.today.plusDays(1), w.anchorDays, b.maxHr, cfg).model
+        val forecasts = distances(goalRepository.findAll(), b.today).map { forecast(it, anchors, outcomes, null, model, cfg) }
         record(b.today, forecasts)
         val n = forecasts.count { it.prediction != null }
         log.info("Race prediction log {}: distances={}", RaceAlgorithm.VERSION, n)
@@ -399,7 +420,7 @@ class RaceService(
         val cfg = config
         val snapshot = loadService.snapshot()
         val daily = DailyLoad.trimpMap(snapshot.days.filter { it.date != b.today })
-        val outcomes = Accuracy.outcomes(b.runs, w.anchorDays, b.maxHr)
+        val outcomes = Accuracy.outcomes(b.runs, w.anchorDays, b.maxHr, cfg)
         val accuracy = Accuracy.summary(outcomes, cfg)
         val lt = garminLtHr()
 

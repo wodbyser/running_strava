@@ -5,6 +5,7 @@ import com.running.race.*
 import com.running.strava.analysis.Format
 import com.running.strava.analysis.WeeklyVolume
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -12,6 +13,7 @@ import kotlin.math.roundToInt
 object RaceFmt {
     fun d1(v: Double?) = if (v == null) "-" else "%.1f".format(Locale.ROOT, v).replace('.', ',')
     fun d2(v: Double?) = if (v == null) "-" else "%.2f".format(Locale.ROOT, v).replace('.', ',')
+    fun d3(v: Double?) = if (v == null) "-" else "%.3f".format(Locale.ROOT, v).replace('.', ',')
     fun pct(v: Double?) = if (v == null) "-" else "%+.1f %%".format(Locale.ROOT, v).replace('.', ',')
     fun time(s: Double?) = if (s == null) "-" else Format.duration(s)
     fun pace(secondsPerKm: Double?) = Format.paceFromSeconds(secondsPerKm, false)
@@ -60,11 +62,17 @@ data class ForecastTileView(
     val time: String,
     val range: String,
     val rangeBasis: String,
+    /** Number of own earlier races behind the range (0 when it is only the anchor spread). */
+    val rangeN: Int,
     val pace: String,
     val paceRange: String,
     val criticalSpeed: String?,
     val notes: List<String>,
     val anchorCount: Int,
+    /** "waarvan 1 wedstrijd" / "waarvan 0 wedstrijden": usable anchors that are races. */
+    val raceAnchorText: String,
+    /** "Recentste wedstrijd: 11 okt 2026 (53 dagen geleden)", or null without a race in the window. */
+    val lastRaceText: String?,
     val why: String?,
     val goalPace: String?,
 )
@@ -90,6 +98,8 @@ data class RacePage(
     val goals: List<GoalRowView>,
     val tiles: List<ForecastTileView>,
     val violationNote: String?,
+    /** Which model and which validation stand behind the times (race-v4). */
+    val modelLines: List<String>,
     val accuracyLines: List<String>,
     val accuracyRows: List<OutcomeRowView>,
     val anchorRows: List<AnchorRowView>,
@@ -114,12 +124,12 @@ data class WeekCheckView(val title: String, val lines: List<String>, val compone
 
 object RacePageBuilder {
 
-    private fun tile(f: DistanceForecast, goal: GoalRow?): ForecastTileView {
+    private fun tile(f: DistanceForecast, goal: GoalRow?, today: LocalDate): ForecastTileView {
         val p = f.prediction
         val label = RaceFmt.distanceLabel(f.distanceMeters)
         val key = "d" + f.distanceMeters.roundToInt()
         if (p == null) {
-            return ForecastTileView(key, label, false, "-", "-", "", "-", "-", null, emptyList(), 0, "Onvoldoende ankers: minstens ${com.running.strava.analysis.RacePredictor.MIN_ANCHORS} inspanningen binnen 0,4 tot 2,5 keer deze afstand nodig.", null)
+            return ForecastTileView(key, label, false, "-", "-", "", 0, "-", "-", null, emptyList(), 0, "", null, "Onvoldoende ankers: minstens ${com.running.strava.analysis.RacePredictor.MIN_ANCHORS} inspanningen binnen 0,4 tot 2,5 keer deze afstand nodig.", null)
         }
         val low = f.rangeLowSeconds
         val high = f.rangeHighSeconds
@@ -129,14 +139,25 @@ object RacePageBuilder {
         p.cappedBy?.let { notes += "Begrensd door je wedstrijd van ${PerfDates.day(it.date)} (${RaceFmt.distanceLabel(it.distanceMeters)}, ${RaceFmt.time(it.seconds)}): een voorspelling die trager is dan die wedstrijd laat zien, tel je niet mee." }
         val km = f.distanceMeters / 1000
         val goalPace = goal?.target?.let { RaceFmt.pace(it.toDouble() / km) }
+        val lastRace = f.lastRaceDate?.let { d ->
+            val days = ChronoUnit.DAYS.between(d, today).toInt()
+            "Recentste wedstrijd: ${PerfDates.day(d)} (" + when (days) {
+                0 -> "vandaag"
+                1 -> "1 dag geleden"
+                else -> "$days dagen geleden"
+            } + ")"
+        }
         return ForecastTileView(
             key, label, true, RaceFmt.time(p.seconds),
             if (low != null && high != null) "${RaceFmt.time(low)} tot ${RaceFmt.time(high)}" else "-",
             f.rangeBasis.text,
+            f.rangeN,
             RaceFmt.pace(p.secondsPerKm),
             if (low != null && high != null) "${RaceFmt.pace(low / km)} tot ${RaceFmt.pace(high / km)} per km" else "-",
             f.criticalSpeedSeconds?.let { RaceFmt.time(RacePredictorRound.round(it)) },
-            notes, p.anchors.size, null, goalPace,
+            notes, p.anchors.size,
+            "waarvan ${p.raceAnchorCount} ${if (p.raceAnchorCount == 1) "wedstrijd" else "wedstrijden"}",
+            lastRace, null, goalPace,
         )
     }
 
@@ -153,7 +174,7 @@ object RacePageBuilder {
         val focus = o.focus
         val focusRow = focus?.let { GoalRow(it.goal.id, it.goal.targetSeconds) }
 
-        val tiles = o.forecasts.map { f -> tile(f, if (focus != null && focus.goal.distanceMeters == f.distanceMeters) focusRow else null) }
+        val tiles = o.forecasts.map { f -> tile(f, if (focus != null && focus.goal.distanceMeters == f.distanceMeters) focusRow else null, o.today) }
         val anyPrediction = o.forecasts.any { it.prediction != null }
 
         val hero = hero(o)
@@ -171,7 +192,7 @@ object RacePageBuilder {
         val accuracyLines = ArrayList<String>()
         if (acc.enough) {
             accuracyLines += "Op ${acc.n} eigen wedstrijden was de voorspelling gemiddeld ${RaceFmt.pct(acc.medianErrorPct)} af (mediaan; plus = je liep trager dan voorspeld), van ${RaceFmt.pct(acc.minErrorPct)} tot ${RaceFmt.pct(acc.maxErrorPct)}."
-            accuracyLines += "De bandbreedte gebruikt de middelste ${(100 - 2 * acc.trimPct).roundToInt()} % van die afwijkingen (${RaceFmt.pct(acc.rangeLowPct)} tot ${RaceFmt.pct(acc.rangeHighPct)}), zodat één uitschieter haar niet bepaalt. De voorspelde tijd valt er altijd binnen."
+            accuracyLines += "De bandbreedte komt per afstand uit je eigen fouten bij wedstrijden van ongeveer die afstand. Zijn die er te weinig, dan wordt hij verbreed voor het verschil in afstand. Onder elke tijd staat op hoeveel eerdere wedstrijden en ankers hij steunt."
         } else {
             accuracyLines += "Nog te weinig wedstrijden om te meten hoe goed deze voorspelling voor jou klopt (n = ${acc.n}, minstens ${acc.needed} nodig). De bandbreedte is alleen de spreiding van je ankers."
         }
@@ -225,12 +246,41 @@ object RacePageBuilder {
 
         return RacePage(
             hero, goals, tiles, if (o.paceViolations.isEmpty()) null else "Let op: de voorspellingen spreken elkaar tegen (een langere afstand komt sneller uit dan een kortere). Kijk naar de ankers.",
+            modelLines(o),
             accuracyLines, accuracyRows, anchorRows,
             "Een voorspelling is de middelste waarde van de omrekeningen van deze ankers. Een voorspelling met minder dan ${com.running.strava.analysis.RacePredictor.MIN_ANCHORS} ankers wordt niet getoond.",
             plan?.let { "Tempo en schema voor ${RaceFmt.distanceLabel(it.distanceMeters)}" }, planLines, splitRows, pacingLines, fitness, recovery,
             "Fitheid en herstel staan los van elkaar: het eerste verandert in weken, het tweede in dagen. Er is geen score en geen 'klaar of niet klaar'. ${RaceText.SAFETY}",
             weekCheck, weekHidden, candidates, o.runCount > 0, focus != null, charts(o), coverage,
         )
+    }
+
+    private fun modelLines(o: RaceOverview): List<String> {
+        val mc = o.modelChoice
+        val model = o.model
+        val out = ArrayList<String>()
+        if (!mc.enough) {
+            out += "Nog te weinig gelopen wegwedstrijden (${mc.races}) om te toetsen of recentere ankers zwaarder mogen wegen en of een eigen exponent past. Daarom: de gewone mediaan met Riegel 1,06."
+            return out
+        }
+        val plain = mc.plainFixed.maePct
+        val recency = mc.recencyFixed.maePct
+        if (model.weighting == com.running.strava.analysis.RacePredictor.Weighting.RECENCY) {
+            out += "Model: recentere ankers wegen zwaarder (halfwaardetijd ${model.halfLifeDays.roundToInt()} dagen). Op je ${mc.races} eerdere wegwedstrijden zat die methode gemiddeld ${RaceFmt.d1(recency)} % ernaast, de gewone mediaan ${RaceFmt.d1(plain)} %. Daarom telt de leeftijd van een anker mee."
+        } else {
+            out += "Model: de gewone mediaan, zonder extra gewicht voor recentere ankers. Dat zat op je ${mc.races} eerdere wegwedstrijden gemiddeld ${RaceFmt.d1(plain)} % ernaast, met recency ${RaceFmt.d1(recency)} %."
+        }
+        val recencyChosen = model.weighting == com.running.strava.analysis.RacePredictor.Weighting.RECENCY
+        val base = if (recencyChosen) recency else plain
+        val candidate = (if (recencyChosen) mc.recencyPersonal else mc.plainPersonal).maePct
+        if (model.personal) {
+            out += "Je eigen exponent ${model.exponentText} paste beter dan 1,06 (${RaceFmt.d1(candidate)} % tegen ${RaceFmt.d1(base)} % ernaast), dus gebruikt de app die."
+        } else if (mc.personalEnough) {
+            out += "Een eigen exponent (${RaceFmt.d3(mc.personalExponent)}) voorspelde niet beter dan 1,06 (${RaceFmt.d1(candidate)} % tegen ${RaceFmt.d1(base)} % ernaast), dus blijft het 1,06."
+        } else {
+            out += "Een eigen exponent vraagt minstens ${mc.minPersonalRaces} wegwedstrijden in het laatste jaar over een breed genoeg afstandsbereik; die zijn er nog niet (${mc.personalRaces} wedstrijden, ${mc.personalPairs} bruikbare paren). Daarom 1,06."
+        }
+        return out
     }
 
     private fun outcomeRow(it: RaceOutcome): OutcomeRowView {
