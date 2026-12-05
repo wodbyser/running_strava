@@ -8,6 +8,7 @@ import com.running.config.GarminProperties
 import com.running.garmin.domain.GarminHeartRateZones
 import com.running.garmin.spi.GarminRepository
 import com.running.strava.analysis.EfVerdict
+import com.running.strava.analysis.performance.CriticalSpeed
 import com.running.strava.analysis.performance.Stratum
 import com.running.strava.domain.ActivityStream
 import com.running.strava.spi.ActivityRepository
@@ -64,6 +65,32 @@ class PerformanceServiceTest {
         assertEquals(EfVerdict.Status.STABLE, t.status)
         assertEquals(0, r.efTrends.single { it.stratum == Stratum.ZONE_1_2 && it.windowDays == 28 }.nB)
         assertEquals("performance-v1", r.algorithmVersion)
+    }
+
+    @Test
+    fun `critical speed shows its walk forward error and is usable when it predicts well`() {
+        val (s, _) = service()
+        val r = s.report()
+        assertTrue(r.cs.usable)
+        assertNotNull(r.cs.usableOutcome)
+        assertTrue(r.cs.validation.n >= CriticalSpeed.MIN_WALK_FORWARD_PREDICTIONS)
+        assertEquals(0.0, r.cs.validation.medianAbsErrorPct!!, 1e-9)
+        val page = PerformancePageBuilder.build(r)
+        assertTrue(page.cs.available)
+        assertTrue(page.cs.validation.contains("mediaan"), page.cs.validation)
+        assertTrue(page.cs.validation.contains("afstanden"), page.cs.validation)
+        assertTrue(page.cs.tiles.any { it.label == "Voorspellingsfout" })
+    }
+
+    @Test
+    fun `without efforts critical speed is unavailable and never offered for analyses`() {
+        val s = PerformanceService(FakeActivityRepository(emptyList()), GarminStub(), GarminProperties(), clock)
+        val r = s.report()
+        assertFalse(r.cs.usable)
+        assertNull(r.cs.usableOutcome)
+        val page = PerformancePageBuilder.build(r)
+        assertFalse(page.cs.available)
+        assertTrue(page.cs.tiles.any { it.label == "Voorspellingsfout" })
     }
 
     @Test

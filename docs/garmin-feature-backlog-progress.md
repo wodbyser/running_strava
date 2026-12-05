@@ -4,7 +4,7 @@ Status of every item in `docs/garmin-feature-backlog.md`. Update this file whene
 
 Plan and phase rules: `GARMIN_ROADMAP.md`. Session progress: `GARMIN_PROGRESS.md`.
 
-**Last updated:** 2026-12-02 by: twenty-third session (#64 pain journal built; section E otherwise unchanged)
+**Last updated:** 2026-12-05 by: improvement round 1.8 (#22 critical speed gated on a walk-forward error)
 
 Gate 3 note: the Phase 1 sync now stores the inputs for #1, #3, #6, #7 (Garmin sleep need only), #8, #9 (HRV, resting HR, sleep, Body Battery, stress, steps, activity references, HR zones). The Body Battery 180 s series is stored (owner decision 2026-10-25). Stress durations are already in the daily summary and are not stored twice. No analytics were built, so every item stays NOT STARTED.
 
@@ -118,6 +118,8 @@ Status values: NOT STARTED, PLANNED (phase assigned), IN PROGRESS, DONE, BLOCKED
 ## Log
 
 Newest first.
+
+- **2026-12-05 (improvement round 1.8):** #22 stays DONE, but the critical-speed fit is now gated on a temporal check instead of R² alone (`docs/improvement-plan.md` 1.8). A fit counts only when the walk-forward error was measured on at least 3 earlier efforts and its median is at most 3 %; the quality also weighs the number of anchors, the number of distinct distances and the duration ratio. `/performance` shows the prediction error as a tile and in the control sentence, and says when the estimate is not reliable enough. The race prediction (second method for 5 km and shorter) and the fitness indicator use only a usable assessment. On the real database (2026-12-05) the 90-day fit passes: 43 predictions, median 2.16 %, mean 3.38 %, largest 13.9 %; in spring 2026 the median was 3.0 to 3.2 %, so the gate would have withheld it then. Tests: `CriticalSpeedTest`, `PerformanceServiceTest`, `PerformanceControllerTest`; checked in the browser on real data (usable and unusable period).
 
 - **2026-12-02 (twenty-third session):** #64 pain and symptoms journal built at the owner's request (`/pain`). One log per moment (date, spot, severity 0 to 10, trend, when it hurts, note), deletable; the page puts each log next to the 7 days before it (load against the own usual week, recovery mornings) and plots it on the load timeline. `PainLoad`/`PainAnalysis` stay in `core`; `PainService`, `PainPageBuilder` and `PainController` in `runner`. The app only describes ("je liep 40 % meer en logde twee keer scheenpijn"), never predicts or diagnoses; pain at rest, when walking or on a bone spot gets the caution line. `/load` hero and timeline show the journal and say pain outranks a good recovery score. No schema migration: additive `pain_entry`, `ddl-auto: update`. Tests: `PainAnalysisTest` (core) and `PainControllerTest` (runner); checked in the browser in light and dark theme. 835 offline tests pass.
 

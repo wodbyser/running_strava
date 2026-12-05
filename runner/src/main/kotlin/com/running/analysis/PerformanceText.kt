@@ -432,30 +432,68 @@ object PerformancePageBuilder {
 
     private fun cs(r: PerformanceReport): CsSection {
         val c = r.cs
+        val v = c.validation
         val anchorsList = when (val o = c.outcome) { is CriticalSpeed.Outcome.Ok -> o.fit.anchors; is CriticalSpeed.Outcome.Abstain -> o.anchors }
         val anchors = anchorsList.sortedBy { it.distanceMeters }.map {
             listOf(Format.km(it.distanceMeters, 0), Format.duration(it.seconds), Format.pace(it.distanceMeters / it.seconds), PerfDates.day(it.date) + if (it.isRace) " (wedstrijd)" else "", it.activityId.toString())
         }
-        val validation = c.validation.meanAbsErrorPct?.let {
-            "Controle achteraf: met de data van toen voorspelde dit model je latere snelste tijden gemiddeld ${"%.1f".format(ROOT, it)} % naast de werkelijke tijd (${c.validation.n} voorspellingen)."
-        } ?: "Nog te weinig eerdere snelste stukken om het model achteraf te controleren (n = ${c.validation.n})."
+        val measured = when {
+            v.n == 0 || v.medianAbsErrorPct == null ->
+                "Controle achteraf kon nog niet: er zijn te weinig eerdere snelste stukken om mee te voorspellen (n = ${v.n})."
+            else ->
+                "Controle achteraf: met de data van toen voorspelde dit model je latere snelste tijden mediaan " +
+                    "${"%.2f".format(ROOT, v.medianAbsErrorPct)} % naast de werkelijke tijd" +
+                    (v.meanAbsErrorPct?.let { " (gemiddeld ${"%.1f".format(ROOT, it)} %)" } ?: "") +
+                    " (${v.n} voorspellingen; grens ${"%.1f".format(ROOT, CriticalSpeed.MAX_WALK_FORWARD_MEDIAN_PCT)} %)."
+        }
+        val spread = when {
+            c.quality.anchors == 0 -> "Er zijn nog geen snelste stukken in de gekozen periode."
+            c.outcome is CriticalSpeed.Outcome.Ok -> "De schatting steunt op ${c.quality.anchors} inspanningen over ${c.quality.distances} afstanden; " +
+                "het langste stuk duurt ${"%.1f".format(ROOT, c.quality.durationRatio)} keer zo lang als het kortste."
+            else -> "Er zijn ${c.quality.anchors} snelste stukken over ${c.quality.distances} afstanden; " +
+                "het langste duurt ${"%.1f".format(ROOT, c.quality.durationRatio)} keer zo lang als het kortste."
+        }
+        val reliability = when {
+            c.outcome !is CriticalSpeed.Outcome.Ok -> ""
+            c.usable -> "Daarmee is de schatting betrouwbaar genoeg voor tempozones en analyses."
+            else -> "Daarom wordt deze schatting niet gebruikt voor tempozones of analyses."
+        }
+        val validation = listOf(measured, spread, reliability).filter { it.isNotBlank() }.joinToString(" ")
+        val errorTile = Tile(
+            "Voorspellingsfout",
+            v.medianAbsErrorPct?.let { "%.2f %%".format(ROOT, it) } ?: "-",
+            when {
+                v.n == 0 -> "nog geen eerdere voorspellingen"
+                v.measured -> "mediaan over ${v.n} eerdere voorspellingen; grens ${"%.1f".format(ROOT, CriticalSpeed.MAX_WALK_FORWARD_MEDIAN_PCT)} %"
+                else -> "${v.n} eerdere voorspellingen; minstens ${CriticalSpeed.MIN_WALK_FORWARD_PREDICTIONS} nodig"
+            },
+            "voorspellingsfout",
+            tone = when {
+                v.passes -> Tone.NEUTRAL
+                v.n == 0 -> Tone.NONE
+                else -> Tone.UNCERTAIN
+            },
+            estimate = true,
+        )
         val garmin = Tile("Garmin lactaatdrempel", c.garminLtHr?.let { "$it bpm" } ?: "-", "Garmin-schatting, los van de app-schatting", null)
         return when (val o = c.outcome) {
             is CriticalSpeed.Outcome.Ok -> {
                 val fit = o.fit
+                val reason = if (c.usable) null else "De schatting is onvoldoende betrouwbaar om te gebruiken: ${c.quality.reason}. De waarden hieronder zijn indicatief."
                 CsSection(
-                    true, null,
+                    c.usable, reason,
                     listOf(
                         Tile("Kritische snelheid", Format.paceFromSeconds(fit.csSecondsPerKm), "marge ${Format.paceFromSeconds(1000 / fit.csRangeMs.second, false)} – ${Format.paceFromSeconds(1000 / fit.csRangeMs.first, false)} /km", "cs", estimate = true),
                         Tile("Reserve boven dat tempo (D′)", "%.0f m".format(ROOT, fit.dPrimeMeters), "grootteorde", "d-prime", estimate = true),
                         Tile("Hartslag bij dat tempo", c.hrAtCs?.let { Format.hr(it) } ?: "-", if (c.hrAtCs != null) "mediaan over ${c.hrAnchors} snelste stukken van 10-30 min" else "geen snelste stukken van 10-30 min", null),
+                        errorTile,
                         garmin,
-                        Tile("Pasvorm (R²)", "%.3f".format(ROOT, fit.r2), "${fit.anchors.size} ankers; 1 = perfect", "anker"),
+                        Tile("Pasvorm (R²)", "%.3f".format(ROOT, fit.r2), "${c.quality.anchors} ankers over ${c.quality.distances} afstanden; R² alleen is niet genoeg", "anker"),
                     ),
                     anchors, validation,
                 )
             }
-            is CriticalSpeed.Outcome.Abstain -> CsSection(false, "Geen schatting mogelijk: ${o.reason}. Er zijn minstens 3 snelste stukken (bv. 1, 3 en 5 km) uit de laatste ${r.windows.csDays} dagen nodig, waarvan het langste minstens twee keer zo lang duurt als het kortste.", listOf(garmin), anchors, validation)
+            is CriticalSpeed.Outcome.Abstain -> CsSection(false, "Geen schatting mogelijk: ${o.reason}. Er zijn minstens 3 snelste stukken (bv. 1, 3 en 5 km) uit de laatste ${r.windows.csDays} dagen nodig, waarvan het langste minstens twee keer zo lang duurt als het kortste.", listOf(errorTile, garmin), anchors, validation)
         }
     }
 

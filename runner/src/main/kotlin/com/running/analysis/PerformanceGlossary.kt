@@ -96,9 +96,19 @@ object PerformanceGlossary {
                 "Een schatting die sterk schommelt; gebruik ze als grootteorde.",
         ),
         Term(
+            "voorspellingsfout", "Voorspellingsfout van de kritische snelheid",
+            "De app toetst de schatting achteraf: ze voorspelt elke latere snelste inspanning met alleen de gegevens van vóór die dag. " +
+                "De voorspellingsfout is het verschil tussen die voorspelling en je werkelijke tijd, in procent. " +
+                "De mediaan is maatgevend: één uitschieter vertekent het gemiddelde. Een kleine fout (mediaan hooguit " +
+                "${"%.0f".format(java.util.Locale.ROOT, com.running.strava.analysis.performance.CriticalSpeed.MAX_WALK_FORWARD_MEDIAN_PCT)} %) " +
+                "betekent dat de schatting bruikbaar is voor analyses; een grote fout of te weinig eerdere inspanningen betekent dat ze niet gebruikt wordt. " +
+                "Een hoge R² alleen is daarvoor geen bewijs.",
+        ),
+        Term(
             "anker", "Anker",
             "Een snelste stuk over een vaste afstand (1, 3, 5 of 10 km) uit de gekozen periode (standaard 90 dagen). De app trekt een rechte lijn door deze punten " +
-                "(afstand tegenover tijd); de helling van die lijn is je kritische snelheid. Hoe beter de lijn past (R² dicht bij 1), hoe betrouwbaarder.",
+                "(afstand tegenover tijd); de helling van die lijn is je kritische snelheid. Een hoge R² alleen zegt weinig: de app toetst ook achteraf of het model " +
+                "je latere tijden echt goed voorspelt (zie 'Voorspellingsfout van de kritische snelheid').",
         ),
         Term(
             "duurzaamheid", "Duurzaamheid",

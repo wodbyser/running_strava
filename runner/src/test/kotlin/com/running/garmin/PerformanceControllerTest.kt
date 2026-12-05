@@ -39,6 +39,8 @@ class PerformanceControllerTest @Autowired constructor(private val mvc: MockMvc)
         assertTrue(html.contains("href=\"/performance\""))
         assertTrue(html.contains("Nog te weinig data voor een conditietrend"))
         assertTrue(html.contains("id=\"begrippen\""))
+        assertTrue(html.contains("Voorspellingsfout"))
+        assertTrue(html.contains("Controle achteraf kon nog niet"))
         // Conditietrend first, then speed and efficiency, holding it, how you train, and the data behind it.
         // (Intensiteit is conditional and absent without data, so it is not part of this contract.)
         val order = listOf(

@@ -90,10 +90,69 @@ class CriticalSpeedTest {
         val v = CriticalSpeed.walkForward(history)
         assertEquals(1, v.n)
         assertEquals(0.0, v.meanAbsErrorPct!!, 1e-6)
+        assertEquals(0.0, v.medianAbsErrorPct!!, 1e-6)
+        assertFalse(v.measured)
         val later = history + eff(1000.0, 190.0, jan.plusDays(30))
         val v2 = CriticalSpeed.walkForward(later)
         assertEquals(2, v2.n)
         assertEquals(5.263157894736842 / 2, v2.meanAbsErrorPct!!, 1e-6)
+        assertEquals(5.263157894736842 / 2, v2.medianAbsErrorPct!!, 1e-6)
+    }
+
+    @Test
+    fun `quality needs enough walk forward predictions and a small median error`() {
+        val fit = (CriticalSpeed.fit(exact) as CriticalSpeed.Outcome.Ok).fit
+        val ok = CriticalSpeed.quality(
+            CriticalSpeed.Outcome.Ok(fit), exact,
+            CriticalSpeed.Validation(3, 2.0, medianAbsErrorPct = 2.0),
+        )
+        assertTrue(ok.usable)
+        assertEquals(3, ok.distances)
+        assertEquals(4.0, ok.durationRatio, 1e-9)
+        assertNull(ok.reason)
+
+        val few = CriticalSpeed.quality(
+            CriticalSpeed.Outcome.Ok(fit), exact,
+            CriticalSpeed.Validation(2, 1.0, medianAbsErrorPct = 1.0),
+        )
+        assertFalse(few.usable)
+        assertTrue(few.reason!!.contains("eerdere inspanningen"), few.reason)
+
+        val tooHigh = CriticalSpeed.quality(
+            CriticalSpeed.Outcome.Ok(fit), exact,
+            CriticalSpeed.Validation(3, 4.0, medianAbsErrorPct = 4.0),
+        )
+        assertFalse(tooHigh.usable)
+        assertTrue(tooHigh.reason!!.contains("voorspellingsfout"), tooHigh.reason)
+
+        val tooClose = CriticalSpeed.quality(
+            CriticalSpeed.Outcome.Ok(fit),
+            listOf(eff(900.0, 180.0), eff(1150.0, 230.0), eff(1500.0, 300.0)),
+            CriticalSpeed.Validation(3, 1.0, medianAbsErrorPct = 1.0),
+        )
+        assertFalse(tooClose.usable)
+        assertTrue(tooClose.reason!!.contains("duur"), tooClose.reason)
+    }
+
+    @Test
+    fun `assessment exposes a usable fit only when the fit is validated`() {
+        val first = LocalDate.of(2026, 9, 1)
+        val all = listOf(
+            eff(1000.0, 200.0, first), eff(3000.0, 700.0, first.plusDays(1)), eff(5000.0, 1200.0, first.plusDays(2)),
+            eff(1000.0, 200.0, first.plusDays(3)), eff(3000.0, 700.0, first.plusDays(4)), eff(5000.0, 1200.0, first.plusDays(5)),
+        )
+        val validated = CriticalSpeed.assess(all, first.plusDays(5))
+        assertTrue(validated.usable)
+        assertEquals(3, validated.validation.n)
+        assertEquals(0.0, validated.validation.medianAbsErrorPct!!, 1e-9)
+        assertEquals(4.0, validated.usableFit!!.csMs, 1e-9)
+
+        val unvalidated = CriticalSpeed.assess(exact, d0)
+        assertTrue(unvalidated.outcome is CriticalSpeed.Outcome.Ok)
+        assertFalse(unvalidated.usable)
+        assertNull(unvalidated.usableFit)
+        assertNull(unvalidated.usableOutcome)
+        assertTrue(unvalidated.quality.reason!!.contains("eerdere inspanningen"), unvalidated.quality.reason)
     }
 }
 

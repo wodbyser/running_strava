@@ -247,7 +247,8 @@ object Prediction {
 
     /**
      * Second method for 5 km and shorter: critical speed of Phase 3, `t = (D - D') / CS`. Only when the fit passed and the result lies
-     * in 3 to 30 minutes. Never averaged with the Riegel number.
+     * in 3 to 30 minutes. Never averaged with the Riegel number. Callers pass [CriticalSpeed.Assessment.usableOutcome], so an
+     * unvalidated fit never reaches a prediction.
      */
     fun criticalSpeedSeconds(targetMeters: Double, outcome: CriticalSpeed.Outcome?): Double? {
         if (targetMeters > 5000.0) return null

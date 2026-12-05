@@ -78,6 +78,7 @@ In the UI, the main gap is that there is no single "what should I do today" answ
 - **Where:** `Power.kt:92, 171` (R² ≥ 0.98 on distance vs time).
 - **Why:** distance vs time over 1–10 km almost always gives R² ≥ 0.98. Taking the fastest effort per distance in 90 days also biases CS upwards. The walk-forward error is computed (`Power.kt:191-203`) but does not gate anything.
 - **Fix:** gate on the walk-forward error (for example a median error ≤ 3 %), and show it with the CS value.
+- **Status:** implemented 5 Dec 2026 (see `improvement-plan.md` 1.8): the median walk-forward error must be ≤ 3 % on at least 3 earlier efforts, and unreliable fits no longer reach the race prediction or the fitness indicator.
 
 ### 1.6 Two different "evenness" definitions (High)
 - **Where:** `TrainingAssessment.kt:436-443` (max − min of all lap paces, warm-up included, 8 %/15 %) vs `SteadyAndDrift.kt:120,128` (CV of 5-minute blocks after the warm-up, 10 %).

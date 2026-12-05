@@ -510,6 +510,19 @@ hardgecodeerd. Wat er is veranderd:
 
 **Middel-hoge prioriteit — Algoritme**
 
+**Status: geïmplementeerd (5 december 2026).** `CriticalSpeed.assess` is nu de enige productie-ingang: een fit telt alleen
+wanneer de walk-forward-fout op minstens 3 eerdere inspanningen is gemeten en de mediaan hoogstens 3 % is. `fit` blijft de
+geometrische kern (R², ankerbereik) en is intern. De kwaliteit weegt ook het aantal ankers, het aantal verschillende
+afstanden en de duurverhouding. `/performance` toont de voorspellingsfout als tegel en in de controlezin, en zegt expliciet
+wanneer de schatting onvoldoende betrouwbaar is. De wedstrijdvoorspelling (tweede methode voor 5 km en korter) en de
+fitness-indicator gebruiken alleen `usableOutcome`/`usableFit`; een onbetrouwbare schatting bereikt die analyses niet.
+Nieuwe core- en runner-tests dekken de drempels, de temporele controle en de poort. Op de echte database (5 december
+2026) haalt de schatting de poort: 562 runs met stroomdata, 1441 inspanningen, 43 walk-forward-voorspellingen, mediaan
+2,16 % (gemiddeld 3,38 %, grootste fout 13,9 %). In het voorjaar van 2026 lag de mediaan rond 3,0 tot 3,2 %, daar zou de
+schatting dus niet meer voor analyses gebruikt worden. Dat is precies het onderscheid dat de poort moet maken. De pagina
+is op echte data in de browser gecontroleerd, zowel in de normale periode (schatting bruikbaar) als in een periode waarin
+de poort de schatting tegenhoudt (zichtbaar als indicatie, met de reden en zonder doorwerking naar de analyses).
+
 De huidige kwaliteitscontrole van Critical Speed moet niet uitsluitend vertrouwen op R².
 
 Een hoge R² garandeert niet dat de berekende Critical Speed ook daadwerkelijk goede voorspellingen oplevert.

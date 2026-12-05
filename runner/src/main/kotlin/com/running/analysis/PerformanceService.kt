@@ -74,7 +74,12 @@ data class CsView(
     val validation: CriticalSpeed.Validation,
     val garminLtHr: Int?,
     val garminSport: String?,
-)
+    val quality: CriticalSpeed.Quality,
+) {
+    /** Only a fit that passed the walk-forward check may be used in pace zones and analyses. */
+    val usable: Boolean get() = quality.usable
+    val usableOutcome: CriticalSpeed.Outcome? get() = if (usable) outcome else null
+}
 
 data class PerformanceReport(
     val algorithmVersion: String,
@@ -287,15 +292,17 @@ class PerformanceService(
                 "ontkoppeling ${"%.1f".format(java.util.Locale.ROOT, decouplingMedian)} %."
         } else "Onvoldoende data voor een samenvatting (n = ${driftOk.size} runs met bruikbare drift, minimum ${cfg.minRunsDrift})."
 
-        // critical speed
+        // critical speed: a fit counts only when the walk-forward check passes (R2 alone is not enough)
         val efforts = all.flatMap { it.efforts }
         val csDays = w.csDays.toLong()
-        val anchors = CriticalSpeed.anchors(efforts, today, csDays)
-        val outcome = CriticalSpeed.fit(anchors)
-        val prevOutcome = CriticalSpeed.fit(CriticalSpeed.anchors(efforts, today.minusDays(w.trendDays.toLong()), csDays))
-        val (hrCs, hrN) = (outcome as? CriticalSpeed.Outcome.Ok)?.let { CriticalSpeed.hrAtCs(it.fit) } ?: (null to 0)
+        val csAssessment = CriticalSpeed.assess(efforts, today, csDays)
+        val prevAssessment = CriticalSpeed.assess(efforts, today.minusDays(w.trendDays.toLong()), csDays)
+        val (hrCs, hrN) = (csAssessment.outcome as? CriticalSpeed.Outcome.Ok)?.let { CriticalSpeed.hrAtCs(it.fit) } ?: (null to 0)
         val garminRow = garminRepository.findHeartRateZones().firstOrNull { it.sport.equals("RUNNING", true) && it.lactateThresholdHr != null }
-        val cs = CsView(outcome, hrCs, hrN, CriticalSpeed.walkForward(efforts, csDays), garminRow?.lactateThresholdHr, garminRow?.sport)
+        val cs = CsView(
+            csAssessment.outcome, hrCs, hrN, csAssessment.validation, garminRow?.lactateThresholdHr, garminRow?.sport,
+            csAssessment.quality,
+        )
 
         // zones
         val zoneRuns = all.filter { it.histogram != null }.map { ZoneRun(it.date, it.histogram!!, it.sessionType, it.distanceMeters) }
@@ -344,7 +351,7 @@ class PerformanceService(
         val power = PowerEfficiency.analyze(steadyDates, powerRuns, today, w.powerDays, cfg)
 
         // fitness view (#21)
-        val fitness = FitnessView.summarize(fitnessIndicators(efTrendsFitness, outcome, prevOutcome, driftAll, dur60, today, cfg, w.trendDays))
+        val fitness = FitnessView.summarize(fitnessIndicators(efTrendsFitness, csAssessment, prevAssessment, driftAll, dur60, today, cfg, w.trendDays))
 
         val consistency = Consistency.analyze(all.map { it.date to it.distanceMeters }, today, cfg.minConsistencyWeeks, w.consistencyShortWeeks, w.consistencyLongWeeks)
 
@@ -364,8 +371,8 @@ class PerformanceService(
 
     private fun fitnessIndicators(
         efTrends: List<EfTrend>,
-        now: CriticalSpeed.Outcome,
-        prev: CriticalSpeed.Outcome,
+        now: CriticalSpeed.Assessment,
+        prev: CriticalSpeed.Assessment,
         driftAll: List<RunAnalysis>,
         dur60: List<DurabilityRow>,
         today: LocalDate,
@@ -382,9 +389,11 @@ class PerformanceService(
                 "${ef90.nB} runs recent, ${ef90.nA} ervoor (${ef90.stratum.text})",
         ) else FitnessView.Indicator("ef", "Aerobe efficiëntie (stabiele runs)", Direction.INSUFFICIENT, FitnessView.Favourable.WHEN_HIGHER, "hogere EF = meer afstand per hartslag", 0, 0, "geen hartslagzones beschikbaar")
 
-        val b = if (now is CriticalSpeed.Outcome.Ok && prev is CriticalSpeed.Outcome.Ok) {
-            val change = (now.fit.csMs - prev.fit.csMs) / prev.fit.csMs * 100
-            val overlap = now.fit.csRangeMs.first <= prev.fit.csRangeMs.second && prev.fit.csRangeMs.first <= now.fit.csRangeMs.second
+        val nowFit = now.usableFit
+        val prevFit = prev.usableFit
+        val b = if (nowFit != null && prevFit != null) {
+            val change = (nowFit.csMs - prevFit.csMs) / prevFit.csMs * 100
+            val overlap = nowFit.csRangeMs.first <= prevFit.csRangeMs.second && prevFit.csRangeMs.first <= nowFit.csRangeMs.second
             val dir = when {
                 kotlin.math.abs(change) <= EfVerdict.THRESHOLD_PCT -> Direction.STABLE
                 overlap -> Direction.UNCERTAIN
@@ -392,7 +401,7 @@ class PerformanceService(
                 else -> Direction.LOWER
             }
             FitnessView.Indicator("cs", "Geschatte kritische snelheid", dir, FitnessView.Favourable.WHEN_HIGHER, "hogere snelheid = sneller bij een inspanning van 3 tot 30 minuten", 1, 1, "${"%+.1f".format(java.util.Locale.ROOT, change)} % tegenover de schatting van $days dagen geleden")
-        } else FitnessView.Indicator("cs", "Geschatte kritische snelheid", Direction.INSUFFICIENT, FitnessView.Favourable.WHEN_HIGHER, "hogere snelheid = sneller bij een inspanning van 3 tot 30 minuten", 0, 0, "nog geen twee bruikbare schattingen (nu en $days dagen geleden)")
+        } else FitnessView.Indicator("cs", "Geschatte kritische snelheid", Direction.INSUFFICIENT, FitnessView.Favourable.WHEN_HIGHER, "hogere snelheid = sneller bij een inspanning van 3 tot 30 minuten", 0, 0, "nog geen twee betrouwbaar gevalideerde schattingen (nu en $days dagen geleden)")
 
         fun diff(label: String, key: String, fav: FitnessView.Favourable, meaning: String, unit: String, va: List<Double>, vb: List<Double>, min: Int, thr: Double): FitnessView.Indicator {
             val r = DifferenceTrend.evaluate(va, vb, min, thr)

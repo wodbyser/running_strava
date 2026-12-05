@@ -162,7 +162,7 @@ own prediction. A test adds a later activity and checks no earlier prediction ch
 | Item | Minimum |
 |---|---|
 | #49 prediction per distance | 2 anchors within 0.4 to 2.5 x of the distance (Phase A) |
-| #49 critical speed method | the Phase 3 fit passes (3 anchors, ratio 2, R2 0.98, range 5 %), and the target time within 3 to 30 min |
+| #49 critical speed method | the Phase 3 fit passes (3 anchors, ratio 2, R2 0.98, range 5 %) and its assessment is usable (walk-forward median error ≤ 3 % on at least 3 earlier efforts), and the target time within 3 to 30 min |
 | #56 range from own race errors | 5 marked road races with a walk-forward prediction; below that the range is the anchor spread only |
 | #51 feasibility | a prediction for the goal distance; the improvement comparison needs 26 weeks of weekly predictions |
 | #50 readiness | at least 2 components with data (Phase 4 #81 rule) |
@@ -183,8 +183,9 @@ All values are PROPOSALS and config values (`garmin.race.*`), labelled UNVERIFIE
   1 h, whole minutes above). At least 2 anchors. Hand check: anchors 5 km in 20:00 and 10 km in 42:00 give for 10 km
   `1200 x 2^1.06 = 2501.9 s` and `2520 s`, median `2510.9 s`, rounded to 41:45 (15 s step: 2505 s).
 - **Second method, 5 km and shorter targets only:** critical speed of Phase 3 (#22): `t = (D - D') / CS`, only when the
-  Phase 3 fit passes and `t` lies in 3 to 30 minutes. Shown beside the Riegel number as "tweede methode", never
-  averaged with it (spec: never average incompatible estimates).
+  Phase 3 fit passes, its walk-forward check is usable (median error ≤ 3 % on at least 3 earlier efforts) and `t` lies in
+  3 to 30 minutes. Shown beside the Riegel number as "tweede methode", never averaged with it (spec: never average
+  incompatible estimates).
 - **Distances:** 5 km, 10 km, half marathon, marathon, plus the goal distance when it is not one of them.
 - **Marathon warning (fixed):** "Je liep nog geen marathon. Riegel is voor de marathon vaak te optimistisch, zeker
   zonder lange duurlopen van 30 km of meer." The prediction is still shown when the anchor minimum is met.

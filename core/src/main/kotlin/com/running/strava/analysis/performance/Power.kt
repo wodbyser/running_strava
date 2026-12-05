@@ -93,6 +93,12 @@ object CriticalSpeed {
     const val MAX_RANGE_PCT = 5.0
     const val WINDOW_DAYS = 90L
 
+    /** A fit is only usable when the walk-forward error has been measured on at least this many earlier efforts. */
+    const val MIN_WALK_FORWARD_PREDICTIONS = 3
+
+    /** The median walk-forward error (in % of the actual time) may not exceed this. R2 alone says little. */
+    const val MAX_WALK_FORWARD_MEDIAN_PCT = 3.0
+
     /** A fastest effort of an exact distance inside one run. */
     data class Effort(
         val activityId: Long,
@@ -119,7 +125,41 @@ object CriticalSpeed {
         data class Abstain(val reason: String, val anchors: List<Effort>) : Outcome
     }
 
-    data class Validation(val n: Int, val meanAbsErrorPct: Double?)
+    data class Validation(
+        val n: Int,
+        val meanAbsErrorPct: Double?,
+        val medianAbsErrorPct: Double? = null,
+        val maxAbsErrorPct: Double? = null,
+    ) {
+        /** True when the error was measured on enough earlier efforts, regardless of its size. */
+        val measured: Boolean get() = n >= CriticalSpeed.MIN_WALK_FORWARD_PREDICTIONS && medianAbsErrorPct != null
+
+        /** True when the measured median error is inside the reliability limit. */
+        val passes: Boolean get() = measured && medianAbsErrorPct!! <= CriticalSpeed.MAX_WALK_FORWARD_MEDIAN_PCT
+    }
+
+    /**
+     * Why a fit may or may not be used in pace zones and analyses. R2 alone is not enough: the walk-forward error,
+     * the number of anchors and the spread of their durations decide.
+     */
+    data class Quality(
+        val anchors: Int,
+        val distances: Int,
+        val durationRatio: Double,
+        val usable: Boolean,
+        val reason: String?,
+    )
+
+    /** A fit with its validation, and only a [usableFit] when the walk-forward check passed. */
+    data class Assessment(
+        val outcome: Outcome,
+        val validation: Validation,
+        val quality: Quality,
+    ) {
+        val usable: Boolean get() = quality.usable
+        val usableFit: Fit? get() = if (usable) (outcome as? Outcome.Ok)?.fit else null
+        val usableOutcome: Outcome? get() = if (usable) outcome else null
+    }
 
     /** Fastest segment of [distance] m in a stream, with the mean HR over that segment when available. */
     fun effort(activityId: Long, date: LocalDate, isRace: Boolean, stream: ActivityStream, distance: Double): Effort? {
@@ -162,7 +202,7 @@ object CriticalSpeed {
         return Triple(cs, dp, r2)
     }
 
-    fun fit(anchors: List<Effort>): Outcome {
+    internal fun fit(anchors: List<Effort>): Outcome {
         if (anchors.size < MIN_ANCHORS) return Outcome.Abstain("minder dan $MIN_ANCHORS ankers (n = ${anchors.size})", anchors)
         val ratio = anchors.maxOf { it.seconds } / anchors.minOf { it.seconds }
         if (ratio < MIN_DURATION_RATIO) return Outcome.Abstain("duurverhouding van de ankers onder $MIN_DURATION_RATIO", anchors)
@@ -200,6 +240,47 @@ object CriticalSpeed {
             val predicted = (e.distanceMeters - fit.dPrimeMeters) / fit.csMs
             errors += abs(predicted - e.seconds) / e.seconds * 100
         }
-        return Validation(errors.size, if (errors.isEmpty()) null else errors.average())
+        return Validation(
+            errors.size,
+            if (errors.isEmpty()) null else errors.average(),
+            Stats.median(errors),
+            errors.maxOrNull(),
+        )
+    }
+
+    /**
+     * The production entry point: a geometric fit plus its quality. Only [Assessment.usableFit] may feed pace zones
+     * and analyses; [fit] alone is never enough because a high R2 is easy on distance versus time.
+     */
+    fun assess(all: List<Effort>, today: LocalDate, windowDays: Long = WINDOW_DAYS): Assessment {
+        val anchors = anchors(all, today, windowDays)
+        val outcome = fit(anchors)
+        // Temporal validation: an earlier assessment may only be tested with efforts up to its own date.
+        val validation = walkForward(all.filter { !it.date.isAfter(today) }, windowDays)
+        return Assessment(outcome, validation, quality(outcome, anchors, validation))
+    }
+
+    /** Combines the shape of the fit, the number and spread of the anchors and the walk-forward error. */
+    fun quality(outcome: Outcome, anchors: List<Effort>, validation: Validation): Quality {
+        val distances = anchors.map { it.distanceMeters }.distinct().size
+        val ratio = if (anchors.isEmpty()) 0.0 else anchors.maxOf { it.seconds } / anchors.minOf { it.seconds }
+        fun result(usable: Boolean, reason: String?) = Quality(anchors.size, distances, ratio, usable, reason)
+        if (outcome is Outcome.Abstain) return result(false, outcome.reason)
+        if (anchors.size < MIN_ANCHORS) return result(false, "te weinig ankers (${anchors.size}, minstens $MIN_ANCHORS nodig)")
+        if (distances < MIN_ANCHORS) return result(false, "te weinig verschillende afstanden ($distances, minstens $MIN_ANCHORS nodig)")
+        if (ratio < MIN_DURATION_RATIO) {
+            return result(false, "de ankers liggen te dicht bij elkaar in duur (langste stuk ${"%.1f".format(java.util.Locale.ROOT, ratio)} keer het kortste, " +
+                "minstens ${"%.1f".format(java.util.Locale.ROOT, MIN_DURATION_RATIO)} nodig)")
+        }
+        if (!validation.measured) {
+            return result(false, "te weinig eerdere inspanningen om de schatting te controleren " +
+                "(${validation.n} voorspellingen, minstens $MIN_WALK_FORWARD_PREDICTIONS nodig)")
+        }
+        val median = validation.medianAbsErrorPct!!
+        if (median > MAX_WALK_FORWARD_MEDIAN_PCT) {
+            return result(false, "de voorspellingsfout is te groot (mediaan ${"%.2f".format(java.util.Locale.ROOT, median)} % " +
+                "boven $MAX_WALK_FORWARD_MEDIAN_PCT %)")
+        }
+        return result(true, null)
     }
 }

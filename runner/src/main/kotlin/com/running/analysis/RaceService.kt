@@ -223,7 +223,7 @@ class RaceService(
 
         val focusGoal = goals.filter { !it.date.isBefore(today) }.minByOrNull { it.date }
         val distances = distances(goals, today)
-        val forecasts = distances.map { forecast(it, anchors, outcomes, perf.cs.outcome, model, cfg) }
+        val forecasts = distances.map { forecast(it, anchors, outcomes, perf.cs.usableOutcome, model, cfg) }
         if (w == RaceWindows.DEFAULT) record(today, forecasts)
         val violations = Prediction.paceViolations(forecasts.mapNotNull { it.prediction }.filter { it.targetMeters in Prediction.STANDARD })
 
@@ -234,7 +234,7 @@ class RaceService(
         val goalViews = goals.map { g ->
             val past = g.date.isBefore(today)
             val f = if (past) null else forecasts.firstOrNull { it.distanceMeters == g.distanceMeters }
-                ?: forecast(g.distanceMeters, anchors, outcomes, perf.cs.outcome, model, cfg)
+                ?: forecast(g.distanceMeters, anchors, outcomes, perf.cs.usableOutcome, model, cfg)
             val daysToGo = ChronoUnit.DAYS.between(today, g.date)
             val target = g.targetSeconds
             val feas = if (f?.prediction != null && target != null && f.rangeLowSeconds != null && f.rangeHighSeconds != null) {

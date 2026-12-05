@@ -96,7 +96,7 @@ object RaceGlossary {
         ),
         Term(
             "kritische-snelheid", "Kritische snelheid (tweede methode)",
-            "Een model uit je snelste inspanningen van 3 tot 30 minuten. De app toont het als tweede getal naast Riegel, alleen voor 5 km en korter, en alleen als het model past. De twee worden nooit gemiddeld.",
+            "Een model uit je snelste inspanningen van 3 tot 30 minuten. De app toont het als tweede getal naast Riegel, alleen voor 5 km en korter, en alleen als het model past én de voorspellingsfout klein genoeg is. De twee worden nooit gemiddeld.",
             P,
         ),
         Term(
