@@ -1,15 +1,10 @@
 package com.running.load
 
-import com.running.garmin.recovery.Baseline
-import com.running.garmin.recovery.BaselineStatus
 import com.running.garmin.recovery.DeviationBand
-import com.running.garmin.recovery.HrvClassifier
-import com.running.garmin.recovery.NormSide
-import com.running.garmin.recovery.RecoveryWindows
+import com.running.garmin.recovery.ReadinessAnalysis
+import com.running.garmin.recovery.ReadinessHistory
 import com.running.garmin.recovery.SustainedDirection
 import java.time.LocalDate
-import kotlin.math.abs
-import kotlin.math.max
 
 // ------------------------------------------------------------------ #11 fatigue signals
 
@@ -208,31 +203,22 @@ object SessionReadiness {
     }
 }
 
-/** Count of recovery values outside the own norm per morning (own norm only; used for history, #31 and #42). Resting heart rate counts only when it is higher. */
+/**
+ * Count of recovery values outside the own norm per morning (used for history, #31 and #42). Delegates to
+ * [com.running.garmin.recovery.ReadinessHistory], the same count the recovery conclusion uses, so a morning cannot be
+ * "within" here and "deviating" on the Herstel page. One-sided: resting heart rate only higher, sleep and Body Battery
+ * only lower.
+ */
 object DailyDeviation {
     data class Day(val withData: Int, val deviating: Int, val strong: Boolean) {
-        val available: Boolean get() = withData >= 3
+        val available: Boolean get() = withData >= ReadinessAnalysis.SUMMARY_MIN_COMPONENTS
     }
 
     fun forDay(series: RecoverySeries, date: LocalDate, normDays: Int): Day {
-        var withData = 0
-        var deviating = 0
-        var strong = false
-        for (m in ResponseMetric.entries) {
-            val v = series.of(m)[date] ?: continue
-            // HRV goes through the one classifier (Garmin's range when present). The others use the own median.
-            val deviation = if (m == ResponseMetric.HRV) {
-                HrvClassifier.classifyDay(
-                    series.hrv, series.hrvBalancedLow, series.hrvBalancedUpper, date, RecoveryWindows(normDays = normDays),
-                )?.signed
-            } else {
-                Baseline.compute(series.of(m), date, normDays, v).takeIf { it.status == BaselineStatus.OK }?.deviation
-            } ?: continue
-            withData++
-            val outside = if (m == ResponseMetric.RESTING_HR) max(deviation, 0.0) else abs(deviation)
-            if (outside >= 1.0) deviating++
-            if (outside >= 2.0) strong = true
-        }
-        return Day(withData, deviating, strong)
+        val c = ReadinessHistory.forDay(
+            series.hrv, series.hrvBalancedLow, series.hrvBalancedUpper,
+            series.restingHr, series.sleepMinutes, series.bodyBatteryWake, date, normDays,
+        )
+        return Day(c.withData, c.deviating, c.strong)
     }
 }

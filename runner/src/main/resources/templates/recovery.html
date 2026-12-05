@@ -165,7 +165,7 @@
                     </tr>
                     </tbody>
                 </table></div>
-                <p class="note-xs mt-2">Gekleurd vak = anders dan de norm van die dag: bij HRV is dat Garmins balansbereik van die nacht, bij de andere kolommen je eigen norm. Oranje afwijkend, rood sterk afwijkend. Bij rusthartslag telt alleen een waarde boven je norm als afwijkend; lager is juist geen signaal.</p>
+                <p class="note-xs mt-2">Gekleurd vak = anders dan de norm van die dag: bij HRV is dat Garmins balansbereik van die nacht, bij de andere kolommen je eigen norm. Oranje afwijkend, rood sterk afwijkend. Bij rusthartslag en stress telt alleen een waarde boven je norm als afwijkend; lager is juist geen signaal. Bij slaapduur en Body Battery telt alleen een waarde onder je norm; hoger is geen signaal.</p>
             </th:block>
         </section>
     </th:block>
@@ -185,14 +185,15 @@
             var C = /*[[${v.charts}]]*/ {};
             if (!C || !C.labels) return;
             var OK = '#2f8f5b', WARN = '#d99a1c', ALERT = '#c2410c', NONE = '#5b6875';
+            var DEV = C.deviatingAt || 1.5, STRONG = C.strongAt || 2.5;
             function hm(h) { var m = Math.round(h * 60); return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); }
             function color(s, i) {
                 var v = s.values[i], lo = s.low[i], hi = s.high[i];
                 if (v === null || lo === null || hi === null) return NONE;
                 var sd = (hi - lo) / 2, d = (v - (hi + lo) / 2) / (sd || 1);
-                // Rusthartslag is one-sided: below the norm is not a deviation, only higher counts.
-                if (s.oneSided && d < 0) d = 0; else if (!s.oneSided) d = Math.abs(d);
-                return d < 1 ? OK : d < 2 ? WARN : ALERT;
+                // One-sided: resting heart rate only counts higher, sleep duration and Body Battery only lower.
+                if (s.side === 'HIGHER_ONLY') d = Math.max(d, 0); else if (s.side === 'LOWER_ONLY') d = Math.max(-d, 0); else d = Math.abs(d);
+                return d < DEV ? OK : d < STRONG ? WARN : ALERT;
             }
             function draw(id, s, opts) {
                 var el = document.getElementById(id);
@@ -220,8 +221,10 @@
                                 title: function (items) { return items.length ? C.titles[items[0].dataIndex] : ''; },
                                 label: function (c) {
                                     if (c.dataset.label === (opts.band || 'Eigen norm')) {
-                                        if (s.oneSided) return (opts.band || 'Eigen norm') + ': tot ' + fmt(c.raw);
-                                        var lo = s.low[c.dataIndex]; return (opts.band || 'Eigen norm') + ': ' + fmt(lo) + ' tot ' + fmt(c.raw);
+                                        var lo = s.low[c.dataIndex];
+                                        if (s.side === 'HIGHER_ONLY') return (opts.band || 'Eigen norm') + ': tot ' + fmt(c.raw);
+                                        if (s.side === 'LOWER_ONLY') return (opts.band || 'Eigen norm') + ': vanaf ' + fmt(c.raw);
+                                        return (opts.band || 'Eigen norm') + ': ' + fmt(lo) + ' tot ' + fmt(c.raw);
                                     }
                                     return c.dataset.label + ': ' + fmt(c.raw);
                                 } } } },

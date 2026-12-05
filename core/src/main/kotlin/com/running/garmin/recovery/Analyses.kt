@@ -172,7 +172,8 @@ object SleepAnalysis {
         val nights = days.map { night(it) }
         val byDate = nights.associateBy { it.date }
         fun series(select: (SleepNight) -> Double?) = nights.mapNotNull { n -> select(n)?.let { n.date to it } }.toMap()
-        fun metric(select: (SleepNight) -> Double?) = MetricAnalyzer.analyze(series(select), date, w = w)
+        fun metric(select: (SleepNight) -> Double?, side: NormSide = NormSide.BOTH_SIDES) =
+            MetricAnalyzer.analyze(series(select), date, w = w, side = side)
 
         val window = (0 until w.regularityNights).map { date.minusDays(it.toLong()) }
         // 7 of 14 nights for the default; half of the chosen window otherwise.
@@ -187,8 +188,8 @@ object SleepAnalysis {
 
         return SleepQuality(
             date, byDate[date],
-            metric { n -> n.durationSeconds?.let { it / 60.0 } },
-            metric { it.awakeSharePercent }, metric { it.deepSharePercent }, metric { it.lightSharePercent }, metric { it.remSharePercent },
+            metric({ n -> n.durationSeconds?.let { it / 60.0 } }, NormSide.LOWER_ONLY),
+            metric({ n -> n.awakeSharePercent }), metric({ n -> n.deepSharePercent }), metric({ n -> n.lightSharePercent }), metric({ n -> n.remSharePercent }),
             regularity,
             days.count { it.calendarDate in window && it.sleepTimeSeconds != null },
             DEEP_REFERENCE_LOW, DEEP_REFERENCE_HIGH,
@@ -295,7 +296,8 @@ object BodyBatteryAnalysis {
         val recharge = if (levels?.wake != null && levels.start != null) levels.wake - levels.start else null
         return BodyBatteryResult(
             date, incomplete, day?.minValue, day?.maxValue, day?.charged, day?.drained, levels?.start, levels?.wake, recharge,
-            MetricAnalyzer.analyze(wakeSeries, date, w = w),
+            // Only a lower level at waking is a signal; a higher Body Battery is not a warning (2026-12-04).
+            MetricAnalyzer.analyze(wakeSeries, date, w = w, side = NormSide.LOWER_ONLY),
             MetricAnalyzer.analyze(rechargeSeries, date, w = w),
             MetricAnalyzer.analyze(chargedSeries, date, day?.charged?.toDouble(), incomplete, w),
             MetricAnalyzer.analyze(drainedSeries, date, day?.drained?.toDouble(), incomplete, w),
@@ -340,8 +342,9 @@ object StressAnalysis {
         val measured = day?.let { measuredMs(it) }
         return StressResult(
             date, incomplete, avg, share, measured?.let { it / 3_600_000.0 }, measured != null && measured < MIN_MEASURED_MS,
-            MetricAnalyzer.analyze(usable.toSeries { it.avgLevel }, date, avg?.toDouble(), incomplete, w),
-            MetricAnalyzer.analyze(usable.mapNotNull { d -> highShare(d)?.let { d.calendarDate to it } }.toMap(), date, share, incomplete, w),
+            // Only higher stress is a signal; a calmer day than usual is not a warning.
+            MetricAnalyzer.analyze(usable.toSeries { it.avgLevel }, date, avg?.toDouble(), incomplete, w, NormSide.HIGHER_ONLY),
+            MetricAnalyzer.analyze(usable.mapNotNull { d -> highShare(d)?.let { d.calendarDate to it } }.toMap(), date, share, incomplete, w, NormSide.HIGHER_ONLY),
         )
     }
 }

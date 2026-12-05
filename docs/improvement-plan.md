@@ -483,6 +483,29 @@ Verbeteringen:
 
 Het doel is minder onnodige waarschuwingen en betrouwbaardere herstelconclusies.
 
+**Status: geïmplementeerd (4 december 2026) als `recovery-v3`.** De drempels staan nu één keer in
+`Baseline.DEVIATING_AT = 1.5` en `Baseline.STRONG_AT = 2.5` (robuuste SD); de oude 1 en 2 SD staan nergens meer
+hardgecodeerd. Wat er is veranderd:
+
+-   **Strengere drempels.** Onder 1,5 SD is binnen de norm, 1,5 tot 2,5 SD afwijkend, vanaf 2,5 SD sterk afwijkend. Bij HRV
+    blijft Garmins balansbereik de norm (`HrvClassifier`), met dezelfde stappen: een halve bereikbreedte is één eenheid, dus
+    vanaf een kwart van de bereikbreedte buiten het bereik afwijkend en vanaf drie kwart sterk afwijkend.
+-   **Eenzijdige normen.** Rusthartslag telt alleen omhoog (beslissing 2026-11-16), net als stress. Slaapduur en Body
+    Battery bij het ontwaken tellen nu alleen omlaag: een langere nacht of een hogere Body Battery is geen waarschuwing meer
+    (`NormSide.LOWER_ONLY`, `ReadinessKind.side`).
+-   **Eén meting tegenover meerdere.** `ReadinessAnalysis.fromComponents` kent het patroon `RecoveryPattern` toe: één
+    afwijkende waarde is een gewone schommeling ("Licht afwijkend"), twee of meer of één sterke afwijking is een patroon
+    ("Duidelijk afwijkend"). De Herstel-pagina, de Belasting-signalen en de wedstrijdweek gebruiken dezelfde telling via
+    `ReadinessHistory`; geen enkele pagina telt nog zelf.
+-   **Kalibratie op je eigen geschiedenis.** `ReadinessHistory.baseRate` telt over je eigen opgeslagen ochtenden (maximaal
+    een jaar) hoeveel procent minstens één en hoeveel procent twee of meer waarden buiten de norm had. Dat staat als zin op
+    de Herstel-pagina ("van de laatste N ochtenden had X % …"), zodat je ziet of een waarschuwing gewoon of uitzonderlijk is.
+    De gekozen 1,5 en 2,5 SD zijn de voorgestelde waarden; met deze telling op je echte Garmin-geschiedenis zie je meteen of
+    een gewone ochtend nog te vaak "duidelijk afwijkend" wordt. Het blijven app-schattingen zonder externe validatie.
+-   **Teksten en tests.** De SD-uitleg, de HRV-methode, de woordenlijst, de spectrumkleuren (groen tot 1,5 SD) en de
+    dagtabel gebruiken dezelfde constanten. Nieuwe tests dekken de bandgrenzen, de eenzijdige normen, het
+    één-tegenover-meerdere-onderscheid en de kalibratietelling.
+
 ### 1.8. Critical Speed betrouwbaarder valideren
 
 **Middel-hoge prioriteit — Algoritme**

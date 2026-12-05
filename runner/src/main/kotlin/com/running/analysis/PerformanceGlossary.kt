@@ -195,13 +195,14 @@ object RecoveryGlossary {
             "eigen-norm", "Eigen norm",
             "Wat normaal is voor jou: de mediaan van je eigen waarden over de dagen vóór de getoonde dag (standaard 28, aan te passen bovenaan de pagina). De groene band in de grafieken toont " +
                 "dat normale bereik. Zo word je met jezelf vergeleken, niet met een tabel. HRV is de uitzondering: daarvoor geldt Garmins eigen balansbereik, dat Garmin zelf aanpast. " +
-                "Bij rusthartslag telt alleen de bovenkant van de band: lager is geen afwijking.", PAGE,
+                "Bij rusthartslag en stress telt alleen de bovenkant van de band: lager is geen afwijking. Bij slaapduur en Body Battery telt alleen de onderkant: hoger is geen afwijking.", PAGE,
         ),
         Term(
             "sd", "SD (afwijking)",
-            "Hoe ver een waarde van je eigen norm ligt, gemeten in je gewone schommeling van dag tot dag. 0 = precies je norm, onder 1 = binnen je " +
-                "norm, 1 tot 2 = afwijkend, vanaf 2 = sterk afwijkend. Eén uitschieter in je geschiedenis verandert deze maat nauwelijks. " +
-                "Bij HRV staat er geen SD maar een afstand in ms tot Garmins bereik, met dezelfde twee stappen. Bij rusthartslag telt alleen een afwijking omhoog.", PAGE,
+            "Hoe ver een waarde van je eigen norm ligt, gemeten in je gewone schommeling van dag tot dag. 0 = precies je norm, onder 1,5 = binnen je " +
+                "norm, 1,5 tot 2,5 = afwijkend, vanaf 2,5 = sterk afwijkend. Eén uitschieter in je geschiedenis verandert deze maat nauwelijks. " +
+                "Bij HRV staat er geen SD maar een afstand tot Garmins bereik, met dezelfde twee stappen. Bij rusthartslag en stress telt alleen een afwijking omhoog, " +
+                "bij slaapduur en Body Battery alleen een afwijking omlaag.", PAGE,
         ),
         Term(
             "slaaptekort", "Slaaptekort",

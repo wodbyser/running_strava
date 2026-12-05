@@ -20,7 +20,7 @@ class BaselineTest {
         assertEquals(50.0, r.median)
         assertEquals(6.0 / 2.9652, r.deviation!!, 1e-9)
         assertEquals(2.0235, r.deviation!!, 1e-4)
-        assertEquals(DeviationBand.STRONG, r.band)
+        assertEquals(DeviationBand.DEVIATING, r.band)
     }
 
     @Test
@@ -69,12 +69,13 @@ class BaselineTest {
 
     @Test
     fun `band edges`() {
-        assertEquals(DeviationBand.WITHIN, Baseline.band(0.99))
-        assertEquals(DeviationBand.DEVIATING, Baseline.band(1.0))
-        assertEquals(DeviationBand.DEVIATING, Baseline.band(1.99))
-        assertEquals(DeviationBand.STRONG, Baseline.band(2.0))
-        assertEquals(DeviationBand.WITHIN, Baseline.band(-0.99))
-        assertEquals(DeviationBand.DEVIATING, Baseline.band(-1.0))
+        // 1.5 and 2.5 robust SD (owner feedback 2026-12-04); the earlier 1 and 2 fired on ordinary mornings.
+        assertEquals(DeviationBand.WITHIN, Baseline.band(1.49))
+        assertEquals(DeviationBand.DEVIATING, Baseline.band(1.5))
+        assertEquals(DeviationBand.DEVIATING, Baseline.band(2.49))
+        assertEquals(DeviationBand.STRONG, Baseline.band(2.5))
+        assertEquals(DeviationBand.WITHIN, Baseline.band(-1.49))
+        assertEquals(DeviationBand.DEVIATING, Baseline.band(-1.5))
         assertEquals(DeviationBand.STRONG, Baseline.band(-2.5))
     }
 
@@ -84,9 +85,19 @@ class BaselineTest {
         assertEquals(DeviationBand.WITHIN, Baseline.band(-0.5, NormSide.HIGHER_ONLY))
         assertEquals(DeviationBand.WITHIN, Baseline.band(-1.5, NormSide.HIGHER_ONLY))
         assertEquals(DeviationBand.WITHIN, Baseline.band(-2.5, NormSide.HIGHER_ONLY))
-        assertEquals(DeviationBand.WITHIN, Baseline.band(0.99, NormSide.HIGHER_ONLY))
-        assertEquals(DeviationBand.DEVIATING, Baseline.band(1.0, NormSide.HIGHER_ONLY))
-        assertEquals(DeviationBand.STRONG, Baseline.band(2.0, NormSide.HIGHER_ONLY))
+        assertEquals(DeviationBand.WITHIN, Baseline.band(1.49, NormSide.HIGHER_ONLY))
+        assertEquals(DeviationBand.DEVIATING, Baseline.band(1.5, NormSide.HIGHER_ONLY))
+        assertEquals(DeviationBand.STRONG, Baseline.band(2.5, NormSide.HIGHER_ONLY))
+    }
+
+    @Test
+    fun `a one-sided norm also ignores everything above the norm`() {
+        // Sleep duration and Body Battery: a longer night or a higher Body Battery is not a warning (2026-12-04).
+        assertEquals(DeviationBand.WITHIN, Baseline.band(1.5, NormSide.LOWER_ONLY))
+        assertEquals(DeviationBand.WITHIN, Baseline.band(2.5, NormSide.LOWER_ONLY))
+        assertEquals(DeviationBand.WITHIN, Baseline.band(-1.49, NormSide.LOWER_ONLY))
+        assertEquals(DeviationBand.DEVIATING, Baseline.band(-1.5, NormSide.LOWER_ONLY))
+        assertEquals(DeviationBand.STRONG, Baseline.band(-2.5, NormSide.LOWER_ONLY))
     }
 
     @Test
@@ -162,13 +173,14 @@ class BaselineTest {
 
     @Test
     fun `Garmin HRV range edges and outside values`() {
-        // Garmin's range is inclusive, so both edges are within; half a range width outside is afwijkend, a full one strong.
+        // Garmin's range is inclusive, so both edges are within; a quarter of the range width outside is afwijkend, three quarters strong.
         assertEquals(DeviationBand.WITHIN, GarminHrvNorm.check(70.0, 70, 79)!!.band)
         assertEquals(DeviationBand.WITHIN, GarminHrvNorm.check(79.0, 70, 79)!!.band)
         assertEquals(1.0, GarminHrvNorm.check(79.0, 70, 79)!!.deviation, 1e-9)
-        assertEquals(DeviationBand.DEVIATING, GarminHrvNorm.check(80.0, 70, 79)!!.band)
-        assertEquals(2.0, GarminHrvNorm.check(83.5, 70, 79)!!.deviation, 1e-9)
-        assertEquals(DeviationBand.STRONG, GarminHrvNorm.check(83.5, 70, 79)!!.band)
+        assertEquals(DeviationBand.WITHIN, GarminHrvNorm.check(80.0, 70, 79)!!.band) // 1.22 half ranges, inside 1.5
+        assertEquals(DeviationBand.DEVIATING, GarminHrvNorm.check(82.0, 70, 79)!!.band)
+        assertEquals(2.5, GarminHrvNorm.check(85.75, 70, 79)!!.deviation, 1e-9)
+        assertEquals(DeviationBand.STRONG, GarminHrvNorm.check(85.75, 70, 79)!!.band)
         assertEquals(-9.0, GarminHrvNorm.check(61.0, 70, 79)!!.outside, 1e-9) // 9 ms below the lower edge
         assertEquals(2.0, GarminHrvNorm.check(81.0, 70, 79)!!.outside, 1e-9)
         assertEquals(0.0, GarminHrvNorm.check(74.5, 70, 79)!!.deviation, 1e-9)

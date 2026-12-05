@@ -1,18 +1,22 @@
 package com.running.analysis
 
+import com.running.garmin.recovery.Baseline
 import com.running.garmin.recovery.BaselineResult
 import com.running.garmin.recovery.BaselineStatus
 import com.running.garmin.recovery.BodyBatteryResult
 import com.running.garmin.recovery.DeviationBand
 import com.running.garmin.recovery.MetricAnalysis
+import com.running.garmin.recovery.NormSide
 import com.running.garmin.recovery.PeriodMetricKind
 import com.running.garmin.recovery.PeriodReport
 import com.running.garmin.recovery.Readiness
+import com.running.garmin.recovery.ReadinessBaseRate
 import com.running.garmin.recovery.ReadinessBasis
 import com.running.garmin.recovery.ReadinessComponent
 import com.running.garmin.recovery.ReadinessDeviation
 import com.running.garmin.recovery.ReadinessKind
 import com.running.garmin.recovery.ReadinessSummary
+import com.running.garmin.recovery.RecoveryPattern
 import com.running.garmin.recovery.SleepAnalysis
 import com.running.garmin.recovery.RecoveryReport
 import com.running.garmin.recovery.RecoveryWindows
@@ -42,7 +46,7 @@ enum class HeroLevel(val label: String, val css: String) {
     INSUFFICIENT("Onvoldoende data", "hero-na"),
 }
 
-/** One spectrum bar. `position` is 0 to 100 on a scale of -3 to +3 robust SD, null without data. `lowerIsWithin` marks a one-sided spectrum (resting heart rate): everything left of the norm stays green. */
+/** One spectrum bar. `position` is 0 to 100 on a scale of -3 to +3 robust SD, null without data. `side` marks a one-sided spectrum: resting heart rate keeps everything left of the norm green, sleep duration and Body Battery everything right of it. */
 data class HeroComponent(
     val label: String,
     val value: String,
@@ -52,7 +56,7 @@ data class HeroComponent(
     val position: Double?,
     val aria: String,
     val axisMiddle: String = "eigen norm",
-    val lowerIsWithin: Boolean = false,
+    val side: NormSide = NormSide.BOTH_SIDES,
 )
 
 data class Hero(
@@ -322,11 +326,12 @@ object RecoveryText {
 
     fun heroLevel(r: RecoveryReport): HeroLevel = heroLevel(r.readiness.summary)
 
-    fun heroLevel(s: ReadinessSummary): HeroLevel = when {
-        !s.available -> HeroLevel.INSUFFICIENT
-        s.deviating.isEmpty() -> HeroLevel.WITHIN
-        s.deviating.size >= 2 || s.deviating.any { it.band == DeviationBand.STRONG } -> HeroLevel.CLEAR
-        else -> HeroLevel.SLIGHT
+    /** The one conclusion: a single deviating value is an ordinary fluctuation, several together or one strong one is a pattern. */
+    fun heroLevel(s: ReadinessSummary): HeroLevel = when (s.pattern) {
+        RecoveryPattern.INSUFFICIENT -> HeroLevel.INSUFFICIENT
+        RecoveryPattern.NONE -> HeroLevel.WITHIN
+        RecoveryPattern.SINGLE -> HeroLevel.SLIGHT
+        RecoveryPattern.MULTIPLE -> HeroLevel.CLEAR
     }
 
     private fun bandCss(b: DeviationBand?) = when (b) {
@@ -369,6 +374,7 @@ object RecoveryText {
         scopeText: String,
         footnote: String,
         noValueWords: String,
+        calibration: String? = null,
     ): Hero {
         val s = rd.summary
         val level = heroLevel(s)
@@ -391,12 +397,11 @@ object RecoveryText {
                 )
             } else {
                 val dev = c.deviation!!
-                val oneSided = c.kind == ReadinessKind.RESTING_HR
                 val words = if (c.band == DeviationBand.WITHIN) "binnen eigen norm" else "${bandText(c.band!!)}, ${directionText(dev)}"
                 val norm = "norm ${dayNorm(c.kind, c.median!!)}"
                 HeroComponent(
                     label, value(c.kind), norm, "$words (${signed(dev)} SD)", bandCss(c.band), spectrumPosition(dev),
-                    "$label: ${value(c.kind)}, eigen $norm, $words", lowerIsWithin = oneSided,
+                    "$label: ${value(c.kind)}, eigen $norm, $words", side = c.kind.side,
                 )
             }
         }.toMutableList()
@@ -424,21 +429,35 @@ object RecoveryText {
         val method = listOf(
             scopeText,
             HRV_METHOD,
-            "Slaap wordt tweemaal beoordeeld: tegenover je eigen norm en tegenover je doel. Slaaptekort = gemiddeld aantal minuten per nacht onder je doel (lange nachten compenseren niet): minder dan ${SLEEP_BAND} min is binnen doel, ${SLEEP_BAND} tot ${SLEEP_BAND * 2} min afwijkend, vanaf ${SLEEP_BAND * 2} min sterk afwijkend. De grootste afwijking van beide telt voor de conclusie.",
-            "Conclusie: alles binnen norm en doel = \"Binnen je normen\". Eén component afwijkend (1 tot 2 SD, of tot een halve bereikbreedte buiten Garmins HRV-bereik) = \"Licht afwijkend\". Twee of meer afwijkend, of één sterk afwijkend = \"Duidelijk afwijkend\". Minder dan 3 componenten met data = \"Onvoldoende data\".",
+            "Slaap wordt tweemaal beoordeeld: tegenover je eigen norm en tegenover je doel. Slaaptekort = gemiddeld aantal minuten per nacht onder je doel (lange nachten compenseren niet): onder ${f(Baseline.DEVIATING_AT * SLEEP_BAND, 0)} min is binnen doel, ${f(Baseline.DEVIATING_AT * SLEEP_BAND, 0)} tot ${f(Baseline.STRONG_AT * SLEEP_BAND, 0)} min afwijkend, vanaf ${f(Baseline.STRONG_AT * SLEEP_BAND, 0)} min sterk afwijkend. De grootste afwijking van beide telt voor de conclusie.",
+            "Conclusie: alles binnen norm en doel = \"Binnen je normen\". Eén component afwijkend = \"Licht afwijkend\": dat is een gewone schommeling. Twee of meer afwijkend, of één sterk afwijkend = \"Duidelijk afwijkend\": dan bewegen meerdere waarden of één waarde ver dezelfde richting uit. Minder dan 3 componenten met data = \"Onvoldoende data\".",
             "Geen getal en geen weging: er bestaan geen gevalideerde gewichten tussen HRV, rusthartslag, slaap en Body Battery. De drempels zijn app-schattingen zonder externe validatie.",
             "Recente trainingsbelasting is nog geen onderdeel. Garmin-waarden zoals HRV, slaapfasen en Body Battery zijn Garmin-schattingen.",
-        )
+        ) + listOfNotNull(calibration)
         return Hero(level, level.label, summaryText(rd), footnote, conclusion, facts, comps, method)
     }
 
     private const val HRV_METHOD =
         "HRV wordt niet tegenover je eigen mediaan gelegd maar tegenover Garmins eigen balansbereik van die dag (Garmin past " +
-            "dat bereik zelf aan). Binnen dat bereik is binnen je norm, tot een halve bereikbreedte erbuiten afwijkend, verder " +
-            "sterk afwijkend. Je eigen mediaan staat ernaast als referentie en weegt niet mee: bij een heel stabiele HRV wordt " +
-            "een verschil van een paar ms anders al snel één SD."
+            "dat bereik zelf aan). Binnen dat bereik is binnen je norm; vanaf een kwart van de bereikbreedte erbuiten afwijkend " +
+            "en vanaf drie kwart sterk afwijkend. Dat is dezelfde 1,5 en 2,5 stap als bij de andere waarden, met een halve " +
+            "bereikbreedte als één eenheid. Je eigen mediaan staat ernaast als referentie en weegt niet mee: bij een heel " +
+            "stabiele HRV wordt een verschil van een paar ms anders al snel één SD."
 
     private val SLEEP_BAND = SleepAnalysis.TARGET_BAND_MINUTES.toInt()
+
+    /** The band explanation shared by the day and the period hero, so the numbers never drift apart. */
+    private val SD_SCOPE =
+        "De afwijking wordt uitgedrukt in robuuste standaarddeviatie (SD): onder ${f(Baseline.DEVIATING_AT)} SD is binnen je norm, " +
+            "${f(Baseline.DEVIATING_AT)} tot ${f(Baseline.STRONG_AT)} SD afwijkend, vanaf ${f(Baseline.STRONG_AT)} SD sterk afwijkend. " +
+            "Voor rusthartslag telt alleen een waarde boven je norm, voor slaapduur en Body Battery alleen een waarde eronder."
+
+    /** "Op je eigen geschiedenis: van de laatste 214 ochtenden ... 18 % ... 4 %": the calibration of the bands, shown not hidden. */
+    private fun calibrationLine(b: ReadinessBaseRate?): String? {
+        if (b == null || !b.available) return null
+        return "Op je eigen geschiedenis: van de laatste ${b.mornings} ochtenden met minstens 3 waarden had ${b.pct(b.oneOrMore)} % minstens één waarde buiten de norm en " +
+            "${b.pct(b.twoOrMore)} % twee of meer. Zo zie je of een waarschuwing gewoon is of uitzonderlijk."
+    }
 
     fun hero(r: RecoveryReport, sleepTargetMinutes: Int): Hero {
         val sustained = ReadinessKind.entries.mapNotNull { k ->
@@ -456,9 +475,10 @@ object RecoveryText {
             r.readiness, { dayValue(r, it) },
             listOf("Dag" to PerfDates.dayLong(r.date) + if (r.isToday) " (vandaag)" else "", "Componenten met data" to "${r.readiness.summary.componentsWithData} van 4", "Eigen norm" to "mediaan van ${r.windows.normDays} dagen (niet voor HRV)"),
             sustained, debtLine,
-            "Rusthartslag, slaapduur en Body Battery vergelijken de waarde van deze dag met de mediaan van je ${r.windows.normDays} vorige dagen. De afwijking wordt uitgedrukt in robuuste standaarddeviatie (SD): onder 1 SD is binnen je norm, 1 tot 2 SD afwijkend, vanaf 2 SD sterk afwijkend. Voor rusthartslag telt alleen een waarde boven je norm.",
+            "Rusthartslag, slaapduur en Body Battery vergelijken de waarde van deze dag met de mediaan van je ${r.windows.normDays} vorige dagen. $SD_SCOPE",
             "Algoritme ${r.algorithmVersion}." + if (r.isToday) " Vandaag: stress en Body Battery van vandaag zijn onvolledig en tellen niet mee in normen." else "",
             "geen waarde voor deze dag",
+            calibrationLine(r.readinessBaseRate),
         )
     }
 
@@ -522,7 +542,7 @@ object RecoveryText {
             r.readiness, unit,
             listOf("Periode" to PerfDates.range(r.from, r.to), "Componenten met data" to "${r.readiness.summary.componentsWithData} van 4", "Eigen norm" to "mediaan van de ${r.windows.normDays} dagen vóór de periode (niet voor HRV)"),
             emptyList(), periodDebtLine,
-            "Rusthartslag, slaapduur en Body Battery vergelijken de mediaan van de dagen met data in deze periode met de mediaan van de ${r.windows.normDays} dagen vóór de periode. De afwijking wordt uitgedrukt in robuuste standaarddeviatie (SD): onder 1 SD is binnen je norm, 1 tot 2 SD afwijkend, vanaf 2 SD sterk afwijkend. Voor rusthartslag telt alleen een waarde boven je norm.",
+            "Rusthartslag, slaapduur en Body Battery vergelijken de mediaan van de dagen met data in deze periode met de mediaan van de ${r.windows.normDays} dagen vóór de periode. $SD_SCOPE",
             "Algoritme ${r.algorithmVersion}.",
             "te weinig dagen met data in deze periode",
         )

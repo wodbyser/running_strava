@@ -866,11 +866,14 @@ ul.plain li + li { margin-top: var(--sp-1); }
 .spectrum {
     position: relative; height: 12px; border-radius: 6px; margin: var(--sp-2) 0 var(--sp-1);
     border: 1px dashed var(--est-line);
-    background: linear-gradient(to right, #f4b8a8 0 16.67%, #ffe2a8 16.67% 33.33%, #cfe8d8 33.33% 66.67%, #ffe2a8 66.67% 83.33%, #f4b8a8 83.33% 100%);
+    /* Scale -3 to +3 SD: green within 1.5 SD, yellow to 2.5 SD, red beyond. */
+    background: linear-gradient(to right, #f4b8a8 0 8.33%, #ffe2a8 8.33% 25%, #cfe8d8 25% 75%, #ffe2a8 75% 91.67%, #f4b8a8 91.67% 100%);
 }
 .spectrum.is-empty { background: var(--surface-2); border-color: var(--line-strong); }
 /* One-sided spectrum (resting heart rate): below the norm is good, so the green zone runs to the left edge. */
-.spectrum--lower-ok { background: linear-gradient(to right, #cfe8d8 0 66.67%, #ffe2a8 66.67% 83.33%, #f4b8a8 83.33% 100%); }
+.spectrum--lower-ok { background: linear-gradient(to right, #cfe8d8 0 75%, #ffe2a8 75% 91.67%, #f4b8a8 91.67% 100%); }
+/* One-sided the other way (sleep duration, Body Battery): above the norm is good, so the green zone runs to the right edge. */
+.spectrum--higher-ok { background: linear-gradient(to right, #f4b8a8 0 8.33%, #ffe2a8 8.33% 25%, #cfe8d8 25% 100%); }
 .spectrum-marker { position: absolute; top: -5px; width: 4px; height: 20px; background: var(--ink); border-radius: 3px; transform: translateX(-50%); box-shadow: 0 0 0 2px var(--surface); }
 .spectrum-axis { display: flex; justify-content: space-between; font-size: var(--fs-xs); color: var(--muted); }
 .hero-dev { font-size: var(--fs-sm); color: var(--ink-2); }
@@ -1700,10 +1703,13 @@ html[data-theme="dark"] .flash-warning { border-color: rgba(232, 184, 102, 0.35)
 html[data-theme="dark"] .flash-error, html[data-theme="dark"] .msg.bad { border-color: rgba(242, 131, 118, 0.35); }
 html[data-theme="dark"] .hero-alert .hero-label { color: var(--bad); }
 html[data-theme="dark"] .spectrum {
-    background: linear-gradient(to right, #7a3b33 0 16.67%, #7a6428 16.67% 33.33%, #2f6b4d 33.33% 66.67%, #7a6428 66.67% 83.33%, #7a3b33 83.33% 100%);
+    background: linear-gradient(to right, #7a3b33 0 8.33%, #7a6428 8.33% 25%, #2f6b4d 25% 75%, #7a6428 75% 91.67%, #7a3b33 91.67% 100%);
 }
 html[data-theme="dark"] .spectrum--lower-ok {
-    background: linear-gradient(to right, #2f6b4d 0 66.67%, #7a6428 66.67% 83.33%, #7a3b33 83.33% 100%);
+    background: linear-gradient(to right, #2f6b4d 0 75%, #7a6428 75% 91.67%, #7a3b33 91.67% 100%);
+}
+html[data-theme="dark"] .spectrum--higher-ok {
+    background: linear-gradient(to right, #7a3b33 0 8.33%, #7a6428 8.33% 25%, #2f6b4d 25% 100%);
 }
 html[data-theme="dark"] .spectrum.is-empty { background: var(--surface-2); border-color: var(--line-strong); }
 html[data-theme="dark"] .zone-bar > div { color: #0b141a; }

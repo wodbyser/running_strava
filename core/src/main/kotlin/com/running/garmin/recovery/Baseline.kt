@@ -6,8 +6,11 @@ import kotlin.math.abs
 import kotlin.math.max
 
 object RecoveryAlgorithm {
-    /** v2: HRV is judged against Garmin's balanced range instead of the app's own median (owner decision 2026-11-15). */
-    const val VERSION = "recovery-v2"
+    /**
+     * v3: stricter bands (1.5 and 2.5 robust SD instead of 1 and 2), one-sided sleep duration and Body Battery, and a
+     * central one-versus-multiple conclusion (owner feedback 2026-12-04).
+     */
+    const val VERSION = "recovery-v3"
 }
 
 enum class DeviationBand { WITHIN, DEVIATING, STRONG }
@@ -15,9 +18,10 @@ enum class DeviationBand { WITHIN, DEVIATING, STRONG }
 /**
  * Which side of the own norm counts as deviating. Most metrics use both sides. Resting heart rate is one-sided: only a
  * value above the own norm is a signal, because a lower resting heart rate is not a warning (owner decision 2026-11-16:
- * "lage hartslag is juist goed").
+ * "lage hartslag is juist goed"). Sleep duration and Body Battery at waking are one-sided the other way: only a value
+ * below the own norm is a signal, because a longer night or a higher Body Battery is not a warning (2026-12-04).
  */
-enum class NormSide { BOTH_SIDES, HIGHER_ONLY }
+enum class NormSide { BOTH_SIDES, HIGHER_ONLY, LOWER_ONLY }
 
 /**
  * Every period the recovery analysis uses. Defaults are the documented ones; the page lets the user change them.
@@ -68,6 +72,15 @@ object Baseline {
     const val SD_FLOOR = 1.0
     const val MAD_SCALE = 1.4826
 
+    /**
+     * A value counts as deviating from 1.5 robust SD and as strongly deviating from 2.5. The earlier 1 and 2 SD were too
+     * eager: with four components, chance alone already made a warning fire on about a third of normal mornings, and a
+     * warning that fires that often is ignored. These are app estimates, calibrated on the owner's own history (see
+     * [ReadinessHistory.baseRate]) and not externally validated.
+     */
+    const val DEVIATING_AT = 1.5
+    const val STRONG_AT = 2.5
+
     /** 70 % of the window, rounded up, in integer arithmetic: 7 gives 5, 28 gives 20, 60 gives 42, 90 gives 63. */
     fun minimumCount(windowDays: Int): Int = (windowDays * 7 + 9) / 10
 
@@ -81,11 +94,21 @@ object Baseline {
     fun robustSd(values: List<Double>, median: Double = median(values)): Double =
         max(MAD_SCALE * median(values.map { abs(it - median) }), SD_FLOOR)
 
+    /**
+     * The distance from the norm on the side that counts, in robust SD. Values on the safe side give 0, so a lower
+     * resting heart rate or a longer night can never become a warning.
+     */
+    fun outside(deviation: Double, side: NormSide = NormSide.BOTH_SIDES): Double = when (side) {
+        NormSide.BOTH_SIDES -> abs(deviation)
+        NormSide.HIGHER_ONLY -> max(deviation, 0.0)
+        NormSide.LOWER_ONLY -> max(-deviation, 0.0)
+    }
+
     fun band(deviation: Double, side: NormSide = NormSide.BOTH_SIDES): DeviationBand {
-        val a = if (side == NormSide.HIGHER_ONLY) max(deviation, 0.0) else abs(deviation)
+        val a = outside(deviation, side)
         return when {
-            a < 1.0 -> DeviationBand.WITHIN
-            a < 2.0 -> DeviationBand.DEVIATING
+            a < DEVIATING_AT -> DeviationBand.WITHIN
+            a < STRONG_AT -> DeviationBand.DEVIATING
             else -> DeviationBand.STRONG
         }
     }
@@ -118,7 +141,7 @@ enum class SustainedDirection { HIGHER, LOWER, NONE, INSUFFICIENT }
 /**
  * Trend: median of the 7 days ending at D (at least 5 values) against the 60 day baseline of days D-66 to D-7
  * (at least 42 values), plus the sustained-deviation rule: at least 5 of the last 7 daily deviations against the
- * 28 day baseline point the same way with |deviation| >= 1.
+ * 28 day baseline point the same way with |deviation| >= [Baseline.DEVIATING_AT].
  */
 data class TrendResult(
     val status: BaselineStatus,
@@ -159,9 +182,10 @@ object Trend {
             val value = series[d] ?: return@mapNotNull null
             Baseline.compute(series, d, w.normDays, value).deviation
         }
-        val higher = dailyDeviations.count { it >= 1.0 }
-        // One-sided metrics never count "lower" as a sustained deviation (resting heart rate: lower is not a warning).
-        val lower = if (side == NormSide.HIGHER_ONLY) 0 else dailyDeviations.count { it <= -1.0 }
+        val higher = if (side == NormSide.LOWER_ONLY) 0 else dailyDeviations.count { it >= Baseline.DEVIATING_AT }
+        // One-sided metrics never count the safe direction as a sustained deviation (resting heart rate: lower is not a
+        // warning; sleep duration and Body Battery: higher is not a warning).
+        val lower = if (side == NormSide.HIGHER_ONLY) 0 else dailyDeviations.count { it <= -Baseline.DEVIATING_AT }
         val sustainedMin = Baseline.minimumCount(recentDays)
         val sustained = when {
             dailyDeviations.size < sustainedMin -> SustainedDirection.INSUFFICIENT
@@ -203,8 +227,9 @@ object MetricAnalyzer {
 /**
  * HRV against Garmin's own norm: the balanced range (`baselineBalancedLow` to `baselineBalancedUpper`) that Garmin keeps
  * and adapts itself. The deviation is expressed in half ranges, so ±1 is exactly the edge of Garmin's range: inside is
- * within norm, up to half a range width outside is deviating, further out is strongly deviating. That is the same 1 and
- * 2 step as [Baseline.band], and the same geometry as the green/yellow/red band on the page.
+ * within norm, from 1.5 half ranges outside (a quarter of the range width) deviating, from 2.5 (three quarters) strongly
+ * deviating. That is the same [Baseline.DEVIATING_AT]/[Baseline.STRONG_AT] step as [Baseline.band], and the same
+ * geometry as the green/yellow/red band on the page.
  *
  * Owner decision 2026-11-15: for HRV Garmin's range decides, not the app's own median. A value well inside Garmin's
  * balanced range can be one robust SD above the app's median of the last 28 days (a very stable series gives a very small

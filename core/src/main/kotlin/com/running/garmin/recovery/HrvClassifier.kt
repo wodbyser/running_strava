@@ -65,7 +65,8 @@ object HrvClassifier {
 
     /**
      * Sustained direction over the last [SUSTAINED_DAYS] days: at least [SUSTAINED_MIN] days on the same side of the
-     * norm. Garmin's range decides when it exists; the own median is the fallback.
+     * norm, at least [Baseline.DEVIATING_AT] norm steps out. Garmin's range decides when it exists; the own median is the
+     * fallback.
      */
     fun sustained(
         series: Map<LocalDate, Double>,
@@ -78,8 +79,8 @@ object HrvClassifier {
             classifyDay(series, garminLow, garminUpper, date.minusDays(i.toLong()), windows)
         }
         if (judged.size < SUSTAINED_MIN) return SustainedDirection.INSUFFICIENT
-        val higher = judged.count { it.band != DeviationBand.WITHIN && it.signed >= 1.0 }
-        val lower = judged.count { it.band != DeviationBand.WITHIN && it.signed <= -1.0 }
+        val higher = judged.count { it.signed >= Baseline.DEVIATING_AT }
+        val lower = judged.count { it.signed <= -Baseline.DEVIATING_AT }
         return when {
             higher >= SUSTAINED_MIN -> SustainedDirection.HIGHER
             lower >= SUSTAINED_MIN -> SustainedDirection.LOWER

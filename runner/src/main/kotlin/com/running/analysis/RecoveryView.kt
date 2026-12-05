@@ -1,5 +1,6 @@
 package com.running.analysis
 
+import com.running.garmin.recovery.Baseline
 import com.running.garmin.recovery.BaselineStatus
 import com.running.garmin.recovery.DailySeries
 import com.running.garmin.recovery.DeviationBand
@@ -122,10 +123,12 @@ object RecoveryViewBuilder {
         return "Garmin-bereik $low tot $upper ms (Garmin past dit zelf aan) · $verdict"
     }
 
-    private fun normLine(m: MetricAnalysis?, fmt: (Double) -> String): String? {
+    private fun normLine(m: MetricAnalysis?, fmt: (Double) -> String, side: NormSide = NormSide.BOTH_SIDES): String? {
         val p = m?.primary ?: return null
         return when (p.status) {
-            BaselineStatus.OK -> "Eigen norm ${fmt(p.median!!)} (mediaan van ${p.n} dagen)" + (p.deviation?.let { " · afwijking ${signed(it)} SD" } ?: "")
+            BaselineStatus.OK -> "Eigen norm ${fmt(p.median!!)} (mediaan van ${p.n} dagen)" + (p.deviation?.let { d ->
+                " · afwijking ${signed(d)} SD" + if (Baseline.outside(d, side) == 0.0) " (telt niet als afwijking)" else ""
+            } ?: "")
             BaselineStatus.INSUFFICIENT -> "Nog geen eigen norm: ${p.n} van de ${p.needed} nodige dagen met data."
         }
     }
@@ -135,8 +138,8 @@ object RecoveryViewBuilder {
         val level = if (t.status == BaselineStatus.OK) {
             val dev = t.deviation!!
             val word = when {
-                abs(dev) < 1 -> "vergelijkbaar"
-                abs(dev) < 2 -> if (dev > 0) "hoger" else "lager"
+                abs(dev) < Baseline.DEVIATING_AT -> "vergelijkbaar"
+                abs(dev) < Baseline.STRONG_AT -> if (dev > 0) "hoger" else "lager"
                 else -> if (dev > 0) "duidelijk hoger" else "duidelijk lager"
             }
             "Laatste ${w.trendRecentDays} dagen: ${fmt(t.recentMedian!!)}, tegenover ${fmt(t.baselineMedian!!)} over de ${w.trendBaselineDays} dagen ervoor ($word)."
@@ -200,7 +203,7 @@ object RecoveryViewBuilder {
         val rr = r.restingHr
         cards += MetricCard(
             "rhr", "Rusthartslag", "rusthartslag", Kind.MEASURED, rr.value?.let { "$it bpm" } ?: "geen meting",
-            pill(rr.metric), normLine(rr.metric, bpm) ?: if (rr.source == RestingHrSource.MANUAL) "Handmatig ingevoerde waarde: zonder geschiedenis is er geen eigen norm." else null,
+            pill(rr.metric), normLine(rr.metric, bpm, NormSide.HIGHER_ONLY) ?: if (rr.source == RestingHrSource.MANUAL) "Handmatig ingevoerde waarde: zonder geschiedenis is er geen eigen norm." else null,
             trendLine(rr.metric, bpm, w),
             listOf("Bron" to when (rr.source) { RestingHrSource.GARMIN -> "Garmin"; RestingHrSource.MANUAL -> "handmatig ingevoerd"; RestingHrSource.NONE -> "geen" }),
             norms(rr.metric, bpm),
@@ -221,7 +224,7 @@ object RecoveryViewBuilder {
         val reg = s.regularity
         cards += MetricCard(
             "sleep", "Slaap", null, Kind.MEASURED, n?.durationSeconds?.let { hm(it / 60.0) } ?: "geen meting",
-            pill(s.duration), normLine(s.duration, ::hm), trendLine(s.duration, ::hm, w),
+            pill(s.duration), normLine(s.duration, ::hm, NormSide.LOWER_ONLY), trendLine(s.duration, ::hm, w),
             listOfNotNull(
                 n?.overallScore?.let { "Garmin-slaapscore" to "$it" + (qualifier(n.overallQualifier)?.let { q -> " ($q)" } ?: "") },
                 n?.deepSharePercent?.let { "Diepe slaap" to "${pct(it)} van de slaap (indicatief ${s.deepReferenceLowPercent}-${s.deepReferenceHighPercent} %)" },
@@ -231,9 +234,9 @@ object RecoveryViewBuilder {
             ),
             norms(s.duration, ::hm),
             when {
-                n == null -> null
-                n.stagesHidden -> "Slaapfasen niet getoond: meer dan 10 % van de nacht was niet meetbaar."
-                else -> "Slaapfasen zijn een schatting van Garmin."
+                n == null -> "Alleen een kortere slaap dan je eigen norm telt als afwijkend; langer is geen signaal."
+                n.stagesHidden -> "Slaapfasen niet getoond: meer dan 10 % van de nacht was niet meetbaar. Alleen een kortere slaap dan je eigen norm telt als afwijkend; langer is geen signaal."
+                else -> "Slaapfasen zijn een schatting van Garmin. Alleen een kortere slaap dan je eigen norm telt als afwijkend; langer is geen signaal."
             },
             stages = stages,
         )
@@ -269,20 +272,21 @@ object RecoveryViewBuilder {
         val b = r.bodyBattery
         cards += MetricCard(
             "bb", "Body Battery bij ontwaken", "body-battery", Kind.ESTIMATE, b.wakeLevel?.toString() ?: "geen meting",
-            pill(b.wakeLevelMetric), normLine(b.wakeLevelMetric, points), trendLine(b.wakeLevelMetric, points, w),
+            pill(b.wakeLevelMetric), normLine(b.wakeLevelMetric, points, NormSide.LOWER_ONLY), trendLine(b.wakeLevelMetric, points, w),
             listOfNotNull(
                 b.recharge?.let { "Opgeladen tijdens de slaap" to signed(it.toDouble()).removeSuffix(",0") + " punten" + (pill(b.rechargeMetric)?.let { p -> " (${p.text})" } ?: "") },
                 b.charged?.let { (if (r.isToday) "Opgeladen vandaag" else "Opgeladen die dag") to "$it" + if (b.incomplete) incomplete else "" },
                 b.drained?.let { (if (r.isToday) "Verbruikt vandaag" else "Verbruikt die dag") to "$it" + if (b.incomplete) incomplete else "" },
             ),
             norms(b.wakeLevelMetric, points),
+            note = "Alleen een lagere Body Battery bij het ontwaken dan je eigen norm telt als afwijkend; hoger is geen signaal.",
             battery = if (b.minValue != null && b.maxValue != null) BatteryRange(b.minValue!!, b.maxValue!!, b.wakeLevel) else null,
         )
 
         val st = r.stress
         cards += MetricCard(
             "stress", "Stress", "stress", Kind.ESTIMATE, st.avgLevel?.toString() ?: "geen meting",
-            if (st.incomplete) Pill("dag nog bezig", Tone.NONE) else pill(st.avgLevelMetric), normLine(st.avgLevelMetric, points), trendLine(st.avgLevelMetric, points, w),
+            if (st.incomplete) Pill("dag nog bezig", Tone.NONE) else pill(st.avgLevelMetric), normLine(st.avgLevelMetric, points, NormSide.HIGHER_ONLY), trendLine(st.avgLevelMetric, points, w),
             listOfNotNull(
                 when {
                     st.highSharePercent != null -> "Tijd met gemiddelde of hoge stress" to pct(st.highSharePercent!!) + (pill(st.highShareMetric)?.let { p -> " (${p.text})" } ?: "")
@@ -291,7 +295,8 @@ object RecoveryViewBuilder {
                 },
             ),
             norms(st.avgLevelMetric, points),
-            if (st.incomplete) "Vandaag is nog bezig: de stress van vandaag wordt nog niet met je norm vergeleken." else null,
+            if (st.incomplete) "Vandaag is nog bezig: de stress van vandaag wordt nog niet met je norm vergeleken. Alleen een hogere gemiddelde stress dan je eigen norm telt als afwijkend; lager is geen signaal."
+            else "Alleen een hogere gemiddelde stress dan je eigen norm telt als afwijkend; lager is geen signaal.",
         )
 
         val (headers, rows) = dayTable(r.daily, w.tableDays)
@@ -302,27 +307,29 @@ object RecoveryViewBuilder {
 
     private fun cell(p: NormPoint?, fmt: (Double) -> String): DayCell {
         val v = p?.value ?: return DayCell("-", "cell-none")
+        val outside = deviationOf(p)?.let { Baseline.outside(it, p.side) }
+        val css = when {
+            outside == null -> "cell-none"
+            outside < Baseline.DEVIATING_AT -> "cell-ok"
+            outside < Baseline.STRONG_AT -> "cell-warn"
+            else -> "cell-alert"
+        }
+        return DayCell(fmt(v), css)
+    }
+
+    /**
+     * The deviation of one chart/table point in norm units: half range widths outside Garmin's HRV range when that range
+     * exists, otherwise robust SD against the own median. The one formula for the table colour and the chart dots.
+     */
+    private fun deviationOf(p: NormPoint): Double? {
+        val v = p.value ?: return null
         val low = p.bandLow
         val high = p.bandHigh
-        val dev = when {
-            // HRV: Garmin's balanced range of that day is the norm, exactly as in the conclusion.
+        return when {
             low != null && high != null && high > low -> (v - (low + high) / 2) / ((high - low) / 2)
             p.median != null && p.sd != null && p.sd!! > 0 -> (v - p.median!!) / p.sd!!
             else -> null
         }
-        // Resting heart rate is one-sided: a value below the norm stays green, only higher can be coloured.
-        val outside = when {
-            dev == null -> null
-            p.side == NormSide.HIGHER_ONLY -> maxOf(dev, 0.0)
-            else -> abs(dev)
-        }
-        val css = when {
-            outside == null -> "cell-none"
-            outside < 1 -> "cell-ok"
-            outside < 2 -> "cell-warn"
-            else -> "cell-alert"
-        }
-        return DayCell(fmt(v), css)
     }
 
     private fun dayTable(daily: DailySeries, lastDays: Int?): Pair<List<String>, List<DayRow>> {
@@ -346,12 +353,15 @@ object RecoveryViewBuilder {
     private fun round1(v: Double?) = v?.let { Math.round(it * 10) / 10.0 }
 
     private fun chartSeries(points: List<NormPoint>, scale: Double = 1.0): Map<String, Any?> {
-        fun bandLow(p: NormPoint): Double? = p.bandLow ?: p.median?.let { m -> p.sd?.let { m - it } }
-        fun bandHigh(p: NormPoint): Double? = p.bandHigh ?: p.median?.let { m -> p.sd?.let { m + it } }
+        // The green band is the norm itself: Garmin's range for HRV, otherwise median ± DEVIATING_AT robust SD, so a dot
+        // inside the band and a dot that counts as within the norm are the same thing.
+        fun bandLow(p: NormPoint): Double? = p.bandLow ?: p.median?.let { m -> p.sd?.let { m - it * Baseline.DEVIATING_AT } }
+        fun bandHigh(p: NormPoint): Double? = p.bandHigh ?: p.median?.let { m -> p.sd?.let { m + it * Baseline.DEVIATING_AT } }
         // One-sided (resting heart rate): everything below the upper norm is within norm, so the green band runs down to
-        // just under the lowest point instead of stopping at median minus one SD.
-        val oneSided = points.firstOrNull()?.side == NormSide.HIGHER_ONLY
-        val floor = if (oneSided) (points.mapNotNull { it.value } + points.mapNotNull { bandLow(it) }).minOrNull()?.minus(1.0) else null
+        // just under the lowest point. Sleep and Body Battery are one-sided the other way and run up.
+        val side = points.firstOrNull()?.side ?: NormSide.BOTH_SIDES
+        val floor = if (side == NormSide.HIGHER_ONLY) (points.mapNotNull { it.value } + points.mapNotNull { bandLow(it) }).minOrNull()?.minus(1.0) else null
+        val ceiling = if (side == NormSide.LOWER_ONLY) (points.mapNotNull { it.value } + points.mapNotNull { bandHigh(it) }).maxOrNull()?.plus(1.0) else null
         return mapOf(
             "values" to points.map { round1(it.value?.div(scale)) },
             "low" to points.map { round1(bandLow(it)?.div(scale)) },
@@ -360,8 +370,14 @@ object RecoveryViewBuilder {
                 val lo = bandLow(p)
                 if (lo == null) null else round1((floor ?: lo).div(scale))
             },
+            "fillHigh" to points.map { p ->
+                val hi = bandHigh(p)
+                if (hi == null) null else round1((ceiling ?: hi).div(scale))
+            },
             "median" to points.map { round1(it.median?.div(scale)) },
-            "oneSided" to oneSided,
+            // The deviation in norm units, so the dot colour can never disagree with the table colour.
+            "deviation" to points.map { deviationOf(it) },
+            "side" to side.name,
         )
     }
 
@@ -369,6 +385,8 @@ object RecoveryViewBuilder {
         "labels" to daily.hrv.map { PerfDates.dayShort(it.date) },
         "titles" to daily.hrv.map { shortDay(it.date) + " " + it.date.year },
         "highlight" to highlightLast,
+        "deviatingAt" to Baseline.DEVIATING_AT,
+        "strongAt" to Baseline.STRONG_AT,
         "hrv" to chartSeries(daily.hrv),
         "rhr" to chartSeries(daily.restingHr),
         "sleep" to chartSeries(daily.sleepMinutes, 60.0),

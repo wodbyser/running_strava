@@ -67,7 +67,7 @@ class RecoveryAnalysisTest {
         val r = RestingHrAnalysis.analyze((1..28).map { rhr(before(it), 50) } + rhr(d, 52), 48, d)
         assertEquals(RestingHrSource.GARMIN, r.source)
         assertEquals(52, r.value)
-        assertEquals(DeviationBand.STRONG, r.metric!!.primary.band)
+        assertEquals(DeviationBand.DEVIATING, r.metric!!.primary.band)
         assertEquals(2.0, r.metric!!.primary.deviation!!, 1e-9) // flat series, floor SD 1
     }
 
@@ -398,7 +398,7 @@ class RecoveryAnalysisTest {
     @Test
     fun `report carries the algorithm version and no numeric score field`() {
         val rep = report(fullInputs())
-        assertEquals("recovery-v2", rep.algorithmVersion)
+        assertEquals("recovery-v3", rep.algorithmVersion)
         val readinessFields = Readiness::class.java.declaredFields.map { it.name } + ReadinessSummary::class.java.declaredFields.map { it.name }
         assertTrue(readinessFields.none { it.contains("score", ignoreCase = true) }, readinessFields.toString())
         assertEquals(60, rep.hrvSeries.size)
@@ -420,10 +420,10 @@ class RecoveryAnalysisTest {
         assertEquals(0.0, SleepAnalysis.targetCheck(0, 7, 27000)!!.deviation)
         assertNull(SleepAnalysis.targetCheck(null, 7, 27000))
         assertNull(SleepAnalysis.targetCheck(0, 0, 27000))
-        // band edges: 19 min within, 20 min deviating, 40 min strong
-        assertEquals(DeviationBand.WITHIN, SleepAnalysis.targetCheck(19 * 60L, 1, 27000)!!.band)
-        assertEquals(DeviationBand.DEVIATING, SleepAnalysis.targetCheck(20 * 60L, 1, 27000)!!.band)
-        assertEquals(DeviationBand.STRONG, SleepAnalysis.targetCheck(40 * 60L, 1, 27000)!!.band)
+        // band edges: 29 min within, 30 min deviating, 50 min strong (1.5 and 2.5 steps of 20 min)
+        assertEquals(DeviationBand.WITHIN, SleepAnalysis.targetCheck(29 * 60L, 1, 27000)!!.band)
+        assertEquals(DeviationBand.DEVIATING, SleepAnalysis.targetCheck(30 * 60L, 1, 27000)!!.band)
+        assertEquals(DeviationBand.STRONG, SleepAnalysis.targetCheck(50 * 60L, 1, 27000)!!.band)
     }
 
     @Test

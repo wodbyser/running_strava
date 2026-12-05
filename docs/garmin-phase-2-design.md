@@ -66,7 +66,8 @@ Every page and prompt block with a readiness or trend statement carries: "Geen m
 - **Input:** `lastNightAvg` per wake-up date. Label: "HRV (Garmin, nachtgemiddelde)", unit "ms" shown as UNVERIFIED in the legend.
 - **Output:** per window (7/28/60/90): median, robust SD, n. Last night with deviation against the 28 d baseline. Garmin's own balanced band (`baselineBalancedLow` to `baselineBalancedUpper`) and `status` shown separately, labelled `[gemeten]` Garmin, never merged with the app baseline (never average incompatible measurements).
 - **OWNER DECISION 2026-11-15 (adds to the above, `recovery-v2`): the balanced band IS the norm for HRV.** A value inside
-  Garmin's band counts as within norm; up to half a band width outside is deviating, further out strongly deviating. The
+  Garmin's band counts as within norm; from 1.5 half band widths outside it is deviating and from 2.5 strongly deviating
+  (`recovery-v3`, 2026-12-04: a quarter resp. three quarters of the band width; before that it was 1 and 2). The
   band is read from the stored row of that day, because Garmin adapts it. Deviation is expressed in half band widths (so
   ±1 = the edge of the band), not in robust SD of the app. Reason: with a very stable HRV the app's own robust SD is only
   ~3 ms, so 73 ms against a median of 70 ms became "afwijkend" while it sat comfortably inside Garmin's 70-79 band; the
@@ -245,19 +246,22 @@ Training load, training response (#5), recovery time (#10), fatigue detection (#
 - **Tests:** 209 pass, 0 fail (`:core:test :runner:test`, Java 23): 152 before, 57 new.
 - **Owner additions in session (2026-10-25, after first look at the page):** (1) `POST /recovery/garmin-update` button, same coordinator and single-run lock as `POST /garmin/sync`; Phase 1 had "status UI JSON only", this adds a button, not a state-changing GET. (2) Week and month views: median, range and n per metric over the days with data (minimum 70 % of the days in the window), set beside the same number of days of the previous period; difference only, no judgement; period sleep shortfall by the day-view rule. Since 2026-11-14 the week view is always the last 7 days up to and including the chosen day and the month view always the last 30 days: no calendar week or calendar month, so the window holds the same number of days on every date. (3) Default day = latest day with data when today has none. (4) The readiness text distinguishes "no value for this day" from "not enough history". Tests: 220 pass in total.
 - **Hero card (owner request, option "spectrum + conclusion card, no number"):** levels and rules as in the progress log; spectrum position = (clamp(deviation, -3, 3) + 3) / 6 x 100; no numeric score anywhere (test checks the output type has no score field). Thresholds are UNVERIFIED app estimates.
-- **Sleep target in the label (owner request after review):** `SleepTargetCheck`: average shortfall per night against `garmin.recovery.sleep-target-minutes`, over the nights with data (7 nights day view, the period in week and month view, minimum 5 resp. 70 %). z = -(average shortfall) / 20 min, banded like the other deviations (under 20 min within, 20 to 40 deviating, 40 and more strong). PROPOSAL, UNVERIFIED. Readiness counts sleep once; the larger deviation of own norm and target decides, so structural short sleep can no longer read "binnen je norm".
+- **Sleep target in the label (owner request after review):** `SleepTargetCheck`: average shortfall per night against `garmin.recovery.sleep-target-minutes`, over the nights with data (7 nights day view, the period in week and month view, minimum 5 resp. 70 %). z = -(average shortfall) / 20 min, banded like the other deviations (`recovery-v3`: under 30 min within, 30 to 50 deviating, 50 and more strong; the unit is 20 min and the band edges are 1,5 and 2,5 units). PROPOSAL, UNVERIFIED. Readiness counts sleep once; the larger deviation of own norm and target decides, so structural short sleep can no longer read "binnen je norm".
 - **Week and month conclusion:** `PeriodReport.readiness`: period median per component against the median and robust SD of the 28 days before the period (minimum 20 days), same bands and level rules as the day view; no sustained-trend sentence in period view. Charts per day with period median (and the sleep target line).
 
 ## 11. Post-approval changes (eleventh session, 2026-10-30, owner request)
 
 Phase 2 was already APPROVED; the owner asked to redesign `/recovery` like Prestaties and to make every period adjustable.
 Calculations and bands are unchanged for the default periods; `recovery-v1` stays. (Later: `recovery-v2` on 2026-11-15 —
-HRV is judged against Garmin's balanced band, see section 3 #1.)
+HRV is judged against Garmin's balanced band, see section 3 #1. Later: `recovery-v3` on 2026-12-04 — deviations from 1,5
+robust SD and strong from 2,5 SD; sleep duration and Body Battery count only below the norm; one deviating value is a
+fluctuation and two or more (or one strong) a pattern; the page shows the base rate over the stored history. See
+`docs/improvement-plan.md` item 1.7.)
 
 - Hero card kept as it was (owner: "zegt in 1 oogopslag heel veel"); only its dates are Dutch now.
 - Day view: five small charts (HRV, rusthartslag, slaap as bars with the target line, Body Battery bij ontwaken, stress)
   with the rolling norm band (HRV: Garmin's balanced band of that night, see the owner decision in section 3; the others:
-  median ± 1 robust SD of the N days before each day, `core/.../recovery/Daily.kt`, `DailyNorms`) and dots coloured by band; one card per metric instead of tables (value, band pill, own norm, trend
+  median ± 1,5 robust SD of the N days before each day, `core/.../recovery/Daily.kt`, `DailyNorms`) and dots coloured by band; one card per metric instead of tables (value, band pill, own norm, trend
   sentence, extra facts, norms over other windows folded away, sleep stage bar, 7-night bars against the target,
   Body Battery range bar); a colour-coded day table instead of the "Laatste 7 dagen" list; previous/next day links.
 - Week and month view: tiles (median, range, change against the previous period) instead of the table, the same charts,

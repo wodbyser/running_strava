@@ -40,7 +40,7 @@ class CentralDefinitionsTest {
 
     @Test
     fun `the same HRV night gets the same band on Herstel and Belasting`() {
-        val days = (1..28).map { hrv(day.minusDays(it.toLong()), 50) } + hrv(day, 70)
+        val days = (1..28).map { hrv(day.minusDays(it.toLong()), 50) } + hrv(day, 76)
         val report = RecoveryAnalyzer.analyze(
             RecoveryInputs(days, emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), null),
             day, day.plusDays(1), 450, brussels,
@@ -65,7 +65,7 @@ class CentralDefinitionsTest {
 
     @Test
     fun `without a Garmin range both pages fall back to the own norm`() {
-        val days = (1..28).map { hrv(day.minusDays(it.toLong()), 50, low = null, upper = null) } + hrv(day, 51, low = null, upper = null)
+        val days = (1..28).map { hrv(day.minusDays(it.toLong()), 50, low = null, upper = null) } + hrv(day, 52, low = null, upper = null)
         val series = RecoverySeries(
             hrv = days.mapNotNull { d -> d.lastNightAvg?.let { d.calendarDate to it.toDouble() } }.toMap(),
             restingHr = emptyMap(),
@@ -74,7 +74,7 @@ class CentralDefinitionsTest {
         )
         val classification = HrvClassifier.classifyDay(series.hrv, series.hrvBalancedLow, series.hrvBalancedUpper, day)
         assertNotNull(classification)
-        // A flat 50 series gives a floor of one unit of spread, so 51 is deviating on the own norm.
+        // A flat 50 series gives a floor of one unit of spread, so 52 is two units (2 SD) out and deviating.
         assertEquals(DeviationBand.DEVIATING, classification!!.band)
     }
 

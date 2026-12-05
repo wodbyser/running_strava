@@ -6,6 +6,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
 import com.running.config.GarminProperties
 import com.running.garmin.domain.*
+import com.running.garmin.recovery.NormSide
 import com.running.garmin.recovery.RecoveryAnalyzer
 import com.running.garmin.recovery.RecoveryInputs
 import com.running.garmin.spi.GarminRepository
@@ -59,7 +60,7 @@ class RecoveryTest {
         val r = report()
         assertEquals(day, r.date)
         assertFalse(r.isToday)
-        assertEquals("recovery-v2", r.algorithmVersion)
+        assertEquals("recovery-v3", r.algorithmVersion)
         assertTrue(r.hrv.hasNight)
         assertEquals(service(StubRepo()).today(), LocalDate.of(2026, 1, 16))
     }
@@ -87,7 +88,7 @@ class RecoveryTest {
         }
         val lines = appender.list.map { it.formattedMessage }
         assertTrue(lines.isNotEmpty())
-        assertTrue(lines.any { it.contains("recovery-v2") })
+        assertTrue(lines.any { it.contains("recovery-v3") })
         assertTrue(lines.none { it.contains(marker.toString()) || it.contains("4322") }, lines.toString())
     }
 
@@ -142,7 +143,7 @@ class RecoveryTest {
     @Test
     fun `prompt block carries labels, version and no identifiers`() {
         val block = RecoveryText.promptBlock(report(), 450)
-        assertTrue(block.startsWith("<herstel algoritme=\"recovery-v2\""))
+        assertTrue(block.startsWith("<herstel algoritme=\"recovery-v3\""))
         assertTrue(block.contains("[gemeten]"))
         assertTrue(block.contains("[app-schatting]"))
         assertTrue(block.trimEnd().endsWith("</herstel>"))
@@ -191,7 +192,7 @@ class RecoveryTest {
         assertTrue(hero.conclusion.none { "rusthartslag aanhoudend lager" in it }, hero.conclusion.toString())
         val rhr = hero.components.first { it.label == "Rusthartslag" }
         assertEquals("hero-ok", rhr.css)
-        assertTrue(rhr.lowerIsWithin)
+        assertTrue(rhr.side == NormSide.HIGHER_ONLY)
 
         val view = RecoveryViewBuilder.day(r, 450)
         val card = view.cards.first { it.id == "rhr" }
@@ -199,7 +200,7 @@ class RecoveryTest {
         assertTrue(card.note!!.contains("lagere"), card.note)
         assertEquals("cell-ok", view.dayRows.first().cells[2].css) // today's resting heart rate in the day table
         val chart = view.charts["rhr"] as Map<*, *>
-        assertEquals(true, chart["oneSided"])
+        assertEquals("HIGHER_ONLY", chart["side"])
         val lows = chart["fillLow"] as List<*>
         val band = chart["low"] as List<*>
         val i = band.indexOfFirst { it != null }
@@ -208,14 +209,15 @@ class RecoveryTest {
     }
 
     /**
-     * The owner's case of 15 November 2026: HRV 73 ms, own 28-day median 70 ms with a robust SD of 2.97 ms, so +1.0 SD
-     * against the own norm, while Garmin's balanced range of that night was 70 to 79 ms. Garmin's range decides for HRV,
-     * so this day is within the norm and not "licht afwijkend".
+     * The shape of the owner's case of 15 November 2026 (73 ms inside a Garmin range of 70 to 79 ms): an HRV value that
+     * the own 28-day median (70 ms, robust SD 2.97 ms) would call deviating, while Garmin's balanced range of that night
+     * keeps it within the norm. At 75 ms the own norm gives +1.7 SD (deviating under the 1.5 SD band), Garmin's range
+     * still says within, and Garmin's range decides.
      */
     private fun ownerHrvCase(): com.running.garmin.recovery.RecoveryReport {
         val last28 = listOf(68, 76, 73, 68, 71, 72, 71, 67, 73, 70, 71, 69, 67, 73, 73, 69, 67, 70, 71, 68, 67, 65, 69, 70, 71, 72, 70, 74)
         val hrv = last28.mapIndexed { i, v -> GarminHrvDay(day.minusDays(i + 1L), v, v, null, 70, 70, 79, null, "BALANCED", null, src) } +
-            GarminHrvDay(day, 73, 73, null, 70, 70, 79, null, "BALANCED", null, src)
+            GarminHrvDay(day, 75, 75, null, 70, 70, 79, null, "BALANCED", null, src)
         val rhr = (0..28).map { GarminRestingHrDay(day.minusDays(it.toLong()), if (it == 0) 51 else 50 + it % 2, null, null, src) }
         val sleep = (0..28).map { GarminSleepDay(day.minusDays(it.toLong()), 27000 + it % 2 * 300, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, src) }
         return RecoveryAnalyzer.analyze(RecoveryInputs(hrv, sleep, rhr, emptyList(), emptyList(), emptyList(), null), day, day.plusDays(1), 450, RecoveryService.ZONE)
@@ -224,9 +226,9 @@ class RecoveryTest {
     @Test
     fun `HRV is judged against Garmin's range instead of a tight own norm`() {
         val r = ownerHrvCase()
-        // The own norm really would have called this day deviating: median 70, robust SD 2.97, deviation +1.01.
+        // The own norm really would have called this day deviating: median 70, robust SD 2.97, deviation +1.69.
         assertEquals(70.0, r.hrv.metric.primary.median)
-        assertEquals(1.0, r.hrv.metric.primary.deviation!!, 0.02)
+        assertEquals(1.69, r.hrv.metric.primary.deviation!!, 0.02)
         assertEquals(com.running.garmin.recovery.DeviationBand.DEVIATING, r.hrv.metric.primary.band)
 
         val hrv = r.readiness.components.first { it.kind == com.running.garmin.recovery.ReadinessKind.HRV }
@@ -238,7 +240,7 @@ class RecoveryTest {
         val hero = RecoveryText.hero(r, 450)
         val card = hero.components.first { it.label == "HRV" }
         assertEquals("Garmin-bereik 70 tot 79 ms (Garmin past dit zelf aan)", card.norm)
-        assertTrue("73 ms ligt binnen Garmins bereik" in card.deviation, card.deviation)
+        assertTrue("75 ms ligt binnen Garmins bereik" in card.deviation, card.deviation)
         assertTrue("eigen mediaan 70 ms" in card.deviation, card.deviation)
         assertTrue(card.position!! > 33.3 && card.position!! < 66.7, "marker sits in the green band: ${card.position}")
         assertEquals("hero-ok", card.css)
@@ -247,7 +249,7 @@ class RecoveryTest {
         assertTrue("binnen de norm" in RecoveryText.summaryText(r), RecoveryText.summaryText(r))
         // The HRV detail row tells the same story as the conclusion.
         val rows = RecoveryText.page(r, 450).sections.first { it.id == "hrv" }.rows
-        assertTrue(rows.any { "73 ms ligt binnen Garmins bereik" in it.deviation }, rows.toString())
+        assertTrue(rows.any { "75 ms ligt binnen Garmins bereik" in it.deviation }, rows.toString())
         assertTrue(rows.any { it.label == "HRV: eigen mediaan" && "weegt niet mee" in it.deviation })
     }
 

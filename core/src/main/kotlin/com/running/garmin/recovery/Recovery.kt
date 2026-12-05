@@ -11,7 +11,12 @@ import java.time.ZoneId
 
 // ------------------------------------------------------------------ Readiness (#4): components, never a score
 
-enum class ReadinessKind { HRV, RESTING_HR, SLEEP, BODY_BATTERY }
+enum class ReadinessKind(val side: NormSide) {
+    HRV(NormSide.BOTH_SIDES),
+    RESTING_HR(NormSide.HIGHER_ONLY),
+    SLEEP(NormSide.LOWER_ONLY),
+    BODY_BATTERY(NormSide.LOWER_ONLY),
+}
 
 /**
  * `basis` says which norm decided the band. HRV uses Garmin's balanced range of the day ([ReadinessBasis.GARMIN_RANGE],
@@ -35,12 +40,20 @@ enum class ReadinessBasis { OWN_NORM, SLEEP_TARGET, GARMIN_RANGE }
 
 data class ReadinessDeviation(val kind: ReadinessKind, val deviation: Double, val band: DeviationBand, val basis: ReadinessBasis = ReadinessBasis.OWN_NORM)
 
+/**
+ * How many recovery values are outside the norm at the same time. One deviating value is an ordinary fluctuation; two or
+ * more, or one strong deviation, is a pattern. This is the one place that decides it, so Herstel, Belasting and Wedstrijd
+ * tell the same story instead of each page counting for itself.
+ */
+enum class RecoveryPattern { INSUFFICIENT, NONE, SINGLE, MULTIPLE }
+
 /** A count summary, only when at least 3 of 4 components have data. No number that combines components. */
 data class ReadinessSummary(
     val available: Boolean,
     val componentsWithData: Int,
     val within: Int,
     val deviating: List<ReadinessDeviation>,
+    val pattern: RecoveryPattern = RecoveryPattern.INSUFFICIENT,
 )
 
 /**
@@ -86,7 +99,13 @@ object ReadinessAnalysis {
         }
         val available = effective.size >= SUMMARY_MIN_COMPONENTS
         val deviating = effective.filter { it.band != DeviationBand.WITHIN }
-        return Readiness(components, ReadinessSummary(available, effective.size, effective.size - deviating.size, if (available) deviating else emptyList()), sleepTarget)
+        val pattern = when {
+            !available -> RecoveryPattern.INSUFFICIENT
+            deviating.isEmpty() -> RecoveryPattern.NONE
+            deviating.size >= 2 || deviating.any { it.band == DeviationBand.STRONG } -> RecoveryPattern.MULTIPLE
+            else -> RecoveryPattern.SINGLE
+        }
+        return Readiness(components, ReadinessSummary(available, effective.size, effective.size - deviating.size, if (available) deviating else emptyList(), pattern), sleepTarget)
     }
 
     fun evaluate(hrv: HrvResult, restingHr: RestingHrResult, sleep: SleepQuality, battery: BodyBatteryResult, sleepTarget: SleepTargetCheck?): Readiness =
@@ -132,6 +151,8 @@ data class RecoveryReport(
     /** The last [RecoveryAnalyzer.CHART_DAYS] days of every metric with its rolling own norm, for charts. */
     val daily: DailySeries = DailySeries.EMPTY,
     val windows: RecoveryWindows = RecoveryWindows.DEFAULT,
+    /** How often the current bands fired on the owner's own stored history, for calibration. Null when there is none. */
+    val readinessBaseRate: ReadinessBaseRate? = null,
 )
 
 data class RecentNight(val date: LocalDate, val hrv: Int?, val restingHr: Int?, val sleepMinutes: Int?)
@@ -159,6 +180,7 @@ object RecoveryAnalyzer {
         val rhrByDate = inputs.restingHr.associateBy { it.calendarDate }
         val sleepByDate = inputs.sleep.associateBy { it.calendarDate }
         fun span(n: Int) = (n - 1 downTo 0).map { date.minusDays(it.toLong()) }
+        val historyEnd = if (date == today) today.minusDays(1) else date
         return RecoveryReport(
             RecoveryAlgorithm.VERSION, date, date == today, hrv, rhr, sleep,
             debt, battery,
@@ -169,6 +191,7 @@ object RecoveryAnalyzer {
             span(RECENT_DAYS).map { RecentNight(it, hrvByDate[it]?.lastNightAvg, rhrByDate[it]?.restingHr, sleepByDate[it]?.sleepTimeSeconds?.let { s -> s / 60 }) },
             DailyNorms.series(inputs, date.minusDays(maxOf(w.chartDays, w.tableDays) - 1L), date, today, w.normDays),
             w,
+            ReadinessHistory.baseRate(inputs, historyEnd, w.normDays),
         )
     }
 }
