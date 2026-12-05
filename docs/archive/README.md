@@ -1,0 +1,33 @@
+# Archive
+
+Frozen documents. Nothing here is current, and nothing here should be read to decide what to build or how the app
+works today. Each file starts with a banner saying where the current version lives.
+
+## What replaced what
+
+| Archived file | Was | Current version |
+|---|---|---|
+| `GARMIN_API.md`, `GARMIN_API_AGENT_REFERENCE.md`, `GARMIN_ROADMAP.md`, `GARMIN_PROGRESS.md`, `GARMIN_AGENT_PROMPT.md` | Garmin spec, roadmap, progress and agent prompt from before the build | [`garmin-status.md`](../garmin-status.md) |
+| `garmin-phase-2-design.md` … `garmin-phase-5-design.md` | Approved design per phase (thresholds, owner decisions, review notes) | Code; summary in [`garmin-status.md`](../garmin-status.md) |
+| `garmin-capability-matrix.md`, `garmin-field-inventory.md`, `garmin-data-provenance.md`, `garmin-sync-design.md`, `garmin-audit-remediation.md` | Gate 0-3 evidence, field dictionary, matching rules, Phase A remediation | Code; summary in [`garmin-status.md`](../garmin-status.md) |
+| `garmin-feature-backlog.md`, `garmin-feature-backlog-progress.md` | The 81-item backlog and its per-item status | [`garmin-status.md`](../garmin-status.md) plus `improvement-plan.md` |
+| `phase-1-report.md` | First correctness/trust audit (2026-09-25) | Superseded by `phase-2-report.md`, then [`improvement-plan.md`](../improvement-plan.md) |
+| `phase-2-report.md` | Audit with the improvement track (statuses now out of date) | [`improvement-plan.md`](../improvement-plan.md) |
+| `verbeterpunten.md`, `improvement-proposals.md`, `new-feature-ideas.md` | Earlier improvement reviews and idea lists | [`improvement-plan.md`](../improvement-plan.md) |
+| `MULTI_USER_PROGRESS.md`, `MULTI_USER_PROMPT.md` | Phase-by-phase build log and reusable prompt (feature complete) | [`multi-user-status.md`](../multi-user-status.md) |
+| `deploy-agent-prompt.md` | One-time Windows install prompt (install is done) | `deploy/DEPLOY.md`, `deploy/START-STOP.md` |
+
+## Files that are still useful as reference
+
+These hold information that is not repeated elsewhere. Read them only for the specific question named:
+
+- `garmin-field-inventory.md`: every Garmin field with its observed type, null rate and documented unit.
+- `garmin-phase-2-design.md` … `garmin-phase-5-design.md`: why a threshold or formula is what it is, and which owner
+  decisions shaped it. Code comments point here.
+- `garmin-data-provenance.md`: how a Garmin activity is matched to a Strava activity.
+- `MULTI_USER_PROGRESS.md`: the per-phase session log and the owner decisions behind the multi-user build.
+
+## Rule for agents
+
+Do not load the archive as context by default. Open a file only when the task names the area (for example: changing
+the Garmin activity matcher) and the active document points here.

@@ -53,7 +53,7 @@ services:
       AI_BASE_URL: ${AI_BASE_URL:-https://openrouter.ai/api/v1}
       AI_MODEL: ${AI_MODEL:-particle-ai/particle-1:free}
       AI_PROVIDER_NAME: ${AI_PROVIDER_NAME:-OpenRouter}
-      # Multi-user: off unless APP_MULTI_USER_ENABLED=true in .env (see MULTI_USER_PROGRESS.md before switching it on)
+      # Multi-user: off unless APP_MULTI_USER_ENABLED=true in .env (see docs/multi-user-status.md before switching it on)
       APP_MULTI_USER_ENABLED: ${APP_MULTI_USER_ENABLED:-false}
       APP_SIGNUP_CODE: ${APP_SIGNUP_CODE:-}
       APP_TENANT_SECRET_KEY: ${APP_TENANT_SECRET_KEY:-}

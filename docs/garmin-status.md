@@ -1,0 +1,38 @@
+# Garmin integration: status
+
+The Garmin Connect integration is **built**. Every phase is approved by the owner; there is no open phase. This page
+is the current summary. The designs, gate evidence and the 81-item backlog are frozen in [`archive/`](archive/README.md).
+
+## What exists
+
+| Area | Page | Algorithm | Notes |
+|---|---|---|---|
+| Sync and storage (Phase 1) | `/garmin` | – | Personal API key, 24 h bearer token, daily summaries and the Body Battery series. Gates 0-3 approved |
+| Recovery (Phase 2) | `/recovery`, `/recovery/data` | `recovery-v3` | HRV, resting HR, sleep, sleep debt, Body Battery, stress; one conclusion, bands first, components shown, no score |
+| Performance (Phase 3) | `/performance`, `/performance/run/{id}` | `performance-v1` | Efficiency, drift, decoupling, critical speed, zones, durability, intervals, comparable runs |
+| Training load (Phase 4) | `/load`, `/load/response`, `/load/data` | `load-v2` | TRIMP load, acute/chronic, monotony/strain, recovery-adjusted load, session readiness; missing days are unknown, not rest |
+| Race (Phase 5) | `/race`, `/race/history`, `/race/data` | `race-v4` | Riegel + critical speed, range, goals, pacing, readiness, frozen prediction log |
+| Pain journal (backlog #64) | `/pain` | – | Descriptive only, no diagnosis; shown next to the load and recovery of the 7 days before |
+
+Source precedence: Strava owns activity identity, distance, pace, route, laps, streams and best efforts. Garmin owns
+daily physiology. Values are never averaged across sources; the UI shows the source.
+
+## Not built
+
+These are the "Later" backlog items. Each needs its own design and owner approval before any code:
+
+- #12 illness pattern detection
+- #23 VO2max trend validation (`vO2MaxValue` was absent from all live activities, so UNAVAILABLE)
+- #57 race simulation
+- #60-#63 and #65-#68 injury module
+- #69-#80 advanced analytics
+
+## Where the detail is
+
+- Field-level truth (types, null rates, units): [`archive/garmin-field-inventory.md`](archive/garmin-field-inventory.md)
+- Strava ↔ Garmin activity matching: [`archive/garmin-data-provenance.md`](archive/garmin-data-provenance.md)
+- Why a threshold or formula is what it is, and the owner decisions: [`archive/garmin-phase-2-design.md`](archive/garmin-phase-2-design.md)
+  through [`archive/garmin-phase-5-design.md`](archive/garmin-phase-5-design.md)
+- Per-item build status: [`archive/garmin-feature-backlog-progress.md`](archive/garmin-feature-backlog-progress.md)
+
+Active improvements to these pages live in [`improvement-plan.md`](improvement-plan.md).

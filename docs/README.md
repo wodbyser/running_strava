@@ -1,12 +1,23 @@
 # Running AI Coach: Documentation
 
-This folder holds the project's documentation that isn't code: architecture, data pipeline, metric definitions and audit reports.
+Start here when you need documentation. Only the files listed under **Active** are current. Everything in
+[`archive/`](archive/README.md) is a frozen historical record: read it only when a task names it.
 
-| Document | Content |
-|---|---|
-| [audit/phase-1-report.md](audit/phase-1-report.md) | Phase 1 correctness/trust audit: issues, trust table, decisions |
-| [audit/phase-2-report.md](audit/phase-2-report.md) | Full audit with priorities and the improvement track; phase 1 of it is implemented |
-| [multi-user-design.md](multi-user-design.md) | Multi-user plan: one database per user, tenant routing, data modes (`STRAVA`/`GARMIN`/`BOTH`), phases, owner-safety rules. Progress: `MULTI_USER_PROGRESS.md` |
+## Active documents
+
+| Document | Content | Read when |
+|---|---|---|
+| [`../AGENTS.md`](../AGENTS.md) | Architecture, build/run, endpoints, deployment, rules | Always, first |
+| [`../README.md`](../README.md) | Quick start for humans | Setting up the app |
+| [`ui-guidelines.md`](ui-guidelines.md) | Binding UI/layout/wording rules (owner feedback) | Any template or page change |
+| [`improvement-plan.md`](improvement-plan.md) | **The only current list of open improvements** | Deciding what to build next |
+| [`ai-integration.md`](ai-integration.md) | In-app AI answer: provider, free models, limits, privacy | AI prompt/answer work |
+| [`garmin-status.md`](garmin-status.md) | Garmin integration: what is built, versions, what is left | Garmin sync or physiology work |
+| [`multi-user-status.md`](multi-user-status.md) | Multi-user: state, flag, pre-launch checklist | Tenant, security, admin, launch work |
+| [`multi-user-design.md`](multi-user-design.md) | Multi-user design, phases, owner-safety rules, review corrections | Before changing `SecurityConfig`, datasource/JPA, schedulers |
+| [`multi-user-capabilities.md`](multi-user-capabilities.md) | Which page needs which data source (`STRAVA`/`GARMIN`/`BOTH`) | Capability matrix work |
+
+Open work lives in `improvement-plan.md`; do not add a second "ideas" or "TODO" file.
 
 ## Modules
 
@@ -27,6 +38,9 @@ Strava API ──► StravaApiClientImpl (JSON → domain)
                                               └─► AiAnalysisService (copy-paste prompts)
 ```
 
+Garmin Connect is a second source for daily physiology (HRV, resting HR, sleep, Body Battery, stress, HR zones).
+Strava stays the source of truth for activities, laps, streams and best efforts. See `garmin-status.md`.
+
 ### Units and conventions
 
 | Quantity | Stored as | Notes |
@@ -38,11 +52,11 @@ Strava API ──► StravaApiClientImpl (JSON → domain)
 | Cadence | Strava value **per foot** | real running cadence = ×2 (spm) |
 | Start time | `TIMESTAMP WITH TIME ZONE`, read back as UTC | the activity's local zone is in the `timezone` string, e.g. `(GMT+01:00) Europe/Brussels` |
 | Streams | JSON text per stream (time, distance, heartrate, cadence, …) | |
-| Best efforts / splits | **not persisted** (see audit 0.4) | |
+| Best efforts / splits | **not persisted** | computed on demand |
 
 ## Metric classes
 
-Every output shown to the user or put in a prompt belongs to one of these classes. The audit uses them to set the standard of correctness.
+Every output shown to the user or put in a prompt belongs to one of these classes.
 
 | Class | Meaning | Standard |
 |---|---|---|

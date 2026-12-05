@@ -1,5 +1,7 @@
 # Garmin Roadmap
 
+> **Archived 2026-12-05.** Historical record, kept for the decisions and evidence in it. Current status: [`docs/garmin-status.md`](../garmin-status.md). Paths and file names below describe the layout at the time of writing.
+
 The full plan from today to "everything built". Every agent session follows this file together with `GARMIN_PROGRESS.md` (where we are) and `GARMIN_AGENT_PROMPT.md` (how to work). Nothing here overrides the rules in `GARMIN_API.md`.
 
 ## How the phases fit together

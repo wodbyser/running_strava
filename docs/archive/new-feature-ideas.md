@@ -1,5 +1,7 @@
 # New feature ideas
 
+> **Archived 2026-12-05.** Historical background, not the active list. Current improvements: [`docs/improvement-plan.md`](../improvement-plan.md).
+
 Written 30 Nov 2026 after a look through the whole app (code, pages and backlog).
 
 ## Short answer

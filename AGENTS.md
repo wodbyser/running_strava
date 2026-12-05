@@ -102,7 +102,14 @@ that prompt to an external chatbot, and (optionally) send it from inside the app
   compose and `deploy/docker-compose.yml` share the volume `running_pgdata`, so on the server this deletes the
   production database. Never run it there.
 
-## Multi-user (built behind `app.multi-user.enabled`, default false; phases 0-6 done, see `MULTI_USER_PROGRESS.md`)
+## Documentation
+
+- Active docs only: `docs/README.md` (index with the status of every document).
+- `docs/archive/` is frozen history (completed designs, audits, gate evidence, old progress logs). Read a file there
+  only when a task names it; never treat it as current.
+- Garmin integration status and open items: `docs/garmin-status.md`.
+
+## Multi-user (built behind `app.multi-user.enabled`, default false; all phases done, flag off in production)
 
 With the flag off (default, also in `deploy/docker-compose.yml` unless `APP_MULTI_USER_ENABLED=true` is in `deploy/.env`) the app
 is the single-user app. The feature lets other people log in with their own Strava/Garmin
@@ -113,10 +120,10 @@ several tenants inside one web request must do it on a fresh thread: the open-in
 keeps the first tenant's connection (see `AdminUsers`).
 
 - Design, phases and owner-safety rules: `docs/multi-user-design.md`
-- Progress and next action: `MULTI_USER_PROGRESS.md`
-- Reusable prompt for a fresh implementing agent (any phase): `MULTI_USER_PROMPT.md`
-- Read both before changing anything in `SecurityConfig`, the datasource/JPA setup (`ddl-auto`, any `DataSource`
-  bean), or the schedulers. Do not add Flyway (decision D8).
+- Current state and the pre-launch checklist: `docs/multi-user-status.md`
+- Which page needs which source: `docs/multi-user-capabilities.md`
+- Read the design before changing anything in `SecurityConfig`, the datasource/JPA setup (`ddl-auto`, any
+  `DataSource` bean), or the schedulers. Do not add Flyway (decision D8).
 
 ## Deployment
 

@@ -1,5 +1,7 @@
 # Garmin Phase 4 design: training load and recovery-adjusted analysis
 
+> **Archived 2026-12-05.** Historical record, kept for the decisions and evidence in it. Current status: [`docs/garmin-status.md`](../garmin-status.md). Paths and file names below describe the layout at the time of writing.
+
 Date: 2026-10-31. Status: DESIGN APPROVED by the owner 2026-10-31 (P4-1 to P4-12 answered in session, see section 9;
 review notes for the start of the build in `GARMIN_PROGRESS.md`, open questions). BUILT 2026-10-31, PHASE APPROVED by the owner 2026-10-31:
 build notes and deviations in section 11, model validation report on real data in section 12. Algorithm version for everything below: `load-v1`.

@@ -1,5 +1,7 @@
 # Phase 2 audit: Running AI Coach
 
+> **Archived 2026-12-05.** Historical audit. Its findings were taken over by [`docs/improvement-plan.md`](../improvement-plan.md), which holds the current statuses.
+
 Centrale referentie voor het verbetertraject na de phase-1 audit (`docs/audit/phase-1-report.md`).
 Deze audit is read-only uitgevoerd: core-berekeningen zijn regel per regel gelezen, de runner-services,
 de datapijplijn, security/multi-user, tests/build en de templates zijn in vier parallelle deel-audits

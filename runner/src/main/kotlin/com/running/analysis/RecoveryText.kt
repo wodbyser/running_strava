@@ -27,7 +27,7 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** Fact labels (GARMIN_API.md section 4.3). */
+/** Fact labels (docs/archive/GARMIN_API.md section 4.3). */
 enum class RecoveryTag(val text: String, val css: String) {
     MEASURED("[gemeten]", "badge-ok"),
     COMPUTED("[berekend]", "badge-calc"),

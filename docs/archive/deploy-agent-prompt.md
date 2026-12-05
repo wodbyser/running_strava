@@ -1,5 +1,7 @@
 # Opdracht voor de agent op de Windows-machine
 
+> **Archived 2026-12-05.** One-time install prompt, kept for a reinstall. Day-to-day runbooks: [`deploy/DEPLOY.md`](../../deploy/DEPLOY.md) and [`deploy/START-STOP.md`](../../deploy/START-STOP.md).
+
 Kopieer alles onder de streep als prompt. Vervang eerst de `<<<...>>>`-plaatsaanduidingen.
 
 Dit is de **eenmalige installatie**. Is de app al geïnstalleerd en gaat het alleen om starten, stoppen of

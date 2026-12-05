@@ -1,6 +1,8 @@
 # Verbeterpunten — kort, met prioriteit
 
-> **Status: background reference, not the active list.** The active improvements and the source of truth are in [`improvement-plan.md`](improvement-plan.md). Read this file only for context on a specific item in that plan. Do not read it for an overview of open work.
+> **Archived 2026-12-05.** Historical background, not the active list. Current improvements: [`docs/improvement-plan.md`](../improvement-plan.md).
+
+> **Status: background reference, not the active list.** The active improvements and the source of truth are in [`improvement-plan.md`](../improvement-plan.md). Read this file only for context on a specific item in that plan. Do not read it for an overview of open work.
 
 Review: 30 november 2026. Over hoe de app rekent, welke conclusies ze trekt en hoe de frontend dat toont.
 Security, deployment en multi-user zijn buiten scope.

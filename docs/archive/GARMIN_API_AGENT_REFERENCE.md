@@ -1,5 +1,7 @@
 # Garmin Personal API: Technical Reference
 
+> **Archived 2026-12-05.** Historical record, kept for the decisions and evidence in it. Current status: [`docs/garmin-status.md`](../garmin-status.md). Paths and file names below describe the layout at the time of writing.
+
 Read `GARMIN_API.md` first for scope, decisions, and gates.
 
 **Verified against:** `connect-personal-api-python-main/` (source files `client.py`, `auth.py`, `constants.py`, `errors.py`, `downloads.py`, `README.md`), checked 2026-10-24.

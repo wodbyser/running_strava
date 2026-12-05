@@ -30,4 +30,4 @@ Gedeeltelijke pagina's tonen bovenaan één gele regel (`capabilityNote`, layout
 ## Hoe dit is nagekeken
 
 `ModeIsolationIT` (Testcontainers, vlag aan): per modus elke pagina uit de tabel geeft 200 (of de paneelpagina, ook 200), nul interacties op de Strava-client in
-GARMIN-modus en op de Garmin-client in STRAVA-modus, projectie alleen in een GARMIN-tenant, eigenaar ongewijzigd. Een echte Garmin-account met echte data is nog niet getest (pre-launch test, zie `MULTI_USER_PROGRESS.md`).
+GARMIN-modus en op de Garmin-client in STRAVA-modus, projectie alleen in een GARMIN-tenant, eigenaar ongewijzigd. Een echte Garmin-account met echte data is nog niet getest (pre-launch test, zie `multi-user-status.md`).

@@ -1,5 +1,7 @@
 # Multi-user Progress
 
+> **Archived 2026-12-05.** The feature is complete. Current status and the pre-launch checklist: [`docs/multi-user-status.md`](../multi-user-status.md).
+
 Single source of truth for where this feature stands. **Read this first, update it last.**
 Full design and rationale: `docs/multi-user-design.md` (self-contained, no session context needed).
 Prompt to start a fresh agent on the next phase: `MULTI_USER_PROMPT.md` (same prompt every time).

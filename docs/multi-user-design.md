@@ -1,9 +1,10 @@
 # Multi-user design: one app, one database per user
 
-**Status:** proposed, not started. Owner decisions are in §3 and are binding.
+**Status:** built and complete (phases 0-7, all approved); flag off in production. This is the design reference, not a
+work list. Current state and pre-launch checklist: [`multi-user-status.md`](multi-user-status.md).
 **Written:** 2026-11-17. **Reviewed and corrected:** 2026-11-17 (second session, see §20 for what changed and why).
-**Audience:** the implementing agent. This document is self-contained: it assumes no memory of the session that produced it.
-**Progress tracker:** `MULTI_USER_PROGRESS.md` (read that first, update it last).
+**Audience:** anyone changing tenant routing, security or the datasource setup; the document is self-contained.
+**Build log:** [`archive/MULTI_USER_PROGRESS.md`](archive/MULTI_USER_PROGRESS.md) (frozen).
 
 ---
 
@@ -49,7 +50,7 @@ atleten** zetten (zonder review mogelijk). Meer dan 9 andere Strava-gebruikers k
 2. That person's data is invisible to everyone else, and vice versa, by construction (separate database).
 3. Data-source modes: `STRAVA`, `GARMIN`, `BOTH`. `GARMIN` must not read or call Strava at all.
 4. The owner's current experience, data, credentials, URL and performance stay exactly the same.
-5. An agent with no context can implement this from this document plus `MULTI_USER_PROGRESS.md`.
+5. An agent with no context can implement this from this document plus `archive/MULTI_USER_PROGRESS.md`.
 
 ### Non-goals
 
@@ -922,7 +923,7 @@ If a measurement ever exceeds these, stop and report instead of raising limits s
 ## 14. Implementation phases
 
 Each phase is independently shippable, has its own gate, and leaves the app working. Do not start a phase before
-the previous gate is green. Update `MULTI_USER_PROGRESS.md` after every phase.
+the previous gate is green. Update `archive/MULTI_USER_PROGRESS.md` after every phase.
 
 **Why this order** (corrected in review): with the flag on, the 06:00 schedulers, the start-up warm-ups and the
 Garmin executor run **without a tenant** and would fail closed, and the global `GarminTokenProvider` would sync the
@@ -951,7 +952,7 @@ Steps:
 
 Acceptance:
 
-- Restore drill works and is documented step by step (append results to `MULTI_USER_PROGRESS.md`).
+- Restore drill works and is documented step by step (append results to `archive/MULTI_USER_PROGRESS.md`).
 - No change to any file under `runner/` or `core/`.
 
 Rollback: nothing to roll back.
@@ -1031,7 +1032,7 @@ Acceptance:
 
 ### Phase 4 — Registration, onboarding, Strava-only users
 
-Built 2026-11-19 (see `MULTI_USER_PROGRESS.md` for the facts). Differences from the steps below: the flag-on OAuth flow is a
+Built 2026-11-19 (see `archive/MULTI_USER_PROGRESS.md` for the facts). Differences from the steps below: the flag-on OAuth flow is a
 separate `TenantStravaOAuthController` (the single-user `StravaOAuthController` is conditional on the flag being off); the
 first fetch is the existing `FetchRemainingData` + streams + laps backfills behind a budget-gating client decorator, on one
 daemon thread behind `BackfillGate`; the nightly job queues it instead of a plain sync while it is pending; the real Strava
@@ -1091,7 +1092,7 @@ Steps:
 
 1. `/admin/users` (OWNER only): list, last login, key presence (masked), counts, disable, invite codes.
 2. `deploy/backup.sh`/`.ps1` cover all databases; `status.sh`/`status.ps1` report tenant count.
-3. Update `AGENTS.md`, `deploy/DEPLOY.md`, `deploy/LINUX.md`, `deploy/START-STOP.md`, `deploy/AGENT-PROMPT.md`.
+3. Update `AGENTS.md`, `deploy/DEPLOY.md`, `deploy/LINUX.md`, `deploy/START-STOP.md`, `docs/multi-user-status.md`.
 4. Document `APP_SIGNUP_CODE`, `APP_TENANT_SECRET_KEY`, `running_control` in `.env.example`-style docs.
 
 Acceptance: nightly backup contains all databases and the manifest; a restore of one tenant + the owner works;
@@ -1182,7 +1183,7 @@ runner/src/main/resources/templates/register.html
 runner/src/main/resources/templates/setup.html
 runner/src/main/resources/templates/settings.html
 runner/src/main/resources/templates/admin-users.html
-docs/multi-user-design.md  docs/multi-user-capabilities.md  MULTI_USER_PROGRESS.md
+docs/multi-user-design.md  docs/multi-user-capabilities.md  archive/MULTI_USER_PROGRESS.md
 deploy/backup.sh  deploy/backup.ps1
 ```
 
@@ -1234,7 +1235,7 @@ data-provenance model, or any existing table's columns other than the additive `
 | R13 | Strava capacity/subscription not in place | Second Strava user cannot connect ("limit of connected athletes exceeded") | Owner precondition before Phase 4 (§2.4a); `/setup` shows a clear Dutch message on that OAuth error |
 | R14 | Strava API policy: no Strava data in AI context windows; delete within 30 days after deauthorization | Policy breach, app revoked (would also hit the owner) | For non-owner tenants with Strava data, hide `/ai` or reduce it to non-Strava data (owner decides in Phase 5); delete-user calls `oauth/revoke` and the archive is dropped within 30 days |
 | R15 | Garmin Personal API is meant for personal, non-commercial use | Key or access revoked | Small invited group, each user creates and owns their own key, never paid, never public signup |
-| R16 | Flag switched on in production before Phase 3/4 is done | Owner's 06:00 sync fails closed, or Garmin data crosses tenants | Production rule in §14; `MULTI_USER_PROGRESS.md` hard rule 6 |
+| R16 | Flag switched on in production before Phase 3/4 is done | Owner's 06:00 sync fails closed, or Garmin data crosses tenants | Production rule in §14; `archive/MULTI_USER_PROGRESS.md` hard rule 6 |
 
 ---
 

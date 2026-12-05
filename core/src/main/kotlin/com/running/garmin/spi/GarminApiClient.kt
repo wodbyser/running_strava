@@ -10,7 +10,7 @@ import java.time.LocalDate
 
 /**
  * Every method throws `GarminApiException` on failure. "No data" is an empty list, never an error.
- * Ranges are inclusive. Callers keep ranges inside the documented limits (see docs/garmin-capability-matrix.md).
+ * Ranges are inclusive. Callers keep ranges inside the documented limits (see docs/archive/garmin-capability-matrix.md).
  */
 interface GarminApiClient {
     fun getDailySummaries(start: LocalDate, end: LocalDate): List<GarminDailySummary>

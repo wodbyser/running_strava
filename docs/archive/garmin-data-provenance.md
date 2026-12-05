@@ -1,5 +1,7 @@
 # Garmin Data Provenance and Identity Matching
 
+> **Archived 2026-12-05.** Historical record, kept for the decisions and evidence in it. Current status: [`docs/garmin-status.md`](../garmin-status.md). Paths and file names below describe the layout at the time of writing.
+
 Gate 2 design. No code. Evidence: `garmin-capability-matrix.md` (sections 4, 7, 8), `garmin-field-inventory.md`, the Strava `Activity` model in `core`, and `GARMIN_API.md` sections 3 and 5. Statements not proven by a live response or source are marked UNVERIFIED.
 
 ## 1. Principles

@@ -13,7 +13,7 @@ import kotlin.math.sqrt
 enum class MatchTier { MATCHED, REVIEW, UNMATCHED }
 enum class Strength { STRONG, WEAK, FAIL }
 
-/** Thresholds are proposals (docs/garmin-data-provenance.md section 3) until the owner approves them from the dry run. */
+/** Thresholds are proposals (docs/archive/garmin-data-provenance.md section 3) until the owner approves them from the dry run. */
 data class MatchThresholds(
     val startStrongSeconds: Long = 120,
     val startWeakSeconds: Long = 600,

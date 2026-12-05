@@ -1,5 +1,7 @@
 # Garmin Agent Prompt
 
+> **Archived 2026-12-05.** Historical record, kept for the decisions and evidence in it. Current status: [`docs/garmin-status.md`](../garmin-status.md). Paths and file names below describe the layout at the time of writing.
+
 One prompt for every session. Paste the block below into a new session with no prior context. The agent works out the current step from the progress file.
 
 ```text

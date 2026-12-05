@@ -1,5 +1,7 @@
 # Garmin Personal API: Specification and Agent Brief
 
+> **Archived 2026-12-05.** Historical record, kept for the decisions and evidence in it. Current status: [`docs/garmin-status.md`](../garmin-status.md). Paths and file names below describe the layout at the time of writing.
+
 **Status:** preparation only. No Garmin code exists yet.
 **Verified:** 2026-10-24 against the official client source in `connect-personal-api-python-main/` (`client.py`, `auth.py`, `constants.py`, `errors.py`, `downloads.py`, `README.md`).
 **Not verified:** live response bodies, JSON schemas, historical depth, rate limits, activity ZIP contents. These are the Gate 1 outputs.

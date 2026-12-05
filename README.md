@@ -54,12 +54,24 @@ De app haalt dan al je historische activiteiten, details en GPS-streams op.
 | `GET /` | Dashboard |
 | `GET /activities` | Alle trainingen |
 | `GET /activity/{id}` | Detail van training |
-| `GET /sync` | Nieuwe trainingen syncen |
-| `GET /fetch-all` | Alle data opnieuw ophalen |
+| `GET /recovery` | Herstel (HRV, slaap, rusthartslag, Body Battery) |
+| `GET /performance` | Prestaties (efficiëntie, drift, critical speed) |
+| `GET /load` | Trainingsbelasting en reactie op training |
+| `GET /race` | Wedstrijdvoorspelling, doelen en pacingsplan |
+| `GET /pain` | Pijnjournaal naast belasting en herstel |
+| `GET /plan` | Weekplanning per dag (`?week=YYYY-MM-DD`) |
+| `GET /blocks` | Twee trainingsblokken naast elkaar |
+| `POST /sync` | Nieuwe trainingen syncen |
+| `POST /fetch-all` | Alle data opnieuw ophalen |
 | `GET /auth/strava` | Strava OAuth login |
 | `GET /ai` | AI-prompt genereren (kopieerbaar) |
 
 De geplande sync draait elke dag om 06:00 (aanpasbaar via `strava.sync.cron`).
+
+## Documentatie
+
+Alle documentatie staat in **[`docs/README.md`](docs/README.md)**, met per document of het actueel is. Open werk staat
+alleen in `docs/improvement-plan.md`; `docs/archive/` is bevroren geschiedenis.
 
 ## Database
 

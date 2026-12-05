@@ -133,7 +133,7 @@ class GarminSyncController(
         }
     }
 
-    /** Dry run for the threshold decision (docs/garmin-data-provenance.md section 11). Read-only. */
+    /** Dry run for the threshold decision (docs/archive/garmin-data-provenance.md section 11). Read-only. */
     @GetMapping("/matches/report")
     fun matchReport(): MatchReport = matcher.report(garminRepository.findAllActivities(), activityRepository.findAll())
 

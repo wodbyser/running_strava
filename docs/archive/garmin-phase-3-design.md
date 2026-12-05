@@ -1,5 +1,7 @@
 # Garmin Phase 3 design: performance analytics
 
+> **Archived 2026-12-05.** Historical record, kept for the decisions and evidence in it. Current status: [`docs/garmin-status.md`](../garmin-status.md). Paths and file names below describe the layout at the time of writing.
+
 Date: 2026-10-30. Status: APPROVED by the owner in session 2026-10-30 (written instruction; questions P3-1 to P3-11 answered in section 9). Built on 2026-10-30 (tenth session), AWAITING APPROVAL of the phase; see sections 8, 11 and 12. Algorithm version for everything below: `performance-v1`.
 
 Scope (roadmap Phase 3, confirmed by the owner in session 2026-10-30; #21 added by the owner later the same day): backlog #16 aerobic efficiency index, #17 aerobic efficiency trends, #18 heart rate drift, #19 aerobic decoupling, #21 fitness trend model, #22 threshold estimation, #24 heart rate zone distribution, #25 durability, #26 long run fatigue, #27 interval performance, #28 heart rate recovery, #29 power efficiency, #30 terrain-adjusted performance, #32 comparable run finder, #40 intensity distribution, #46 training consistency. Nothing else.

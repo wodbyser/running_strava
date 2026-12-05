@@ -1,5 +1,7 @@
 # Garmin Feature Backlog
 
+> **Archived 2026-12-05.** Historical record, kept for the decisions and evidence in it. Current status: [`docs/garmin-status.md`](../garmin-status.md). Paths and file names below describe the layout at the time of writing.
+
 **Status: not in scope for Phase 1 or Phase 2.** These are ideas, not requirements. Read `GARMIN_API.md` sections 2 and 3 first.
 
 Each feature needs three things before it can be built:

@@ -1,5 +1,7 @@
 # Garmin Field Inventory
 
+> **Archived 2026-12-05.** Historical record, kept for the decisions and evidence in it. Current status: [`docs/garmin-status.md`](../garmin-status.md). Paths and file names below describe the layout at the time of writing.
+
 Gate 1 output. Source: live responses from 2026-10-25 (7-day window 2026-10-18 to 2026-10-24, plus wider samples for nullability) and the official Swagger document (`openapi 3.0.1`, version `1.0.0`, embedded in the Garmin developer page, see the capability matrix).
 
 **How to read this file**

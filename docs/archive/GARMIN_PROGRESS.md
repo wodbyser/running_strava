@@ -1,5 +1,7 @@
 # Garmin Progress
 
+> **Archived 2026-12-05.** Historical record, kept for the decisions and evidence in it. Current status: [`docs/garmin-status.md`](../garmin-status.md). Paths and file names below describe the layout at the time of writing.
+
 Single source of truth for where the project stands. Every agent session reads this file first and updates it last.
 
 - Plan: `GARMIN_ROADMAP.md`

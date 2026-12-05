@@ -1,5 +1,7 @@
 # Garmin Sync Design
 
+> **Archived 2026-12-05.** Historical record, kept for the decisions and evidence in it. Current status: [`docs/garmin-status.md`](../garmin-status.md). Paths and file names below describe the layout at the time of writing.
+
 Status: Gates 0 to 2 done and approved. Gate 3 (implementation design) added below.
 
 ## Gate 0: environment check (2026-10-25)

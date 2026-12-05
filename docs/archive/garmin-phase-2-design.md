@@ -1,5 +1,7 @@
 # Garmin Phase 2 design: recovery baselines and assessment
 
+> **Archived 2026-12-05.** Historical record, kept for the decisions and evidence in it. Current status: [`docs/garmin-status.md`](../garmin-status.md). Paths and file names below describe the layout at the time of writing.
+
 Date: 2026-10-25. Status: BUILT, AWAITING PHASE APPROVAL. Owner answers P2-1 to P2-8 recorded (all defaults). Code and offline tests done (section 7, section 10). Algorithm version for everything below: `recovery-v1`.
 
 Scope (roadmap Phase 2): backlog #1 HRV baseline, #2 HRV trend, #3 resting HR analysis, #4 recovery readiness, #6 sleep quality, #7 sleep debt, #8 Body Battery trends, #9 stress analysis. Nothing else.

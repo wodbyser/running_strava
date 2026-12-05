@@ -12,7 +12,7 @@ import jakarta.persistence.UniqueConstraint
 import java.time.Instant
 import java.time.LocalDate
 
-/** Lineage of every stored Garmin value (docs/garmin-data-provenance.md section 6). */
+/** Lineage of every stored Garmin value (docs/archive/garmin-data-provenance.md section 6). */
 @Embeddable
 class GarminProvenance(
     @Column(name = "source_endpoint", length = 200)

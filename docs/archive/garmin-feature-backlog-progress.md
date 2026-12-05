@@ -1,5 +1,7 @@
 # Garmin Feature Backlog Progress
 
+> **Archived 2026-12-05.** Historical record, kept for the decisions and evidence in it. Current status: [`docs/garmin-status.md`](../garmin-status.md). Paths and file names below describe the layout at the time of writing.
+
 Status of every item in `docs/garmin-feature-backlog.md`. Update this file whenever a feature moves status. Nothing here is in scope until the owner moves it into a phase.
 
 Plan and phase rules: `GARMIN_ROADMAP.md`. Session progress: `GARMIN_PROGRESS.md`.

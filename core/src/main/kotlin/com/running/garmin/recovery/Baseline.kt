@@ -65,7 +65,7 @@ data class BaselineResult(
     val band: DeviationBand?,
 )
 
-/** Pure personal-baseline machinery (docs/garmin-phase-2-design.md section 2.1). Spring-free. */
+/** Pure personal-baseline machinery (docs/archive/garmin-phase-2-design.md section 2.1). Spring-free. */
 object Baseline {
     val WINDOWS = listOf(7, 28, 60, 90)
     const val PRIMARY_WINDOW = 28

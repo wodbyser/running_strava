@@ -1,5 +1,7 @@
 # Garmin Capability Matrix
 
+> **Archived 2026-12-05.** Historical record, kept for the decisions and evidence in it. Current status: [`docs/garmin-status.md`](../garmin-status.md). Paths and file names below describe the layout at the time of writing.
+
 Gate 1 output. Evidence: live calls on 2026-10-25 with the owner's key (about 200 GET calls, 1 s apart, sequential), the official Swagger document, and the official Python client source (read only). Field-level detail is in `garmin-field-inventory.md`. Fixtures are in `runner/src/test/resources/garmin/`.
 
 Verification labels: **VERIFIED** (live response or client source), **UNVERIFIED**, **UNAVAILABLE** (documented or expected but not returned).

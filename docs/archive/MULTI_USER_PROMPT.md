@@ -1,5 +1,7 @@
 # Multi-user: herbruikbare prompt voor een nieuwe agent
 
+> **Archived 2026-12-05.** The feature is complete. Current status and the pre-launch checklist: [`docs/multi-user-status.md`](../multi-user-status.md).
+
 **Voor Wout:** kopieer alles onder de streep hieronder en plak het in een nieuwe agent-sessie in deze repo. Het is
 elke keer dezelfde prompt, ongeacht hoe ver het werk staat: de agent leest zelf in `MULTI_USER_PROGRESS.md` welke
 fase aan de beurt is, doet precies één fase (of maakt een onderbroken fase af) en stopt dan met een verslag.

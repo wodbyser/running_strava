@@ -1,5 +1,7 @@
 # Garmin Phase A: audit remediation
 
+> **Archived 2026-12-05.** Historical record, kept for the decisions and evidence in it. Current status: [`docs/garmin-status.md`](../garmin-status.md). Paths and file names below describe the layout at the time of writing.
+
 Date: 2026-10-25. Source: `docs/audit/phase-1-report.md` (2026-09-25), `GARMIN_API.md` section 7.1, `GARMIN_ROADMAP.md` Phase A.
 
 Method: each item re-read in the current code, and matched to an existing test. Status values: VERIFIED (correct in code and covered by a test), FIXED (changed in this session), OPEN, UNVERIFIED, ACCEPTED (owner decision).

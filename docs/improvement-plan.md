@@ -1,6 +1,8 @@
 # Verbeterpunten voor Running Coach
 
-> **Source of truth for active improvements.** This file is the only current list of improvements. Other improvement documents ([`verbeterpunten.md`](verbeterpunten.md), [`improvement-proposals.md`](improvement-proposals.md)) are background reference; consult them only for detail on a specific item here.
+> **Source of truth for active improvements.** This file is the only current list of improvements. The earlier
+> reviews are frozen in [`archive/`](archive/README.md) (`archive/verbeterpunten.md`,
+> `archive/improvement-proposals.md`); consult them only for detail on a specific item here.
 
 Ik heb beide documenten bekeken: de korte review en de technische versie
 met concrete bestanden, regelnummers en voorgestelde oplossingen.
@@ -301,7 +303,7 @@ hersteld is enkel omdat je geen afwijking meer kunt aantonen.
 
 **Status: geïmplementeerd (4 december 2026) als `race-v4`.** De vier punten zijn gebouwd, maar steeds achter een poort: alleen wat de
 bestaande walk-forward-validatie op je eigen wegwedstrijden echt beter maakt, wordt gebruikt. De volledige onderbouwing, formules en
-drempels staan in `docs/garmin-phase-5-design.md` sectie 14.
+drempels staan in `docs/archive/garmin-phase-5-design.md` sectie 14.
 
 **Wat de validatie zei** (11 wegwedstrijden, elke wedstrijd voorspeld uit alleen oudere ankers; gemiddelde absolute fout van de
 tijdvoorspelling):

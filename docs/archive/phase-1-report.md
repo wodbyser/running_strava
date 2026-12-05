@@ -1,5 +1,7 @@
 # Phase 1 Audit Report: Running AI Coach
 
+> **Archived 2026-12-05.** Historical snapshot. Several claims here are no longer true (for example "no tests exist"). Later statuses: [`phase-2-report.md`](phase-2-report.md) and then [`docs/improvement-plan.md`](../improvement-plan.md).
+
 - **Date:** 2026-09-25
 - **Scope:** full correctness/trust audit. No code changed in Phase 1.
 

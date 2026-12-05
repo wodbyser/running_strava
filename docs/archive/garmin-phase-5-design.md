@@ -1,5 +1,7 @@
 # Garmin Phase 5 design: race prediction and readiness
 
+> **Archived 2026-12-05.** Historical record, kept for the decisions and evidence in it. Current status: [`docs/garmin-status.md`](../garmin-status.md). Paths and file names below describe the layout at the time of writing.
+
 Date: 2026-11-06. Status: DESIGN APPROVED by the owner 2026-11-06 (P5-0 to P5-13 answered in session, section 9; the agent
 set the approval on his written instruction). BUILT 2026-11-06 (sixteenth session), PHASE APPROVED by the owner 2026-11-07:
 build notes and results in sections 8 and 11. Algorithm version for everything below: `race-v1`.
