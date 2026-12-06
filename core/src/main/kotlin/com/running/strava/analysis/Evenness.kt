@@ -12,8 +12,8 @@ import com.running.strava.analysis.TrainingAssessment.RatingTone
  * training rating, the 5-minute blocks from the stream on the performance pages. The metric and the thresholds are
  * identical; only the segment source differs. No page may compare a spread against its own numbers.
  *
- * Interval reps answer a different question ("waren de reps onderling gelijk?") and have their own documented
- * thresholds in [TrainingAssessment.REP_SPREAD_GOOD_PCT] / [TrainingAssessment.REP_SPREAD_ATTENTION_PCT]. They are
+ * Interval reps answer a different question ("waren de reps onderling gelijk?"). They use the coefficient of
+ * variation with type-specific thresholds in [IntervalAnalysis], never the spread of a continuous run. They are
  * never called "gelijkmatigheid" on the page.
  */
 object Evenness {

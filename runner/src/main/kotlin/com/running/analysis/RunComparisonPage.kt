@@ -476,8 +476,10 @@ object RunComparisonPage {
             "Vuistregel bij coaches: onder 5 %. Onder 0 % verloor je niets; dat telt als even goed, want een sterk negatief cijfer wijst eerder op een trage start dan op een betere run."
         CompareAspect.EVENNESS -> "Hoeveel je tempo verschilde tussen blokken van 5 minuten na de opwarming. Lager = gelijkmatiger gelopen. Niet voor intervaltrainingen."
         CompareAspect.REP_SPEED -> "Gemiddeld tempo over alle herkende reps (pauzes niet meegeteld). Alleen eerlijk bij dezelfde opbouw, want kortere reps loop je sneller."
-        CompareAspect.REP_EVENNESS -> "Hoeveel je reps in tempo van elkaar verschilden. Lager = gelijkmatiger."
-        CompareAspect.REP_FADE -> "Hoeveel trager je laatste rep was dan je eerste. Lager = je hield beter vol. Onder 0 % versnelde je; dat telt als even goed als gelijk blijven."
+        CompareAspect.REP_EVENNESS -> "De variatiecoëfficiënt van de reptempo's (standaardafwijking / gemiddelde). Lager = gelijkmatiger. " +
+            "De app gebruikt per intervaltype eigen grenzen en laat reps van een andere lengte buiten beschouwing."
+        CompareAspect.REP_FADE -> "De trend van het reptempo over alle vergelijkbare reps samen, niet de laatste tegenover de eerste. " +
+            "Lager = je hield beter vol. Onder 0 % versnelde je; dat telt als even goed als gelijk blijven."
         CompareAspect.HRR -> "Hoeveel je hartslag zakte in de 60 seconden na een rep (mediaan). Hoger = sneller herstel. Alleen vergeleken bij dezelfde manier van herstellen."
         CompareAspect.EXECUTION -> "Het oordeel van Training beoordelen: hoe je de training uitvoerde, gemeten tegen haar eigen soort. Uitvoering klopt > aandachtspunt > wijkt af."
     }
@@ -730,7 +732,7 @@ object RunComparisonPage {
             CompareAspect.REP_SPEED, CompareAspect.REP_EVENNESS, CompareAspect.REP_FADE -> when {
                 r.sessionType != SessionType.INTERVAL -> "geen intervaltraining"
                 r.intervals == null -> "geen reps herkend"
-                else -> "minder dan 3 reps"
+                else -> "minder dan 3 vergelijkbare reps"
             }
             CompareAspect.HRR -> when {
                 r.sessionType != SessionType.INTERVAL -> "geen intervaltraining"
@@ -777,7 +779,7 @@ object RunComparisonPage {
             CmpTableRow("Tempospreiding", "tempospreiding", e.map { if (it.compared.sessionType == SessionType.INTERVAL) "-" else it.analysis.evennessPct?.let { v -> "${f(v)} %" } ?: "-" }, bests(CompareAspect.EVENNESS)),
             CmpTableRow("Opbouw reps", "opbouw", e.map { it.analysis.intervals?.let { s -> s.signature ?: "gemengd (${s.reps.size} reps)" } ?: "-" }, none, groupStart = true),
             CmpTableRow("Tempo van de reps", null, e.map { Format.pace(it.compared.interval?.repSpeed) }, bests(CompareAspect.REP_SPEED)),
-            CmpTableRow("Spreiding reps", "spreiding", e.map { it.compared.interval?.repEvennessPct?.let { v -> "${f(v)} %" } ?: "-" }, bests(CompareAspect.REP_EVENNESS)),
+            CmpTableRow("Variatie reps (CV)", "spreiding", e.map { it.compared.interval?.repEvennessPct?.let { v -> "${f(v)} %" } ?: "-" }, bests(CompareAspect.REP_EVENNESS)),
             CmpTableRow("Verval", "verval", e.map { it.compared.interval?.fadePct?.let { p -> "%+.1f %%".format(ROOT, p) } ?: "-" }, bests(CompareAspect.REP_FADE)),
             CmpTableRow("Hartslagherstel na 60 s", "hrr", e.map { it.compared.interval?.let { i -> i.hrr60?.let { h -> "${h.roundToInt()} bpm (${i.hrrProtocol?.text ?: ""})" } } ?: "-" }, bests(CompareAspect.HRR)),
             CmpTableRow("Uitvoering", "uitvoering", e.map { it.assessment?.level?.let { l -> when (l) {

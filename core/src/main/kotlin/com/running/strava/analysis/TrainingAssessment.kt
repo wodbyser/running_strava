@@ -27,14 +27,6 @@ object TrainingAssessment {
 
     // ---------------------------------------------------------------- thresholds (rules of thumb, documented in the UI)
 
-    /** Interval reps: spread in pace between the fastest and slowest rep, as % of the mean pace. */
-    const val REP_SPREAD_GOOD_PCT = 3.0
-    const val REP_SPREAD_ATTENTION_PCT = 6.0
-
-    /** Pace trend across the reps: second half of the reps slower than the first half, in %. */
-    const val REP_FADE_ATTENTION_PCT = 3.0
-    const val REP_FADE_BAD_PCT = 6.0
-
     /** Tempo/steady pace drift between the two halves. */
     const val PACE_FADE_ATTENTION_PCT = 3.0
     const val PACE_FADE_BAD_PCT = 6.0
@@ -123,16 +115,29 @@ object TrainingAssessment {
 
     data class Interval(
         val repCount: Int,
+        /** Number of reps that were comparable enough to judge; can be lower than [repCount] (incomplete or mixed reps). */
+        val comparableRepCount: Int,
+        val excludedReps: Int,
         val distanceMeters: Double?,
         val seconds: Double?,
         val timeBased: Boolean,
         val ladder: Boolean,
+        val type: IntervalAnalysis.Type,
+        val profile: IntervalAnalysis.Profile,
         val paceSecondsPerKm: Double?,
         val paceMin: Double?,
         val paceMax: Double?,
+        /** Fastest-to-slowest spread, kept as context next to the coefficient of variation. */
         val spreadPct: Double?,
+        /** Coefficient of variation of the comparable rep paces: the metric the consistency verdict uses. */
+        val cvPct: Double?,
         val consistency: RatingTone,
-        val halves: Halves,
+        /** Robust pace trend over all comparable reps (positive = slower later). */
+        val paceFadePct: Double?,
+        val paceFadeTone: RatingTone,
+        /** Robust heart-rate trend over all comparable reps (positive = higher later). */
+        val hrTrendBpm: Double?,
+        val hrTrendTone: RatingTone,
         val avgHr: Double?,
         val minHr: Double?,
         val maxHr: Double?,
@@ -144,9 +149,13 @@ object TrainingAssessment {
         val recoveryPace: Double?,
         val recoveryRatio: Double?,
         val recoveryTone: RatingTone,
+        val recoveryTrendSeconds: Double?,
+        val recoveryVaries: Boolean,
+        val fadeExplainedByRecovery: Boolean,
         val warmupMeters: Double,
         val cooldownMeters: Double,
         val reps: List<Rep>,
+        val reason: IntervalAnalysis.Reason?,
     )
 
     data class Tempo(
@@ -318,54 +327,58 @@ object TrainingAssessment {
         if (primary.timeBased) caveats += Caveat.TIME_BASED
         if (repLaps.size < MIN_REPS_FOR_CONSISTENCY) caveats += Caveat.FEW_REPS
 
-        val paces = repLaps.map { 1000.0 / it.speedMs() }
-        val mean = paces.average()
-        val min = paces.min()
-        val max = paces.max()
-        val spread = if (mean > 0) (max - min) / mean * 100 else null
-        val rows = if (primary.timeBased) repLaps.map { it.movingTime.toDouble() } else repLaps.map { it.distance.toDouble() }
-        val sameSize = rows.all { it > 0 } && (rows.max() / rows.min()) <= 1.0 + WorkoutStructure.SAME_SIZE_TOLERANCE + 1e-9
-        val consistency = when {
-            spread == null || !sameSize || primary.ladder || repLaps.size < MIN_REPS_FOR_CONSISTENCY -> RatingTone.UNKNOWN
-            repLaps.any { it.movingTime < SHORT_REP_SECONDS } -> RatingTone.UNKNOWN
-            elevationPerKm > LapClassifier.HILLY_ELEVATION_PER_KM -> RatingTone.UNKNOWN
-            spread <= REP_SPREAD_GOOD_PCT -> RatingTone.GOOD
-            spread <= REP_SPREAD_ATTENTION_PCT -> RatingTone.ATTENTION
-            else -> RatingTone.BAD
-        }
+        // Floats are the laps between reps of a cruise interval. They are reported as the break between reps, but
+        // labelled as floats on the page: a float is moderate on purpose, so a fast float is not a mistake.
+        val recoveryIsFloat = primary.recovery.laps.isEmpty() && primary.floats.laps.isNotEmpty()
+        val recovery = if (recoveryIsFloat) primary.floats else primary.recovery
 
-        val halves = halves(repLaps)
+        // One shared definition for the training rating and the performance pages: comparable reps only, CV for the
+        // spread, a robust trend over all reps for the fade, pace and HR separately, type-specific thresholds.
+        val analysis = IntervalAnalysis.analyze(
+            reps = repLaps,
+            recoverySecondsPerRep = primary.recoverySecondsPerRep,
+            recoveryLaps = recovery.laps,
+            timeBased = primary.timeBased,
+            ladder = primary.ladder,
+            hilly = elevationPerKm > LapClassifier.HILLY_ELEVATION_PER_KM,
+        )
+        val used = analysis.reps.ifEmpty { repLaps.map { IntervalAnalysis.Rep(it, 1000.0 / it.speedMs()) } }
+        val paces = used.map { it.paceSecondsPerKm }
+        val mean = if (paces.isNotEmpty()) paces.average() else 0.0
+        val min = paces.minOrNull()
+        val max = paces.maxOrNull()
+        val rows = if (primary.timeBased) used.map { it.lap.movingTime.toDouble() } else used.map { it.lap.distance.toDouble() }
+
         val hrLaps = repLaps.filter { it.averageHeartrate != null }
         val avgHr = EfficiencyFactor.avgHr(hrLaps.map { EfficiencyFactor.Sample(it.distance.toDouble(), it.movingTime.toDouble(), it.averageHeartrate?.toDouble()) })
         val minHr = hrLaps.mapNotNull { it.averageHeartrate?.toDouble() }.minOrNull()
         val maxHr = hrLaps.mapNotNull { it.averageHeartrate?.toDouble() }.maxOrNull()
 
-        // Floats are the laps between reps of a cruise interval. They are reported as the break between reps, but
-        // labelled as floats on the page: a float is moderate on purpose, so a fast float is not a mistake.
-        val recoveryIsFloat = primary.recovery.laps.isEmpty() && primary.floats.laps.isNotEmpty()
-        val recovery = if (recoveryIsFloat) primary.floats else primary.recovery
         val recoveryCount = recovery.laps.size
         val recoveryPace = if (recovery.movingTime > 0 && recovery.distance > 0) 1000.0 / recovery.speed else null
         val recoveryRatio = recoveryPace?.takeIf { mean > 0 }?.let { it / mean }
-        val recoveryTone = when {
-            recoveryRatio == null || recoveryCount == 0 -> RatingTone.UNKNOWN
-            recoveryRatio <= RECOVERY_BAD_RATIO -> RatingTone.BAD
-            recoveryRatio <= RECOVERY_ATTENTION_RATIO -> RatingTone.ATTENTION
-            else -> RatingTone.GOOD
-        }
+        val recoveryTone = if (recoveryCount == 0) RatingTone.UNKNOWN else IntervalAnalysis.recoveryTone(recoveryRatio)
 
         return Interval(
-            repCount = repLaps.size,
-            distanceMeters = if (primary.timeBased) null else rows.average(),
-            seconds = if (primary.timeBased) rows.average() else null,
+            repCount = analysis.repCount,
+            comparableRepCount = used.size,
+            excludedReps = analysis.excludedReps,
+            distanceMeters = if (primary.timeBased) null else rows.average().takeIf { rows.isNotEmpty() },
+            seconds = if (primary.timeBased) rows.average().takeIf { rows.isNotEmpty() } else null,
             timeBased = primary.timeBased,
             ladder = primary.ladder,
+            type = analysis.type,
+            profile = analysis.profile,
             paceSecondsPerKm = mean.takeIf { it > 0 },
             paceMin = min,
             paceMax = max,
-            spreadPct = spread,
-            consistency = consistency,
-            halves = halves,
+            spreadPct = analysis.rangePct,
+            cvPct = analysis.cvPct,
+            consistency = analysis.consistency,
+            paceFadePct = analysis.paceFadePct,
+            paceFadeTone = analysis.paceFadeTone,
+            hrTrendBpm = analysis.hrTrendBpm,
+            hrTrendTone = analysis.hrTrendTone,
             avgHr = avgHr,
             minHr = minHr,
             maxHr = maxHr,
@@ -376,6 +389,9 @@ object TrainingAssessment {
             recoveryPace = recoveryPace,
             recoveryRatio = recoveryRatio,
             recoveryTone = recoveryTone,
+            recoveryTrendSeconds = analysis.recoveryTrendSeconds,
+            recoveryVaries = analysis.recoveryVaries,
+            fadeExplainedByRecovery = analysis.fadeExplainedByRecovery,
             warmupMeters = structure?.warmup?.distance ?: 0.0,
             cooldownMeters = structure?.cooldown?.distance ?: 0.0,
             reps = repLaps.mapIndexed { i, lap ->
@@ -388,6 +404,7 @@ object TrainingAssessment {
                     maxHr = lap.maxHeartrate?.toDouble(),
                 )
             },
+            reason = analysis.reason,
         )
     }
 
@@ -543,7 +560,12 @@ object TrainingAssessment {
         if (activity.isTrainer || activity.isManual) return RatingLevel.INSUFFICIENT
         if (lapCount <= 1 && activity.averageHeartrate == null) return RatingLevel.INSUFFICIENT
         val tones = when (type) {
-            SessionType.INTERVAL -> listOfNotNull(interval?.consistency, interval?.recoveryTone, interval?.halves?.let { paceFadeTone(it.fadePct) })
+            SessionType.INTERVAL -> listOfNotNull(
+                interval?.consistency,
+                interval?.recoveryTone,
+                interval?.paceFadeTone,
+                interval?.hrTrendTone,
+            )
             SessionType.TEMPO -> tempo?.let { listOfNotNull(paceFadeTone(it.halves.fadePct), decouplingTone(it.halves)) }.orEmpty()
             SessionType.RACE -> listOfNotNull(race?.pacing)
             SessionType.STEADY, SessionType.STRIDES -> steady?.let { listOfNotNull(it.evenness, decouplingTone(it.halves)) }.orEmpty()

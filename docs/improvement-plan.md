@@ -114,7 +114,8 @@ bedoeling.
 |---|---|---|
 | Max HR | `HrZones.resolveMaxHr` (+ `garminSetting`): Garmin-instelling (hardlopen vóór standaard) wint, anders de p95-schatting over 12 maanden | Coach, Race, Performance, periodevergelijking, AI-prompt, Belasting (referentie én zoneset), Training beoordelen |
 | HRV | `HrvClassifier`: Garmin's balanced range eerst, eigen mediaan als fallback; sustained 5 van 7 dagen | Herstel (dag en periode), Belasting (signalen en dagelijkse historie) |
-| Gelijkmatigheid | `Evenness`: (traagste − snelste) / gemiddelde × 100; 8/15 % voor duurlopen, 3/6 % voor reps, minstens 3 segmenten | Training beoordelen, stabiele run, intervalanalyse, vergelijkingspagina, alle uitleg en glossaria |
+| Gelijkmatigheid (duurloop) | `Evenness`: (traagste − snelste) / gemiddelde × 100; 8/15 %, minstens 3 segmenten | Training beoordelen, stabiele run, vergelijkingspagina, alle uitleg en glossaria |
+| Intervaluitvoering | `IntervalAnalysis`: variatiecoëfficiënt van de reptempo's, robuuste fade (Theil-Sen) over alle vergelijkbare reps, hartslagverloop apart, grenzen per intervaltype (kort / VO2max / tempo), alleen de grootste groep reps van dezelfde lengte | Training beoordelen, Performance, runvergelijking, AI-prompt, alle uitleg en glossaria |
 | Vergelijkbaarheid | `ComparableRuns.eligible` (geen handmatige of geflagde runs) plus één set marges (`MAX_DISTANCE_RATIO`, `TEMP_DIFF_C`) | Performance, "Vergelijkbare runs", vergelijkingspagina |
 | EF | `EfficiencyFactor.pooled`, ook voor de hele-run-EF in de vergelijking; `EfVerdict` blijft de enige verdictengine | Performance, periodevergelijking, runvergelijking |
 | Harde sessie | `SessionClass.hardByClass` / `toSessionClass` en `HardSession.isHard` (klasse, of TRIMP boven p90 van 180 dagen) | Belasting, load-context van Training beoordelen |
@@ -127,9 +128,11 @@ Beslissingen die hierbij horen:
 -   **HRV:** de Garmin balanced range beslist op elke pagina, dus ook op Belasting. Dat breidt de beslissing van
     15 november 2026 (Herstel) uit; de eigen mediaan blijft de gedocumenteerde fallback voor oudere rijen zonder range.
 -   **EF:** per run en gepoold blijven twee aggregaties van dezelfde EF; er is geen tweede verdict naast `EfVerdict`.
--   **Intervalanalyse (afwijking van §4):** de variatiecoëfficiënt is vervangen door dezelfde spreidingsmaat als bij
-    een duurloop, met eigen grenzen (3/6 %). Een tweede metriek met eigen drempels was precies het probleem. De CV
-    bestaat intern nog als poort die bepaalt of een run "stabiel" is; hij wordt nergens meer aan de gebruiker getoond.
+-   **Intervalanalyse (afwijking van §4):** voor duurlopen blijft de spreidingsmaat van `Evenness` leidend (3/6 %); de
+    variatiecoëfficiënt wordt daar niet meer aan de gebruiker getoond. Voor intervallen is de CV juist teruggebracht
+    (§1.9, 5 december 2026), maar op één plek: `IntervalAnalysis` bepaalt de CV, de robuuste fade, het hartslagverloop
+    en de grenzen per intervaltype. De ratingpagina, de performancepagina en de runvergelijking vragen diezelfde
+    berekening; geen enkele pagina heeft nog een eigen reptempo-drempel.
 -   **Segmenten:** de rating gebruikt rondes, de stream-pagina's 5-minutenblokken. Formule en drempels zijn identiek;
     dat verschil staat expliciet in `Evenness` en in de uitleg op de pagina's.
 -   **Bewijs:** `CentralDefinitionsTest` laat zien dat dezelfde HRV-nacht op Herstel en Belasting dezelfde band geeft,
@@ -542,6 +545,28 @@ Een complexer model is niet automatisch beter. De werkelijke voorspellingsfout m
 ### 1.9. Intervalanalyse verder verfijnen
 
 **Middel-hoge prioriteit — Algoritme**
+
+**Status: geïmplementeerd (5 december 2026).** Alle intervalcijfers komen nu uit één plek, `core/.../analysis/IntervalAnalysis.kt`,
+die zowel de trainingsbeoordeling als de performancepagina en de runvergelijking gebruiken.
+
+- De spreiding is de **variatiecoëfficiënt** van de reptempo's (steekproefstandaardafwijking / gemiddelde). De
+  snelste-minus-traagste-spreiding blijft alleen als context staan.
+- De **fade** is de trend over alle vergelijkbare reps (Theil-Sen: de mediaan van de hellingen tussen elk paar reps),
+  niet het verschil tussen de eerste en de laatste rep. Eén uitschietende rep bepaalt het beeld dus niet meer.
+- **Tempoverval en hartslagverloop** zijn twee aparte maten met elk hun eigen oordeel. Een gelijkblijvend tempo met
+  oplopende hartslag is nu zichtbaar als hartslagverloop in plaats van als tempoverval.
+- De **grenzen hangen af van het intervaltype** (korte snelheid, middellange intervallen/VO2max, lange
+  tempo-intervallen). Bij korte reps wordt het hartslagverloop niet beoordeeld, omdat de hartslag achterloopt.
+- **Opwarming, cooling-down, onvolledige reps en een tweede set van een andere lengte** tellen niet mee: alleen de
+  grootste groep reps van dezelfde lengte (afstand of tijd) wordt vergeleken. De pagina zegt het wanneer er reps
+  zijn uitgesloten.
+- **Herstelpauzes** worden per rep gemeten. Worden de pauzes later duidelijk korter (minstens 15 % over de reeks), dan
+  verzacht dat een tempoverval één stap; een echte vormdaling wordt nooit volledig verborgen.
+
+De drempels zijn app-heuristieken (klasse D), geen gevalideerde wetenschap; ze staan met dezelfde woorden op de
+ratingpagina, de performancepagina en in de woordenlijsten. Nieuwe tests in `IntervalAnalysisTest` dekken de CV, de
+robuuste fade, het losse hartslagverloop, de typegrenzen, het uitsluiten van andere reps, de herstelverklaring en de
+gevallen zonder oordeel. Core- en runner-tests groen.
 
 De intervalanalyse moet beter kunnen beoordelen hoe consistent een training werd uitgevoerd.
 

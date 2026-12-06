@@ -88,8 +88,10 @@ class TrainingAssessmentTest {
         )
         val r = assess(uneven)
         val i = r.interval!!
-        // 6 reps from 230 to 255 s/km: mean 242.5, spread (255-230)/242.5 = 10.3 %.
+        // 6 reps from 230 to 255 s/km: mean 242.5, CV = 9.35 / 242.5 = 3.9 %, above the 3.0 % attention band.
+        // The fastest-to-slowest spread is 10.3 %.
         assertEquals(10.3, i.spreadPct!!, 0.1)
+        assertEquals(3.9, i.cvPct!!, 0.1)
         assertEquals(RatingTone.BAD, i.consistency)
         assertEquals(RatingLevel.OFF, r.level)
 
@@ -114,7 +116,7 @@ class TrainingAssessmentTest {
         val r = assess(laps)
         val i = r.interval!!
         assertEquals(6, i.repCount)
-        assertTrue(i.halves.fadePct!! > TrainingAssessment.REP_FADE_ATTENTION_PCT)
+        assertTrue(i.paceFadePct!! > i.profile.paceFadeAttentionPct)
         assertEquals(RatingLevel.OFF, r.level)
     }
 

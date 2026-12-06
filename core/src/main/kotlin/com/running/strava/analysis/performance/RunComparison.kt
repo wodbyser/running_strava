@@ -48,13 +48,22 @@ data class IntervalSummary(
     val repCount: Int,
     /** Mean speed of the reps, distance over time (m/s). */
     val repSpeed: Double,
-    /** Spread of the rep paces in % (the shared evenness formula); null below 3 reps. */
+    /** Variation of the rep paces: coefficient of variation in %; null below 3 comparable reps. */
     val repEvennessPct: Double?,
-    /** Last rep slower than the first, in %; null below 3 reps. */
+    /** Trend over all comparable reps in % (positive = slower later); null below 3 comparable reps. */
     val fadePct: Double?,
     /** Median heart rate recovery 60 s after the reps, and the recovery protocol; null without measurements. */
     val hrr60: Double?,
     val hrrProtocol: RecoveryProtocol?,
+    /** Reps that counted in the numbers; can be lower than [repCount] (warm-up, incomplete or another size). */
+    val comparableRepCount: Int = repCount,
+    /** Interval type as shown on the pages ("korte snelheid", "middellange intervallen", "lange tempo-intervallen"). */
+    val typeLabel: String? = null,
+    /** Trend of the average HR over all comparable reps (positive = higher later). */
+    val hrTrendBpm: Double? = null,
+    /** Trend of the recovery seconds per rep; negative means the breaks got shorter. */
+    val recoveryTrendSeconds: Double? = null,
+    val recoveryVaries: Boolean = false,
 )
 
 /**

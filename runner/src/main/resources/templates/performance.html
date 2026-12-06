@@ -186,15 +186,16 @@
             <h3 class="sub-head">Alle intervaltrainingen (nieuwste eerst)</h3>
             <div class="table-wrap" data-paginate><table>
                 <thead><tr>
-                    <th>Datum</th><th>Run</th><th>Opbouw</th><th class="num">Gem. reptempo</th><th>Reps (hoger = sneller)</th>
-                    <th class="num">Laatste rep tegenover eerste <th:block th:replace="~{fragments :: help(${g['verval']})}"/></th>
-                    <th class="num">Spreiding <th:block th:replace="~{fragments :: help(${g['spreiding']})}"/></th>
-                    <th class="num">HR-stijging <th:block th:replace="~{fragments :: help(${g['hr-stijging']})}"/></th>
+                    <th>Datum</th><th>Run</th><th>Opbouw</th><th>Type</th><th class="num">Gem. reptempo</th><th>Reps (hoger = sneller)</th>
+                    <th class="num">Verval over de reps <th:block th:replace="~{fragments :: help(${g['verval']})}"/></th>
+                    <th class="num">Variatie (CV) <th:block th:replace="~{fragments :: help(${g['spreiding']})}"/></th>
+                    <th class="num">HR-verloop <th:block th:replace="~{fragments :: help(${g['hr-stijging']})}"/></th>
                 </tr></thead>
                 <tbody><tr th:each="i : ${p.intervals.rows}">
                     <td class="nowrap"><a th:href="@{/performance/run/{id}(id=${i.id})}" th:text="${i.date}">-</a></td>
                     <td th:text="${i.name}">-</td>
                     <td class="nowrap" th:text="${i.signature}">-</td>
+                    <td class="nowrap" th:text="${i.type}">-</td>
                     <td class="num" th:text="${i.avgPace}">-</td>
                     <td><span class="rep-bars" role="img" th:attr="aria-label=${#strings.listJoin(i.bars.![pace], ', ')}"><span th:each="b : ${i.bars}" th:style="'height:' + ${b.height} + '%'" th:title="${b.pace}"></span></span></td>
                     <td class="num" th:classappend="${i.fadeTone.css}"><span th:classappend="${i.fadeTone.name() == 'GOOD' || i.fadeTone.name() == 'BAD'} ? 't-text'" th:text="${i.fade}">-</span></td>
@@ -202,7 +203,7 @@
                     <td class="num" th:text="${i.hrRise}">-</td>
                 </tr></tbody>
             </table></div>
-            <p class="note-xs mt-2">Groen = laatste rep minstens 2 % sneller dan de eerste, rood = minstens 2 % trager. Statistieken pas vanaf 3 reps.</p>
+            <p class="note-xs mt-2">Het verval is de trend over alle vergelijkbare reps, niet de laatste tegenover de eerste. De variatie is de variatiecoëfficiënt van de reptempo's, met per intervaltype eigen grenzen. Reps van een andere lengte (warming-up, cooling-down of onvolledig) tellen niet mee. Statistieken pas vanaf 3 vergelijkbare reps.</p>
         </th:block>
         <h3 class="sub-head" id="hrr">Hartslagherstel na een rep <th:block th:replace="~{fragments :: help(${g['hrr']})}"/></h3>
         <th:block th:replace="~{fragments :: windowForm(${ {'hrr'} }, 'hrr')}"/>

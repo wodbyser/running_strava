@@ -106,10 +106,15 @@ class RunComparisonService(
                 signature = s.signature,
                 repCount = reps.size,
                 repSpeed = if (seconds > 0) reps.sumOf { it.distanceMeters } / seconds else 0.0,
-                repEvennessPct = s.repPaceSpreadPct,
+                repEvennessPct = s.repPaceCvPct,
                 fadePct = s.paceFadePct,
                 hrr60 = Stats.median(hrr.filter { it.protocol == protocol }.map { it.hrr60 }),
                 hrrProtocol = protocol,
+                comparableRepCount = s.comparableRepCount,
+                typeLabel = s.type.label,
+                hrTrendBpm = s.hrTrendBpm,
+                recoveryTrendSeconds = s.recoveryTrendSeconds,
+                recoveryVaries = s.recoveryVaries,
             )
         }
         return ComparedRun(

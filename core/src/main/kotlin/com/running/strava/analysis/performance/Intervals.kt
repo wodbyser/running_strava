@@ -1,12 +1,13 @@
 package com.running.strava.analysis.performance
 
 import com.running.strava.analysis.Cadence
-import com.running.strava.analysis.Evenness
 import com.running.strava.analysis.HrZones
+import com.running.strava.analysis.IntervalAnalysis
 import com.running.strava.analysis.speedMs
 import com.running.strava.domain.ActivityStream
 import com.running.strava.domain.Lap
 import com.running.strava.domain.LapClassifier
+import com.running.strava.domain.LapKind
 import com.running.strava.domain.SessionClassifier
 import com.running.strava.domain.SessionType
 import com.running.strava.domain.WorkoutStructure
@@ -115,20 +116,52 @@ object IntervalPerformance {
         /** E.g. "6 x 1000 m" or "6 x 3:00"; null for ladders and mixed rep sizes (never pooled). */
         val signature: String?,
         val reps: List<Rep>,
+        /** Robust pace trend over all comparable reps (positive = slower later), not first versus last. */
         val paceFadePct: Double?,
-        /** Spread of the rep paces in % of the mean rep pace, the shared evenness formula ([Evenness]). */
+        /** Fastest-to-slowest spread, kept as context next to the coefficient of variation. */
         val repPaceSpreadPct: Double?,
-        val hrRiseBpm: Double?,
+        /** Coefficient of variation of the comparable rep paces: the metric the consistency verdict uses. */
+        val repPaceCvPct: Double?,
+        /** Robust heart-rate trend over all comparable reps (positive = higher later). */
+        val hrTrendBpm: Double?,
+        val type: IntervalAnalysis.Type,
+        val profile: IntervalAnalysis.Profile,
+        val comparableRepCount: Int,
+        val excludedReps: Int,
+        val recoveryTrendSeconds: Double?,
+        val recoveryVaries: Boolean,
         val hasStatistics: Boolean,
     )
 
-    const val MIN_REPS_FOR_STATISTICS = 3
+    const val MIN_REPS_FOR_STATISTICS = IntervalAnalysis.MIN_COMPARABLE_REPS
 
     fun analyze(laps: List<Lap>, workoutType: Int?, stream: ActivityStream?, maxHr: Int?, elevationPerKm: Double? = null): Session? {
         if (SessionClassifier.classify(laps, workoutType, elevationPerKm) != SessionType.INTERVAL) return null
         val kinds = LapClassifier.classify(laps, workoutType, elevationPerKm)
         val efforts = LapClassifier.repEfforts(laps, kinds).filter { it.lap.movingTime >= LapClassifier.MIN_REP_SECONDS }
         if (efforts.isEmpty()) return null
+
+        // Recovery laps after each rep: between this rep and the next, or the single lap after the last rep.
+        fun recoveryAfter(index: Int): List<Lap> {
+            val effort = efforts[index]
+            val nextStart = efforts.getOrNull(index + 1)?.first
+            val endExclusive = nextStart ?: (effort.last + 2).coerceAtMost(laps.size)
+            return (effort.last + 1 until endExclusive)
+                .filter { kinds[it] == LapKind.EASY || kinds[it] == LapKind.FLOAT || kinds[it] == LapKind.TEMPO }
+                .map { laps[it] }
+        }
+        val recoveryLaps = efforts.indices.flatMap { recoveryAfter(it) }
+        val recoverySecondsPerRep = efforts.indices.map { i ->
+            recoveryAfter(i).sumOf { it.movingTime }.takeIf { it > 0 }
+        }
+
+        val analysis = IntervalAnalysis.analyze(
+            reps = efforts.map { it.lap },
+            recoverySecondsPerRep = recoverySecondsPerRep,
+            recoveryLaps = recoveryLaps,
+            hilly = elevationPerKm != null && elevationPerKm > LapClassifier.HILLY_ELEVATION_PER_KM,
+        )
+
         val time = stream?.time
         val reps = efforts.mapIndexed { i, e ->
             val lap = e.lap
@@ -145,19 +178,24 @@ object IntervalPerformance {
                 number = i + 1, distanceMeters = lap.distance.toDouble(), seconds = lap.movingTime, speed = lap.speedMs(),
                 avgHr = lap.averageHeartrate?.toDouble(), maxHr = lap.maxHeartrate?.toDouble(),
                 cadenceSpm = Cadence.toSpm(lap.averageCadence, "Run"),
-                recoverySeconds = laps.getOrNull(e.last + 1)?.movingTime,
+                recoverySeconds = recoverySecondsPerRep[i],
                 hrr = hrr, hrrNote = note,
             )
         }
-        val stats = reps.size >= MIN_REPS_FOR_STATISTICS
-        val first = reps.first()
-        val last = reps.last()
+        val stats = analysis.comparable
         return Session(
-            signature = signature(reps),
+            signature = signatureOf(analysis.reps.map { it.lap }),
             reps = reps,
-            paceFadePct = if (stats && first.speed > 0 && last.speed > 0) (1000 / last.speed - 1000 / first.speed) / (1000 / first.speed) * 100 else null,
-            repPaceSpreadPct = if (stats) Evenness.spreadPctFromSpeeds(reps.map { it.speed }) else null,
-            hrRiseBpm = if (stats && first.avgHr != null && last.avgHr != null) last.avgHr - first.avgHr else null,
+            paceFadePct = analysis.paceFadePct,
+            repPaceSpreadPct = analysis.rangePct,
+            repPaceCvPct = analysis.cvPct,
+            hrTrendBpm = analysis.hrTrendBpm,
+            type = analysis.type,
+            profile = analysis.profile,
+            comparableRepCount = analysis.reps.size,
+            excludedReps = analysis.excludedReps,
+            recoveryTrendSeconds = analysis.recoveryTrendSeconds,
+            recoveryVaries = analysis.recoveryVaries,
             hasStatistics = stats,
         )
     }
@@ -167,13 +205,17 @@ object IntervalPerformance {
         return m > 0 && values.all { abs(it - m) / m <= WorkoutStructure.SAME_SIZE_TOLERANCE }
     }
 
-    fun signature(reps: List<Rep>): String? {
-        val dist = reps.map { it.distanceMeters }
-        val dur = reps.map { it.seconds.toDouble() }
-        return when {
-            within(dist) -> "${reps.size} x ${(Math.round(Stats.median(dist)!! / 50.0) * 50)} m"
-            within(dur) -> Stats.median(dur)!!.let { "${reps.size} x ${(it / 60).toInt()}:${(it.toInt() % 60).toString().padStart(2, '0')}" }
-            else -> null
-        }
+    fun signature(reps: List<Rep>): String? =
+        signatureFrom(reps.map { it.distanceMeters }, reps.map { it.seconds.toDouble() })
+
+    /** Signature from the comparable rep laps, so an incomplete or warm-up rep of another size is ignored. */
+    fun signatureOf(laps: List<Lap>): String? =
+        signatureFrom(laps.map { it.distance.toDouble() }, laps.map { it.movingTime.toDouble() })
+
+    /** One definition of "6 x 1000 m" / "6 x 3:00", used by both callers. */
+    private fun signatureFrom(dist: List<Double>, dur: List<Double>): String? = when {
+        within(dist) -> "${dist.size} x ${(Math.round(Stats.median(dist)!! / 50.0) * 50)} m"
+        within(dur) -> Stats.median(dur)!!.let { "${dur.size} x ${(it / 60).toInt()}:${(it.toInt() % 60).toString().padStart(2, '0')}" }
+        else -> null
     }
 }

@@ -48,6 +48,8 @@ object WorkoutStructure {
         val timeBased: Boolean,
         /** True for a pyramid/ladder: consecutive reps of different sizes. */
         val ladder: Boolean = false,
+        /** Recovery seconds after each rep, in rep order; null where no recovery lap was found. */
+        val recoverySecondsPerRep: List<Int?> = emptyList(),
     )
 
     enum class Role { WARMUP, COOLDOWN, EASY, TEMPO, SET_PAUSE }
@@ -118,12 +120,21 @@ object WorkoutStructure {
                 }
             }
             val repLaps = g.reps.map { it.lap }
+            // Recovery after each rep, so the analysis can tell a shorter break from a real pace fade.
+            val recoveryPerRep = g.reps.mapIndexed { idx, effort ->
+                val next = g.reps.getOrNull(idx + 1)?.first ?: (end + 1)
+                val between = (effort.last + 1 until next).filter {
+                    kinds[it] == LapKind.EASY || kinds[it] == LapKind.FLOAT || kinds[it] == LapKind.TEMPO
+                }
+                if (between.isEmpty()) null else between.sumOf { laps[it].movingTime }
+            }
             spans.add(Span(first, end, IntervalSet(
                 reps = Block(repLaps),
                 recovery = Block(recovery),
                 floats = Block(floats),
                 timeBased = !g.ladder && isTimeBased(repLaps),
                 ladder = g.ladder,
+                recoverySecondsPerRep = recoveryPerRep,
             )))
         }
 

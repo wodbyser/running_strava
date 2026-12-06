@@ -642,10 +642,15 @@ class AiAnalysisService(
             analysisLines++
         }
         entry.compared.interval?.let { i ->
-            appendLine("- Intervalopbouw: ${i.signature ?: "gemengd of ladder"} (${i.repCount} reps)")
+            appendLine("- Intervalopbouw: ${i.signature ?: "gemengd of ladder"} (${i.repCount} reps, ${i.comparableRepCount} vergelijkbaar, type ${i.typeLabel ?: "onbekend"})")
             appendLine("- Tempo van de reps: ${Format.pace(i.repSpeed)}")
-            i.repEvennessPct?.let { appendLine("- Spreiding tussen de reps: ${"%.1f".format(Locale.ROOT, it)} %") }
-            i.fadePct?.let { appendLine("- Verval laatste tegenover eerste rep: ${"%+.1f".format(Locale.ROOT, it)} %") }
+            i.repEvennessPct?.let { appendLine("- Variatie tussen de reps (variatiecoëfficiënt): ${"%.1f".format(Locale.ROOT, it)} %") }
+            i.fadePct?.let { appendLine("- Verval over de reps (trend over alle vergelijkbare reps): ${"%+.1f".format(Locale.ROOT, it)} %") }
+            i.hrTrendBpm?.let { appendLine("- Hartslagverloop over de reps (trend): ${"%+.0f".format(Locale.ROOT, it)} bpm") }
+            val recoveryTrend = i.recoveryTrendSeconds
+            if (i.recoveryVaries && recoveryTrend != null) {
+                appendLine("- Pauzes tussen de reps: ${"%+.0f".format(Locale.ROOT, recoveryTrend)} s over de reeks (ze werden dus ${if (recoveryTrend < 0) "korter" else "langer"})")
+            }
             appendLine(
                 if (i.hrr60 != null) {
                     "- Hartslagherstel 60 s na de reps (mediaan, herstelwijze ${i.hrrProtocol?.text ?: "onbekend"}): ${Format.hr(i.hrr60)}"

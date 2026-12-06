@@ -3,6 +3,7 @@ package com.running.analysis
 import com.running.strava.analysis.ActivityTime
 import com.running.strava.analysis.Evenness
 import com.running.strava.analysis.Format
+import com.running.strava.analysis.IntervalAnalysis
 import com.running.strava.analysis.TrainingAssessment
 import com.running.strava.analysis.TrainingAssessment.Caveat
 import com.running.strava.analysis.TrainingAssessment.RatingLevel
@@ -172,10 +173,10 @@ object TrainingRatingPageBuilder {
                 when (r.level) {
                     RatingLevel.SOUND -> "$reps, gelijkmatig gelopen"
                     RatingLevel.MIXED -> "$reps, wisselend tempo"
-                    RatingLevel.OFF -> if ((interval.halves.fadePct ?: 0.0) > TrainingAssessment.REP_FADE_BAD_PCT) {
-                        "$reps, tempo zakt weg"
-                    } else {
-                        "$reps, wisselend tempo"
+                    RatingLevel.OFF -> when {
+                        interval.paceFadeTone == RatingTone.BAD -> "$reps, tempo zakt weg"
+                        interval.hrTrendTone == RatingTone.BAD -> "$reps, hartslag loopt op"
+                        else -> "$reps, wisselend tempo"
                     }
                     RatingLevel.INSUFFICIENT -> if (interval.ladder) "Intervaltraining met ${interval.repCount} reps" else reps
                 }
@@ -236,11 +237,12 @@ object TrainingRatingPageBuilder {
         return when (r.sessionType) {
             SessionType.INTERVAL -> {
                 val i = r.interval ?: return goal
-                val spread = i.spreadPct
+                val cv = i.cvPct
+                val typeText = "Dit is een training met ${i.type.label}."
                 when (i.consistency) {
-                    RatingTone.GOOD -> "De reps lagen binnen ${pct(spread ?: 0.0)} van elkaar (${paceRange(i.paceMin, i.paceMax)}) en de pauzes waren rustig. $goal"
-                    RatingTone.ATTENTION -> "De reps liepen ${pct(spread ?: 0.0)} uiteen (${paceRange(i.paceMin, i.paceMax)}). Dat is meer dan de ${pct(TrainingAssessment.REP_SPREAD_GOOD_PCT)} waarbinnen de app de reps gelijk noemt. $goal"
-                    RatingTone.BAD -> "De reps liepen ${pct(spread ?: 0.0)} uiteen (${paceRange(i.paceMin, i.paceMax)}), met een duidelijke verandering in tempo of hartslag. $goal"
+                    RatingTone.GOOD -> "De reps varieerden ${pct(cv ?: 0.0)} (variatiecoëfficiënt) rond ${pace(i.paceSecondsPerKm)} (${paceRange(i.paceMin, i.paceMax)}). $typeText Binnen ${pct(i.profile.cvGoodPct)} noemt de app ze gelijk. $goal"
+                    RatingTone.ATTENTION -> "De reps varieerden ${pct(cv ?: 0.0)} (variatiecoëfficiënt) rond ${pace(i.paceSecondsPerKm)} (${paceRange(i.paceMin, i.paceMax)}). $typeText Dat is meer dan de ${pct(i.profile.cvGoodPct)} waarbinnen de app ze gelijk noemt. $goal"
+                    RatingTone.BAD -> "De reps varieerden ${pct(cv ?: 0.0)} (variatiecoëfficiënt) rond ${pace(i.paceSecondsPerKm)} (${paceRange(i.paceMin, i.paceMax)}). $typeText Dat is zo groot dat de training niet meer als één gelijkmatige prikkel telt. $goal"
                     RatingTone.UNKNOWN -> "De app kan de spreiding tussen deze reps niet beoordelen: ${consistencyReason(r)}. $goal"
                 }
             }
@@ -282,12 +284,19 @@ object TrainingRatingPageBuilder {
         }
     }
 
-    private fun consistencyReason(r: TrainingAssessment.Result): String = when {
-        r.caveats.contains(Caveat.SHORT_REPS) -> "de reps duren korter dan 60 seconden, waardoor GPS en hartslag te ruw zijn"
-        r.caveats.contains(Caveat.LADDER) -> "de reps hebben verschillende lengtes (ladder of piramide)"
-        r.caveats.contains(Caveat.HILLY) -> "het parcours is heuvelachtig, dus tempoverschillen komen uit het terrein"
-        r.caveats.contains(Caveat.FEW_REPS) -> "er zijn minder dan drie reps"
-        else -> "er zijn te weinig bruikbare rondes"
+    private fun consistencyReason(r: TrainingAssessment.Result): String {
+        val reason = r.interval?.reason
+        return when {
+            reason == IntervalAnalysis.Reason.MIXED_SIZES -> "er zijn te weinig reps van dezelfde lengte (onvolledige of gemengde reps)"
+            reason == IntervalAnalysis.Reason.FEW_REPS -> "er zijn minder dan drie reps"
+            reason == IntervalAnalysis.Reason.SHORT_REPS -> "de reps duren korter dan 60 seconden, waardoor GPS en hartslag te ruw zijn"
+            reason == IntervalAnalysis.Reason.HILLY -> "het parcours is heuvelachtig, dus tempoverschillen komen uit het terrein"
+            r.caveats.contains(Caveat.SHORT_REPS) -> "de reps duren korter dan 60 seconden, waardoor GPS en hartslag te ruw zijn"
+            r.caveats.contains(Caveat.LADDER) -> "de reps hebben verschillende lengtes (ladder of piramide)"
+            r.caveats.contains(Caveat.HILLY) -> "het parcours is heuvelachtig, dus tempoverschillen komen uit het terrein"
+            r.caveats.contains(Caveat.FEW_REPS) -> "er zijn minder dan drie reps"
+            else -> "er zijn te weinig bruikbare rondes"
+        }
     }
 
     /** Short reason(s) why a verdict is missing, most important first. */
@@ -318,20 +327,42 @@ object TrainingRatingPageBuilder {
             i.recoveryIsFloat -> "float, bewust matig"
             else -> "rustig"
         }
+        val recoverySub = buildString {
+            append("${pace(i.recoveryPace)} · $recoveryUnit")
+            val trend = i.recoveryTrendSeconds
+            if (i.recoveryVaries && trend != null) {
+                append(" · pauzes ${signedSeconds(trend)} over de reps")
+            }
+        }
         return listOfNotNull(
             RatingPointView(
-                "Gelijkmatigheid", i.spreadPct?.let { pct(it) } ?: "-",
-                if (i.spreadPct != null) "${paceRange(i.paceMin, i.paceMax)}" else consistencyReason(r),
+                "Variatie (CV)", i.cvPct?.let { pct(it) } ?: "-",
+                if (i.cvPct != null) "${paceRange(i.paceMin, i.paceMax)} · ${i.type.label}" else consistencyReason(r),
                 tone(i.consistency), estimate = true, tip = "gelijkmatigheid",
             ),
+            RatingPointView(
+                "Type interval", i.type.label,
+                "CV-grens ${pct(i.profile.cvGoodPct)} · tempoverval vanaf ${pct(i.profile.paceFadeAttentionPct)}",
+                Tone.NONE, estimate = true,
+            ),
             RatingPointView("Reps", repLabel(i), "gemiddeld ${pace(i.paceSecondsPerKm)}", Tone.NONE),
+            RatingPointView(
+                "Tempoverval", i.paceFadePct?.let { signedPct(it) } ?: "-",
+                "over alle vergelijkbare reps; positief = trager", tone(i.paceFadeTone), estimate = true,
+            ),
+            RatingPointView(
+                "Hartslagverloop", i.hrTrendBpm?.let { signedBpm(it) } ?: "-",
+                if (!i.profile.judgeHrTrend) "niet beoordeeld bij korte reps: de hartslag loopt achter"
+                else "over alle reps; positief = hoger",
+                tone(i.hrTrendTone), estimate = true, tip = "max-hartslag",
+            ),
             RatingPointView(
                 "Hartslag", i.avgHr?.let { "${Format.hr(it, unit = false)} bpm" } ?: "geen HR",
                 hrSub(i.avgHr, i.maxHr, r.maxHrEstimate), Tone.NONE, tip = "max-hartslag",
             ),
             RatingPointView(
                 "Herstel", if (i.recoveryLaps == 0) "-" else (i.recoverySeconds?.let { Format.duration(it) } ?: meters(i.recoveryMeters ?: 0.0)),
-                if (i.recoveryLaps == 0) "geen herstelronde herkend" else "${pace(i.recoveryPace)} · $recoveryUnit",
+                if (i.recoveryLaps == 0) "geen herstelronde herkend" else recoverySub,
                 tone(i.recoveryTone), estimate = true, tip = "herstel",
             ),
             RatingPointView(
@@ -448,11 +479,13 @@ object TrainingRatingPageBuilder {
     }
 
     private fun signedBpm(v: Double) = "%+.0f bpm".format(ROOT, v)
+    private fun signedSeconds(v: Double) = "%+.0f s".format(ROOT, v)
 
     private fun repNote(i: TrainingAssessment.Interval): String = buildString {
         append("De app herkent ${i.repCount} reps")
         if (i.timeBased) append(" op tijd") else i.distanceMeters?.let { append(" van ${meters(it)}") }
         if (i.recoveryIsFloat) append(" met floats ertussen (cruise-interval)")
+        if (i.excludedReps > 0) append("; ${i.comparableRepCount} daarvan zijn vergelijkbaar en tellen mee in de cijfers")
         append(". De rol van elke ronde is een automatische herkenning; de volledige rondes staan op de trainingspagina.")
     }
 
@@ -543,25 +576,42 @@ object TrainingRatingPageBuilder {
         when (r.sessionType) {
             SessionType.INTERVAL -> {
                 val i = r.interval ?: return emptyList()
+                val comparableText = if (i.excludedReps > 0) {
+                    " De app vergeleek ${i.comparableRepCount} van de ${i.repCount} reps: onvolledige of andersoortige reps tellen niet mee."
+                } else {
+                    ""
+                }
                 lines += when (i.consistency) {
-                    RatingTone.GOOD -> "De ${i.repCount} reps liggen binnen ${pct(i.spreadPct ?: 0.0)} van elkaar: het verschil tussen de snelste en de traagste. Onder ${pct(TrainingAssessment.REP_SPREAD_GOOD_PCT)} noemt de app ze gelijk; boven ${pct(TrainingAssessment.REP_SPREAD_ATTENTION_PCT)} wisselend."
-                    RatingTone.ATTENTION -> "De reps liepen ${pct(i.spreadPct ?: 0.0)} uiteen. Dat kan door vermoeidheid, terrein of een bewuste opbouw komen; de app ziet alleen het tempo per ronde."
-                    RatingTone.BAD -> "De reps liepen ${pct(i.spreadPct ?: 0.0)} uiteen. Zo groot is het verschil dat de training niet meer als één gelijkmatige prikkel telt."
+                    RatingTone.GOOD -> "De ${i.comparableRepCount} reps varieerden ${pct(i.cvPct ?: 0.0)} (variatiecoëfficiënt) rond ${pace(i.paceSecondsPerKm)}. Voor ${i.type.label} noemt de app ze gelijk tot ${pct(i.profile.cvGoodPct)}.$comparableText"
+                    RatingTone.ATTENTION -> "De reps varieerden ${pct(i.cvPct ?: 0.0)} (variatiecoëfficiënt). Dat is meer dan de ${pct(i.profile.cvGoodPct)} waarbinnen de app ${i.type.label} gelijk noemt, maar minder dan de ${pct(i.profile.cvAttentionPct)} waarboven ze wisselend heten.$comparableText"
+                    RatingTone.BAD -> "De reps varieerden ${pct(i.cvPct ?: 0.0)} (variatiecoëfficiënt). Zo groot is het verschil dat de training niet meer als één gelijkmatige prikkel telt.$comparableText"
                     RatingTone.UNKNOWN -> "Over de spreiding tussen de reps geeft de app geen oordeel: ${consistencyReason(r)}."
                 }
-                val fade = i.halves.fadePct
-                if (fade != null && abs(fade) > TrainingAssessment.REP_FADE_ATTENTION_PCT) {
+                val fade = i.paceFadePct
+                if (fade != null && abs(fade) > i.profile.paceFadeAttentionPct) {
                     lines += if (fade > 0) {
-                        "De tweede helft van de reps was ${pct(fade)} trager dan de eerste. Dat past bij beginnende vermoeidheid of een te hoog starttempo."
+                        "Het tempo zakte over de reeks reps ${pct(fade)} weg (trend over alle vergelijkbare reps, niet alleen de eerste tegenover de laatste)." +
+                            if (i.fadeExplainedByRecovery) " De pauzes werden tegelijk korter, dus dat verklaart een deel van het verval." else ""
                     } else {
-                        "De tweede helft van de reps was ${pct(abs(fade))} sneller dan de eerste: je bouwde de training op."
+                        "Het tempo werd over de reeks reps ${pct(abs(fade))} sneller: je bouwde de training op."
                     }
                 }
+                val hr = i.hrTrendBpm
+                if (hr != null && i.hrTrendTone != RatingTone.UNKNOWN && hr > i.profile.hrRiseAttentionBpm) {
+                    lines += "Je hartslag liep over de reps ${signedBpm(hr)} op. Dat is een ander signaal dan een tempoverval: het tempo kan gelijk blijven terwijl de inspanning oploopt." +
+                        if (i.hrTrendTone == RatingTone.BAD) " De stijging is groot genoeg om als aandachtspunt te tellen." else ""
+                }
                 if (i.recoveryLaps > 0) {
-                    lines += if (i.recoveryIsFloat) {
-                        "Tussen de reps liep je ${km(i.recoveryMeters ?: 0.0)} aan ${pace(i.recoveryPace)}: dat is een float (matig tempo) en geen volledige rust. Dat hoort bij cruise-intervallen."
+                    val trend = i.recoveryTrendSeconds
+                    val varies = if (i.recoveryVaries && trend != null) {
+                        " De pauzes verschilden wel: ${signedSeconds(trend)} over de reeks."
                     } else {
-                        "Tussen de reps zat gemiddeld ${Format.duration(i.recoverySeconds)} aan ${pace(i.recoveryPace)}, dus duidelijk rustiger dan de reps."
+                        ""
+                    }
+                    lines += if (i.recoveryIsFloat) {
+                        "Tussen de reps liep je ${km(i.recoveryMeters ?: 0.0)} aan ${pace(i.recoveryPace)}: dat is een float (matig tempo) en geen volledige rust. Dat hoort bij cruise-intervallen." + varies
+                    } else {
+                        "Tussen de reps zat gemiddeld ${Format.duration(i.recoverySeconds)} aan ${pace(i.recoveryPace)}, dus duidelijk rustiger dan de reps." + varies
                     }
                 } else {
                     lines += "De app herkent geen aparte herstelrondes tussen de reps. Zonder pauzes is dit eerder een aaneengesloten snelle blok dan een intervaltraining."
@@ -569,7 +619,6 @@ object TrainingRatingPageBuilder {
                 if (i.avgHr != null) {
                     lines += "Je hartslag in de reps was gemiddeld ${Format.hr(i.avgHr, unit = false)} bpm" +
                         (i.maxHr?.let { ", met uitschieters tot ${Format.hr(it, unit = false)} bpm" } ?: "") +
-                        (i.halves.hrDriftBpm?.let { "; tussen de eerste en tweede helft ${signedBpm(it)}" } ?: "") +
                         ". Bij korte reps loopt de hartslag achter op de inspanning, dus dat cijfer is een onderschatting van de piekinspanning."
                 } else {
                     lines += "Zonder hartslag kan de app de inspanning niet los van het tempo beoordelen."
@@ -651,8 +700,11 @@ object TrainingRatingPageBuilder {
         lines += "Soort training en opbouw herkent de app uit de rondes (tempo per ronde, met hartslag als controle), niet uit de naam. " +
             "Dat is een heuristiek en kan fout zijn bij heuvels, een loopband, korte reps of GPS-fouten."
         when (r.sessionType) {
-            SessionType.INTERVAL -> lines += "Spreiding tussen de reps = (traagste rep − snelste rep) / gemiddelde tempo. Vuistregels: tot ${pct(TrainingAssessment.REP_SPREAD_GOOD_PCT)} gelijk, tot ${pct(TrainingAssessment.REP_SPREAD_ATTENTION_PCT)} aandachtspunt, daarboven wisselend. " +
-                "Bij reps korter dan 60 seconden, minder dan drie reps, een ladder of heuvelachtig terrein geeft de app geen oordeel."
+            SessionType.INTERVAL -> lines += "Variatie tussen de reps = de variatiecoëfficiënt van de reptempo's (standaardafwijking / gemiddelde). " +
+                "Het verval is de trend over alle vergelijkbare reps samen (mediaan van de hellingen tussen elk paar reps), niet het verschil tussen de eerste en de laatste rep. " +
+                "De app beoordeelt tempo en hartslag apart en gebruikt per intervaltype eigen grenzen: korte snelheid, middellange intervallen (VO2max) en lange tempo-intervallen. " +
+                "Reps van een andere lengte (warming-up, cooling-down, onvolledig of een tweede set) tellen niet mee in de cijfers. " +
+                "Bij reps korter dan 60 seconden, minder dan drie vergelijkbare reps, een ladder of heuvelachtig terrein geeft de app geen oordeel over de variatie."
             SessionType.TEMPO, SessionType.STEADY, SessionType.STRIDES -> lines += "Gelijkmatigheid = de spreiding van het tempo over de segmenten (rondes, of blokken van 5 minuten): (traagste − snelste) / gemiddelde. " +
                 "Tot ${pct(Evenness.GOOD_PCT)} noemt de app een run gelijkmatig, tot ${pct(Evenness.ATTENTION_PCT)} een aandachtspunt. " +
                 "Ontkoppeling = het verschil in efficiëntie (meter per hartslag) tussen de eerste en tweede helft. " +

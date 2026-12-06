@@ -193,7 +193,7 @@ data class LongRunSection(val tiles: List<Tile>, val summary: String, val rows: 
 data class RepBar(val height: Int, val pace: String)
 
 data class IntervalTableRow(
-    val id: Long, val date: String, val name: String, val signature: String, val reps: Int, val avgPace: String,
+    val id: Long, val date: String, val name: String, val signature: String, val type: String, val reps: Int, val avgPace: String,
     val bars: List<RepBar>, val fade: String, val fadeTone: Tone, val spread: String, val hrRise: String,
 )
 
@@ -649,12 +649,19 @@ object PerformancePageBuilder {
             val lo = speeds.minOrNull() ?: 0.0
             val hi = speeds.maxOrNull() ?: 0.0
             IntervalTableRow(
-                i.id, PerfDates.day(i.date), i.name, s.signature ?: "gemengd", s.reps.size, PerformanceText.pace(avgSpeed(s)),
+                i.id, PerfDates.day(i.date), i.name, s.signature ?: "gemengd", s.type.label, s.reps.size, PerformanceText.pace(avgSpeed(s)),
                 s.reps.map { rep -> RepBar(if (hi - lo < 1e-9) 100 else (35 + 65 * (rep.speed - lo) / (hi - lo)).toInt(), "rep ${rep.number}: ${Format.pace(rep.speed)}") },
                 s.paceFadePct?.let { if (abs(it) < 0.5) "gelijk" else if (it > 0) "%.1f %% trager".format(ROOT, it) else "%.1f %% sneller".format(ROOT, -it) } ?: "-",
-                PerformanceText.toneOf(s.paceFadePct?.let { -it }, true, 2.0),
-                s.repPaceSpreadPct?.let { "%.1f %%".format(ROOT, it) } ?: "-",
-                s.hrRiseBpm?.let { "%+.0f bpm".format(ROOT, it) } ?: "-",
+                when (val fade = s.paceFadePct) {
+                    null -> Tone.NONE
+                    else -> when {
+                        fade > s.profile.paceFadeBadPct -> Tone.BAD
+                        fade > s.profile.paceFadeAttentionPct -> Tone.UNCERTAIN
+                        else -> Tone.GOOD
+                    }
+                },
+                s.repPaceCvPct?.let { "%.1f %%".format(ROOT, it) } ?: "-",
+                s.hrTrendBpm?.let { "%+.0f bpm".format(ROOT, it) } ?: "-",
             )
         }
         return IntervalSection(groups, rows)

@@ -127,17 +127,23 @@ object PerformanceGlossary {
                 "'Gemengd' betekent reps van verschillende lengte (bv. een piramide); die worden niet vergeleken.",
         ),
         Term(
-            "verval", "Verval",
-            "Hoeveel trager je laatste rep was dan je eerste. Positief = je laatste rep was trager (je zakte weg). Negatief = je liep sneller naar het einde toe.",
+            "verval", "Verval over de reps",
+            "De trend van het reptempo over alle vergelijkbare reps samen, niet het verschil tussen de eerste en de laatste rep. " +
+                "De app neemt de mediaan van de hellingen tussen elk paar reps, zodat één uitschieter het beeld niet bepaalt. " +
+                "Positief = je werd trager (je zakte weg). Negatief = je liep sneller naar het einde toe.",
         ),
         Term(
-            "spreiding", "Spreiding",
-            "De spreiding van de reptempo's: (traagste − snelste) / gemiddelde. Tot ${TrainingAssessment.REP_SPREAD_GOOD_PCT.toInt()} % noemt de app de reps gelijk, " +
-                "tot ${TrainingAssessment.REP_SPREAD_ATTENTION_PCT.toInt()} % een aandachtspunt; daarboven wisselend. Dezelfde maat als de gelijkmatigheid van een duurloop.",
+            "spreiding", "Variatie (CV)",
+            "De variatiecoëfficiënt van de reptempo's: standaardafwijking gedeeld door het gemiddelde tempo. " +
+                "De app gebruikt per intervaltype eigen grenzen: korte snelheid (tot 2,5 % gelijk, tot 5 % aandachtspunt), " +
+                "middellange intervallen (1,5 / 3 %) en lange tempo-intervallen (1,25 / 2,5 %). " +
+                "Reps van een andere lengte (warming-up, cooling-down of onvolledig) tellen niet mee.",
         ),
         Term(
-            "hr-stijging", "HR-stijging",
-            "Gemiddelde hartslag van de laatste rep min die van de eerste rep. Een stijging is normaal: je hart werkt harder naarmate je vermoeider wordt.",
+            "hr-stijging", "Hartslagverloop",
+            "De trend van de gemiddelde hartslag over alle vergelijkbare reps, niet het verschil tussen de eerste en de laatste rep. " +
+                "Een stijging is normaal: je hart werkt harder naarmate je vermoeider wordt. De app beoordeelt die apart van een tempoverval, " +
+                "want bij korte reps loopt de hartslag achter op de inspanning.",
         ),
         Term(
             "hrr", "Hartslagherstel (HRR60)",
