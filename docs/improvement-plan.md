@@ -584,11 +584,56 @@ De beoordeling moet rekening houden met het type intervaltraining. Een korte sne
 
 **Middel prioriteit — Algoritme**
 
+**Status: geïmplementeerd (6 december 2026), algoritmeversie `performance-v2`.** De nieuwe berekeningen zijn eerst op de
+eigen historiek vergeleken met de oude (zie "Validatie" hieronder) en daarna de standaard geworden. De oude
+duurzaamheidsbasis blijft beschikbaar met `garmin.performance.durability-late-baseline: false`.
+
+- **Duurzaamheid: basisblok minuut 20-30 in plaats van 10-20.** `DurabilityProfile` kiest minuut 20-30 wanneer dat blok
+  minstens 90 % geldige tijd heeft en de hartslag betrouwbaar is (dekking minstens 90 %, hooguit 5 % weggevallen
+  metingen). Anders valt de analyse terug op minuut 10-20 en zegt de pagina waarom. De drempel voor een bruikbare run
+  blijft 75 minuten geldige tijd.
+- **Hartslagherstel: de laatste 30 seconden in plaats van alleen de laatste 15.** De eindhartslag is nu het
+  tijdsgewogen gemiddelde van de laatste 30 s van de rep. De piek (hoogste 5 s gemiddelde) in diezelfde 30 s bepaalt
+  of de rep zwaar genoeg was (85 % van max-HR). Zo blijft een rep die vroeg in het venster piekte maar op het einde
+  iets zakte, bruikbaar, zonder dat de oude piek de HRR opblaast.
+- **Ontbrekende of onbetrouwbare hartslag.** Een meetvenster met minder dan 80 % dekking, een hartslag buiten
+  40-230 bpm, een gat van meer dan 5 s of een hartslag die rond het rep-einde volledig vastloopt, levert geen HRR.
+  Een run met te veel weggevallen hartslag gebruikt de vroege duurzaamheidsbasis. Runs bij een mediane temperatuur
+  onder 5 °C worden aangeduid ("kou kan je hartslag en herstel drukken"), maar niet stilletjes weggegooid; de
+  temperatuurstream ontbreekt voorlopig in de opgeslagen Strava-data, dus in de praktijk verschijnt die vlag alleen
+  wanneer er temp-data is.
+- **Duidelijk wanneer een run te kort is.** Een stabiele run onder 75 minuten krijgt een expliciete uitleg op de
+  runpagina ("Deze run duurde 66 min (geldig gemeten); minimaal 75 min nodig ..."). De performancepagina telt de
+  overgeslagen stabiele runs per reden ("Buiten de analyse: 183 te kort") en toont per run het gebruikte basisblok.
+  De grafiek en de woordenlijst zeggen nu "percentage van het basisblok" in plaats van "van het begin".
+
+**Validatie op de eigen historiek (6 december 2026, database `running`, 562 runs met stroomdata, 227 stabiele runs).**
+
+- **Duurzaamheid:** 44 runs van minstens 75 minuten. 43 gebruiken minuut 20-30, 1 valt terug op minuut 10-20 omdat
+  dat blok te onvolledig was. De mediane EF-verandering op minuut 60 gaat van **-3,34 % naar -1,27 %**; het
+  mediaanverschil is **+1,36 procentpunt** en 8 van de 44 runs wisselen van teken rond 100 %. De correlatie met de
+  bestaande analyse van het laatste tegenover het eerste derde van lange runs blijft nagenoeg gelijk
+  (**0,51 → 0,50**), en de correlatie met de duur van de run blijft laag (0,07 → 0,04). De latere basis haalt dus
+  vooral de vroege opwarmingsdaling weg, zonder de rangorde van runs om te gooien.
+- **Hartslagherstel:** 406 oude metingen tegenover 418 nieuwe; 12 repen halen de zwaar-genoeg-drempel nu wel omdat
+  de piek over 30 s in plaats van 15 s wordt bekeken. Voor de 406 gemeenschappelijke metingen daalt de mediane HRR60
+  van **-1,79 naar -2,73 bpm** (mediaanverschil -1,05 bpm; overall -3,75 bpm) en verandert 21 keer het teken. De
+  correlatie tussen oud en nieuw is **0,953**: de meting wordt systematisch ongeveer 1 bpm lager doordat de
+  eindhartslag een gemiddelde is in plaats van een piek, maar de onderlinge volgorde van trainingen blijft bijna
+  dezelfde. Er was geen temperatuurstream, dus de kou-vlag kwam niet voor in deze validatie.
+- **Te korte runs:** 183 van de 227 stabiele runs zijn korter dan 75 minuten. Die werden voorheen stil overgeslagen;
+  nu staan ze met reden in de samenvatting en op de runpagina.
+
+De drempels (90 % dekking, 5 % dropout, 80 % meetvenster, 5 °C) zijn app-heuristieken zonder externe validatie. De
+validatie hierboven is een vergelijking op één historiek, geen bewijs dat de nieuwe waarden "juister" zijn in
+absolute zin; daarom blijft de oude basis als schakelaar beschikbaar en noemt de pagina altijd het gebruikte
+basisblok.
+
 Onderzoek enkele concrete verbeteringen aan bestaande berekeningen:
 
 - Verschuif de baseline voor duurzaamheidsanalyses van minuut 10–20 naar minuut 20–30 wanneer de training voldoende lang is en de data betrouwbaar zijn.
 - Gebruik bij hartslagherstel een representatievere meetperiode, bijvoorbeeld de laatste 30 seconden van de inspanning in plaats van uitsluitend de laatste 15 seconden.
-- Houd rekening met ontbrekende of onbetrouwbare hartslagmetingen.
+- Houd rekening met ontbrekende of onbetrouwbare hartslagmetingen. (bv in winter is me hartslag vaak onbetrouwbaar en lager door de kou)
 - Maak duidelijk wanneer een training te kort is voor een betrouwbare duurzaamheidsanalyse.
 
 Valideer deze aanpassingen op historische trainingen voordat de nieuwe berekeningen standaard gebruikt worden.

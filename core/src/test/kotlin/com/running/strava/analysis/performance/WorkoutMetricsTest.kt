@@ -25,7 +25,7 @@ class DurabilityTest {
 
     @Test
     fun `block EF and the EF change at minute 60 by hand`() {
-        val run = DurabilityProfile.analyze(cleaned(rows(5400)).samples, 600.0)
+        val run = DurabilityProfile.analyze(cleaned(rows(5400)), 600.0)
         assertEquals(8, run.blocks.size)
         assertEquals(listOf(0, 1, 2, 3, 4, 5, 6, 7), run.blocks.map { it.index })
         assertEquals(100.0, run.efRelativePct.first(), 1e-9)
@@ -36,12 +36,63 @@ class DurabilityTest {
     }
 
     @Test
+    fun `the baseline is minute 20-30 when the run is long enough and the heart rate is reliable`() {
+        // HR 145 in block 0 (10-20 min), 150 in block 1 (20-30 min), 158 from minute 60.
+        val list = ArrayList<Row>()
+        for (t in 1..5400) {
+            val hr = when {
+                t <= 1200 -> 145
+                t <= 1800 -> 150
+                t <= 3600 -> 152
+                else -> 158
+            }
+            list += Row(1, 3.0, hr + if (t % 2 == 0) -1 else 1)
+        }
+        val run = DurabilityProfile.analyze(cleaned(list), 600.0)
+        assertEquals(DurabilityProfile.Baseline.LATE, run.baseline)
+        assertEquals(20.0, run.baselineStartMinute!!, 1e-9)
+        assertEquals(100.0, run.efRelativePct[1], 1e-9)
+        assertEquals(150.0 / 145.0 * 100, run.efRelativePct[0], 0.05)
+        assertEquals((150.0 / 158.0 - 1) * 100, run.efChangeAt60Pct!!, 0.05)
+    }
+
+    @Test
+    fun `a cold run is flagged but still uses the late baseline`() {
+        val stream = Synth.fromRows(rows(5400))
+        val clean = CleanRun.clean(stream.copy(temp = List(stream.time!!.size) { 0 }), 5400.0)!!
+        val run = DurabilityProfile.analyze(clean, 600.0)
+        assertTrue(run.eligible)
+        assertEquals(DurabilityProfile.Baseline.LATE, run.baseline)
+        assertTrue(run.reliability!!.cold)
+        assertTrue(run.reliability!!.notes.any { it.contains("koude run") })
+    }
+
+    @Test
+    fun `turning the late baseline off keeps minute 10-20 and says why`() {
+        val run = DurabilityProfile.analyze(cleaned(rows(5400)), 600.0, preferLateBaseline = false)
+        assertEquals(DurabilityProfile.Baseline.EARLY, run.baseline)
+        assertTrue(run.baselineReason!!.contains("staat uit"))
+        assertEquals(100.0, run.efRelativePct[0], 1e-9)
+    }
+
+    @Test
+    fun `an incomplete minute 20-30 block falls back to minute 10-20`() {
+        // 90 s pause inside block 1: 600 valid of 690 elapsed = 87 %, below the 90 % baseline requirement.
+        val run = DurabilityProfile.analyze(cleaned(rows(5400, gapAt = 1500, gap = 90)), 600.0)
+        assertEquals(DurabilityProfile.Baseline.EARLY, run.baseline)
+        assertNotNull(run.baselineReason)
+        assertEquals(100.0, run.efRelativePct[0], 1e-9)
+    }
+
+    @Test
     fun `a run shorter than 75 minutes is not analysed and exactly 75 minutes is`() {
-        val short = DurabilityProfile.analyze(cleaned(rows(4499)).samples, 600.0)
+        val short = DurabilityProfile.analyze(cleaned(rows(4499)), 600.0)
         assertFalse(short.eligible)
         assertNull(short.efChangeAt60Pct)
         assertTrue(short.blocks.isEmpty())
-        val ok = DurabilityProfile.analyze(cleaned(rows(4500)).samples, 600.0)
+        assertEquals(DurabilityProfile.Skip.TOO_SHORT, short.skip)
+        assertTrue(short.reason!!.contains("75"))
+        val ok = DurabilityProfile.analyze(cleaned(rows(4500)), 600.0)
         assertTrue(ok.eligible)
         assertNotNull(ok.efChangeAt60Pct)
     }
@@ -49,10 +100,10 @@ class DurabilityTest {
     @Test
     fun `a block with 79 percent valid time is skipped and 80 percent counts`() {
         // 160 s pause inside block 2: 600 valid of 760 elapsed = 78.9 %; 150 s: 600 of 750 = 80 %
-        val skipped = DurabilityProfile.analyze(cleaned(rows(5400, gapAt = 2100, gap = 160)).samples, 600.0)
+        val skipped = DurabilityProfile.analyze(cleaned(rows(5400, gapAt = 2100, gap = 160)), 600.0)
         assertFalse(skipped.blocks.any { it.index == 2 })
         assertEquals(7, skipped.blocks.size)
-        val kept = DurabilityProfile.analyze(cleaned(rows(5400, gapAt = 2100, gap = 150)).samples, 600.0)
+        val kept = DurabilityProfile.analyze(cleaned(rows(5400, gapAt = 2100, gap = 150)), 600.0)
         assertTrue(kept.blocks.any { it.index == 2 })
     }
 
@@ -214,6 +265,33 @@ class IntervalAndRecoveryTest {
         val slow = Synth.stream(600, 6, { 3.0 }, { 180 })
         val r = HeartRateRecovery.measure(slow, 300.0, 190) as HeartRateRecovery.Outcome.Rejected
         assertTrue(r.reason.contains("samplefrequentie"))
+    }
+
+    @Test
+    fun `the end HR is the average of the last 30 seconds and the peak decides whether the rep was hard`() {
+        val rows = ArrayList<Row>()
+        for (t in 1..70) rows += Row(1, 4.3, 150)
+        for (t in 71..100) rows += Row(1, 4.3, 150 + (t - 70))
+        for (t in 101..250) rows += Row(1, 2.5, 140)
+        val m = (HeartRateRecovery.measure(Synth.fromRows(rows), 100.0, 200) as HeartRateRecovery.Outcome.Ok).measurement
+        assertEquals(165.0, m.hrEnd, 0.6)
+        assertTrue(m.hrEndPeak > 170.0, "peak ${m.hrEndPeak}")
+        assertEquals(165.0 - 140.0, m.hrr60, 0.6)
+    }
+
+    @Test
+    fun `a heart rate that hangs around the rep end is rejected as unreliable`() {
+        val rows = (1..250).map { Row(1, 4.3, 180) }
+        val r = HeartRateRecovery.measure(Synth.fromRows(rows), 100.0, 190) as HeartRateRecovery.Outcome.Rejected
+        assertTrue(r.reason.contains("vast"))
+    }
+
+    @Test
+    fun `a rep in the cold is flagged but still measured`() {
+        val stream = hrrStream(2.5).copy(temp = List(251) { 0 })
+        val m = (HeartRateRecovery.measure(stream, 100.0, 190) as HeartRateRecovery.Outcome.Ok).measurement
+        assertTrue(m.cold)
+        assertEquals(0.0, m.tempC!!, 1e-9)
     }
 
     @Test

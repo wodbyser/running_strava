@@ -113,8 +113,9 @@ object PerformanceGlossary {
         Term(
             "duurzaamheid", "Duurzaamheid",
             "Hoe goed je efficiëntie overeind blijft naarmate een lange run vordert. Na de opwarming wordt de run in blokken van 10 minuten verdeeld. " +
-                "Per blok berekent de app de EF als % van het eerste blok: 100 % = even efficiënt als in het begin, 95 % = 5 % minder meter per hartslag. " +
-                "Hoe dichter bij 100 % na een uur, hoe duurzamer.",
+                "Het basisblok is minuut 20-30 wanneer de run lang genoeg is (minstens 75 minuten) en de hartslag betrouwbaar is; anders minuut 10-20. " +
+                "Per blok berekent de app de EF als % van dat basisblok: 100 % = even efficiënt, 95 % = 5 % minder meter per hartslag. " +
+                "Te korte runs of runs met te veel ontbrekende hartslag krijgen geen duurzaamheidscijfer; de app zegt dan waarom.",
         ),
         Term(
             "lange-run", "Lange run",
@@ -147,9 +148,10 @@ object PerformanceGlossary {
         ),
         Term(
             "hrr", "Hartslagherstel (HRR60)",
-            "Hoeveel je hartslag daalt in de 60 seconden na het einde van een rep. Een snellere daling gaat samen met een betere fitheid, maar hangt sterk af " +
-                "van wat je in de rust doet; daarom worden stilstaan, wandelen en joggen apart gehouden. Een negatieve waarde betekent dat je hartslag nog steeg " +
-                "(bij korte reps loopt de hartslag achter op de inspanning).",
+            "Hoeveel je hartslag daalt in de 60 seconden na het einde van een rep. De hartslag aan het einde is het gemiddelde van de laatste 30 seconden van de rep, " +
+                "niet alleen de laatste 15 seconden; de piek in die 30 seconden bepaalt of de rep zwaar genoeg was. Een snellere daling gaat samen met een betere fitheid, " +
+                "maar hangt sterk af van wat je in de rust doet; daarom worden stilstaan, wandelen en joggen apart gehouden. Metingen bij kou (<5 °C) worden aangeduid, " +
+                "want kou kan je hartslag en het herstel drukken. Een negatieve waarde betekent dat je hartslag nog steeg (bij korte reps loopt de hartslag achter op de inspanning).",
         ),
         Term(
             "schommeling", "Schommeling weekafstand",

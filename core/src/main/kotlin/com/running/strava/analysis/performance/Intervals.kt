@@ -21,18 +21,28 @@ enum class RecoveryProtocol(val text: String) {
 
 /** #28 heart rate recovery after a rep end. Proxy only (design 3.10). Protocol classes are never mixed. */
 object HeartRateRecovery {
-    const val LAST_SECONDS = 15.0
+    /** Representative effort heart rate: the average of the last 30 s of the rep, not only its final 15 s. */
+    const val END_WINDOW_SECONDS = 30.0
     const val AVG_SECONDS = 5.0
     const val RECOVERY_SECONDS = 60.0
     const val MAX_GAP_SECONDS = 5.0
     const val MAX_SAMPLE_INTERVAL_SECONDS = 5.0
+    /** The end window must be covered by samples; otherwise the average is not representative. */
+    const val MIN_END_COVERAGE = 0.80
+    /** Below this median temperature the heart rate can be lower than usual; the measurement is flagged. */
+    const val COLD_TEMP_C = 5.0
 
     data class Measurement(
         val endSecond: Double,
+        /** Average heart rate over the last 30 s of the rep: the representative end value. */
         val hrEnd: Double,
         val hr60: Double,
         val hrr60: Double,
         val protocol: RecoveryProtocol,
+        /** Highest 5 s average in the last 30 s; only used to check that the rep was hard enough. */
+        val hrEndPeak: Double = hrEnd,
+        val cold: Boolean = false,
+        val tempC: Double? = null,
     )
 
     sealed interface Outcome {
@@ -51,7 +61,7 @@ object HeartRateRecovery {
         if (median == null || median > MAX_SAMPLE_INTERVAL_SECONDS) return Outcome.Rejected("samplefrequentie te laag (mediaan ${median?.toInt()} s)")
 
         val e = endSecond
-        val lo = e - LAST_SECONDS
+        val lo = e - END_WINDOW_SECONDS
         val hi = e + RECOVERY_SECONDS + 3
         val idx = (0 until n).filter { time[it] >= lo && time[it] <= hi }
         if (idx.isEmpty()) return Outcome.Rejected("geen samples rond het einde van de rep")
@@ -61,15 +71,48 @@ object HeartRateRecovery {
 
         val endIdx = idx.filter { time[it] <= e }
         if (endIdx.isEmpty()) return Outcome.Rejected("geen samples vlak voor het einde van de rep")
-        val hrEnd = endIdx.maxOf { j ->
-            val w = endIdx.filter { time[it] > time[j] - AVG_SECONDS && time[it] <= time[j] }
+
+        /** Time-weighted average of the samples between [from] and [to]. */
+        fun average(from: Double, to: Double): Double? {
+            var sum = 0.0
+            var seconds = 0.0
+            for (j in idx) {
+                val t1 = time[j].toDouble()
+                val t0 = if (j > 0) time[j - 1].toDouble() else t1
+                val a = maxOf(t0, from)
+                val b = minOf(t1, to)
+                if (b > a) {
+                    sum += hr[j] * (b - a)
+                    seconds += b - a
+                }
+            }
+            return if (seconds > 0) sum / seconds else null
+        }
+
+        val hrEnd = average(lo, e) ?: return Outcome.Rejected("geen hartslagdekking in de laatste 30 s van de rep")
+        val covered = idx.filter { time[it].toDouble() in lo..e }.sumOf { j ->
+            val t1 = time[j].toDouble()
+            val t0 = if (j > 0) time[j - 1].toDouble() else t1
+            maxOf(0.0, minOf(t1, e) - maxOf(t0, lo))
+        }
+        if (covered / END_WINDOW_SECONDS < MIN_END_COVERAGE) return Outcome.Rejected("te weinig hartslagdekking in de laatste 30 s van de rep")
+        val stuckWindow = idx.filter { time[it] >= e - END_WINDOW_SECONDS && time[it] <= e + RECOVERY_SECONDS }
+        if (stuckWindow.map { hr[it] }.distinct().size <= 1) return Outcome.Rejected("hartslag lijkt vast te hangen rond het einde van de rep")
+
+        // The peak in the same 30 s window says whether the rep was hard, while hrEnd says how high the heart rate really was.
+        val peakIdx = idx.filter { time[it] > e - END_WINDOW_SECONDS && time[it] <= e }
+        val hrEndPeak = if (peakIdx.isEmpty()) hrEnd else peakIdx.maxOf { j ->
+            val w = peakIdx.filter { time[it] > time[j] - AVG_SECONDS && time[it] <= time[j] }
             w.map { hr[it].toDouble() }.average()
         }
+
         val after = idx.filter { time[it] >= e + 57 && time[it] <= e + 63 }
         if (after.isEmpty()) return Outcome.Rejected("geen samples 60 s na de rep")
         val hr60 = after.map { hr[it].toDouble() }.average()
 
-        if (maxHr != null && hrEnd < maxHr * HrZones.HARD_EFFORT_FRACTION) return Outcome.Rejected("rep te licht (einde-HR onder 85 % van max-HR)")
+        if (maxHr != null && hrEndPeak < maxHr * HrZones.HARD_EFFORT_FRACTION) {
+            return Outcome.Rejected("rep te licht (piek-HR in de laatste 30 s onder 85 % van max-HR)")
+        }
 
         fun distAt(t: Double): Double {
             var k = 0
@@ -85,15 +128,26 @@ object HeartRateRecovery {
             speeds.all { it < 2.0 } -> RecoveryProtocol.WALKING
             else -> RecoveryProtocol.JOGGING
         }
-        return Outcome.Ok(Measurement(e, hrEnd, hr60, hrEnd - hr60, protocol))
+        val tempC = stream.temp?.takeIf { it.size >= n }?.let { temp ->
+            Stats.median(endIdx.map { temp[it].toDouble() })
+        }
+        val cold = tempC != null && tempC < COLD_TEMP_C
+        return Outcome.Ok(Measurement(e, hrEnd, hr60, hrEnd - hr60, protocol, hrEndPeak, cold, tempC))
     }
 
-    data class Summary(val protocol: RecoveryProtocol, val n: Int, val medianHrr60: Double?, val enough: Boolean)
+    data class Summary(
+        val protocol: RecoveryProtocol,
+        val n: Int,
+        val medianHrr60: Double?,
+        val enough: Boolean,
+        /** Measurements taken below 5 °C; cold can lower the heart rate and its recovery. */
+        val coldN: Int = 0,
+    )
 
     fun summarize(measurements: List<Measurement>, minN: Int): List<Summary> =
         RecoveryProtocol.entries.map { p ->
             val m = measurements.filter { it.protocol == p }
-            Summary(p, m.size, Stats.median(m.map { it.hrr60 }), m.size >= minN)
+            Summary(p, m.size, Stats.median(m.map { it.hrr60 }), m.size >= minN, m.count { it.cold })
         }
 }
 

@@ -112,6 +112,8 @@ data class PerformanceReport(
     val mix4Weeks: List<SessionMix>,
     val durabilityRows: List<DurabilityRow>,
     val durabilitySummary: String,
+    /** Steady runs without a durability result, grouped by the reason (te kort, geen betrouwbaar basisblok, ...). */
+    val durabilitySkipped: Map<String, Int>,
     val longRuns: List<LongRunRow>,
     val longRunSummary: String,
     val intervals: List<IntervalRow>,
@@ -230,7 +232,7 @@ class PerformanceService(
             histogram = if (coverageOk) ZoneDistribution.histogram(cleaned!!.samples) else null,
             steadyFailure = failure, ef = ef, evennessPct = steadyRes.paceSpreadPct,
             drift = if (steady) DriftAnalysis.analyze(steadyRes.window, cleaned!!.hasGrade) else null,
-            durability = if (steady) DurabilityProfile.analyze(cleaned!!.samples, cfg.warmupSeconds, cfg.minDurabilityMinutes * 60.0).takeIf { it.eligible } else null,
+            durability = if (steady) DurabilityProfile.analyze(cleaned!!, cfg.warmupSeconds, cfg.minDurabilityMinutes * 60.0, cfg.durabilityLateBaseline) else null,
             thirds = if (coverageOk && cleaned!!.validSeconds >= LongRun.MIN_MINUTES * 60) LongRun.thirds(cleaned.samples, cfg.warmupSeconds) else null,
             gap = if (cleaned != null && !a.isTrainer && coverageOk) GradeAdjusted.assess(cleaned.samples, cleaned.hasGrade) else null,
             efforts = efforts,
@@ -315,12 +317,20 @@ class PerformanceService(
         val mix4 = ZoneDistribution.sessionMixBy4Weeks(mixRuns, today).takeLast((w.mixWeeks + 3) / 4)
 
         // durability, long runs
-        val durRows = steadyRuns.filter { it.durability != null }.map { r ->
+        val durRows = steadyRuns.filter { it.durability?.eligible == true }.map { r ->
             DurabilityRow(r.id, r.date, r.durability!!, set?.let { Stratum.of(r.ef!!.avgHr, it) }, r.name, r.validSeconds / 60)
         }.sortedByDescending { it.date }
+        val durabilitySkipped = steadyRuns.filter { it.durability?.eligible != true }
+            .groupingBy { it.durability?.skip?.text ?: "onbekend" }.eachCount()
         val dur60 = durRows.filter { it.run.efChangeAt60Pct != null }
         val durB = dur60.filter { inLast(it.date, w.durabilityDays.toLong()) }.map { it.run.efChangeAt60Pct!! }
-        val durSummary = if (durB.size >= cfg.minRunsDurability) "Mediaan EF-verandering op minuut 60: ${"%.1f".format(java.util.Locale.ROOT, Stats.median(durB)!!)} % (n = ${durB.size}, ${w.durabilityDays} dagen)."
+        val baselines = durRows.mapNotNull { it.run.baseline }.distinct()
+        val baselineText = when {
+            baselines == listOf(DurabilityProfile.Baseline.LATE) -> "minuut 20-30"
+            baselines == listOf(DurabilityProfile.Baseline.EARLY) -> "minuut 10-20"
+            else -> "minuut 20-30 wanneer betrouwbaar, anders minuut 10-20"
+        }
+        val durSummary = if (durB.size >= cfg.minRunsDurability) "Mediaan EF-verandering op minuut 60 tegenover het basisblok ($baselineText): ${"%.1f".format(java.util.Locale.ROOT, Stats.median(durB)!!)} % (n = ${durB.size}, ${w.durabilityDays} dagen)."
         else "Onvoldoende data voor een samenvatting (n = ${durB.size} runs van minstens ${cfg.minDurabilityMinutes} min, minimum ${cfg.minRunsDurability})."
 
         // Long run definition: always against the median of the last 90 days, so the chosen window does not change which runs count.
@@ -358,7 +368,7 @@ class PerformanceService(
         val report = PerformanceReport(
             PerformanceAlgorithm.VERSION, today, all.size, all.count { it.hasStream }, all.count { it.histogram != null || (it.hasStream && it.steadyFailure != SteadyFailure.NO_HR) },
             steadyRuns.size, failures, set, zoneNote, maxHr, consistency, efTrends, windows, w, efMonthly, efPoints, steadyPerStratum, driftRows, driftSummary, fitness, cs,
-            weeks, months, mixWeeks, mix4, durRows, durSummary, longRows, longSummary, intervalRows, groups, hrr, hrrAll.size, power,
+            weeks, months, mixWeeks, mix4, durRows, durSummary, durabilitySkipped, longRows, longSummary, intervalRows, groups, hrr, hrrAll.size, power,
             all.sortedByDescending { it.date }.take(40).map { RecentRun(it) },
         )
         log.info(
@@ -454,7 +464,7 @@ class PerformanceService(
             .filter { it.steady && it.ef != null && it.date.isAfter(today.minusDays(days.toLong())) && !it.date.isAfter(today) }
         val stratum = if (set != null && target.ef != null) Stratum.of(target.ef.avgHr, set) else null
         val sameStratum = if (stratum != null) recent.filter { Stratum.of(it.ef!!.avgHr, set!!) == stratum } else emptyList()
-        val dur = recent.mapNotNull { it.durability?.efChangeAt60Pct }
+        val dur = recent.mapNotNull { it.durability?.takeIf { d -> d.eligible }?.efChangeAt60Pct }
         return TypicalValues(
             days = days,
             n = recent.size,

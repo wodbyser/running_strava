@@ -276,7 +276,7 @@
         <div class="card-head">
             <h2 id="h-durability">Duurzaamheid op lange stabiele runs <span class="badge badge-calc" title="Met een vaste formule berekend uit je gemeten data.">berekend</span><th:block th:replace="~{fragments :: help(${g['duurzaamheid']})}"/></h2>
         </div>
-        <p class="lead">Blijf je even efficiënt naarmate een lange run vordert? Per blok van 10 minuten: je efficiëntie als percentage van het eerste blok. <strong>Hoe dichter bij 100 %, hoe beter</strong> je het volhoudt. Alleen stabiele runs van minstens 75 minuten.</p>
+        <p class="lead">Blijf je even efficiënt naarmate een lange run vordert? Per blok van 10 minuten: je efficiëntie als percentage van het basisblok. <strong>Hoe dichter bij 100 %, hoe beter</strong> je het volhoudt. Het basisblok is minuut 20-30 wanneer de run lang genoeg is en de hartslag betrouwbaar; anders minuut 10-20. Alleen stabiele runs van minstens 75 minuten.</p>
         <th:block th:replace="~{fragments :: windowForm(${ {'dur'} }, 'durability')}"/>
         <div class="stat-grid">
             <div class="stat" th:each="t : ${p.durability.tiles}" th:classappend="${t.tone.css}">
@@ -288,15 +288,16 @@
         <p class="note mt-2" th:text="${p.durability.summary}">-</p>
         <p class="note-xs mt-2">Klik op een lijn om die run te openen.</p>
         <div class="chart-box mt-2" th:if="${!p.durability.rows.isEmpty()}"><canvas id="durChart" role="img" aria-label="Efficiëntie per blok van 10 minuten voor de laatste lange runs"></canvas></div>
-        <p class="note-xs mt-2" th:if="${!p.durability.rows.isEmpty()}">Elke lijn is een run (de laatste 6). De gestreepte lijn op 100 % = even efficiënt als in het begin. Zakt een lijn weg, dan verloor je efficiëntie naarmate de run vorderde.</p>
+        <p class="note-xs mt-2" th:if="${!p.durability.rows.isEmpty()}">Elke lijn is een run (de laatste 6). De gestreepte lijn op 100 % = even efficiënt als in het basisblok. Zakt een lijn weg, dan verloor je efficiëntie naarmate de run vorderde.</p>
         <details class="more" th:if="${!p.durability.rows.isEmpty()}">
             <summary th:text="'Toon alle ' + ${p.durability.rows.size()} + ' runs'">Toon alle runs</summary>
             <div class="table-wrap"><table>
-                <thead><tr><th>Datum</th><th>Run</th><th class="num">Duur</th><th class="num">Efficiëntie na een uur</th><th class="num">Efficiëntie op het einde</th></tr></thead>
+                <thead><tr><th>Datum</th><th>Run</th><th class="num">Duur</th><th class="num">Basisblok</th><th class="num">Efficiëntie na een uur</th><th class="num">Efficiëntie op het einde</th></tr></thead>
                 <tbody><tr th:each="d : ${p.durability.rows}">
                     <td class="nowrap"><a th:href="@{/performance/run/{id}(id=${d.id})}" th:text="${d.date}">-</a></td>
                     <td th:text="${d.name}">-</td>
                     <td class="num" th:text="${d.minutes}">-</td>
+                    <td class="num" th:text="${d.baseline}">-</td>
                     <td class="num" th:classappend="${d.tone.css}"><span th:classappend="${d.tone.name() == 'UNCERTAIN'} ? 't-text'" th:text="${d.at60}">-</span></td>
                     <td class="num" th:text="${d.end}">-</td>
                 </tr></tbody>
@@ -603,10 +604,10 @@
             var du = document.getElementById('durChart');
             if (du) {
                 var dds = C.durSeries.map(function (s, i) { var last = i === C.durSeries.length - 1; return { label: s.label, data: s.points, borderColor: palette[i % palette.length], backgroundColor: palette[i % palette.length], borderWidth: last ? 3 : 1.5, pointRadius: last ? 3 : 1.5, tension: 0.2, id: s.id }; });
-                dds.push({ label: '100 % = begin', data: [{ x: 10, y: 100 }, { x: Math.max.apply(null, C.durSeries.map(function (s) { return s.points.length ? s.points[s.points.length - 1].x + 10 : 20; })), y: 100 }], borderColor: '#5b6875', borderDash: [6, 4], borderWidth: 1.5, pointRadius: 0, pointHoverRadius: 0 });
+                dds.push({ label: '100 % = basisblok', data: [{ x: 10, y: 100 }, { x: Math.max.apply(null, C.durSeries.map(function (s) { return s.points.length ? s.points[s.points.length - 1].x + 10 : 20; })), y: 100 }], borderColor: '#5b6875', borderDash: [6, 4], borderWidth: 1.5, pointRadius: 0, pointHoverRadius: 0 });
                 new Chart(du, { type: 'line', data: { datasets: dds }, options: { maintainAspectRatio: false, parsing: true,
                     onClick: function (e) { openRun(this, e, function (el) { return dds[el.datasetIndex].id; }); },
-                    scales: { x: { type: 'linear', title: RC.axisTitle('Minuut in de run', 'min') }, y: { title: RC.axisTitle('Efficiëntie, % van het begin', '%') } },
+                    scales: { x: { type: 'linear', title: RC.axisTitle('Minuut in de run', 'min') }, y: { title: RC.axisTitle('Efficiëntie, % van het basisblok', '%') } },
                     plugins: { tooltip: { filter: function (c) { return c.dataset.id; }, callbacks: { title: function (items) { return items.length ? 'Vanaf minuut ' + items[0].raw.x : ''; }, label: function (c) { return c.dataset.label + ': ' + c.raw.y + ' %'; } } } } } });
             }
 

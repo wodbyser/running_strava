@@ -132,12 +132,25 @@ object RunPageBuilder {
                     t?.decouplingPct?.let { "Jouw mediaan: ${"%.1f".format(ROOT, it)} %." },
                 ).joinToString(" "),
             ))
-            val dur = a.durability?.efChangeAt60Pct
+            val dur = a.durability
+            val durChange = dur?.takeIf { it.eligible }?.efChangeAt60Pct
+            val durBaseline = dur?.baseline?.let { " (${it.text})" } ?: ""
             add(Metric(
                 "Efficiëntie na een uur", "duurzaamheid",
-                dur?.let { "%.0f %% van het begin".format(ROOT, 100 + it) } ?: "-", dur != null,
-                "Je EF in het blok vanaf minuut 60, als percentage van het eerste blok na de opwarming. 100 % = je bleef even efficiënt.",
-                if (dur == null) "Alleen voor stabiele runs van minstens 75 minuten." else t?.efChangeAt60Pct?.let { "Jouw mediaan: ${"%.0f".format(ROOT, 100 + it)} % (${t.nDurability} runs)." },
+                durChange?.let { "%.0f %% van het basisblok".format(ROOT, 100 + it) } ?: "-", durChange != null,
+                "Je EF in het blok vanaf minuut 60, als percentage van het basisblok$durBaseline. 100 % = je bleef even efficiënt. " +
+                    "Het basisblok is minuut 20-30 wanneer de run lang genoeg is en de hartslag betrouwbaar; anders minuut 10-20.",
+                when {
+                    !a.steady -> notSteady
+                    dur == null -> "Niet berekend: geen detailmetingen."
+                    !dur.eligible -> dur.reason?.replaceFirstChar { it.uppercase() }
+                    durChange == null -> "Geen betrouwbaar blok op minuut 60: te veel ontbrekende data."
+                    else -> listOfNotNull(
+                        t?.efChangeAt60Pct?.let { "Jouw mediaan: ${"%.0f".format(ROOT, 100 + it)} % (${t.nDurability} runs)." },
+                        dur.baselineReason?.replaceFirstChar { it.uppercase() },
+                        dur.reliability?.notes?.takeIf { it.isNotEmpty() }?.joinToString("; ")?.replaceFirstChar { it.uppercase() },
+                    ).joinToString(" ")
+                },
             ))
             add(Metric(
                 "Tempospreiding", "stabiele-run",

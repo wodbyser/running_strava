@@ -8,7 +8,8 @@ import kotlin.math.pow
 import kotlin.math.sqrt
 
 object PerformanceAlgorithm {
-    const val VERSION = "performance-v1"
+    /** v2: durability baseline minute 20-30 when reliable; HRR uses the last 30 s instead of the last 15 s. */
+    const val VERSION = "performance-v2"
 }
 
 /** All thresholds are PROPOSALS (design section 2.4), UNVERIFIED, and configurable via `garmin.performance.*`. */
@@ -30,6 +31,8 @@ data class PerformanceConfig(
     val minPowerCoverage: Double = 0.70,
     val minConsistencyWeeks: Int = 8,
     val maxTempGapC: Double = 8.0,
+    /** Use minute 20-30 as durability baseline when it is reliable. Set false to keep the old minute 10-20 baseline. */
+    val durabilityLateBaseline: Boolean = true,
 ) {
     val warmupSeconds: Double get() = warmupMinutes * 60.0
 

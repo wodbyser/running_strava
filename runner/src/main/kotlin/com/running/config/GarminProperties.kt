@@ -50,13 +50,15 @@ data class GarminProperties(
         val minHrrMeasurements: Int = 10,
         val minPowerRuns: Int = 5,
         val minConsistencyWeeks: Int = 8,
+        /** Use minute 20-30 as durability baseline when reliable (validated on the owner's history, see docs §1.10). */
+        val durabilityLateBaseline: Boolean = true,
     ) {
         fun toConfig() = com.running.strava.analysis.performance.PerformanceConfig(
             warmupMinutes = warmupMinutes, minSteadyWindowMinutes = minSteadyWindowMinutes, speedCvLimit = speedCvLimit,
             elevationLimitMPerKm = elevationLimitMPerKm, minRunsTrend = minRunsTrend, minRunsDrift = minRunsDrift,
             minRunsDurability = minRunsDurability, minLongRunsList = minLongRunsList, minLongRunsTrend = minLongRunsTrend,
             minIntervalSessions = minIntervalSessions, minHrrMeasurements = minHrrMeasurements, minPowerRuns = minPowerRuns,
-            minConsistencyWeeks = minConsistencyWeeks,
+            minConsistencyWeeks = minConsistencyWeeks, durabilityLateBaseline = durabilityLateBaseline,
         )
     }
 

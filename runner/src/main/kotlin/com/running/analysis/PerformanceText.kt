@@ -178,7 +178,7 @@ data class ConsistencyRow(val label: String, val tip: String?, val shortWindow: 
 
 data class ConsistencySection(val available: Boolean, val message: String?, val rows: List<ConsistencyRow>, val gaps: List<String>, val shortWeeks: Int, val longWeeks: Int)
 
-data class DurabilityTableRow(val id: Long, val date: String, val name: String, val minutes: String, val at60: String, val tone: Tone, val end: String)
+data class DurabilityTableRow(val id: Long, val date: String, val name: String, val minutes: String, val baseline: String, val at60: String, val tone: Tone, val end: String)
 
 data class DurabilitySection(val tiles: List<Tile>, val summary: String, val rows: List<DurabilityTableRow>)
 
@@ -551,11 +551,29 @@ object PerformancePageBuilder {
         val recent = r.durabilityRows.filter { it.date.isAfter(r.today.minusDays(days.toLong())) }
         val at60 = recent.mapNotNull { it.run.efChangeAt60Pct }
         val allAt60 = r.durabilityRows.mapNotNull { it.run.efChangeAt60Pct }
+        val late = r.durabilityRows.count { it.run.baseline == DurabilityProfile.Baseline.LATE }
+        val early = r.durabilityRows.size - late
+        val skipped = r.durabilitySkipped.entries.sortedByDescending { it.value }.joinToString(", ") { "${it.value} ${it.key}" }
+        val skippedText = if (skipped.isEmpty()) "" else " Buiten de analyse: $skipped."
         val tiles = listOf(
             Tile("EF na een uur (mediaan, $days dagen)", Stats.median(at60)?.let { "%.0f %%".format(ROOT, 100 + it) } ?: "-",
-                if (at60.isEmpty()) "geen lange stabiele runs" else "${at60.size} runs; 100 % = even efficiënt als in het begin", "duurzaamheid",
+                if (at60.isEmpty()) "geen lange stabiele runs" else "${at60.size} runs; 100 % = even efficiënt als in het basisblok", "duurzaamheid",
                 if (at60.size < MIN_DURABILITY_RUNS) Tone.NONE else lossTone(Stats.median(at60))),
             Tile("EF na een uur (mediaan, alle runs)", Stats.median(allAt60)?.let { "%.0f %%".format(ROOT, 100 + it) } ?: "-", "${allAt60.size} runs", "duurzaamheid"),
+            Tile(
+                "Basisblok",
+                when {
+                    r.durabilityRows.isEmpty() -> "-"
+                    late > 0 && early == 0 -> "20-30 min"
+                    late == 0 -> "10-20 min"
+                    else -> "per run"
+                },
+                when {
+                    r.durabilityRows.isEmpty() -> "geen bruikbare lange stabiele runs"
+                    else -> "$late van ${r.durabilityRows.size} op minuut 20-30; de rest op minuut 10-20"
+                },
+                "duurzaamheid",
+            ),
         )
         val shown = r.durabilityRows.take(6).reversed()
         charts["durSeries"] = shown.map { d ->
@@ -564,11 +582,17 @@ object PerformancePageBuilder {
         }
         return DurabilitySection(
             tiles,
-            if (at60.size >= 1) r.durabilitySummary else "$NO_DATA: geen stabiele runs van minstens 75 minuten in de laatste $days dagen.",
+            if (at60.size >= 1) r.durabilitySummary + skippedText
+            else "$NO_DATA: geen stabiele runs van minstens 75 minuten in de laatste $days dagen.$skippedText",
             r.durabilityRows.take(20).map { d ->
                 val last = d.run.efRelativePct.lastOrNull()
                 DurabilityTableRow(
                     d.id, PerfDates.day(d.date), d.name, "%.0f min".format(ROOT, d.minutes),
+                    when (d.run.baseline) {
+                        DurabilityProfile.Baseline.LATE -> "20-30 min"
+                        DurabilityProfile.Baseline.EARLY -> "10-20 min"
+                        null -> "-"
+                    },
                     d.run.efChangeAt60Pct?.let { "%.0f %%".format(ROOT, 100 + it) } ?: "-",
                     lossTone(d.run.efChangeAt60Pct),
                     last?.let { "%.0f %%".format(ROOT, it) } ?: "-",
@@ -671,12 +695,15 @@ object PerformancePageBuilder {
 
     private fun hrr(r: PerformanceReport): Pair<List<Tile>, String> {
         if (r.hrr.isEmpty()) return emptyList<Tile>() to "Niet beschikbaar: je hartslag wordt te weinig vaak opgeslagen (minder dan om de 5 seconden) om het herstel na 60 seconden te meten."
+        val cold = r.hrr.sumOf { it.coldN }
         val tiles = r.hrr.map {
             Tile("Rust: ${it.protocol.text}", if (it.enough) "%.0f bpm".format(ROOT, it.medianHrr60) else "-",
-                if (it.enough) "mediane daling na 60 s, ${it.n} metingen" else "${it.n} metingen, minimum 10", "hrr",
+                (if (it.enough) "mediane daling na 60 s, ${it.n} metingen" else "${it.n} metingen, minimum 10") +
+                    if (it.coldN > 0) " (${it.coldN} bij kou)" else "", "hrr",
                 if (it.enough) Tone.NEUTRAL else Tone.NONE)
         }
-        return tiles to "Laatste ${r.windows.hrrDays} dagen, ${r.hrrN} bruikbare metingen na een rep."
+        return tiles to "Laatste ${r.windows.hrrDays} dagen, ${r.hrrN} bruikbare metingen na een rep; de hartslag is gemiddeld over de laatste 30 s van de rep." +
+            if (cold > 0) " $cold metingen waren bij kou (<5 °C); kou kan je hartslag en herstel drukken." else ""
     }
 
     private fun power(r: PerformanceReport): Pair<List<Tile>, String> {

@@ -33,7 +33,7 @@ class PerformanceControllerTest @Autowired constructor(private val mvc: MockMvc)
     fun `overview renders without any data and shows the safety line and abstain texts`() {
         val html = mvc.perform(get("/performance")).andExpect(status().isOk).andReturn().response.contentAsString
         assertTrue(html.contains("Geen medische beoordeling."))
-        assertTrue(html.contains("performance-v1"))
+        assertTrue(html.contains("performance-v2"))
         assertTrue(html.contains("Verband, geen oorzaak."))
         assertTrue(html.contains("Onvoldoende data voor een samenvatting"))
         assertTrue(html.contains("href=\"/performance\""))
@@ -70,7 +70,7 @@ class PerformanceControllerTest @Autowired constructor(private val mvc: MockMvc)
     fun `json renders and exposes no key, token or coordinates`() {
         val json = mvc.perform(get("/performance/data"))
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.algorithmVersion").value("performance-v1"))
+            .andExpect(jsonPath("$.algorithmVersion").value("performance-v2"))
             .andReturn().response.contentAsString
         listOf("apiKey", "api-key", "token", "bearer", "Authorization", "startLat").forEach { assertFalse(json.contains(it, ignoreCase = true), it) }
     }
