@@ -16,6 +16,7 @@ object LoadWindowSettings {
         WindowSpec("detrain", "Onderbreking vanaf", "dagen", 7, 60, 14),
         WindowSpec("efdays", "Efficiëntiesignaal over de laatste", "dagen", 7, 60, 14),
         WindowSpec("norm", "Herstelnorm uit de laatste", "dagen", 14, 90, 28),
+        WindowSpec("comp", "Verdeling van de belasting over de laatste", "dagen", 14, 120, 28),
     )
     val SPEC_BY_KEY: Map<String, WindowSpec> = SPECS.associateBy { it.key }
 
@@ -31,6 +32,7 @@ object LoadWindowSettings {
         "detrain" -> w.detrainingDays
         "efdays" -> w.efSignalDays
         "norm" -> w.normDays
+        "comp" -> w.componentsDays
         else -> throw IllegalArgumentException("unknown window $key")
     }
 
@@ -48,6 +50,7 @@ object LoadWindowSettings {
             acuteDays = v("acute"), chronicDays = maxOf(v("chronic"), v("acute")), chartDays = v("chart"), bandWeeks = v("band"),
             followUpMornings = v("follow"), isolationDays = v("isolate"), recoveryHorizon = maxOf(v("horizon"), v("follow") + 1),
             deloadPct = v("deload"), detrainingDays = v("detrain"), efSignalDays = v("efdays"), normDays = v("norm"),
+            componentsDays = v("comp"),
         )
     }
 }

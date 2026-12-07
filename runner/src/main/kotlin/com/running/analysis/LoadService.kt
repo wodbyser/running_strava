@@ -59,6 +59,8 @@ data class Coverage(
     val firstHrDate: LocalDate?,
     val crossCheck: CrossCheck,
     val otherSportsIncluded: Boolean,
+    /** Best fitting TRIMP coefficient against Garmin's load. A suggestion, never applied automatically. */
+    val calibration: TrimpCalibration.Fit? = null,
 )
 
 data class ReferenceInfo(val maxHr: Int, val restHr: Int, val source: String)
@@ -96,6 +98,22 @@ data class ReadinessView(
     val deviatingNames: List<String>,
 )
 
+data class ComponentWeek(
+    val weekStart: LocalDate,
+    val cardio: Double?,
+    val mechanical: Double?,
+    val hardMinutes: Double?,
+    val hours: Double?,
+)
+
+/** The four load components of the last period, the owner's usual week and the weekly series for the chart. */
+data class ComponentsView(
+    val period: LoadComponentPeriod,
+    val usual: LoadComponentPeriod?,
+    val referencePaceSecPerKm: Double?,
+    val weeks: List<ComponentWeek>,
+)
+
 data class LoadOverview(
     val algorithmVersion: String,
     val today: LocalDate,
@@ -118,6 +136,7 @@ data class LoadOverview(
     val model: FfResult,
     val forecasts: List<ForecastCheck>,
     val sleepTargetMinutes: Int,
+    val components: ComponentsView? = null,
 )
 
 data class LoadResponse(
@@ -168,7 +187,15 @@ class LoadService(
     private val log = LoggerFactory.getLogger(javaClass)
     private val config: LoadConfig get() = properties.load.toConfig()
 
-    private data class Heavy(val trimp: Trimp.Result, val hardSeconds: Double?, val flatMeters: Double?, val kj: Double?)
+    private data class Heavy(
+        val trimp: Trimp.Result,
+        val hardSeconds: Double?,
+        val hardShare: Double?,
+        val flatMeters: Double?,
+        val kj: Double?,
+        /** Intensity distribution of the measured part, for the TRIMP calibration. Null when the load came from an average. */
+        val intensity: Map<Double, Double>? = null,
+    )
 
     private val cache = ConcurrentHashMap<TenantKey<Triple<Long, String, String>>, Heavy>()
 
@@ -222,6 +249,7 @@ class LoadService(
         val stream = activityRepository.findStreams(a.id)
         val trimp = Trimp.compute(stream, a.averageHeartrate?.toDouble(), a.movingTime, ref, cfg)
         var hard: Double? = null
+        var hardShare: Double? = null
         var flat: Double? = null
         if (a.isRun() && stream != null) {
             val cleaned = CleanRun.clean(stream, a.movingTime.toDouble())
@@ -229,6 +257,8 @@ class LoadService(
                 if (set != null && cleaned.coverage >= cfg.minHrCoverage) {
                     val z = ZoneDistribution.seconds(ZoneDistribution.histogram(cleaned.samples), set)
                     hard = z[3] + z[4]
+                    val measured = z.sum()
+                    if (measured > 0) hardShare = hard / measured
                 }
                 if (GradeAdjusted.assess(cleaned.samples, cleaned.hasGrade).available) {
                     val used = cleaned.samples.filter { val g = it.gradePct; g != null && kotlin.math.abs(g) <= GradeAdjusted.IGNORE_ABOVE_PCT }
@@ -239,7 +269,7 @@ class LoadService(
         }
         val watts = a.averageWatts
         val kj = if (a.deviceWatts == true && watts != null) watts.toDouble() * a.movingTime / 1000.0 else null
-        return Heavy(trimp, hard, flat, kj).also { cache[key] = it }
+        return Heavy(trimp, hard, hardShare, flat, kj, trimp.minutesByIntensity).also { cache[key] = it }
     }
 
     private fun sessionClass(a: Activity, laps: List<Lap>, medianMoving: Double?): SessionClass {
@@ -274,6 +304,7 @@ class LoadService(
                 cls = sessionClass(a, laps[a.id].orEmpty(), median), movingSeconds = a.movingTime,
                 distanceMeters = a.distance.toDouble(), elevationGain = a.totalElevationGain.toDouble(),
                 flatEquivalentMeters = h.flatMeters, hardSeconds = h.hardSeconds, trimp = h.trimp.trimp, trimpSource = h.trimp.source, kilojoules = h.kj,
+                hardShare = h.hardShare,
             )
         }
         val firstKnown = DailyLoad.firstKnown(sessions)
@@ -309,10 +340,26 @@ class LoadService(
             if (app != null && g != null) app to g else null
         }
         val cross = CrossCheck(pairs.size, if (pairs.size >= 8) LoadStats.spearman(pairs.map { it.first }, pairs.map { it.second }) else null)
+        // A suggestion only: Garmin's own load is an estimate, so it never changes the configured coefficient by itself.
+        val garminById = garminActs.associateBy { it.activityId }
+        val calibration = ref?.let { r ->
+            // The app's own measured intensity distribution, not Garmin's average heart rate: an average flattens a
+            // session and pushes the best coefficient to the edge of the search range.
+            val runById = runs.associateBy { it.id }
+            val samples = matches.mapNotNull { m ->
+                val g = garminById[m.garminActivityId] ?: return@mapNotNull null
+                if (g.typeKey?.lowercase() != "running") return@mapNotNull null
+                val load = g.activityTrainingLoad ?: return@mapNotNull null
+                val run = runById[m.stravaActivityId] ?: return@mapNotNull null
+                val minutes = heavy(run, r, set, cfg).intensity ?: return@mapNotNull null
+                TrimpCalibration.Sample(minutes, load)
+            }
+            TrimpCalibration.fit(samples, cfg.trimpB)
+        }
         val coverage = Coverage(
             sessions.size, sessions.count { it.isRun }, sessions.count { !it.isRun },
             sessions.count { it.trimpSource == TrimpSource.STREAM }, sessions.count { it.trimpSource == TrimpSource.AVERAGE },
-            sessions.count { it.trimpSource == TrimpSource.NONE }, firstKnown, cross, cfg.includeOtherSports,
+            sessions.count { it.trimpSource == TrimpSource.NONE }, firstKnown, cross, cfg.includeOtherSports, calibration,
         )
         log.info(
             "Load base {}: sessions={} streamLoad={} averageLoad={} withoutHr={} days={} weeks={} perfPoints={} cache={} ms={}",
@@ -394,9 +441,11 @@ class LoadService(
         val today = b.today
         val yesterday = today.minusDays(1)
         val daily = DailyLoad.trimpMap(b.days.filter { it.date != today })
-        // The short window is a load total, so every day must be known; the chronic window is an average and tolerates gaps.
+        // The short window is a load total, so every day must be known; the baseline is an average and tolerates gaps.
+        // The baseline ends where the short window starts: the two never share a day, so a heavy week cannot raise
+        // its own reference.
         val acute = Rolling.completeWindow(daily, yesterday, w.acuteDays)
-        val chronic = Rolling.window(daily, yesterday, w.chronicDays, b.cfg.minKnownShare)
+        val chronic = Rolling.baselineBefore(daily, yesterday, w.acuteDays, w.chronicDays, b.cfg.minKnownShare)
         val diff = Rolling.differencePct(acute, chronic)
 
         val t7 = trailing7(daily, yesterday.minusWeeks(w.bandWeeks.toLong()), yesterday)
@@ -408,7 +457,7 @@ class LoadService(
         val points = generateSequence(chartFrom) { it.plusDays(1) }.takeWhile { !it.isAfter(today) }.map { d ->
             val day = byDate[d]
             val a = if (d == today) null else Rolling.completeWindow(daily, d, w.acuteDays).perWeek
-            val c = if (d == today) null else Rolling.window(daily, d, w.chronicDays, b.cfg.minKnownShare).perWeek
+            val c = if (d == today) null else Rolling.baselineBefore(daily, d, w.acuteDays, w.chronicDays, b.cfg.minKnownShare).perWeek
             val known = day?.trimp != null
             DayPoint(d, if (known) day?.runTrimp else null, if (known) day?.otherTrimp else null, day?.trimp, a, c, d == today, day?.sessions?.map { it.name }.orEmpty())
         }.toList()
@@ -440,12 +489,34 @@ class LoadService(
         )
 
         val (signals, readiness) = signalsAndReadiness(b, w, t7, last7, monoHistory, lastMon, recovery)
+        val components = components(b, w, chartFrom)
         log.info("Load overview {}: days={} weeks={} signalsActive={} ms={}", LoadAlgorithm.VERSION, points.size, weekRows.size, signals?.set?.active, (System.nanoTime() - started) / 1_000_000)
         val dataCoverage = DailyLoad.coverage(b.days, today.minusDays(w.chronicDays.toLong()), today.minusDays(1))
         return LoadOverview(
             LoadAlgorithm.VERSION, today, w, b.reference?.let { ReferenceInfo(it.maxHr, it.restHr, it.source) }, b.coverage, dataCoverage, points,
             acute, chronic, diff, acuteBand, byDate[today], weekRows, lastMon, monotonyBand, timeline, signals, readiness, model, forecasts,
-            properties.recovery.sleepTargetMinutes,
+            properties.recovery.sleepTargetMinutes, components,
+        )
+    }
+
+    /**
+     * The four load components of the last [LoadWindows.chronicDays] days, against the owner's usual week, plus a
+     * weekly series for the chart. Mechanical is an estimate and only covers runs; that is stated on the page.
+     */
+    private fun components(b: Base, w: LoadWindows, chartFrom: LocalDate): ComponentsView {
+        val to = b.today.minusDays(1)
+        val from = to.minusDays(w.componentsDays.toLong() - 1)
+        val refPace = LoadComponents.referencePace(b.sessions, from)
+        val all = LoadComponents.weeks(b.sessions, refPace)
+        val firstWeek = WeeklyVolume.weekStart(chartFrom)
+        val weeks = all.filter { !it.from.isBefore(firstWeek) && it.to.isBefore(b.today) }.map {
+            ComponentWeek(it.from, it.cardio, it.mechanical, if (it.hardKnown) it.hardMinutes else null, it.hours)
+        }
+        return ComponentsView(
+            period = LoadComponents.of(b.sessions, from, to, refPace),
+            usual = LoadComponents.usual(all, from, w.bandWeeks),
+            referencePaceSecPerKm = refPace,
+            weeks = weeks,
         )
     }
 

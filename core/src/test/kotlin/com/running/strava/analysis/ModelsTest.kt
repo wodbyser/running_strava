@@ -147,4 +147,13 @@ class ModelsTest {
         assertEquals(203, HrZones.estimateMaxHr(listOf(180, 190, 203)))
         assertNull(HrZones.estimateMaxHr(emptyList()))
     }
+
+    @Test
+    fun `one outlier cannot set the max hr estimate once there is enough history`() {
+        // 20 runs, one 208 spike: the 95th percentile is the 19th value, so the spike is ignored
+        val values = (170..188).toList() + 208
+        assertEquals(188, HrZones.estimateMaxHr(values))
+        // with few runs the maximum stays the only possible estimate: the app cannot tell a spike from a real peak
+        assertEquals(208, HrZones.estimateMaxHr(listOf(170, 175, 178, 180, 182, 184, 186, 188, 190, 208)))
+    }
 }

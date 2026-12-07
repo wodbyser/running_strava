@@ -15,6 +15,8 @@ object LoadGlossary {
             "Een getal voor hoe zwaar een training voor je lichaam was. De app rekent het uit met de hartslag van elke seconde (de formule van Banister): " +
                 "hoe dichter je hartslag bij je maximum ligt en hoe langer dat duurt, hoe meer punten. 60 minuten rustig lopen is ongeveer 70 punten, " +
                 "60 minuten bijna op je maximum meer dan 200. De punten zijn een schatting van de app en hebben geen eenheid. " +
+                "De coëfficiënt in de formule (standaard 1,92, de waarde voor mannen) is instelbaar. De app toont onderaan ook welke waarde het best " +
+                "bij je eigen Garmin-trainingen past, maar gebruikt die niet vanzelf: Garmin's belasting is zelf een schatting. " +
                 "Alleen vergelijken met je eigen cijfers is zinvol, niet met die van iemand anders.",
             P,
         ),
@@ -25,10 +27,19 @@ object LoadGlossary {
             P,
         ),
         Term(
-            "week-vergelijking", "7 dagen tegen je gemiddelde week",
-            "De belasting van de laatste 7 dagen, vergeleken met je gemiddelde week van de laatste 4 weken. Het is een gewone vergelijking. " +
+            "week-vergelijking", "7 dagen tegen je gemiddelde week daarvoor",
+            "De belasting van de laatste 7 dagen, vergeleken met je gemiddelde week van de 4 weken daarvóór. Die twee periodes overlappen niet: " +
+                "anders zou een zware week haar eigen referentie optillen en het verschil altijd kleiner lijken. Het is een gewone vergelijking. " +
                 "De app toont geen 'veilige zone': er is geen bewezen grens waarboven training gevaarlijk wordt, en de bekende verhouding tussen korte en lange belasting " +
                 "voorspelt blessures niet betrouwbaar.",
+            P,
+        ),
+        Term(
+            "componenten", "Soorten belasting",
+            "Dezelfde belasting kan op vier manieren ontstaan: cardiovasculair (uit je hartslag, de TRIMP), mechanisch (afstand, tempo en hoogtemeters), " +
+                "intensiteit (tijd in zone 4 en 5) en duur (totale looptijd). Veel rustige kilometers geven vooral mechanische belasting, korte intervallen vooral " +
+                "cardiovasculaire en intensieve belasting. De mechanische punten zijn een schatting met een eigen eenheid (1 punt is ongeveer 1 vlakke kilometer op je " +
+                "rustige tempo): de app kan kracht op je benen niet meten en voorspelt er geen blessure mee.",
             P,
         ),
         Term(
@@ -132,7 +143,8 @@ object LoadText {
     const val INTRO_RESPONSE = "Hoe reageerde je lichaam in de ochtenden na een training, een rustdag of een rustweek? Alles komt uit je eigen geschiedenis, met altijd het " +
         "aantal trainingen erbij. Waar er te weinig data is, zegt de pagina dat. De pagina wordt opnieuw berekend elke keer je ze opent of herlaadt, " +
         "met de data van dat moment: nieuwe runs en Garmin-data komen binnen via de dagelijkse synchronisatie (06:00) of je eigen synchronisatie."
-    val SAFETY = RecoveryText.SAFETY
+    val SAFETY = RecoveryText.SAFETY +
+        " Trainingsbelasting is geen rechtstreekse blessurevoorspelling: de app kent je blessureverleden, je techniek en het herstel per spier niet."
     const val ASSOCIATION = "Verband, geen oorzaak. Slaap, ziekte, stress, warmte en andere trainingen beïnvloeden deze waarden."
     const val COLOUR_LEGEND = "Kleur betekent afstand tot je eigen norm, niet goed of slecht."
 

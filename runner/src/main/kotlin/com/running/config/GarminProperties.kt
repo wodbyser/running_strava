@@ -67,6 +67,7 @@ data class GarminProperties(
         val trimpCoefficient: Double = 1.92,
         val includeOtherSports: Boolean = true,
         val minHrCoverage: Double = 0.80,
+        val minHardShare: Double = 0.20,
         val minIsolated: Int = 8,
         val minRestDays: Int = 15,
         val minDeloadSummary: Int = 3,
@@ -86,6 +87,7 @@ data class GarminProperties(
     ) {
         fun toConfig() = com.running.load.LoadConfig(
             trimpB = trimpCoefficient, minHrCoverage = minHrCoverage, includeOtherSports = includeOtherSports,
+            minHardShare = minHardShare,
             minIsolated = minIsolated, minRestDays = minRestDays, minDeloadSummary = minDeloadSummary,
             minForecastHistory = minForecastHistory, minFatigueRuns = minFatigueRuns, minFatigueGroup = minFatigueGroup,
             minBlocks = minBlocks, minWeeksFrequency = minWeeksFrequency, minLongRunsGroup = minLongRunsGroup,

@@ -39,6 +39,16 @@ data class WeekTableRow(
 
 data class SignalRow(val title: String, val rule: String, val state: String, val css: String, val value: String)
 
+/** One of the four load components: this period, the owner's usual week and the change. */
+data class ComponentRow(
+    val title: String,
+    val value: String,
+    val perWeek: String,
+    val usual: String,
+    val change: String,
+    val note: String,
+)
+
 data class ModelView(val passed: Boolean, val headline: String, val lines: List<String>, val rows: List<Pair<String, String>>)
 data class ForecastRow(val label: String, val passed: Boolean, val text: String, val detail: String)
 
@@ -62,6 +72,11 @@ data class LoadPage(
     val forecasts: List<ForecastRow>,
     val coverage: List<String>,
     val pain: LoadPain?,
+    val componentRows: List<ComponentRow> = emptyList(),
+    val componentHeadline: String? = null,
+    val componentNote: String? = null,
+    val componentUsual: Boolean = false,
+    val componentDays: Int = 0,
     val charts: Map<String, Any?>,
 )
 
@@ -115,10 +130,11 @@ object LoadPageBuilder {
         }
         val method = listOf(
             "Belasting: elke training wordt uit de hartslag van elke seconde omgerekend naar punten (Banister). Een bekende rustdag telt als 0 punten; een dag zonder gegevens telt niet mee en is geen 0.",
-            "De belasting van de laatste ${w.acuteDays} dagen wordt vergeleken met je gemiddelde week van de laatste ${w.chronicDays} dagen en met je eigen weken van de laatste ${w.bandWeeks} weken.",
+            "De belasting van de laatste ${w.acuteDays} dagen wordt vergeleken met je gemiddelde week van de ${w.chronicDays} dagen daarvóór, zodat de twee periodes elkaar niet overlappen. Daarnaast staat je eigen band van de laatste ${w.bandWeeks} weken.",
+            "Een training is pas zwaar als ze tempo, interval of wedstrijd is, of als de belasting hoog is én er echt tijd in zone 4 en 5 zat. Een lange rustige duurloop met een hoge belasting is dus geen zware training.",
             "Herstel komt uit de Herstel-pagina (eigen norm van ${w.normDays} dagen). De vermoeidheidssignalen zijn zes losse controles zonder totaalscore.",
             "Pijn komt uit je eigen pijnlog. De app telt een log nooit mee in een score en voorspelt er geen blessure mee.",
-            "Alles is een schatting van de app op basis van je eigen cijfers: geen meting en geen diagnose. Er is geen risicozone en geen advies over hoeveel je moet trainen.",
+            "Alles is een schatting van de app op basis van je eigen cijfers: geen meting en geen diagnose. Trainingsbelasting is geen rechtstreekse blessurevoorspelling: de app kent geen blessureverleden, geen techniek en geen herstel per spier. Er is geen risicozone en geen advies over hoeveel je moet trainen.",
         )
         if (o.reference == null || o.coverage.firstHrDate == null) {
             return LoadHero(
@@ -134,7 +150,7 @@ object LoadPageBuilder {
         val load = o.acute.sum
         var flags = 0
         if (load != null) {
-            val cmp = o.differencePct?.let { d -> "${abs(d).roundToInt()} % ${if (d >= 0) "boven" else "onder"} je gemiddelde week van de laatste ${w.chronicDays} dagen" }
+            val cmp = o.differencePct?.let { d -> "${abs(d).roundToInt()} % ${if (d >= 0) "boven" else "onder"} je gemiddelde week van de ${w.chronicDays} dagen vóór die ${w.acuteDays}" }
             val head = "Je belasting van de laatste ${w.acuteDays} dagen is ${if (level == OwnLevel.UNKNOWN) "bekend, maar er is te weinig geschiedenis voor je eigen norm" else level.text}"
             lines += "$head (${n0(load)} punten${cmp?.let { ", $it" } ?: ""})."
             if (level == OwnLevel.HIGH || level == OwnLevel.LOW) flags++
@@ -325,7 +341,99 @@ object LoadPageBuilder {
         val x = c.crossCheck
         out += if (x.spearman != null) "Garmin-belasting (Garmin-schatting, formule onbekend): rangcorrelatie ${f(x.spearman, 2)} met de app-belasting over ${x.n} gekoppelde runs. Dit is een overeenkomstcheck, geen bewijs dat een van beide klopt."
         else "Garmin-belasting kon niet vergeleken worden (${x.n} gekoppelde runs, minstens 8 nodig)."
+        c.calibration?.let { cal ->
+            out += when {
+                cal.b == null || cal.gainPct == null ->
+                    "Persoonlijke kalibratie van de TRIMP-coëfficiënt: nog te weinig runs met hartslag per seconde en een Garmin-belasting (${cal.n}, minstens 30 nodig)."
+                cal.atBound ->
+                    "Persoonlijke kalibratie van de TRIMP-coëfficiënt: met ${cal.n} runs met hartslag per seconde en een Garmin-belasting wijst de fit op een " +
+                        "nog sterkere weging van hoge intensiteit dan de ingestelde ${f(cal.baseB, 2)}. Hij loopt tegen de grens van het gezochte bereik " +
+                        "(${f(cal.b, 2)}) aan, dus dat is geen waarde om over te nemen: Garmin's formule is onbekend en ook zijn belasting is een schatting. " +
+                        "De app gebruikt je instelling."
+                else ->
+                    "Persoonlijke kalibratie van de TRIMP-coëfficiënt: met ${cal.n} runs met hartslag per seconde en een Garmin-belasting past b = ${f(cal.b, 2)} " +
+                        "iets beter dan de ingestelde ${f(cal.baseB, 2)} (${f(cal.gainPct, 0)} % kleinere spreiding in de fout). " +
+                        "De app gebruikt je instelling; dit is alleen een suggestie, want ook Garmin's belasting is een schatting."
+            }
+        }
         return out
+    }
+
+    private fun index(v: Double?, usual: Double?): Double? =
+        if (v != null && usual != null && usual > 0) v / usual * 100 else null
+
+    private fun indexText(v: Double?, usual: Double?): String? = index(v, usual)?.let { "${it.roundToInt()} %" }
+
+    private fun changeText(v: Double?, usual: Double?): String = index(v, usual)?.let { pct(it - 100) } ?: "-"
+
+    /** Per-week value of a period total: a 28-day total must be compared with a usual week, not with four of them. */
+    private fun perWeek(v: Double, days: Int): Double = if (days > 0) v / (days / 7.0) else v
+
+    private fun periodChange(total: Double, days: Int, usual: Double?): String =
+        if (usual != null && usual > 0) pct(perWeek(total, days) / usual * 100 - 100) else "-"
+
+    /**
+     * The four ways a training can tax the body, for the adjustable period against the owner's usual week. Mechanical
+     * is always named an estimate: GPS and heart rate cannot measure impact forces.
+     */
+    private fun componentRows(o: LoadOverview): List<ComponentRow> {
+        val c = o.components ?: return emptyList()
+        val p = c.period
+        val u = c.usual
+        val days = (p.to.toEpochDay() - p.from.toEpochDay() + 1).toInt()
+        val hard = if (p.hardShare != null) "${n0(p.hardMinutes)} min (${(p.hardShare!! * 100).roundToInt()} %)" else "geen zonedata"
+        val hardWeek = if (p.hardShare != null) "${n0(perWeek(p.hardMinutes, days))} min" else "-"
+        val usualHard = if (u != null && u.hardKnown) "${n0(u.hardMinutes)} min" else "-"
+        return listOf(
+            ComponentRow(
+                "Cardiovasculair", "${n0(p.cardio)} punten", "${n0(perWeek(p.cardio, days))} punten",
+                u?.let { "${n0(it.cardio)} punten" } ?: "-", periodChange(p.cardio, days, u?.cardio),
+                "uit je hartslag (TRIMP), de belasting die je ook in de grafieken ziet",
+            ),
+            ComponentRow(
+                "Mechanisch (schatting)", "${n0(p.mechanical)} punten", "${n0(perWeek(p.mechanical, days))} punten",
+                u?.let { "${n0(it.mechanical)} punten" } ?: "-", periodChange(p.mechanical, days, u?.mechanical),
+                "${f(p.km, 1)} km en ${n0(p.elevation)} m klimmen, gecorrigeerd voor tempo. Kracht op je benen kan de app niet meten.",
+            ),
+            ComponentRow(
+                "Intensiteit", hard, hardWeek, usualHard,
+                if (p.hardShare != null && u != null && u.hardKnown) periodChange(p.hardMinutes, days, u.hardMinutes) else "-",
+                "tijd in zone 4 en 5; dit onderscheidt intervallen van rustige duur",
+            ),
+            ComponentRow(
+                "Duur", "${f(p.hours, 1)} uur", "${f(perWeek(p.hours, days), 1)} uur",
+                u?.let { "${f(it.hours, 1)} uur" } ?: "-", periodChange(p.hours, days, u?.hours),
+                "totale looptijd van je runs",
+            ),
+        )
+    }
+
+    private fun componentHeadline(o: LoadOverview): String? {
+        val c = o.components ?: return null
+        val u = c.usual ?: return null
+        val p = c.period
+        if (p.runs == 0) return null
+        val days = (p.to.toEpochDay() - p.from.toEpochDay() + 1).toInt()
+        fun week(v: Double, usual: Double) = indexText(perWeek(v, days), usual)
+        val parts = listOfNotNull(
+            week(p.cardio, u.cardio)?.let { "cardiovasculair $it" },
+            week(p.mechanical, u.mechanical)?.let { "mechanisch $it" },
+            if (u.hardKnown) week(p.hardMinutes, u.hardMinutes)?.let { "harde tijd $it" } else null,
+            week(p.hours, u.hours)?.let { "looptijd $it" },
+        )
+        if (parts.isEmpty()) return null
+        return "Per week tegenover je gewone week: ${parts.joinToString(", ")}."
+    }
+
+    private fun componentNote(o: LoadOverview): String? {
+        val c = o.components ?: return null
+        if (c.period.runs == 0) return "In deze periode staan geen runs, dus er is niets te splitsen."
+        val base = "Twee trainingen met dezelfde cardiovasculaire belasting kunnen toch anders belasten: veel rustige kilometers " +
+            "geven vooral mechanische belasting, korte intervallen vooral hart en longen. De mechanische punten zijn een schatting " +
+            "uit afstand, tempo en hoogtemeters (1 punt is ongeveer 1 vlakke kilometer op je rustige tempo); ze zijn geen meting en " +
+            "voorspellen geen blessure. Het verschil is per week gerekend, zodat een langere periode met één gewone week te " +
+            "vergelijken is."
+        return if (c.usual == null) "$base Nog te weinig volledige weken om met je gewone week te vergelijken." else base
     }
 
     private fun charts(o: LoadOverview, pain: List<PainEntry> = emptyList()): Map<String, Any?> {
@@ -359,6 +467,16 @@ object LoadPageBuilder {
             "complete" to weeks.map { it.week.complete },
         )
         val painByDate = pain.groupBy { it.date }
+        val comp = o.components?.let { c ->
+            val u = c.usual
+            mapOf(
+                "labels" to c.weeks.map { it.weekStart.toString() },
+                "cardio" to c.weeks.map { w -> index(w.cardio, u?.cardio) },
+                "mechanical" to c.weeks.map { w -> index(w.mechanical, u?.mechanical) },
+                "hard" to c.weeks.map { w -> if (u != null && u.hardKnown) index(w.hardMinutes, u.hardMinutes) else null },
+                "hours" to c.weeks.map { w -> index(w.hours, u?.hours) },
+            )
+        }
         val timeline = mapOf(
             "labels" to o.timeline.map { it.date.toString() },
             "load" to o.days.map { it.trimp },
@@ -383,15 +501,20 @@ object LoadPageBuilder {
             "runInUntil" to runInIdx,
             "show" to m.showCurve,
         )
-        return mapOf("load" to load, "weeks" to weekChart, "timeline" to timeline, "model" to model)
+        return mapOf("load" to load, "weeks" to weekChart, "components" to comp, "timeline" to timeline, "model" to model)
     }
 
     fun build(o: LoadOverview, pain: List<PainEntry> = emptyList()): LoadPage {
         val w = o.windows
         val tiles = listOf(
             LoadTile("Laatste ${w.acuteDays} dagen", o.acute.sum?.let { "${n0(it)} punten" } ?: "-", o.acuteBand.level.text, "belasting", ownCss(o.acuteBand.level)),
-            LoadTile("Gemiddelde week (laatste ${w.chronicDays} dagen)", o.chronic.perWeek?.let { "${n0(it)} punten" } ?: "-", "${o.chronic.knownDays} van ${o.chronic.days} dagen bekend", "week-vergelijking", "tone-neutral"),
-            LoadTile("Verschil", pct(o.differencePct), "de laatste ${w.acuteDays} dagen tegenover je gemiddelde week", "week-vergelijking", "tone-none"),
+            LoadTile(
+                "Gemiddelde week daarvoor (${w.chronicDays} dagen)",
+                o.chronic.perWeek?.let { "${n0(it)} punten" } ?: "-",
+                "${o.chronic.knownDays} van ${o.chronic.days} dagen bekend, vóór je laatste ${w.acuteDays}",
+                "week-vergelijking", "tone-neutral",
+            ),
+            LoadTile("Verschil", pct(o.differencePct), "je laatste ${w.acuteDays} dagen tegenover die eerdere weken", "week-vergelijking", "tone-none"),
             LoadTile("Vandaag (loopt nog)", o.todayLoad?.trimp?.let { "${n0(it)} punten" } ?: "-", "telt niet mee in de vergelijkingen", null, "tone-none"),
         )
         val last = o.weeks.lastOrNull { it.week.complete && it.week.trimp != null }
@@ -411,6 +534,11 @@ object LoadPageBuilder {
             signalRows = signalRows(o), baseRate = baseRate(o), monotonyText = monotonyText(o),
             model = model(o), forecasts = forecasts(o), coverage = coverage(o),
             pain = PainPageBuilder.stripSummary(recentPain)?.let { LoadPain(it) },
+            componentRows = componentRows(o),
+            componentHeadline = componentHeadline(o),
+            componentNote = componentNote(o),
+            componentUsual = o.components?.usual != null,
+            componentDays = w.componentsDays,
             charts = charts(o, pain),
         )
     }

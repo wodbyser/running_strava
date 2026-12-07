@@ -416,6 +416,45 @@ voorspelt. Een complexer model is niet automatisch een beter model.
 
 **Middel-hoge prioriteit --- Algoritme**
 
+**Status: geïmplementeerd (7 december 2026) als `load-v3`.** Alle zes voorstellen en de componentsplitsing zijn gebouwd, met
+één afwijking: de acute/chronic-vergelijking gebruikt de niet-overlappende baseline en geen EWMA (onderbouwing hieronder).
+De cijfers komen uit een analyse op de eigen database (620 activiteiten, 441 gekoppelde runs), vóór de implementatie.
+
+**Max-HR-schatting.** Hier is niets aan de berekening veranderd, omdat ze al doet wat het voorstel vraagt: de schatting is de
+p95 (nearest rank) van de runmaxima van de laatste 12 maanden, dus vanaf 20 runs kan de hoogste 5 % de schatting niet meer
+zetten. Alleen de uitleg en de tests zijn aangescherpt (een test legt nu vast dat één uitschieter de zones niet meer kan
+verschuiven). Op jouw data: p95 = 194 (196 over 12 maanden) en de Garmin-instelling 197 wint toch, dus je zones veranderen niet.
+Een duurdere variant op de volgehouden max (≥ 10 s uit de streams) gaf p95 = 194 en verlaagde alleen de absolute top
+(208 → 203): de p95 vangt een uitschieter dus al af, en daarom is die variant niet gebouwd.
+
+**TRIMP-coëfficiënt.** De coëfficiënt blijft standaard 1,92 (en blijft instelbaar via `garmin.load.trimp-coefficient`). De app
+fitt nu zelf, op de hartslag per seconde van je eigen runs, welke b het best bij je Garmin-belasting past (`TrimpCalibration`,
+grid search 1,40-2,80 met een vrije schaal- en duurterm, minstens 30 runs met een Garmin-belasting) en toont de uitkomst op
+`/load` als **suggestie**. Op jouw data (441 runs) loopt die fit tegen de bovengrens aan: Garmin weegt hoge intensiteit nog
+sterker dan Banister met 1,92. De pagina zegt dat ook zo - een grens, geen waarde om over te nemen - want Garmin's formule is
+onbekend en zijn belasting is zelf een schatting. Er wordt dus niets stil toegepast.
+
+**Zware training.** Naast de klasse (tempo, interval, wedstrijd) en de p90-regel geldt nu: een training met een hoge belasting is
+pas zwaar als minstens 20 % van de gemeten tijd in zone 4-5 lag (`minHardShare`). Zonder zonedata blijft de p90-regel alleen
+gelden, want dan is niet te zien hoe de tijd is besteed. Op jouw data werden 64 runs door de p90-regel zwaar genoemd; 26 daarvan
+hadden minder dan 20 % harde tijd (24 ervan ≥ 90 min met 0-14 % hard). De nieuwe regel houdt 38 zware trainingen over, en een
+lange duurloop met een echt hard blok blijft zwaar.
+
+**Acute tegen chronic.** De laatste 7 dagen worden vergeleken met de 4 weken die **vóór** die 7 dagen eindigen, zodat de twee
+periodes geen dag delen. Een overlappende vergelijking telt de zware week in haar eigen referentie mee en maakt elk verschil
+kleiner dan het is. Op de laatste dag: overlappend -10 %, EWMA (τ 7/28) -11 %, niet-overlappend -23 %. De EWMA is afgevallen
+omdat hij bijna hetzelfde zegt als het overlappende venster: de chronische EWMA bevat de laatste week ook, dus erft hij dezelfde
+vertekening. De niet-overlappende baseline antwoordt op de vraag die de pagina stelt ("hoe verhoudt deze week zich tot de weken
+ervoor") en is daarom de hoofdlijn; de EWMA is niet gebouwd.
+
+**Componentsplitsing.** `core/.../load/Components.kt` splitst de belasting in cardiovasculair (TRIMP), mechanisch (schatting uit
+afstand, tempo en hoogtemeters), intensiteit (minuten in zone 4-5) en duur (looptijd), per instelbare periode en per week, met de
+mediaan van je gewone weken als referentie. Mechanisch is overal expliciet een **schatting** genoemd: GPS en hartslag meten geen
+kracht op de benen.
+
+**Geen blessurevoorspelling.** Die zin staat nu in de methode-uitleg van `/load`, in `LoadText.SAFETY` en bij de weekvergelijking
+in de pagina; de bestaande test die verbiedt dat er een blessurerisico-belofte op de pagina staat, blijft groen.
+
 Je huidige belastingmodel is een nuttige basis, maar ik zou het verder
 ontwikkelen.
 

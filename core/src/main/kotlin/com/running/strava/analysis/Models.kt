@@ -256,8 +256,9 @@ object HrZones {
 
     /**
      * App ESTIMATE of max HR: 95th percentile (nearest rank) of the per-run max HR values, to ignore strap
-     * spikes. Falls back to the plain maximum for fewer than 5 runs. It is a lower bound of the true max HR
-     * unless the runner regularly runs all-out.
+     * spikes. From 20 runs on the top 5 % never sets the estimate, so one outlier cannot move the zones. Below that
+     * the app uses the plain maximum: with so few runs it cannot tell a spike from a real peak. It is a lower bound
+     * of the true max HR unless the runner regularly runs all-out.
      */
     fun estimateMaxHr(perRunMax: List<Int>): Int? {
         if (perRunMax.isEmpty()) return null

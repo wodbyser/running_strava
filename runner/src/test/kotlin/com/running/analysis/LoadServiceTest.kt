@@ -89,7 +89,7 @@ class LoadServiceTest {
     fun `internal load per day is the Banister value of the stream and rest days are 0`() {
         val (s, _) = service(regular)
         val o = s.overview()
-        assertEquals("load-v2", o.algorithmVersion)
+        assertEquals("load-v3", o.algorithmVersion)
         val runDay = o.days.first { it.date == today.minusDays(1) }
         assertEquals(expectedRun, runDay.runTrimp!!, 1e-6)
         val restDay = o.days.first { it.date == today.minusDays(2) }
@@ -109,6 +109,32 @@ class LoadServiceTest {
         assertEquals(14 * expectedRun, o.chronic.sum!!, 1e-6)
         assertEquals((4 / 3.5 - 1) * 100, o.differencePct!!, 1e-6) // 4 runs in 7 days against an average week of 3.5 runs
         assertTrue(o.days.last().today)
+    }
+
+    @Test
+    fun `the four load components are split for the chosen period`() {
+        val (s, _) = service(regular)
+        val o = s.overview()
+        val c = o.components!!
+        assertEquals(28, o.windows.componentsDays)
+        assertEquals(14, c.period.runs) // one run every two days in the last 28 days
+        assertEquals(14 * expectedRun, c.period.cardio, 1e-6)
+        assertTrue(c.period.mechanical > 0)
+        assertEquals(c.period.minutes, c.period.hours * 60, 1e-9)
+        assertNotNull(c.usual)
+        val page = LoadPageBuilder.build(o)
+        assertEquals(4, page.componentRows.size)
+        assertNotNull(page.componentHeadline)
+        assertTrue(page.componentRows.first { it.title.startsWith("Mechanisch") }.title.contains("schatting"))
+        assertTrue(page.charts.containsKey("components"))
+        assertTrue(page.coverage.any { it.contains("Persoonlijke kalibratie") })
+    }
+
+    @Test
+    fun `the component period follows its own window`() {
+        val (s, _) = service(regular)
+        val short = s.overview(com.running.load.LoadWindows(componentsDays = 14))
+        assertEquals(7, short.components!!.period.runs)
     }
 
     @Test
@@ -315,9 +341,9 @@ class LoadServiceTest {
             logger.level = old
         }
         val text = appender.list.joinToString("\n") { it.formattedMessage }
-        assertTrue(text.contains("Load base load-v2"))
-        assertTrue(text.contains("Load overview load-v2"))
-        assertTrue(text.contains("Load response load-v2"))
+        assertTrue(text.contains("Load base load-v3"))
+        assertTrue(text.contains("Load overview load-v3"))
+        assertTrue(text.contains("Load response load-v3"))
         assertFalse(text.contains("run 1"))
         assertFalse(text.contains(expectedRun.toInt().toString() + "."))
     }

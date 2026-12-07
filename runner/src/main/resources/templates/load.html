@@ -16,6 +16,7 @@
         <a href="#vandaag">Welke training past vandaag?</a>
         <a href="#tijd">Belasting over tijd</a>
         <a href="#weken">Opbouw per week</a>
+        <a href="#componenten">Soorten belasting</a>
         <a href="#afwisseling">Afwisseling</a>
         <a href="#herstel">Belasting en herstel</a>
         <a href="#signalen">Vermoeidheidssignalen</a>
@@ -57,7 +58,7 @@
             <span class="badge badge-calc" title="Met een vaste formule berekend uit je hartslag.">berekend</span>
             <th:block th:replace="~{fragments :: help(${g['belasting']})}"/>
         </div>
-        <p class="lead">Elke staaf is de belasting van één dag. De <strong>lijnen</strong> tonen je belasting van de laatste dagen en je gemiddelde week, de groene band is je eigen norm. Rustdagen zijn 0.</p>
+        <p class="lead">Elke staaf is de belasting van één dag. De <strong>lijnen</strong> tonen je belasting van de laatste dagen en je gemiddelde week van de weken daarvoor (zonder overlap), de groene band is je eigen norm. Rustdagen zijn 0.</p>
         <th:block th:replace="~{fragments :: windowForm(${ {'acute','chronic','chart'} }, 'tijd')}"/>
         <div class="stat-grid mt-2">
             <div class="stat" th:each="t : ${p.tiles}" th:classappend="${t.tone}">
@@ -66,9 +67,9 @@
                 <span class="stat-sub" th:text="${t.sub}">-</span>
             </div>
         </div>
-        <div class="chart-box chart-box--tall mt-2"><canvas id="cLoad" role="img" aria-label="Dagelijkse belasting met de belasting van de laatste dagen en je gemiddelde week"></canvas></div>
-        <p class="legend"><span>Blauw: runs</span><span>Paars: andere sport met hartslag</span><span>Grijs: geen hartslagdata, dus onbekend (geen 0)</span><span>Gestippeld: je eigen norm voor de laatste dagen</span><span>Klik op een dag om de trainingen te zien</span></p>
-        <div class="note-xs">De vergelijking van de laatste dagen met je gemiddelde week is een gewone vergelijking, geen risicozone. <th:block th:replace="~{fragments :: help(${g['week-vergelijking']})}"/></div>
+        <div class="chart-box chart-box--tall mt-2"><canvas id="cLoad" role="img" aria-label="Dagelijkse belasting met de belasting van de laatste dagen en je gemiddelde week daarvoor"></canvas></div>
+        <p class="legend"><span>Blauw: runs</span><span>Paars: andere sport met hartslag</span><span>Grijs: geen hartslagdata, dus onbekend (geen 0)</span><span>Gestippeld: je eigen norm voor de laatste dagen</span><span>Donkere stippellijn: je gemiddelde week van de weken vóór je laatste 7 dagen</span><span>Klik op een dag om de trainingen te zien</span></p>
+        <div class="note-xs">De vergelijking van de laatste dagen met de weken daarvoor is een gewone vergelijking, geen risicozone en geen blessurevoorspelling. <th:block th:replace="~{fragments :: help(${g['week-vergelijking']})}"/></div>
     </section>
 
     <!--/* 4. Weekly build-up */-->
@@ -122,7 +123,37 @@
         </details>
     </section>
 
-    <!--/* 5. Monotony */-->
+    <!--/* 5. Load components */-->
+    <section class="card perf-section" id="componenten" aria-labelledby="h-componenten">
+        <div class="card-head">
+            <h2 id="h-componenten">Waar komt je belasting vandaan?</h2>
+            <span class="badge badge-est">app-schatting</span>
+            <th:block th:replace="~{fragments :: help(${g['componenten']})}"/>
+        </div>
+        <p class="lead" th:if="${p.componentHeadline != null}" th:text="${p.componentHeadline}">-</p>
+        <p class="lead" th:if="${p.componentHeadline == null}" th:text="${p.componentNote}">-</p>
+        <th:block th:replace="~{fragments :: windowForm(${ {'comp','band'} }, 'componenten')}"/>
+        <div class="table-wrap mt-2" th:if="${!p.componentRows.isEmpty()}">
+            <table>
+                <thead><tr><th>Soort belasting</th><th class="num" th:text="'Laatste ' + ${p.componentDays} + ' dagen'">-</th><th class="num">Per week</th><th class="num">Je gewone week</th><th class="num">Verschil</th><th>Wat het is</th></tr></thead>
+                <tbody>
+                <tr th:each="r : ${p.componentRows}">
+                    <td><strong th:text="${r.title}">-</strong></td>
+                    <td class="num" th:text="${r.value}">-</td>
+                    <td class="num" th:text="${r.perWeek}">-</td>
+                    <td class="num" th:text="${r.usual}">-</td>
+                    <td class="num" th:text="${r.change}">-</td>
+                    <td class="note-xs" th:text="${r.note}">-</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="chart-box mt-2" th:if="${p.componentUsual}"><canvas id="cComponents" role="img" aria-label="Vier soorten belasting per week, elk als percentage van je gewone week"></canvas></div>
+        <p class="legend" th:if="${p.componentUsual}"><span>Blauw: cardiovasculair</span><span>Groen: mechanisch (schatting)</span><span>Oranje: harde tijd in zone 4 en 5</span><span>Grijs: looptijd</span><span>Stippellijn: 100 % is je gewone week</span></p>
+        <p class="note-xs" th:if="${p.componentHeadline != null}" th:text="${p.componentNote}">-</p>
+    </section>
+
+    <!--/* 6. Monotony */-->
     <section class="card perf-section" id="afwisseling" aria-labelledby="h-afwisseling">
         <div class="card-head">
             <h2 id="h-afwisseling">Afwisseling</h2>
@@ -224,7 +255,7 @@
         <div class="card-head"><h2 id="h-data">Hoe compleet is de data en wat telt mee?</h2></div>
         <p class="note-xs"><strong>Wordt dit bijgewerkt?</strong> Alles op deze pagina wordt opnieuw berekend telkens je de pagina opent of herlaadt, met de data die op dat moment in de app staat. Nieuwe runs en Garmin-data komen binnen bij de dagelijkse synchronisatie (06:00) of als je zelf synchroniseert. De pagina ververst zichzelf niet terwijl je ze open hebt staan. Dezelfde regel geldt voor 'Reactie op training'.</p>
         <ul class="plain"><li th:each="c : ${p.coverage}" th:text="${c}">-</li></ul>
-        <p class="note-xs">Algoritmeversie <span th:text="${version}">load-v2</span>. Alle drempels zijn voorstellen van de app (geen externe validatie).</p>
+        <p class="note-xs">Algoritmeversie <span th:text="${version}">load-v3</span>. Alle drempels zijn voorstellen van de app (geen externe validatie).</p>
     </section>
 
     <!--/* 11. Glossary */-->
@@ -255,7 +286,7 @@
                     { type: 'line', label: 'Eigen norm (laag)', data: L.labels.map(function () { return L.bandLow; }), borderWidth: 0, pointRadius: 0, yAxisID: 'y2', fill: false, order: 1 },
                     { type: 'line', label: 'Eigen norm laatste dagen', data: L.labels.map(function () { return L.bandHigh; }), borderColor: 'rgba(47,143,91,0.5)', borderDash: [4, 4], borderWidth: 1, pointRadius: 0, yAxisID: 'y2', fill: '-1', backgroundColor: 'rgba(47,143,91,0.12)', order: 1 },
                     { type: 'line', label: 'Laatste ' + L.acuteDays + ' dagen', data: L.acute, borderColor: '#c2410c', borderWidth: 2, pointRadius: 0, tension: 0, yAxisID: 'y2', spanGaps: false, order: 0 },
-                    { type: 'line', label: 'Gemiddelde week (laatste ' + L.chronicDays + ' dagen)', data: L.chronic, borderColor: '#15202b', borderWidth: 2, borderDash: [6, 3], pointRadius: 0, tension: 0, yAxisID: 'y2', spanGaps: false, order: 0 }
+                    { type: 'line', label: 'Gemiddelde week daarvoor (' + L.chronicDays + ' dagen)', data: L.chronic, borderColor: '#15202b', borderWidth: 2, borderDash: [6, 3], pointRadius: 0, tension: 0, yAxisID: 'y2', spanGaps: false, order: 0 }
                 ] }, options: Object.assign({ maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
                     scales: { x: { stacked: true, ticks: { autoSkip: true, maxTicksLimit: 10, callback: tickLabel(L.labels) } },
                         y: { stacked: true, position: 'left', title: RC.axisTitle('Belasting per dag (punten)', 'dag') },
@@ -283,6 +314,23 @@
                     plugins: { legend: { display: false }, tooltip: { callbacks: { title: function (items) { return items.length ? 'Week van ' + RC.fullDate(W.labels[items[0].dataIndex]) : ''; }, label: function (c) { return c.raw == null ? null : c.raw.toFixed(digits) + ' ' + unit; } } } } }, RC.link(function (i) { return RC.rangeUrl(W.labels[i], RC.addDays(W.labels[i], 6)); })) });
             }
             if (W) { mini('cKm', W.km, '#2f6db0', 'km', 1); mini('cHours', W.hours, '#0e6655', 'uur', 1); mini('cHard', W.hard, '#c2410c', 'min', 0); }
+
+            var K = C.components, ck = document.getElementById('cComponents');
+            if (ck && K) {
+                var one = K.labels.map(function () { return 100; });
+                new Chart(ck, { type: 'line', data: { labels: K.labels, datasets: [
+                    { label: '100 % = je gewone week', data: one, borderColor: 'rgba(21,32,43,0.35)', borderDash: [4, 4], borderWidth: 1, pointRadius: 0 },
+                    { label: 'Cardiovasculair', data: K.cardio, borderColor: '#2f6db0', borderWidth: 2, pointRadius: 0, tension: 0 },
+                    { label: 'Mechanisch (schatting)', data: K.mechanical, borderColor: '#0e6655', borderWidth: 2, pointRadius: 0, tension: 0 },
+                    { label: 'Harde tijd (zone 4-5)', data: K.hard, borderColor: '#c2410c', borderWidth: 2, pointRadius: 0, tension: 0 },
+                    { label: 'Looptijd', data: K.hours, borderColor: '#5b6875', borderWidth: 2, pointRadius: 0, tension: 0 }
+                ] }, options: Object.assign({ maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+                    scales: { x: { ticks: { autoSkip: true, maxTicksLimit: 12, callback: tickLabel(K.labels) } }, y: { beginAtZero: true, title: RC.axisTitle('Procent van je gewone week', '%') } },
+                    plugins: { tooltip: { callbacks: {
+                        title: function (items) { return items.length ? 'Week van ' + RC.fullDate(K.labels[items[0].dataIndex]) : ''; },
+                        label: function (c) { return c.raw == null ? null : c.dataset.label + ': ' + Math.round(c.raw) + ' %'; } } } } },
+                    RC.link(function (i) { return RC.rangeUrl(K.labels[i], RC.addDays(K.labels[i], 6)); })) });
+            }
 
             var T = C.timeline;
             if (T) {

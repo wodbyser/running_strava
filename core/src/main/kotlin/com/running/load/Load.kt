@@ -6,9 +6,10 @@ import com.running.strava.domain.SessionType
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlin.math.exp
+import kotlin.math.round
 
 object LoadAlgorithm {
-    const val VERSION = "load-v2"
+    const val VERSION = "load-v3"
 }
 
 /** All thresholds are PROPOSALS (design section 2.5), UNVERIFIED, and configurable via `garmin.load.*`. */
@@ -19,6 +20,12 @@ data class LoadConfig(
     val includeOtherSports: Boolean = true,
     val hardPercentile: Double = 0.90,
     val hardLookbackDays: Int = 180,
+    /**
+     * A session whose load is high only because it lasted long (a calm long run) is not a hard training. When zone
+     * data exists, at least this share of the measured time must be at high intensity before the load rule may call
+     * a session hard. 0.20 keeps a long run with a real hard block hard and drops a calm one.
+     */
+    val minHardShare: Double = 0.20,
     val minKnownShare: Double = 0.70,
     val minWeeksBefore: Int = 4,
     val minIsolated: Int = 8,
@@ -60,6 +67,8 @@ data class LoadWindows(
     val detrainingDays: Int = 14,
     val efSignalDays: Int = 14,
     val normDays: Int = 28,
+    /** Period of the four load components (cardiovascular, mechanical, intensity, duration). */
+    val componentsDays: Int = 28,
 ) {
     companion object {
         val DEFAULT = LoadWindows()
@@ -86,31 +95,55 @@ object Trimp {
     const val MIN_HR = 40
     const val MAX_HR = 230
 
-    data class Result(val trimp: Double?, val source: TrimpSource, val coverage: Double)
+    data class Result(
+        val trimp: Double?,
+        val source: TrimpSource,
+        val coverage: Double,
+        /** Minutes per relative intensity (rounded to [INTENSITY_BIN]); enough to recompute the TRIMP for another b. */
+        val minutesByIntensity: Map<Double, Double>? = null,
+    )
 
     /** TRIMP per minute at relative intensity [x]: `x * 0.64 * e^(b x)`. */
     fun perMinute(x: Double, b: Double): Double = x * 0.64 * exp(b * x)
+
+    /** A measured stream: the TRIMP at one coefficient, the coverage and the intensity distribution. */
+    data class Binned(val trimp: Double, val coverage: Double, val minutesByIntensity: Map<Double, Double>)
+
+    /** Minutes per relative intensity, binned so one stream can be recomputed for every candidate coefficient. */
+    const val INTENSITY_BIN = 0.01
 
     /**
      * Sum over valid samples. A sample covers the interval before its time stamp. Gaps over 30 s are not interpolated,
      * heart rates outside 40 to 230 are dropped. Standing still counts (heart rate during a stop is still load).
      */
-    fun fromStream(stream: ActivityStream?, movingSeconds: Double, ref: HrReference, b: Double): Pair<Double, Double>? {
+    fun fromStream(stream: ActivityStream?, movingSeconds: Double, ref: HrReference, b: Double): Pair<Double, Double>? =
+        binned(stream, movingSeconds, ref, b)?.let { it.trimp to it.coverage }
+
+    /** TRIMP of a set of minutes at relative intensity, for any coefficient: the same shape as [perMinute]. */
+    fun fromMinutes(minutesByIntensity: Map<Double, Double>, b: Double): Double =
+        minutesByIntensity.entries.sumOf { (x, minutes) -> minutes * perMinute(x, b) }
+
+    /** [fromStream], with the intensity distribution of the measured part so another b can be tried without the stream. */
+    fun binned(stream: ActivityStream?, movingSeconds: Double, ref: HrReference, b: Double): Binned? {
         val time = stream?.time ?: return null
         val hr = stream.heartrate ?: return null
         val n = minOf(time.size, hr.size)
         if (n < 2) return null
         var sum = 0.0
         var valid = 0.0
+        val minutes = HashMap<Double, Double>()
         for (k in 1 until n) {
             val dt = (time[k] - time[k - 1]).toDouble()
             if (dt <= 0 || dt > MAX_GAP_SECONDS) continue
             if (hr[k] < MIN_HR || hr[k] > MAX_HR) continue
-            sum += dt / 60.0 * perMinute(ref.intensity(hr[k].toDouble()), b)
+            val x = ref.intensity(hr[k].toDouble())
+            sum += dt / 60.0 * perMinute(x, b)
             valid += dt
+            val bin = round(x / INTENSITY_BIN) * INTENSITY_BIN
+            minutes[bin] = (minutes[bin] ?: 0.0) + dt / 60.0
         }
         val coverage = if (movingSeconds > 0) minOf(1.0, valid / movingSeconds) else 0.0
-        return sum to coverage
+        return Binned(sum, coverage, minutes)
     }
 
     fun fromAverage(avgHr: Double?, movingSeconds: Int, ref: HrReference, b: Double): Double? {
@@ -119,10 +152,13 @@ object Trimp {
     }
 
     fun compute(stream: ActivityStream?, avgHr: Double?, movingSeconds: Int, ref: HrReference, cfg: LoadConfig = LoadConfig.DEFAULT): Result {
-        val s = fromStream(stream, movingSeconds.toDouble(), ref, cfg.trimpB)
-        if (s != null && s.second >= cfg.minHrCoverage) return Result(s.first, TrimpSource.STREAM, s.second)
+        val s = binned(stream, movingSeconds.toDouble(), ref, cfg.trimpB)
+        if (s != null && s.coverage >= cfg.minHrCoverage) {
+            return Result(s.trimp, TrimpSource.STREAM, s.coverage, s.minutesByIntensity)
+        }
         val avg = fromAverage(avgHr, movingSeconds, ref, cfg.trimpB)
-        return if (avg != null) Result(avg, TrimpSource.AVERAGE, s?.second ?: 0.0) else Result(null, TrimpSource.NONE, s?.second ?: 0.0)
+        val coverage = s?.coverage ?: 0.0
+        return if (avg != null) Result(avg, TrimpSource.AVERAGE, coverage) else Result(null, TrimpSource.NONE, coverage)
     }
 }
 
@@ -151,12 +187,24 @@ fun SessionType.toSessionClass(isLong: Boolean = false): SessionClass = when (th
     else -> if (isLong) SessionClass.LONG else SessionClass.EASY
 }
 
-/** One hard-session rule: the class, or a load above the owner's own 90th percentile of the previous 180 days. */
+/**
+ * One hard-session rule. Tempo, interval and race are hard by class. Anything else is only hard when the load is
+ * above the owner's own 90th percentile **and** enough of the session was really at high intensity: a long calm run
+ * can have a high load without being a hard training. Without zone data ([hardShare] null) the load rule stays on
+ * its own, because then the app cannot see how the time was spent.
+ */
 object HardSession {
-    fun isHard(cls: SessionClass, trimp: Double?, priorTrimps: List<Double>, cfg: LoadConfig = LoadConfig.DEFAULT): Boolean {
+    fun isHard(
+        cls: SessionClass,
+        trimp: Double?,
+        priorTrimps: List<Double>,
+        cfg: LoadConfig = LoadConfig.DEFAULT,
+        hardShare: Double? = null,
+    ): Boolean {
         if (cls.hardByClass) return true
         val t = trimp ?: return false
         if (priorTrimps.size < HardSessions.MIN_HISTORY) return false
+        if (hardShare != null && hardShare < cfg.minHardShare) return false
         val p90 = LoadStats.percentile(priorTrimps, cfg.hardPercentile) ?: return false
         return t > p90
     }
@@ -225,6 +273,8 @@ data class LoadSession(
     val trimpSource: TrimpSource,
     val kilojoules: Double?,
     val garminLoad: Double? = null,
+    /** Share of the measured time in zone 4-5, when zone data exists. Null means unknown, not zero. */
+    val hardShare: Double? = null,
 ) {
     val minutes: Double get() = movingSeconds / 60.0
 }
@@ -329,14 +379,14 @@ object DailyLoad {
     }
 }
 
-/** Hard sessions (design section 2.2): class Tempo, Interval or Wedstrijd, or a load above the own 90th percentile of the previous 180 days. */
+/** Hard sessions (design section 2.2): class Tempo, Interval or Wedstrijd, or a high load with enough hard time. */
 object HardSessions {
     fun ids(sessions: List<LoadSession>, cfg: LoadConfig = LoadConfig.DEFAULT): Set<Long> {
         val sorted = sessions.sortedBy { it.date }
         val out = HashSet<Long>()
         for (s in sorted) {
             val prev = sorted.filter { it.trimp != null && it.date.isBefore(s.date) && !it.date.isBefore(s.date.minusDays(cfg.hardLookbackDays.toLong())) }.map { it.trimp!! }
-            if (HardSession.isHard(s.cls, s.trimp, prev, cfg)) out += s.id
+            if (HardSession.isHard(s.cls, s.trimp, prev, cfg, s.hardShare)) out += s.id
         }
         return out
     }
@@ -382,6 +432,19 @@ object Rolling {
         val c = chronic.perWeek ?: return null
         return if (c <= 0) null else (a / c - 1) * 100
     }
+
+    /**
+     * The baseline for an acute window: the [chronicDays] days that end [acuteDays] days earlier, so the two windows
+     * never share a day. When the acute window is part of the baseline, a heavy week raises its own reference and the
+     * comparison always looks smaller than it is. Same units and same 70 % rule as [window].
+     */
+    fun baselineBefore(
+        daily: Map<LocalDate, Double>,
+        end: LocalDate,
+        acuteDays: Int,
+        chronicDays: Int,
+        minKnownShare: Double = 0.70,
+    ): WindowSum = window(daily, end.minusDays(acuteDays.toLong()), chronicDays, minKnownShare)
 }
 
 /** Exponentially weighted average of daily load with time constant [tau] days (model section, #37). */
