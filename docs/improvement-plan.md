@@ -726,6 +726,7 @@ De aanbeveling moet rekening houden met:
 4.  Je laatste intensieve training.
 5.  Je trainingsfrequentie en geplande weekstructuur.
 6.  Eventuele recente trainingsonderbrekingen.
+7. Je huidige conditie en prestatieontwikkeling.
 
 Ik zou ook een onderscheid maken tussen:
 
@@ -739,6 +740,16 @@ Die drie hoeven niet altijd overeen te komen.
 laten verzinnen. Laat een deterministische trainingslogica de
 aanbeveling bepalen. AI kan vervolgens uitleggen waarom die aanbeveling
 gemaakt wordt.
+
+**Gebouwd (7 december 2026).** De deterministische logica staat in `core`
+(`com.running.coach.DailyAdvisor`, met de vaste volgorde: training al gedaan · pijn ·
+te weinig geschiedenis · wedstrijddag · herstel · onderbreking · wedstrijdweek · eigen
+planning · vrije keuze). `DailyRecommendationService` in de runner vult die met de
+bestaande analyses van Belasting, Herstel, Wedstrijd, Weekplanning en het pijnjournaal,
+zodat het advies nooit iets anders zegt dan die pagina's. De pagina staat op `/today` en
+de conclusie staat bovenaan het dashboard. Gepland, aanbevolen en gedaan staan er naast
+elkaar. De AI-uitleg (`/today/prompt`) krijgt het advies als vast blok mee en mag de
+intensiteit niet veranderen.
 
 ## 2.2. Automatische detectie van trainingspatronen
 
@@ -1189,7 +1200,7 @@ Dit is de volgorde die ik zelf zou gebruiken:
 ## Fase 3 --- Frontend
 
 -   [ ] Dashboard herstructureren.
--   [ ] Dagelijkse aanbeveling bovenaan plaatsen.
+-   [x] Dagelijkse aanbeveling bovenaan plaatsen (7 december 2026, zie 2.1).
 -   [ ] Navigatie vereenvoudigen.
 -   [ ] Vergelijkingspagina's samenvoegen.
 -   [ ] Grafieken interactiever maken.
@@ -1197,7 +1208,7 @@ Dit is de volgorde die ik zelf zou gebruiken:
 
 ## Fase 4 --- Nieuwe functionaliteiten
 
--   [ ] DailyRecommendationService.
+-   [x] DailyRecommendationService (7 december 2026, zie 2.1).
 -   [ ] Geplande versus uitgevoerde trainingen vergelijken.
 -   [ ] Automatische detectie van prestatieontwikkelingen.
 -   [ ] Dynamische trainingszones.

@@ -1,0 +1,794 @@
+package com.running.coach
+
+import com.running.load.LoadSession
+import com.running.load.LoadStats
+import com.running.load.OwnLevel
+import com.running.load.ReadinessLevel
+import com.running.load.ReadinessType
+import com.running.load.SessionClass
+import com.running.load.TypeReadiness
+import com.running.plan.PlannedKind
+import com.running.plan.PlannedSession
+import com.running.race.RPart
+import com.running.race.RStance
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/**
+ * The kind of training the daily advice can point at. It mirrors [PlannedKind] on purpose: planned, recommended and
+ * done are three different views of the same day, and the page can compare them without a second vocabulary.
+ */
+enum class AdviceKind(
+    val label: String,
+    val planned: PlannedKind,
+    val sessionClass: SessionClass?,
+    /** One plain sentence: what the session feels like. */
+    val lead: String,
+) {
+    REST("Rustdag", PlannedKind.REST, null, "Vandaag geen training. Rust is de training."),
+    RECOVERY("Herstelloop", PlannedKind.RECOVERY, SessionClass.EASY, "Zeer rustig en kort. Geen tempo, geen heuvels."),
+    EASY("Rustige duurloop", PlannedKind.EASY, SessionClass.EASY, "Rustig tempo, ontspannen inspanning. Je moet kunnen praten."),
+    LONG("Lange duurloop", PlannedKind.LONG, SessionClass.LONG, "Rustig en lang. Bouw je duurvermogen zonder te jagen."),
+    TEMPO("Tempo", PlannedKind.TEMPO, SessionClass.TEMPO, "Rustige warming-up, daarna een langere snellere blok, rustig uitlopen."),
+    INTERVAL("Interval", PlannedKind.INTERVAL, SessionClass.INTERVAL, "Rustige warming-up, korte snelle herhalingen met rust ertussen, rustig uitlopen."),
+    RACE("Wedstrijd", PlannedKind.RACE, SessionClass.RACE, "Wedstrijddag: start rustig en loop je eigen tempo."),
+    ;
+
+    val isQuality: Boolean get() = this == TEMPO || this == INTERVAL || this == RACE
+    val isHard: Boolean get() = isQuality || this == LONG
+
+    fun readinessType(): ReadinessType = when (this) {
+        REST, RECOVERY, EASY -> ReadinessType.EASY
+        LONG -> ReadinessType.LONG
+        TEMPO -> ReadinessType.TEMPO
+        INTERVAL -> ReadinessType.INTERVAL
+        RACE -> ReadinessType.RACE
+    }
+
+    companion object {
+        fun of(plan: PlannedKind): AdviceKind = when (plan) {
+            PlannedKind.REST -> REST
+            PlannedKind.RECOVERY -> RECOVERY
+            PlannedKind.EASY -> EASY
+            PlannedKind.LONG -> LONG
+            PlannedKind.TEMPO -> TEMPO
+            PlannedKind.INTERVAL -> INTERVAL
+            PlannedKind.RACE -> RACE
+            PlannedKind.OTHER -> EASY
+        }
+    }
+}
+
+enum class AdviceTone { OK, ATTENTION, URGENT, UNKNOWN }
+
+enum class AdviceConfidence { NORMAL, CAUTION, INSUFFICIENT }
+
+enum class ReasonTone {
+    /** The rule that decided the advice. */
+    KEY,
+    SUPPORT,
+    CAUTION,
+    INFO,
+}
+
+/** One line under "Waarom deze aanbeveling?". */
+data class AdviceReason(val title: String, val detail: String, val tone: ReasonTone)
+
+data class CoachGoal(
+    val name: String?,
+    val distanceMeters: Double,
+    val date: LocalDate,
+    val targetSeconds: Int?,
+)
+
+/**
+ * Everything the deterministic rule engine may use. Every field is already computed elsewhere in the app: the load,
+ * the recovery verdict, the readiness per session type, the plan, the goal and the pain journal. The engine never
+ * looks at raw data and never calls an AI model.
+ */
+data class CoachInput(
+    val today: LocalDate,
+    val plan: PlannedSession? = null,
+    val weekPlan: List<PlannedSession> = emptyList(),
+    /** Runs already done today. */
+    val done: List<LoadSession> = emptyList(),
+    val readiness: List<TypeReadiness> = emptyList(),
+    /** Recovery values outside the own norm, or null when the summary is not available. Zero means measured and fine. */
+    val deviatingComponents: Int? = null,
+    val strongComponents: List<String> = emptyList(),
+    val sleepShortfallMinutes: Double? = null,
+    val activeSignals: Int? = null,
+    val signalsWithData: Int = 0,
+    val activeSignalNames: List<String> = emptyList(),
+    val loadLevel: OwnLevel = OwnLevel.UNKNOWN,
+    val load7: Double? = null,
+    val loadDifferencePct: Double? = null,
+    val daysSinceHard: Int? = null,
+    val hardClass: SessionClass? = null,
+    /** The owner's own recovery time after the last hard class, in mornings, when known. */
+    val requiredAfterHard: Int? = null,
+    val daysSinceLong: Int? = null,
+    val requiredAfterLong: Int? = null,
+    val daysSinceRun: Int? = null,
+    /** False when some days since the last run are unknown: then the gap is not proof of an interruption. */
+    val gapKnown: Boolean = true,
+    val gapUnknownDays: Int = 0,
+    val hardSessionsLast7: Int = 0,
+    val runDaysLast7: Int = 0,
+    val weekRuns: Int = 0,
+    val weekKm: Double = 0.0,
+    val usualRunDaysPerWeek: Double? = null,
+    val usualEasyMinutes: Double? = null,
+    val usualLongMinutes: Double? = null,
+    val usualEasyPaceSecPerKm: Double? = null,
+    val goal: CoachGoal? = null,
+    /** The shared condition verdict ([com.running.race.RaceReadiness.condition]). */
+    val condition: RPart? = null,
+    /** The worst recent pain row, already turned into [painAlert] or [painNote] by the runner. */
+    val painAlert: String? = null,
+    val painSeverity: Int? = null,
+    val painNote: String? = null,
+    /** Window sizes actually used, so the reason texts never hard-code 7 or 28. */
+    val acuteDays: Int = 7,
+    val chronicDays: Int = 28,
+)
+
+/** The one recommendation for a day, with the evidence behind it and the alternative the owner may choose. */
+data class DailyAdvice(
+    val date: LocalDate,
+    val kind: AdviceKind,
+    val minutesLow: Int?,
+    val minutesHigh: Int?,
+    val kmLow: Double?,
+    val kmHigh: Double?,
+    val lead: String,
+    val reasons: List<AdviceReason>,
+    val alternative: String?,
+    /** Short name of the rule that decided, for the method section and tests. */
+    val rule: String,
+    val tone: AdviceTone,
+    val confidence: AdviceConfidence,
+    val planDiffers: Boolean,
+    val plan: PlannedSession?,
+    val done: List<LoadSession>,
+    val goal: CoachGoal?,
+    val daysToGoal: Long?,
+    val warnings: List<String>,
+) {
+    val durationText: String?
+        get() = when {
+            minutesLow == null && minutesHigh == null -> null
+            minutesHigh == null || minutesLow == minutesHigh -> "$minutesLow min"
+            else -> "$minutesLow–$minutesHigh min"
+        }
+
+    val distanceText: String?
+        get() = when {
+            kmLow == null && kmHigh == null -> null
+            kmHigh == null || abs(kmLow!! - kmHigh!!) < 0.05 -> one(kmLow!!) + " km"
+            else -> one(kmLow!!) + "–" + one(kmHigh!!) + " km"
+        }
+
+    /** The line under the headline: duration and distance when the app knows an own pace. */
+    val summary: String?
+        get() = listOfNotNull(distanceText, durationText).joinToString(" · ").ifBlank { null }
+
+    private fun one(v: Double) = "%.1f".format(Locale.ROOT, v).replace('.', ',')
+}
+
+/**
+ * Deterministic daily training logic. The order is deliberate and always the same:
+ *
+ * 1. already trained today; 2. pain; 3. not enough history; 4. race day; 5. poor recovery; 6. return after an
+ * interruption; 7. the race week; 8. the owner's plan for today; 9. a free choice (long run, quality, easy).
+ *
+ * Every threshold is an app rule, named in [rule]. The engine produces the advice; an AI model may explain it
+ * afterwards, but it never decides the intensity.
+ */
+object DailyAdvisor {
+    const val PAIN_ALERT_SEVERITY = 7
+    const val PAIN_NOTE_SEVERITY = 4
+    const val SLEEP_SHORTFALL_MINUTES = 60.0
+    const val MANY_SIGNALS = 3
+    const val SOME_SIGNALS = 2
+    const val RETURN_RECOVERY_DAYS = 14
+    const val SHORT_BREAK_DAYS = 7
+    const val RACE_WEEK_DAYS = 7
+    const val FREE_LONG_DAYS = 6
+    const val MIN_DAYS_AFTER_HARD = 2
+    const val MAX_QUALITY_LAST_7 = 2
+    const val MIN_DAYS_AFTER_LONG = 5
+
+    fun recommend(i: CoachInput): DailyAdvice {
+        val today = i.today
+        val goalDays = i.goal?.let { ChronoUnit.DAYS.between(today, it.date) }
+        val done = i.done.filter { it.isRun }
+        val warnings = ArrayList<String>()
+
+        if (i.deviatingComponents == null) {
+            warnings += "Geen recente Garmin-herstelmetingen: het advies leunt op je belasting, je planning en je eigen invoer."
+        }
+        if (i.load7 == null) {
+            warnings += "De laatste ${i.acuteDays} dagen zijn niet volledig bekend, dus de app vergelijkt je belasting niet."
+        }
+        if (!i.gapKnown && i.gapUnknownDays > 0) {
+            warnings += "Tussen je laatste run en vandaag ${if (i.gapUnknownDays == 1) "is 1 dag" else "zijn ${i.gapUnknownDays} dagen"} onbekend: het kan zijn dat je in die periode wel liep."
+        }
+        if (i.condition?.stance == RStance.UNKNOWN) {
+            warnings += "Over je conditietrend zegt de app nog niets: daarvoor zijn te weinig indicatoren met een oordeel."
+        }
+
+        // 1. The training of the day is already in.
+        if (done.isNotEmpty()) {
+            val km = done.sumOf { it.distanceMeters } / 1000.0
+            val minutes = (done.sumOf { it.movingSeconds } / 60.0).roundToInt()
+            val names = done.joinToString(", ") { it.name }
+            val key = AdviceReason(
+                "Training al gedaan",
+                "Je deed vandaag al $names (${one(km)} km, $minutes min). De rest van de dag is herstel.",
+                ReasonTone.KEY,
+            )
+            return finish(
+                i, AdviceKind.REST, null, null, null, null, "training_al_gedaan",
+                tone = if (i.painAlert != null) AdviceTone.URGENT else toneForRecovery(i),
+                confidence = if (i.painAlert != null) AdviceConfidence.CAUTION else AdviceConfidence.NORMAL,
+                key = listOfNotNull(key, painReason(i)),
+                extras = listOfNotNull(recoveryReason(i), loadReason(i), planReason(i), goalReason(i, goalDays)),
+                planDiffers = false, warnings = warnings,
+            ).copy(lead = "Je training van vandaag is al binnen. De rest van de dag is herstel.")
+        }
+
+        // 2. Pain outranks every training plan.
+        if (i.painAlert != null) {
+            return finish(
+                i, AdviceKind.REST, null, null, null, null, "pijn",
+                tone = if ((i.painSeverity ?: 0) >= PAIN_ALERT_SEVERITY) AdviceTone.URGENT else AdviceTone.ATTENTION,
+                confidence = AdviceConfidence.CAUTION,
+                key = listOfNotNull(painReason(i)),
+                extras = listOfNotNull(recoveryReason(i), loadReason(i), planReason(i)),
+                planDiffers = i.plan != null && !i.plan.kind.isRest, warnings = warnings,
+            ).copy(alternative = "Beweeg alleen pijnvrij en zeer rustig (20–30 min wandelen). Houd de klacht in het oog.")
+        }
+
+        // 3. No usable history yet.
+        if (i.daysSinceRun == null && i.load7 == null && i.deviatingComponents == null) {
+            val key = AdviceReason(
+                "Nog te weinig geschiedenis",
+                "De app heeft nog geen run met belasting, geen herstelmeting en geen volledige week. Begin rustig en bouw pas daarna op.",
+                ReasonTone.KEY,
+            )
+            return finish(
+                i, AdviceKind.EASY, 20, 30, null, null, "opbouw",
+                tone = AdviceTone.UNKNOWN, confidence = AdviceConfidence.INSUFFICIENT,
+                key = listOf(key), extras = emptyList(), planDiffers = false, warnings = warnings,
+            )
+        }
+
+        // 4. Race day.
+        if (goalDays != null && goalDays == 0L) {
+            val key = AdviceReason(
+                "Wedstrijddag",
+                "Vandaag staat ${goalName(i.goal!!)} op de planning. Start rustig en loop je eigen tempo.",
+                ReasonTone.KEY,
+            )
+            return finish(
+                i, AdviceKind.RACE, null, null, i.goal.distanceMeters / 1000.0, i.goal.distanceMeters / 1000.0, "wedstrijddag",
+                tone = AdviceTone.OK, confidence = AdviceConfidence.NORMAL,
+                key = listOf(key), extras = listOfNotNull(loadReason(i), recoveryReason(i), conditionReason(i), planReason(i)),
+                planDiffers = i.plan != null && AdviceKind.of(i.plan.kind) != AdviceKind.RACE, warnings = warnings,
+            ).copy(alternative = null)
+        }
+
+        // 5. Recovery first: a strong deviation, two deviating values, a short night or three active signals.
+        if (recoveryIsPoor(i)) {
+            val key = recoveryReason(i) ?: AdviceReason("Herstel", "Je herstel vraagt vandaag rust.", ReasonTone.KEY)
+            return finish(
+                i, AdviceKind.RECOVERY, 20, 30, null, null, "herstel",
+                tone = AdviceTone.ATTENTION, confidence = AdviceConfidence.CAUTION,
+                key = listOf(key.copy(tone = ReasonTone.KEY)),
+                extras = listOfNotNull(signalsReason(i), loadReason(i), planReason(i), goalReason(i, goalDays)),
+                planDiffers = i.plan != null && !i.plan.kind.isRest, warnings = warnings,
+            ).copy(alternative = "Rust nemen mag altijd. Een gemiste training kost minder dan een slechte.")
+        }
+
+        // 6. Coming back after an interruption. An unknown day in the gap is stated, and makes the advice cautious.
+        val gap = i.daysSinceRun
+        if (gap != null && gap >= SHORT_BREAK_DAYS) {
+            val long = gap >= RETURN_RECOVERY_DAYS
+            val kind = if (long) AdviceKind.RECOVERY else AdviceKind.EASY
+            val key = AdviceReason(
+                "Na een onderbreking",
+                "Je laatste run was $gap dagen geleden" + (if (i.gapKnown) "" else " (met ${i.gapUnknownDays} onbekende ${if (i.gapUnknownDays == 1) "dag" else "dagen"} ertussen)") +
+                    ". Bouw rustig op en zoek nog geen intensiteit.",
+                ReasonTone.KEY,
+            )
+            return finish(
+                i, kind, if (long) 20 else 25, if (long) 30 else 40, null, null, "na_onderbreking",
+                tone = AdviceTone.ATTENTION, confidence = AdviceConfidence.CAUTION,
+                key = listOf(key), extras = listOfNotNull(loadReason(i), recoveryReason(i), planReason(i), goalReason(i, goalDays)),
+                planDiffers = i.plan != null && !i.plan.kind.isRest && AdviceKind.of(i.plan.kind) != kind, warnings = warnings,
+            ).copy(alternative = "Als het nog niet soepel voelt: 20 minuten zeer rustig of nog een rustdag.")
+        }
+
+        // 7. The race week. The last two days are rest; earlier in the week an easy run keeps the legs awake.
+        if (goalDays != null && goalDays in 1..RACE_WEEK_DAYS.toLong()) {
+            val rest = goalDays <= 2
+            val key = AdviceReason(
+                if (rest) "Wedstrijd over $goalDays ${if (goalDays == 1L) "dag" else "dagen"}" else "Wedstrijdweek",
+                if (rest) "Je wedstrijd is heel dichtbij. Rust en korte, rustige beweging zijn nu belangrijker dan trainingsprikkels."
+                else "Je wedstrijd is over $goalDays dagen. Houd het rustig: geen zware training meer, wel de benen wakker houden.",
+                ReasonTone.KEY,
+            )
+            return finish(
+                i, if (rest) AdviceKind.REST else AdviceKind.EASY,
+                if (rest) null else 30, if (rest) null else 40, null, null, if (rest) "wedstrijdweek_rust" else "wedstrijdweek",
+                tone = AdviceTone.OK, confidence = AdviceConfidence.NORMAL,
+                key = listOf(key), extras = listOfNotNull(recoveryReason(i), loadReason(i), goalReason(i, goalDays), planReason(i)),
+                planDiffers = i.plan != null && AdviceKind.of(i.plan.kind) != (if (rest) AdviceKind.REST else AdviceKind.EASY), warnings = warnings,
+            ).copy(alternative = if (rest) "20–30 minuten zeer rustig wandelen of dribbelen mag." else "Voel je je zwaar? Neem rust in plaats van deze rustige loop.")
+        }
+
+        // 8. The owner's own plan for today. It is followed unless the recovery says otherwise.
+        val plan = i.plan
+        if (plan != null) {
+            return fromPlan(i, plan, warnings)
+        }
+
+        // 9. No plan: a long run or a quality session only when every check says it fits, otherwise an easy run.
+        val free = freeChoice(i)
+        return finish(
+            i, free.kind, free.minutesLow, free.minutesHigh, null, null, free.rule,
+            tone = free.tone, confidence = free.confidence,
+            key = listOfNotNull(free.reason, loadReason(i)),
+            extras = listOfNotNull(
+                free.support, recoveryReason(i), timingReason(i, free.kind), signalsReason(i),
+                frequencyReason(i), conditionReason(i), goalReason(i, goalDays), planReason(i),
+            ),
+            planDiffers = false, warnings = warnings,
+        ).copy(alternative = alternativeFor(free.kind))
+    }
+
+    // ------------------------------------------------------------------ plan
+
+    private fun fromPlan(i: CoachInput, plan: PlannedSession, warnings: List<String>): DailyAdvice {
+        if (plan.kind.isRest) {
+            val key = AdviceReason("Rust gepland", "Je hebt vandaag een rustdag gepland.", ReasonTone.KEY)
+            return finish(
+                i, AdviceKind.REST, null, null, null, null, "plan_rust",
+                tone = toneForRecovery(i), confidence = AdviceConfidence.NORMAL,
+                key = listOf(key), extras = listOfNotNull(loadReason(i), recoveryReason(i), signalsReason(i), conditionReason(i), goalReason(i, goalDays(i))),
+                planDiffers = false, warnings = warnings,
+            ).copy(alternative = "Voel je je toch goed? 20–30 minuten zeer rustig wandelen of dribbelen mag.")
+        }
+
+        val kind = AdviceKind.of(plan.kind)
+        val type = kind.readinessType()
+        val level = level(i, type)
+        val against = againstParts(i, type)
+        val planned = plannedText(plan)
+
+        if (kind.isHard && level == ReadinessLevel.MANY) {
+            val easy = if (plan.kind == PlannedKind.LONG) AdviceKind.EASY else AdviceKind.RECOVERY
+            val key = AdviceReason(
+                "Je plan wijkt af van je herstel",
+                "Je plan staat op $planned, maar ${against.size} tegensignalen voor ${type.label.lowercase()} pleiten er vandaag tegen.",
+                ReasonTone.KEY,
+            )
+            return finish(
+                i, easy,
+                if (easy == AdviceKind.RECOVERY) 20 else 30, if (easy == AdviceKind.RECOVERY) 30 else 45,
+                null, null, "plan_aangepast",
+                tone = AdviceTone.ATTENTION, confidence = AdviceConfidence.CAUTION,
+                key = listOf(key) + against.map { partReason(it, ReasonTone.CAUTION) },
+                extras = listOfNotNull(recoveryReason(i), loadReason(i), signalsReason(i), goalReason(i, goalDays(i))),
+                planDiffers = true, warnings = warnings,
+            ).copy(alternative = "Rust nemen in plaats van deze rustige training mag.")
+        }
+
+        val key = AdviceReason(
+            "Je eigen planning",
+            "Je hebt vandaag $planned gepland." + if (level == ReadinessLevel.NONE) " De controles voor ${type.label.lowercase()} geven geen tegensignaal." else "",
+            ReasonTone.KEY,
+        )
+        val caution = against.map { partReason(it, ReasonTone.CAUTION) }
+        val confidence = if (against.isNotEmpty()) AdviceConfidence.CAUTION else AdviceConfidence.NORMAL
+        return finish(
+            i, kind,
+            if (kind == AdviceKind.RECOVERY) 20 else null,
+            if (kind == AdviceKind.RECOVERY) 30 else null,
+            plan.distanceKm, plan.distanceKm, "plan",
+            tone = if (against.isNotEmpty()) AdviceTone.ATTENTION else toneForRecovery(i),
+            confidence = confidence,
+            key = listOf(key) + caution,
+            extras = listOfNotNull(recoveryReason(i), loadReason(i), timingReason(i, kind), signalsReason(i), conditionReason(i), goalReason(i, goalDays(i))),
+            planDiffers = false, warnings = warnings,
+        ).copy(alternative = alternativeFor(kind))
+    }
+
+    // ------------------------------------------------------------------ free choice
+
+    private data class FreeChoice(
+        val kind: AdviceKind,
+        val rule: String,
+        val reason: AdviceReason?,
+        val support: AdviceReason?,
+        val minutesLow: Int?,
+        val minutesHigh: Int?,
+        val tone: AdviceTone,
+        val confidence: AdviceConfidence,
+    )
+
+    private fun freeChoice(i: CoachInput): FreeChoice {
+        val laterQuality = i.weekPlan.any {
+            it.date.isAfter(i.today) && (it.kind == PlannedKind.TEMPO || it.kind == PlannedKind.INTERVAL || it.kind == PlannedKind.RACE)
+        }
+        val laterLong = i.weekPlan.any { it.date.isAfter(i.today) && it.kind == PlannedKind.LONG }
+
+        // A high own load or several active signals still allow a run, but not a hard one.
+        if (i.loadLevel == OwnLevel.HIGH || (i.activeSignals ?: 0) >= SOME_SIGNALS) {
+            val key = AdviceReason(
+                "Geen zware prikkel vandaag",
+                if (i.loadLevel == OwnLevel.HIGH) "Je belasting van de laatste ${i.acuteDays} dagen is hoog voor jou."
+                else "${i.activeSignals} vermoeidheidssignalen zijn actief.",
+                ReasonTone.KEY,
+            )
+            return FreeChoice(AdviceKind.EASY, "rustig_bij_hoog", key, null, 30, 45, AdviceTone.ATTENTION, AdviceConfidence.CAUTION)
+        }
+
+        // Already more days than usual this week: the extra day is a calm one, not a new stimulus.
+        if (moreRunsThanUsual(i)) {
+            val key = AdviceReason(
+                "Je liep deze week al vaker dan gewoonlijk",
+                "Deze week staan er ${i.weekRuns} runs (${one(i.weekKm)} km). Je liep de laatste weken gemiddeld " +
+                    "${one(i.usualRunDaysPerWeek!!)} dagen per week, dus vandaag hoeft er geen prikkel bij.",
+                ReasonTone.KEY,
+            )
+            val (lo, hi) = easyRange(i)
+            return FreeChoice(AdviceKind.EASY, "rustig_bij_frequentie", key, null, lo, hi, AdviceTone.ATTENTION, AdviceConfidence.NORMAL)
+        }
+
+        // The long run comes first when it is due: it is the anchor of the week.
+        val longLevel = level(i, ReadinessType.LONG)
+        val longDue = i.usualLongMinutes != null && i.daysSinceLong != null &&
+            i.daysSinceLong >= FREE_LONG_DAYS &&
+            (i.requiredAfterLong == null || i.daysSinceLong >= maxOf(i.requiredAfterLong, MIN_DAYS_AFTER_LONG)) &&
+            longLevel == ReadinessLevel.NONE && !laterLong
+        if (longDue) {
+            val key = AdviceReason(
+                "Lange duurloop is aan de beurt",
+                "Je laatste lange duurloop was ${i.daysSinceLong} dagen geleden. Er staat geen lange duurloop meer gepland deze week en de controles geven geen tegensignaal.",
+                ReasonTone.KEY,
+            )
+            val (lo, hi) = longRange(i)
+            return FreeChoice(AdviceKind.LONG, "lange_duurloop_vrij", key, null, lo, hi, AdviceTone.OK, AdviceConfidence.NORMAL)
+        }
+
+        // A quality session only when the owner already trains hard and every check is positive.
+        val quality = qualityCandidate(i, laterQuality)
+        if (quality != null) {
+            val type = quality.readinessType()
+            val key = AdviceReason(
+                "Een kwaliteitstraining past vandaag",
+                "Je laatste harde training was ${i.daysSinceHard} dagen geleden, er staan geen kwaliteitssessies meer gepland deze week en de controles voor ${type.label.lowercase()} geven geen tegensignaal.",
+                ReasonTone.KEY,
+            )
+            val (lo, hi) = if (quality == AdviceKind.TEMPO) 40 to 60 else 45 to 60
+            return FreeChoice(quality, "kwaliteit_vrij", key, conditionReason(i), lo, hi, AdviceTone.OK, AdviceConfidence.NORMAL)
+        }
+
+        val key = AdviceReason(
+            "Rustige duurloop past vandaag",
+            "Er is vandaag geen zware prikkel nodig: je herstel en je belasting geven geen aanleiding voor kvaliteit of een lange duurloop.",
+            ReasonTone.KEY,
+        )
+        val (lo, hi) = easyRange(i)
+        return FreeChoice(AdviceKind.EASY, "rustig_vrij", key, null, lo, hi, toneForRecovery(i), AdviceConfidence.NORMAL)
+    }
+
+    private fun qualityCandidate(i: CoachInput, laterQuality: Boolean): AdviceKind? {
+        if (laterQuality) return null
+        if (i.hardSessionsLast7 >= MAX_QUALITY_LAST_7) return null
+        if ((i.activeSignals ?: 0) >= SOME_SIGNALS) return null
+        if (i.condition?.stance == RStance.AGAINST) return null
+        val days = i.daysSinceHard ?: return null
+        val required = maxOf(i.requiredAfterHard ?: MIN_DAYS_AFTER_HARD, MIN_DAYS_AFTER_HARD)
+        if (days < required) return null
+        val kind = when (i.hardClass) {
+            SessionClass.INTERVAL -> AdviceKind.TEMPO
+            SessionClass.TEMPO -> AdviceKind.INTERVAL
+            else -> return null
+        }
+        return if (level(i, kind.readinessType()) == ReadinessLevel.NONE) kind else null
+    }
+
+    // ------------------------------------------------------------------ reasons
+
+    private fun painReason(i: CoachInput): AdviceReason? = i.painAlert?.let {
+        AdviceReason("Pijn", "$it Pijn weegt zwaarder dan een schema of een advies.", ReasonTone.CAUTION)
+    }
+
+    /** A logged complaint below the alert threshold is stated, not used to change the advice. */
+    private fun painNoteReason(i: CoachInput): AdviceReason? = i.painNote?.let {
+        AdviceReason("Pijnjournaal", it, ReasonTone.CAUTION)
+    }
+
+    private fun frequencyReason(i: CoachInput): AdviceReason? {
+        val usual = i.usualRunDaysPerWeek ?: return null
+        val runs = if (i.weekRuns == 1) "1 run" else "${i.weekRuns} runs"
+        return AdviceReason(
+            "Frequentie",
+            "Je liep ${i.runDaysLast7} van de laatste 7 dagen en deze week staan er $runs (${one(i.weekKm)} km). " +
+                "Gemiddeld liep je de laatste weken ${one(usual)} dagen per week.",
+            if (moreRunsThanUsual(i)) ReasonTone.CAUTION else ReasonTone.INFO,
+        )
+    }
+
+    private fun moreRunsThanUsual(i: CoachInput): Boolean {
+        val usual = i.usualRunDaysPerWeek ?: return false
+        return i.weekRuns >= usual + 1
+    }
+
+    private fun loadReason(i: CoachInput): AdviceReason {
+        val load = i.load7
+        if (load == null) {
+            return AdviceReason(
+                "Belasting",
+                "De laatste ${i.acuteDays} dagen zijn niet volledig bekend; de app vergelijkt je belasting daarom niet.",
+                ReasonTone.INFO,
+            )
+        }
+        val cmp = i.loadDifferencePct?.let {
+            " Dat is ${abs(it).roundToInt()} % ${if (it >= 0) "boven" else "onder"} je gemiddelde week van de ${i.chronicDays} dagen daarvoor."
+        }.orEmpty()
+        val tone = when (i.loadLevel) {
+            OwnLevel.HIGH -> ReasonTone.CAUTION
+            OwnLevel.NORMAL -> ReasonTone.SUPPORT
+            else -> ReasonTone.INFO
+        }
+        return AdviceReason(
+            "Belasting",
+            "Je belasting van de laatste ${i.acuteDays} dagen is ${i.loadLevel.text} (${load.roundToInt()} punten).$cmp",
+            tone,
+        )
+    }
+
+    private fun recoveryReason(i: CoachInput): AdviceReason? {
+        val dev = i.deviatingComponents
+        if (dev == null) {
+            return AdviceReason("Herstel", "Nog te weinig Garmin-herstelmetingen om je herstel te vergelijken.", ReasonTone.INFO)
+        }
+        if (dev == 0) {
+            return AdviceReason("Herstel", "Je herstelwaarden liggen allemaal binnen je eigen norm.", ReasonTone.SUPPORT)
+        }
+        val strong = if (i.strongComponents.isEmpty()) "" else " Sterk afwijkend: ${i.strongComponents.joinToString(", ")}."
+        return AdviceReason(
+            "Herstel",
+            "$dev ${if (dev == 1) "herstelwaarde wijkt" else "herstelwaarden wijken"} af van je eigen norm.$strong",
+            ReasonTone.CAUTION,
+        )
+    }
+
+    private fun signalsReason(i: CoachInput): AdviceReason? {
+        val active = i.activeSignals ?: return AdviceReason(
+            "Vermoeidheidssignalen",
+            "Nog te weinig data om de vermoeidheidssignalen te controleren.",
+            ReasonTone.INFO,
+        )
+        if (i.signalsWithData < 3) {
+            return AdviceReason(
+                "Vermoeidheidssignalen",
+                "Te weinig data: ${i.signalsWithData} van 6 signalen te controleren.",
+                ReasonTone.INFO,
+            )
+        }
+        val names = if (i.activeSignalNames.isEmpty()) "" else " (${i.activeSignalNames.joinToString(", ")})"
+        return when {
+            active == 0 -> AdviceReason("Vermoeidheidssignalen", "Geen van de 6 signalen is actief.", ReasonTone.SUPPORT)
+            active < MANY_SIGNALS -> AdviceReason("Vermoeidheidssignalen", "$active van 6 signalen actief$names.", ReasonTone.INFO)
+            else -> AdviceReason("Vermoeidheidssignalen", "$active van 6 signalen actief$names.", ReasonTone.CAUTION)
+        }
+    }
+
+    private fun conditionReason(i: CoachInput): AdviceReason? = i.condition?.let { partReason(it, when (it.stance) {
+        RStance.FOR -> ReasonTone.SUPPORT
+        RStance.AGAINST -> ReasonTone.CAUTION
+        else -> ReasonTone.INFO
+    }) }
+
+    private fun goalReason(i: CoachInput, days: Long?): AdviceReason? {
+        val goal = i.goal ?: return null
+        if (days == null || days < 0) return null
+        val text = when {
+            days == 0L -> "Vandaag is je doelwedstrijd: ${goalName(goal)}."
+            days == 1L -> "Doel: ${goalName(goal)} over 1 dag."
+            else -> "Doel: ${goalName(goal)} over $days dagen."
+        }
+        return AdviceReason("Doel", text, ReasonTone.INFO)
+    }
+
+    private fun planReason(i: CoachInput): AdviceReason? {
+        val plan = i.plan ?: return AdviceReason("Planning", "Er staat geen training gepland voor vandaag.", ReasonTone.INFO)
+        return AdviceReason("Planning", "Je weekplanning voor vandaag: ${plannedText(plan)}.", ReasonTone.INFO)
+    }
+
+    private fun timingReason(i: CoachInput, kind: AdviceKind): AdviceReason? {
+        if (kind == AdviceKind.REST) return null
+        val part = i.readiness.firstOrNull { it.type == kind.readinessType() }?.parts?.firstOrNull { it.key == "hard" || it.key == "long" } ?: return null
+        return partReason(part, if (part.stance == com.running.load.Stance.AGAINST) ReasonTone.CAUTION else ReasonTone.SUPPORT)
+    }
+
+    private fun partReason(part: com.running.load.ReadinessPart, tone: ReasonTone) =
+        AdviceReason(part.title, part.detail, tone)
+
+    private fun partReason(part: RPart, tone: ReasonTone) = AdviceReason(part.title, part.detail, tone)
+
+    // ------------------------------------------------------------------ helpers
+
+    private fun finish(
+        i: CoachInput,
+        kind: AdviceKind,
+        minutesLow: Int?,
+        minutesHigh: Int?,
+        kmLow: Double?,
+        kmHigh: Double?,
+        rule: String,
+        tone: AdviceTone,
+        confidence: AdviceConfidence,
+        key: List<AdviceReason>,
+        extras: List<AdviceReason?>,
+        planDiffers: Boolean,
+        warnings: List<String>,
+    ): DailyAdvice {
+        val (lo, hi) = durations(i, kind, minutesLow, minutesHigh, rule)
+        val km = distances(i, kind, lo, hi, kmLow, kmHigh)
+        val reasons = (key + extras.filterNotNull() + listOfNotNull(painNoteReason(i)))
+            .distinctBy { it.title }
+            .let { list -> (list.filter { it.tone == ReasonTone.KEY } + list.filter { it.tone != ReasonTone.KEY }).take(6) }
+        return DailyAdvice(
+            date = i.today,
+            kind = kind,
+            minutesLow = lo,
+            minutesHigh = hi,
+            kmLow = km.first,
+            kmHigh = km.second,
+            lead = kind.lead,
+            reasons = reasons,
+            alternative = alternativeFor(kind),
+            rule = rule,
+            tone = tone,
+            confidence = confidence,
+            planDiffers = planDiffers,
+            plan = i.plan,
+            done = i.done.filter { it.isRun },
+            goal = i.goal,
+            daysToGoal = i.goal?.let { ChronoUnit.DAYS.between(i.today, it.date) },
+            warnings = warnings.distinct(),
+        )
+    }
+
+    /**
+     * The planned distance only defines the session when the advice really follows the plan. When a rule overrules the
+     * plan, the plan's kilometres must not leak into the advice.
+     */
+    private fun durations(i: CoachInput, kind: AdviceKind, low: Int?, high: Int?, rule: String): Pair<Int?, Int?> {
+        val planKm = i.plan?.distanceKm?.takeIf { rule == "plan" && i.plan?.kind?.isRest == false && kind != AdviceKind.REST }
+        if (planKm != null) {
+            val pace = i.usualEasyPaceSecPerKm
+            if (pace != null && pace > 0) {
+                val center = (planKm * pace / 60).roundToInt().coerceAtLeast(10)
+                return maxOf(5, center - 5) to center + 5
+            }
+            return when (kind) {
+                AdviceKind.RECOVERY -> 20 to 30
+                AdviceKind.EASY -> 30 to 60
+                AdviceKind.LONG -> longRange(i)
+                AdviceKind.TEMPO -> 40 to 60
+                AdviceKind.INTERVAL -> 45 to 60
+                AdviceKind.RACE, AdviceKind.REST -> null to null
+            }
+        }
+        if (low != null || high != null) return low to (high ?: low)
+        return when (kind) {
+            AdviceKind.REST, AdviceKind.RACE -> null to null
+            AdviceKind.RECOVERY -> 20 to 30
+            AdviceKind.EASY -> easyRange(i)
+            AdviceKind.LONG -> longRange(i)
+            AdviceKind.TEMPO -> 40 to 60
+            AdviceKind.INTERVAL -> 45 to 60
+        }
+    }
+
+    private fun distances(i: CoachInput, kind: AdviceKind, low: Int?, high: Int?, kmLow: Double?, kmHigh: Double?): Pair<Double?, Double?> {
+        if (kmLow != null || kmHigh != null) return kmLow to (kmHigh ?: kmLow)
+        if (kind == AdviceKind.RACE) {
+            val d = i.goal?.distanceMeters ?: return null to null
+            return d / 1000.0 to d / 1000.0
+        }
+        val pace = i.usualEasyPaceSecPerKm ?: return null to null
+        if (pace <= 0 || low == null) return null to null
+        val lo = low * 60.0 / pace
+        val hi = (high ?: low) * 60.0 / pace
+        return round1(lo) to round1(hi)
+    }
+
+    private fun easyRange(i: CoachInput): Pair<Int, Int> {
+        val base = i.usualEasyMinutes ?: 45.0
+        if (base < 25) return 30 to 40
+        val lo = round5(base - 5).coerceIn(25, 80)
+        val hi = round5(base + 5).coerceIn(lo, 85)
+        return lo to hi
+    }
+
+    private fun longRange(i: CoachInput): Pair<Int, Int> {
+        val base = i.usualLongMinutes ?: 90.0
+        val lo = round5(base - 10).coerceIn(60, 170)
+        val hi = round5(base + 10).coerceIn(lo, 180)
+        return lo to hi
+    }
+
+    private fun recoveryIsPoor(i: CoachInput): Boolean =
+        i.strongComponents.isNotEmpty() ||
+            (i.deviatingComponents ?: 0) >= 2 ||
+            (i.activeSignals ?: 0) >= MANY_SIGNALS ||
+            (i.sleepShortfallMinutes ?: 0.0) > SLEEP_SHORTFALL_MINUTES
+
+    private fun toneForRecovery(i: CoachInput): AdviceTone = when {
+        i.strongComponents.isNotEmpty() || (i.deviatingComponents ?: 0) >= 2 -> AdviceTone.ATTENTION
+        (i.activeSignals ?: 0) >= MANY_SIGNALS -> AdviceTone.ATTENTION
+        else -> AdviceTone.OK
+    }
+
+    private fun level(i: CoachInput, type: ReadinessType): ReadinessLevel =
+        i.readiness.firstOrNull { it.type == type }?.level ?: ReadinessLevel.INSUFFICIENT
+
+    private fun againstParts(i: CoachInput, type: ReadinessType): List<com.running.load.ReadinessPart> =
+        i.readiness.firstOrNull { it.type == type }?.parts.orEmpty().filter { it.stance == com.running.load.Stance.AGAINST }
+
+    private fun alternativeFor(kind: AdviceKind): String? = when (kind) {
+        AdviceKind.REST -> "Voel je je toch goed? 20–30 minuten zeer rustig wandelen of dribbelen mag."
+        AdviceKind.RECOVERY, AdviceKind.EASY -> "Als je je futloos voelt: rust. Een gemiste rustige loop kost niets."
+        AdviceKind.LONG, AdviceKind.TEMPO, AdviceKind.INTERVAL -> "Als je je zwaar voelt: 30 minuten zeer rustig of rust."
+        AdviceKind.RACE -> null
+    }
+
+    private fun plannedText(plan: PlannedSession): String {
+        val km = plan.distanceKm?.let { " (" + "%.1f".format(Locale.ROOT, it).replace('.', ',') + " km)" }.orEmpty()
+        return plan.kind.label.lowercase() + km
+    }
+
+    private fun goalName(goal: CoachGoal): String {
+        val label = distanceLabel(goal.distanceMeters)
+        return if (goal.name.isNullOrBlank()) label else "${goal.name} ($label)"
+    }
+
+    private fun distanceLabel(meters: Double): String = when {
+        abs(meters - 5000.0) < 1 -> "5 km"
+        abs(meters - 10_000.0) < 1 -> "10 km"
+        abs(meters - 21_097.5) < 1 -> "halve marathon"
+        abs(meters - 42_195.0) < 1 -> "marathon"
+        meters >= 1000 -> "%.1f km".format(Locale.ROOT, meters / 1000).replace('.', ',')
+        else -> "%.0f m".format(Locale.ROOT, meters)
+    }
+
+    private fun one(v: Double) = "%.1f".format(Locale.ROOT, v).replace('.', ',')
+
+    private fun round1(v: Double) = (v * 10).roundToInt() / 10.0
+
+    private fun round5(v: Double) = (v / 5).roundToInt() * 5
+
+    private fun goalDays(i: CoachInput): Long? = i.goal?.let { ChronoUnit.DAYS.between(i.today, it.date) }
+
+    /** Median minutes of the runs of one class, or null. Used by the runner to fill [CoachInput]. */
+    fun usualMinutes(sessions: List<LoadSession>, cls: SessionClass, from: LocalDate): Double? =
+        LoadStats.median(sessions.filter { it.isRun && it.cls == cls && !it.date.isBefore(from) }.map { it.minutes })
+
+    /** Median pace (seconds per km) of the runs of one class, or null. Used by the runner to fill [CoachInput]. */
+    fun usualPace(sessions: List<LoadSession>, cls: SessionClass, from: LocalDate): Double? =
+        LoadStats.median(
+            sessions.filter { it.isRun && it.cls == cls && !it.date.isBefore(from) && it.distanceMeters >= 1000 && it.movingSeconds > 0 }
+                .map { it.movingSeconds / (it.distanceMeters / 1000.0) },
+        )
+}

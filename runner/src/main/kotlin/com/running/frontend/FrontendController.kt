@@ -8,6 +8,8 @@ import java.util.Locale
 import com.running.analysis.BestEffortService
 import com.running.analysis.CompareGlossary
 import com.running.analysis.ComparisonPage
+import com.running.analysis.DailyAdvicePageBuilder
+import com.running.analysis.DailyRecommendationService
 import com.running.analysis.LoadGlossary
 import com.running.analysis.LoadPageBuilder
 import com.running.analysis.LoadService
@@ -67,6 +69,7 @@ class FrontendController(
     private val periodComparisonService: PeriodComparisonService,
     private val bestEffortService: BestEffortService,
     private val loadService: LoadService,
+    private val dailyRecommendationService: DailyRecommendationService,
     private val trainingRatingService: TrainingRatingService,
     private val garminSync: com.running.garmin.web.GarminSyncView,
     private val caps: com.running.tenant.web.TenantCapabilities,
@@ -149,6 +152,12 @@ class FrontendController(
             val (msg, type) = garminSync.finishedMessage()
             model.addAttribute("flashMessage", msg)
             model.addAttribute("flashType", type)
+        }
+        // The daily recommendation is the conclusion of the app, so the dashboard opens with it (improvement plan 2.1).
+        if (allRuns.isNotEmpty()) {
+            val advice = dailyRecommendationService.advice()
+            model.addAttribute("todayAdvice", advice)
+            model.addAttribute("todayPage", DailyAdvicePageBuilder.build(advice))
         }
         model.addAttribute("hasData", runs.isNotEmpty())
         model.addAttribute("stats", mapOf<String, Any>(

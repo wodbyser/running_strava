@@ -80,6 +80,25 @@
             </div>
         </div>
 
+        <th:block th:if="${todayPage != null}">
+            <section class="card hero" th:classappend="${todayPage.css}" aria-labelledby="h-vandaag-advies">
+                <div class="hero-top">
+                    <h2 id="h-vandaag-advies" class="hero-label">Vandaag: <span th:text="${todayPage.kind}">Rustige duurloop</span></h2>
+                    <span class="badge badge-calc" title="Berekend uit je belasting, herstel, planning en doel. Geen meting en geen advies van een AI-model.">berekend</span>
+                </div>
+                <p class="hero-sub" th:text="${todayPage.lead}">Rustig tempo, ontspannen inspanning.</p>
+                <div class="hero-facts">
+                    <span th:if="${todayPage.distance != null}"><strong>Afstand</strong>: <span th:text="${todayPage.distance}">8,2–9,1 km</span></span>
+                    <span th:if="${todayPage.duration != null}"><strong>Duur</strong>: <span th:text="${todayPage.duration}">45–50 min</span></span>
+                    <span th:if="${todayPage.goal != null}"><strong>Doel</strong>: <span th:text="${todayPage.goal}">halve marathon</span> <span th:if="${todayPage.goalDays != null}" th:text="'(' + ${todayPage.goalDays} + ')'">(over 30 dagen)</span></span>
+                </div>
+                <p class="note" th:text="${todayPage.ruleText}">Je volgt je eigen weekplanning.</p>
+                <div class="actions mt-2">
+                    <a class="btn btn-primary btn-sm" href="/today">Waarom deze training?</a>
+                </div>
+            </section>
+        </th:block>
+
         <section class="card" aria-labelledby="h-totals">
             <div class="card-head">
                 <h2 id="h-totals">Totaaloverzicht</h2>

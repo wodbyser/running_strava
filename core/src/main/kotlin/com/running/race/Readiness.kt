@@ -36,6 +36,19 @@ data class FitnessInput(
 object RaceReadiness {
     const val TREND_LIMIT_PCT = 1.0
 
+    /**
+     * The one verdict about the condition trend, shared by the race page and the daily recommendation. [better] and
+     * [worse] are the indicators with a favourable or unfavourable direction; [withVerdict] counts every indicator
+     * that is not "insufficient data".
+     */
+    fun condition(better: Int, worse: Int, withVerdict: Int): RPart = when {
+        withVerdict == 0 -> RPart("condition", "Conditietrend", RStance.UNKNOWN, "nog geen indicator met een oordeel")
+        better >= 2 && worse == 0 -> RPart("condition", "Conditietrend", RStance.FOR, "$better indicatoren beter, geen slechter")
+        worse >= 2 -> RPart("condition", "Conditietrend", RStance.AGAINST, "$worse indicatoren slechter")
+        better == 0 && worse == 0 -> RPart("condition", "Conditietrend", RStance.NEUTRAL, "geen duidelijke verandering (stabiel of onzeker)")
+        else -> RPart("condition", "Conditietrend", RStance.NEUTRAL, "gemengd beeld ($better beter, $worse slechter)")
+    }
+
     fun fitness(i: FitnessInput, cfg: RaceConfig = RaceConfig.DEFAULT, hasGoal: Boolean = true): ReadinessBlock {
         val parts = ArrayList<RPart>()
 
@@ -50,13 +63,7 @@ object RaceReadiness {
             else RPart("trend", "Voorspelling tegenover ${i.trendWeeks} weken geleden", RStance.AGAINST, "$text (trager dan ${TREND_LIMIT_PCT.toInt()} %)")
         }
 
-        parts += when {
-            i.indicatorsWithVerdict == 0 -> RPart("condition", "Conditietrend", RStance.UNKNOWN, "nog geen indicator met een oordeel")
-            i.indicatorsBetter >= 2 && i.indicatorsWorse == 0 -> RPart("condition", "Conditietrend", RStance.FOR, "${i.indicatorsBetter} indicatoren beter, geen slechter")
-            i.indicatorsWorse >= 2 -> RPart("condition", "Conditietrend", RStance.AGAINST, "${i.indicatorsWorse} indicatoren slechter")
-            i.indicatorsBetter == 0 && i.indicatorsWorse == 0 -> RPart("condition", "Conditietrend", RStance.NEUTRAL, "geen duidelijke verandering (stabiel of onzeker)")
-            else -> RPart("condition", "Conditietrend", RStance.NEUTRAL, "gemengd beeld (${i.indicatorsBetter} beter, ${i.indicatorsWorse} slechter)")
-        }
+        parts += condition(i.indicatorsBetter, i.indicatorsWorse, i.indicatorsWithVerdict)
 
         if (hasGoal) {
             val minutes = i.specificSeconds?.let { it / 60 }

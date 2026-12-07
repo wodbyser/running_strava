@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
+<th:block th:fragment="content">
+
+    <div class="page-head">
+        <div>
+            <h1>Vandaag</h1>
+            <p>Wat je vandaag het beste doet, en waarom. De app bepaalt de training uit je eigen gegevens; een AI-chatbot kan er alleen uitleg bij geven.</p>
+        </div>
+        <div class="actions">
+            <a class="btn btn-secondary btn-sm" href="/plan">Weekplanning</a>
+            <a class="btn btn-primary btn-sm" href="/today/prompt">Vraag uitleg aan AI</a>
+        </div>
+    </div>
+
+    <p class="disclaimer">Geen medische beoordeling. Pijn, ziekte en je eigen gevoel wegen zwaarder dan dit advies.</p>
+
+    <!--/* 1. Conclusion: the recommendation itself */-->
+    <section class="card hero" th:classappend="${p.css}" aria-labelledby="h-advies">
+        <div class="hero-top">
+            <h2 id="h-advies" class="hero-label" th:text="${p.kind}">Rustige duurloop</h2>
+            <span class="badge badge-calc" title="Berekend uit je belasting, herstel, planning en doel. Geen meting en geen advies van een AI-model.">berekend</span>
+        </div>
+        <p class="hero-sub" th:text="${p.lead}">Rustig tempo, ontspannen inspanning.</p>
+        <div class="hero-facts">
+            <span th:if="${p.distance != null}"><strong>Afstand</strong>: <span th:text="${p.distance}">8,2–9,1 km</span></span>
+            <span th:if="${p.duration != null}"><strong>Duur</strong>: <span th:text="${p.duration}">45–50 min</span></span>
+            <span th:if="${p.goal != null}"><strong>Doel</strong>: <span th:text="${p.goal}">halve marathon</span> <span th:if="${p.goalDays != null}" th:text="'(' + ${p.goalDays} + ')'">(over 30 dagen)</span></span>
+            <span><strong>Datum</strong>: <span th:text="${p.dateLong}">woensdag 9 december 2026</span></span>
+        </div>
+        <div class="hero-conclusion">
+            <h3>Waarom deze training?</h3>
+            <p th:text="${p.ruleText}">Je volgt je eigen weekplanning.</p>
+        </div>
+        <p class="note" th:if="${p.alternative != null}"><strong>Alternatief:</strong> <span th:text="${p.alternative}">30 minuten zeer rustig of rust.</span></p>
+        <details class="explain">
+            <summary>Hoe komt dit advies tot stand?</summary>
+            <div><p th:each="m : ${p.method}" th:text="${m}">-</p></div>
+        </details>
+    </section>
+
+    <!--/* 2. The reasons, one line each */-->
+    <section class="card perf-section" id="waarom" aria-labelledby="h-waarom">
+        <div class="card-head">
+            <h2 id="h-waarom">Waarom deze aanbeveling?</h2>
+            <span class="badge badge-calc" title="Elke regel komt uit een berekening op je eigen gegevens.">berekend</span>
+        </div>
+        <p class="lead">De bovenste regel besliste. De andere regels ondersteunen of nuanceren het advies.</p>
+        <p class="note" th:if="${p.reasons.isEmpty()}">Nog te weinig gegevens om dit te onderbouwen.</p>
+        <ul class="reason-list" th:unless="${p.reasons.isEmpty()}">
+            <li th:each="r : ${p.reasons}" th:classappend="${r.css}">
+                <span class="reason-title" th:text="${r.title}">Belasting</span>
+                <span class="reason-detail" th:text="${r.detail}">-</span>
+            </li>
+        </ul>
+    </section>
+
+    <!--/* 3. Planned, recommended and done side by side */-->
+    <section class="card perf-section" id="drie" aria-labelledby="h-drie">
+        <div class="card-head">
+            <h2 id="h-drie">Gepland, aanbevolen en gedaan</h2>
+            <span class="badge badge-calc" title="Drie aparte gegevens: wat je zelf plande, wat de app aanraadt en wat je liep.">berekend</span>
+        </div>
+        <p class="lead">Deze drie hoeven niet overeen te komen. Een afwijking is geen fout: het advies kijkt naar je herstel van vandaag, je planning naar je week.</p>
+        <div class="stat-grid">
+            <div class="stat stat-text" th:classappend="${p.plannedCss}">
+                <span class="label">Gepland</span>
+                <span class="value" th:text="${p.planned}">Rustige duurloop (10,0 km)</span>
+                <span class="stat-sub">Je eigen weekplanning</span>
+            </div>
+            <div class="stat stat-text">
+                <span class="label">Aanbevolen</span>
+                <span class="value" th:text="${p.recommended}">Rustige duurloop · 8,2–9,1 km · 45–50 min</span>
+                <span class="stat-sub">Wat de app vandaag aanraadt</span>
+            </div>
+            <div class="stat stat-text" th:classappend="${p.doneCss}">
+                <span class="label">Gedaan</span>
+                <span class="value" th:text="${p.done}">Ochtendloop · 8,0 km · 44 min</span>
+                <span class="stat-sub">Wat er vandaag echt gelopen is</span>
+            </div>
+        </div>
+        <p class="note mt-2" th:if="${p.planDiffers}">Het advies wijkt af van je planning. Dat komt door je herstel of je belasting van vandaag, niet door een fout in je plan.</p>
+        <p class="note-xs mt-2"><a href="/plan">Pas je weekplanning aan</a> of <a href="/load#vandaag">bekijk welke training per soort past</a>.</p>
+    </section>
+
+    <!--/* 4. What the app does not know */-->
+    <section class="card perf-section" id="grenzen" aria-labelledby="h-grenzen" th:if="${!p.warnings.isEmpty()}">
+        <div class="card-head">
+            <h2 id="h-grenzen">Wat de app niet weet</h2>
+            <span class="badge badge-est" title="Ontbrekende gegevens. Ze worden niet als nul geteld.">onbekend</span>
+        </div>
+        <p class="lead">Ontbrekende gegevens worden nooit als nul geteld. Waar de app iets niet kan zien, zegt ze dat hier.</p>
+        <ul class="plain">
+            <li th:each="w : ${p.warnings}" th:text="${w}">-</li>
+        </ul>
+    </section>
+
+    <p class="disclaimer">Verband, geen oorzaak. Het advies beschrijft wat je gegevens laten zien; het vervangt geen coach en geen arts.</p>
+
+</th:block>
+</html>

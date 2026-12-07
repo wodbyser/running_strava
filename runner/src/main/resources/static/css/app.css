@@ -922,6 +922,17 @@ ul.plain li + li { margin-top: var(--sp-1); }
 .tone-uncertain { --tone: var(--warn); --tone-soft: var(--warn-soft); --tone-line: var(--warn-line); }
 .tone-neutral { --tone: var(--ink-2); --tone-soft: var(--surface-2); --tone-line: var(--line-strong); }
 .tone-none { --tone: var(--muted); --tone-soft: var(--surface-2); --tone-line: var(--line-strong); }
+/* The line that decided the daily advice: heavier than the support lines, not a warning colour. */
+.tone-key { --tone: var(--ink); --tone-soft: var(--surface-2); --tone-line: var(--ink-2); }
+.reason-list { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--sp-2); }
+.reason-list li {
+    padding: var(--sp-2) var(--sp-4); background: var(--surface);
+    border-left: 3px solid var(--tone-line, var(--line-strong));
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+.reason-list li.tone-key { background: var(--surface-2); border-left-width: 5px; }
+.reason-list .reason-title { display: block; font-weight: 600; color: var(--ink); }
+.reason-list .reason-detail { font-size: var(--fs-sm); color: var(--ink-2); }
 .pill {
     display: inline-flex; align-self: flex-start; align-items: center; gap: var(--sp-1); padding: 0.1rem 0.55rem;
     border-radius: 999px; background: var(--tone-soft, var(--surface-2)); color: var(--tone, var(--ink-2));

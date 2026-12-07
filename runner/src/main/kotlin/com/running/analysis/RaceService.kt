@@ -74,6 +74,9 @@ data class GoalView(
 
 data class PacingRow(val id: Long, val date: LocalDate, val name: String, val distanceMeters: Double, val halves: Halves)
 
+/** What the daily recommendation needs from the race analysis: the next goal and the shared condition verdict. */
+data class RaceAdvice(val goal: RaceGoal?, val daysToGo: Long?, val condition: RPart)
+
 data class PacingView(val summary: Pacing.Summary, val rows: List<PacingRow>)
 
 data class WeekCheckComponent(val kind: String, val label: String, val value: Double?, val median: Double?, val deviation: Double?, val band: String?)
@@ -203,6 +206,21 @@ class RaceService(
         garminRepository.findHeartRateZones().firstOrNull { it.sport.equals("RUNNING", true) && it.lactateThresholdHr != null }?.lactateThresholdHr
 
     fun goals(): List<RaceGoal> = goalRepository.findAll()
+
+    /**
+     * The light version of the race analysis for the daily recommendation: the next goal and the condition verdict, and
+     * nothing that needs the full forecast. Uses the same [RaceReadiness.condition] rule as the race page.
+     */
+    fun advice(): RaceAdvice {
+        val today = today()
+        val goal = goalRepository.findAll().filter { !it.date.isBefore(today) }.minByOrNull { it.date }
+        val fit = performanceService.report().fitness
+        return RaceAdvice(
+            goal,
+            goal?.let { ChronoUnit.DAYS.between(today, it.date) },
+            RaceReadiness.condition(fit.favourable, fit.unfavourable, fit.indicators.size - fit.insufficient),
+        )
+    }
 
     // ------------------------------------------------------------------ overview
 

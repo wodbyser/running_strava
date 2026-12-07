@@ -319,6 +319,41 @@ class AiAnalysisService(
         """.trimMargin()
     }
 
+    /**
+     * Explains the daily advice. The advice itself is already decided by [com.running.coach.DailyAdvisor]; this prompt
+     * tells the model in so many words that it may explain but never raise the intensity or invent a different session.
+     */
+    fun buildDailyAdvicePrompt(advice: com.running.coach.DailyAdvice): String {
+        val context = buildTrainingContext()
+        if (context == NO_DATA || context == NO_DATA_GARMIN) return context
+        val block = DailyAdvicePageBuilder.promptBlock(advice)
+
+        return """
+            |Je bent een ervaren hardloopcoach. De app heeft voor vandaag al een trainingsadvies bepaald met een vaste,
+            |deterministische regel. Jouw taak is dat advies uitleggen. Je mag de intensiteit niet veranderen en je mag
+            |geen andere training voorstellen.
+            |
+            |$block
+            |
+            |Leg in het Nederlands uit, in deze volgorde:
+            |1. Waarom deze training vandaag past, in gewone taal, met verwijzing naar de regels hierboven.
+            |2. Wat de belangrijkste beperking van dit advies is: welke gegevens ontbreken en wat de app dus niet ziet.
+            |3. Hoe de training uit te voeren: tempo als bereik in min/km, opbouw van de training, en het moment om te stoppen.
+            |4. Wat de gebruiker zelf moet checken voor hij vertrekt: vermoeidheid, pijn, slaap en zin.
+            |
+            |Harde regels:
+            |- Verhoog de intensiteit nooit: geen tempo's of hartslagen die verder gaan dan de aanbevolen training toelaat.
+            |- Stel geen andere training voor dan de aanbevolen training of het genoemde alternatief.
+            |- Verzin geen cijfers die niet in de gegevens staan. Ontbreekt iets, zeg dat.
+            |- Dit is geen medische beoordeling.
+            |
+            |${guardrailsBlock(withLaps = false)}
+            |<trainingshistoriek>
+            |$context
+            |</trainingshistoriek>
+        """.trimMargin()
+    }
+
     fun buildActivityRatingPrompt(activityId: Long): String? {
         val activity = activityRepository.findById(activityId) ?: return null
         val laps = activityRepository.findLaps(activityId)

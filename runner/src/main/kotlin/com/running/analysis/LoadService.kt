@@ -96,6 +96,8 @@ data class ReadinessView(
     val recoveryHard: RecoveryTime?,
     val recoveryLong: RecoveryTime?,
     val deviatingNames: List<String>,
+    /** Only the values that deviate strongly, in Dutch. */
+    val strongNames: List<String> = emptyList(),
 )
 
 data class ComponentWeek(
@@ -168,6 +170,8 @@ data class LoadSnapshot(
     val days: List<DayLoad>,
     val series: RecoverySeries,
     val overview: LoadOverview,
+    /** Ids of the sessions that count as hard training ([HardSessions.ids]). */
+    val hardIds: Set<Long> = emptySet(),
 )
 
 /**
@@ -587,7 +591,8 @@ class LoadService(
         val names = summary?.deviating?.map { it.kind.name } ?: emptyList()
         return view to ReadinessView(
             report?.date ?: today, recovery?.second ?: false, SessionReadiness.evaluate(readinessInput), readinessInput.deviatingComponents, strong,
-            shortfall, readinessInput.daysSinceHard, readinessInput.daysSinceLong, lastHard?.cls, readinessInput.recoveryAfterHardClass, readinessInput.recoveryAfterLong, names,
+            shortfall, readinessInput.daysSinceHard, readinessInput.daysSinceLong, lastHard?.cls, readinessInput.recoveryAfterHardClass,
+            readinessInput.recoveryAfterLong, names, strongNames,
         )
     }
 
@@ -674,7 +679,10 @@ class LoadService(
 
     fun snapshot(w: LoadWindows = LoadWindows.DEFAULT): LoadSnapshot {
         val b = base()
-        return LoadSnapshot(b.today, b.sessions, b.days, b.series, overview(b, w))
+        return LoadSnapshot(
+            b.today, b.sessions, b.days, b.series, overview(b, w),
+            HardSessions.ids(b.sessions.filter { !it.date.isAfter(b.today) }, b.cfg),
+        )
     }
 
     fun both(w: LoadWindows = LoadWindows.DEFAULT): Pair<LoadOverview, LoadResponse> {

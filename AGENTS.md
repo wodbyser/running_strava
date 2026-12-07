@@ -39,6 +39,7 @@ STRAVA_CLIENT_ID=xxx STRAVA_CLIENT_SECRET=xxx ./gradlew :runner:bootRun
 | `POST /fetch-all` | Fetch all historical activities + details + streams |
 | `POST /sync` | Sync only new activities since last sync |
 | `GET /` | Dashboard (Thymeleaf) |
+| `GET /today` | Daily recommendation: what to train today and why, plus planned vs recommended vs done (read-only, computed on demand; `/today/prompt` is the AI explanation prompt) |
 | `GET /activities` | Activity list |
 | `GET /activity/{id}` | Activity detail |
 | `GET /recovery`, `/performance`, `/load`, `/load/response` | Garmin recovery, performance, training load and "reaction to training" pages (read-only, computed on demand; `/load/data` is the JSON) |
