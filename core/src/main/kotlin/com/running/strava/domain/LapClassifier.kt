@@ -70,6 +70,10 @@ enum class SessionType {
  * 8. Every remaining lap >= 1.15x E is TEMPO, provided (when HR is available) its HR is >= 5 bpm above the
  *    median HR of the easy laps; everything else EASY. A fast lap directly next to such an HR-confirmed TEMPO lap is
  *    TEMPO too (HR lag at the start/end of a block); this is not transitive.
+ * 11. Interval evidence ([hasIntervalEvidence]): rep candidates survive only when they are hard work for this runner
+ *     (with a [PersonalBaseline]) or, without one, contrast with RUNNING laps when the recoveries are walking laps.
+ *     A run/walk or a steady run with short walking breaks is therefore not an interval session. Not applied to
+ *     Strava workouts (`workout_type` = 3): the runner's own label counts as evidence.
  * For Strava races (`workout_type` = 1) no reps/floats are assigned.
  * For Strava long runs (`workout_type` = 2) reps need HR confirmation (rep HR >= other laps + 8 bpm) and, without
  * HR, faster laps are never TEMPO (downhill / tailwind km in a long run).
@@ -144,7 +148,7 @@ object LapClassifier {
             lap.averageSpeed > MAX_PLAUSIBLE_LAP_SPEED_MS
 
     /** Classifies every lap into a [LapKind], parallel to the input list. */
-    fun classify(laps: List<Lap>, workoutType: Int? = null, elevationPerKm: Double? = null): List<LapKind> {
+    fun classify(laps: List<Lap>, workoutType: Int? = null, elevationPerKm: Double? = null, baseline: PersonalBaseline? = null): List<LapKind> {
         val result = Array(laps.size) { i -> if (isDegenerate(laps[i])) LapKind.NOISE else LapKind.EASY }
         val valid = laps.indices.filter { result[it] != LapKind.NOISE }
         if (valid.size < 2 || isHillyAutoLapRun(laps, workoutType, elevationPerKm)) return result.toList()
@@ -152,7 +156,7 @@ object LapClassifier {
 
         val split = twoMeans(valid.map(speed))
         val fast = if (split != null) valid.filter { speed(it) >= split.midpoint } else emptyList()
-        val easyRef = easyReference(laps, valid, fast.toSet(), split?.low)
+        var easyRef = easyReference(laps, valid, fast.toSet(), split?.low)
         val isRace = workoutType == RACE
 
         val isLongRun = workoutType == LONG_RUN
@@ -185,6 +189,15 @@ object LapClassifier {
                     }
                 }
             }
+        }
+
+        // Alternating fast and slow laps are not enough: the reps must also be hard work (step 11).
+        if (repCand.isNotEmpty() && workoutType != WORKOUT && !hasIntervalEvidence(laps, valid, repCand, baseline)) {
+            repCand = emptySet()
+            floatCand = emptySet()
+            // The walking breaks made the "easy" cluster; the pace of the running laps is the easy reference.
+            val running = valid.filter { !isWalkingLap(laps[it]) }
+            if (running.isNotEmpty()) easyRef = easyReference(laps, running, emptySet(), null)
         }
 
         repCand.forEach { result[it] = LapKind.REP }
@@ -233,10 +246,55 @@ object LapClassifier {
     }
 
     /** Session type from laps and Strava `workout_type`. */
-    fun sessionType(laps: List<Lap>, workoutType: Int? = null, elevationPerKm: Double? = null, activity: Activity? = null): SessionType =
-        SessionClassifier.classify(laps, workoutType, elevationPerKm, activity)
+    fun sessionType(
+        laps: List<Lap>,
+        workoutType: Int? = null,
+        elevationPerKm: Double? = null,
+        activity: Activity? = null,
+        baseline: PersonalBaseline? = null,
+    ): SessionType = SessionClassifier.classify(laps, workoutType, elevationPerKm, activity, baseline)
 
     private fun nextValid(valid: List<Int>, idx: Int): Int? = valid.firstOrNull { it > idx }
+
+    /** Walking gait on the lap: average cadence below [SessionClassifier.WALK_MAX_CADENCE_SPM]. No cadence = not walking. */
+    fun isWalkingLap(lap: Lap): Boolean {
+        val spm = Cadence.toSpm(lap.averageCadence, "Run") ?: return false
+        return spm < SessionClassifier.WALK_MAX_CADENCE_SPM
+    }
+
+    /**
+     * Step 11: does the evidence say these rep candidates are hard work, not just the faster half of an easy run?
+     *
+     * With a [PersonalBaseline]: the reps must be intense for THIS runner: median rep speed at least
+     * [PersonalBaseline.MIN_REP_SPEED_RATIO] x the typical run speed, or median peak HR of the reps at least
+     * [PersonalBaseline.MIN_REP_PEAK_HR_SHARE] of max HR. Peak HR (lap max) is used and not the lap average,
+     * because HR lags: a short rep averages low although it ends high. A baseline without either number is ignored.
+     *
+     * Without a baseline only the structure can speak. When the "recoveries" are walking laps, walking inflates the
+     * contrast with the jogging laps, so the contrast has to exist among RUNNING laps: at least one running lap
+     * outside the reps that is [MIN_SPEED_RATIO] slower than the reps (a warm-up, cool-down or jog recovery). A run
+     * that is jogged at one pace with walking breaks (run/walk, a steady run with short breaks) has none.
+     */
+    private fun hasIntervalEvidence(laps: List<Lap>, valid: List<Int>, reps: Set<Int>, baseline: PersonalBaseline?): Boolean {
+        val real = reps.filter { laps[it].movingTime >= MIN_REP_SECONDS }.ifEmpty { reps.toList() }
+        val repSpeed = median(real.map { laps[it].averageSpeed.toDouble() })
+        if (baseline != null && baseline.usable) {
+            val typical = baseline.typicalRunSpeedMs
+            if (typical != null && repSpeed >= typical * PersonalBaseline.MIN_REP_SPEED_RATIO) return true
+            val maxHr = baseline.maxHr
+            val peaks = real.mapNotNull { laps[it].maxHeartrate?.toDouble() }
+            if (maxHr != null && peaks.isNotEmpty() && median(peaks) >= maxHr * PersonalBaseline.MIN_REP_PEAK_HR_SHARE) return true
+            return false
+        }
+        val others = valid.filter { it !in reps }
+        if (others.none { isWalkingLap(laps[it]) }) return true
+        return others.any { !isWalkingLap(laps[it]) && laps[it].averageSpeed * MIN_SPEED_RATIO <= repSpeed }
+    }
+
+    private fun median(values: List<Double>): Double {
+        val s = values.sorted()
+        return if (s.size % 2 == 1) s[s.size / 2] else (s[s.size / 2 - 1] + s[s.size / 2]) / 2
+    }
 
     /**
      * Rep/float candidates for a speed split. Option A: the fast cluster splits again into reps + floats.
@@ -381,11 +439,16 @@ object LapClassifier {
     }
 
     /** True where the lap is a hard interval rep. */
-    fun classifyIntervals(laps: List<Lap>, workoutType: Int? = null, elevationPerKm: Double? = null): List<Boolean> =
-        classify(laps, workoutType, elevationPerKm).map { it == LapKind.REP }
+    fun classifyIntervals(laps: List<Lap>, workoutType: Int? = null, elevationPerKm: Double? = null, baseline: PersonalBaseline? = null): List<Boolean> =
+        classify(laps, workoutType, elevationPerKm, baseline).map { it == LapKind.REP }
 
-    fun hasIntervals(laps: List<Lap>, workoutType: Int? = null, elevationPerKm: Double? = null, activity: Activity? = null): Boolean =
-        SessionClassifier.classify(laps, workoutType, elevationPerKm, activity) == SessionType.INTERVAL
+    fun hasIntervals(
+        laps: List<Lap>,
+        workoutType: Int? = null,
+        elevationPerKm: Double? = null,
+        activity: Activity? = null,
+        baseline: PersonalBaseline? = null,
+    ): Boolean = SessionClassifier.classify(laps, workoutType, elevationPerKm, activity, baseline) == SessionType.INTERVAL
 
     /** One interval effort: the lap index range it spans and the (merged) lap. */
     data class RepEffort(val first: Int, val last: Int, val lap: Lap)
@@ -415,8 +478,8 @@ object LapClassifier {
     }
 
     /** Rep efforts of at least [MIN_REP_SECONDS] (strides excluded), as merged laps. */
-    fun realReps(laps: List<Lap>, workoutType: Int?, elevationPerKm: Double? = null): List<Lap> =
-        repEfforts(laps, classify(laps, workoutType, elevationPerKm)).map { it.lap }.filter { it.movingTime >= MIN_REP_SECONDS }
+    fun realReps(laps: List<Lap>, workoutType: Int?, elevationPerKm: Double? = null, baseline: PersonalBaseline? = null): List<Lap> =
+        repEfforts(laps, classify(laps, workoutType, elevationPerKm, baseline)).map { it.lap }.filter { it.movingTime >= MIN_REP_SECONDS }
 
     /** Merges consecutive laps into one: sums distance/time, time-weighted HR and cadence, max of maxima. */
     fun mergeLaps(ls: List<Lap>): Lap {
@@ -451,14 +514,21 @@ object SessionClassifier {
 
     /**
      * [elevationPerKm]: Strava climbing per km of the activity; enables the hilly auto-lap rule of [LapClassifier].
+     * [baseline]: the runner's own typical speed and max HR; makes the interval verdict relative to this runner (null = structure only).
      * [activity]: the whole Strava activity; its moving time, distance and cadence decide [SessionType.WALK]. Laps are
      * not used for that, because their stored moving time is elapsed time.
      */
-    fun classify(laps: List<Lap>, workoutType: Int?, elevationPerKm: Double? = null, activity: Activity? = null): SessionType {
+    fun classify(
+        laps: List<Lap>,
+        workoutType: Int?,
+        elevationPerKm: Double? = null,
+        activity: Activity? = null,
+        baseline: PersonalBaseline? = null,
+    ): SessionType {
         if (workoutType == 1) return SessionType.RACE
         if (laps.size < 2) return SessionType.STEADY
         if (isWalk(activity)) return SessionType.WALK
-        val kinds = LapClassifier.classify(laps, workoutType, elevationPerKm)
+        val kinds = LapClassifier.classify(laps, workoutType, elevationPerKm, baseline)
         val reps = LapClassifier.repEfforts(laps, kinds)
         val realReps = reps.count { it.lap.movingTime >= LapClassifier.MIN_REP_SECONDS }
         val hasTempo = kinds.any { it == LapKind.TEMPO }

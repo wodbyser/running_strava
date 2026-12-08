@@ -188,13 +188,14 @@ class RaceService(
         val acts = activityRepository.findAll().filter { it.isRun() && !it.isFlagged && !it.isManual }.sortedBy { it.startDate }
         val laps = activityRepository.findLapsForActivities(acts.map { it.id })
         val maxHr = HrZones.resolveMaxHr(acts, garminRepository.findHeartRateZones(), java.time.ZonedDateTime.now(clock))?.maxHr
+        val baseline = PersonalBaselines.of(activityRepository, garminRepository)
         val runs = acts.map { a ->
             val elev = TerrainClass.elevationPerKm(a)
             RaceRun(
                 id = a.id, date = ActivityTime.localDate(a), startEpochSeconds = a.startDate.toEpochSecond(), name = a.name,
                 distanceMeters = a.distance.toDouble(), movingSeconds = a.movingTime, elapsedSeconds = a.elapsedTime,
                 avgHr = a.averageHeartrate?.toDouble(), workoutType = a.workoutType, isTrainer = a.isTrainer, elevationPerKm = elev,
-                sessionType = SessionClassifier.classify(laps[a.id].orEmpty(), a.workoutType, elev, a),
+                sessionType = SessionClassifier.classify(laps[a.id].orEmpty(), a.workoutType, elev, a, baseline),
                 efforts = if (a.isTrainer) emptyMap() else BestEffortFinder.STANDARD_DISTANCES.mapNotNull { (_, m) -> bestEffortService.effort(a, m)?.let { m to it.seconds } }.toMap(),
                 halves = if (a.workoutType == Races.RACE) halves(a) else null,
             )

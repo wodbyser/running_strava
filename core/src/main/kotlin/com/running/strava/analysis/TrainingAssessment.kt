@@ -6,6 +6,7 @@ import com.running.strava.domain.Activity
 import com.running.strava.domain.Lap
 import com.running.strava.domain.LapClassifier
 import com.running.strava.domain.LapKind
+import com.running.strava.domain.PersonalBaseline
 import com.running.strava.domain.SessionClassifier
 import com.running.strava.domain.SessionType
 import com.running.strava.domain.WorkoutStructure
@@ -237,8 +238,9 @@ object TrainingAssessment {
         garminMaxHr: Int? = null,
     ): Result {
         val elevationPerKm = TerrainClass.elevationPerKm(activity)
+        val baseline = PersonalBaseline.from(allRuns.filter { it.isRun() }, garminMaxHr, activity.startDate)
         val sessionType = if (laps.size > 1 || activity.workoutType == 1) {
-            SessionClassifier.classify(laps, activity.workoutType, elevationPerKm, activity)
+            SessionClassifier.classify(laps, activity.workoutType, elevationPerKm, activity, baseline)
         } else {
             SessionType.STEADY
         }
@@ -247,7 +249,7 @@ object TrainingAssessment {
             ?.takeIf { maxHrEstimate != null && maxHrEstimate!! > 0 }
             ?.let { it.toDouble() / maxHrEstimate!! * 100 }
 
-        val structure = if (laps.size > 1) WorkoutStructure.analyze(laps, activity.workoutType, elevationPerKm) else null
+        val structure = if (laps.size > 1) WorkoutStructure.analyze(laps, activity.workoutType, elevationPerKm, baseline) else null
         val caveats = mutableListOf<Caveat>()
         if (laps.size <= 1) caveats += Caveat.NO_LAPS
         if (activity.averageHeartrate == null) caveats += Caveat.NO_HR
@@ -265,12 +267,12 @@ object TrainingAssessment {
             null
         }
         val tempo = if (sessionType == SessionType.TEMPO) {
-            tempo(laps, activity, elevationPerKm, structure)
+            tempo(laps, activity, elevationPerKm, structure, baseline)
         } else {
             null
         }
         val steady = if (sessionType == SessionType.STEADY || sessionType == SessionType.STRIDES) {
-            steady(laps, activity, elevationPerKm)
+            steady(laps, activity, elevationPerKm, baseline)
         } else {
             null
         }
@@ -282,7 +284,7 @@ object TrainingAssessment {
             laps.size > 4 && activity.averageHeartrate != null -> DataConfidence.HIGH
             else -> DataConfidence.MEDIUM
         }
-        val load = loadContext(activity, contextRuns)
+        val load = loadContext(activity, contextRuns, baseline)
 
         return Result(
             sessionType = sessionType,
@@ -304,7 +306,7 @@ object TrainingAssessment {
             race = race,
             load = load,
             caveats = caveats.distinct(),
-            structureText = structure?.let { WorkoutStructure.describe(laps, activity.workoutType, elevationPerKm) },
+            structureText = structure?.let { WorkoutStructure.describe(laps, activity.workoutType, elevationPerKm, baseline) },
         )
     }
 
@@ -415,9 +417,10 @@ object TrainingAssessment {
         activity: Activity,
         elevationPerKm: Double,
         structure: WorkoutStructure.Structure?,
+        baseline: PersonalBaseline?,
     ): Tempo? {
         val blocks = structure?.tempoBlocks.orEmpty()
-        val kinds = LapClassifier.classify(laps, activity.workoutType, elevationPerKm)
+        val kinds = LapClassifier.classify(laps, activity.workoutType, elevationPerKm, baseline)
         val validLaps = laps.indices
             .filter { kinds.getOrNull(it) != LapKind.NOISE }
             .map { laps[it] }
@@ -446,8 +449,8 @@ object TrainingAssessment {
 
     // ---------------------------------------------------------------- steady / strides
 
-    private fun steady(laps: List<Lap>, activity: Activity, elevationPerKm: Double): Steady? {
-        val kinds = if (laps.size > 1) LapClassifier.classify(laps, activity.workoutType, elevationPerKm) else emptyList()
+    private fun steady(laps: List<Lap>, activity: Activity, elevationPerKm: Double, baseline: PersonalBaseline?): Steady? {
+        val kinds = if (laps.size > 1) LapClassifier.classify(laps, activity.workoutType, elevationPerKm, baseline) else emptyList()
         val valid = laps.indices.filter { kinds.getOrNull(it) != LapKind.NOISE }.map { laps[it] }
             .filter { it.movingTime >= 60 && it.distance >= 200 }
         if (valid.size < 2) return null
@@ -595,7 +598,7 @@ object TrainingAssessment {
         else -> RatingTone.GOOD
     }
 
-    private fun loadContext(activity: Activity, context: List<ContextRun>): Load {
+    private fun loadContext(activity: Activity, context: List<ContextRun>, baseline: PersonalBaseline?): Load {
         val date = ActivityTime.localDate(activity)
         val runs = context.filter { it.activity.isRun() && !it.activity.isManual }
         val last7 = runs.filter { !ActivityTime.localDate(it.activity).isBefore(date.minusDays(LOAD_DAYS - 1L)) && !ActivityTime.localDate(it.activity).isAfter(date) }
@@ -607,7 +610,7 @@ object TrainingAssessment {
 
         fun typeOf(run: ContextRun): SessionType =
             if (run.laps.size > 1 || run.activity.workoutType == 1) {
-                SessionClassifier.classify(run.laps, run.activity.workoutType, TerrainClass.elevationPerKm(run.activity), run.activity)
+                SessionClassifier.classify(run.laps, run.activity.workoutType, TerrainClass.elevationPerKm(run.activity), run.activity, baseline)
             } else {
                 SessionType.STEADY
             }

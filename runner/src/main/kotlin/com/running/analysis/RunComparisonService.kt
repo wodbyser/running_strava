@@ -88,7 +88,8 @@ class RunComparisonService(
         }.orEmpty()
         val chosen = selected.mapNotNull { byId[it] ?: activityRepository.findById(it) }
         val laps = activityRepository.findLapsForActivities((runs + chosen).map { it.id }.distinct())
-        fun type(a: Activity) = SessionClassifier.classify(laps[a.id].orEmpty(), a.workoutType, TerrainClass.elevationPerKm(a))
+        val baseline = PersonalBaselines.of(activityRepository, null)
+        fun type(a: Activity) = SessionClassifier.classify(laps[a.id].orEmpty(), a.workoutType, TerrainClass.elevationPerKm(a), a, baseline)
         val similarIds = similar.map { it.id }.toSet()
         val ordered = LinkedHashMap<Long, Activity>()
         (chosen + similar + runs).forEach { ordered.putIfAbsent(it.id, it) }

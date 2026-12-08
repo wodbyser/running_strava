@@ -183,10 +183,11 @@ class CoachService(
         val avgHr = agg.avgHr
         val avgCadence = agg.avgCadenceSpm
 
-        val intervalSessions = recent.filter { SessionClassifier.classify(lapsByActivity[it.id].orEmpty(), it.workoutType, TerrainClass.elevationPerKm(it), it) == SessionType.INTERVAL }
+        val baseline = PersonalBaselines.of(activityRepository, garminRepository)
+        val intervalSessions = recent.filter { SessionClassifier.classify(lapsByActivity[it.id].orEmpty(), it.workoutType, TerrainClass.elevationPerKm(it), it, baseline) == SessionType.INTERVAL }
         val intervalSessionsPerWeek = intervalSessions.size / recentWeeks.coerceAtLeast(1.0)
         // Contiguous rep laps (auto-lap) count as one rep.
-        val reps = intervalSessions.flatMap { a -> LapClassifier.realReps(lapsByActivity[a.id].orEmpty(), a.workoutType, TerrainClass.elevationPerKm(a)) }
+        val reps = intervalSessions.flatMap { a -> LapClassifier.realReps(lapsByActivity[a.id].orEmpty(), a.workoutType, TerrainClass.elevationPerKm(a), baseline) }
         val repTime = reps.sumOf { it.movingTime }
         val avgIntervalSpeed = if (repTime > 0) reps.sumOf { it.distance.toDouble() } / repTime else null
         val intervalPaceStr = Format.pace(avgIntervalSpeed)
@@ -272,7 +273,7 @@ class CoachService(
             runs.filter { a ->
                 a.workoutType != 1 && a.distance > 0 && a.movingTime > 0 &&
                     HrZones.isHardEffort(a.averageHeartrate, maxHr) &&
-                    SessionClassifier.classify(lapsByActivity[a.id].orEmpty(), a.workoutType, TerrainClass.elevationPerKm(a), a) == SessionType.STEADY
+                    SessionClassifier.classify(lapsByActivity[a.id].orEmpty(), a.workoutType, TerrainClass.elevationPerKm(a), a, PersonalBaselines.of(activityRepository, garminRepository)) == SessionType.STEADY
             }.forEach { a ->
                 result += RacePredictor.Anchor(a.distance.toDouble(), a.movingTime.toDouble(), "harde run ${formatDistance(a.distance)}, gem. HR ≥ 85% max (${date(a)})")
             }

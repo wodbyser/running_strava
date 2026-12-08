@@ -177,7 +177,7 @@ class AiAnalysisService(
                 if (activity.source == "GARMIN") appendLine("   Hoogtemeters: onbekend (niet beschikbaar uit Garmin)")
                 else appendLine("   Hoogtemeters: ${"%.0f".format(Locale.ROOT, activity.totalElevationGain)} m")
                 val laps = lapsByActivity[activity.id].orEmpty()
-                val structure = WorkoutStructure.describe(laps, activity.workoutType, TerrainClass.elevationPerKm(activity))
+                val structure = WorkoutStructure.describe(laps, activity.workoutType, TerrainClass.elevationPerKm(activity), PersonalBaselines.of(activityRepository, garminRepository))
                 when {
                     structure != null -> appendLine("   Opbouw $TAG_ESTIMATE: $structure")
                     laps.size <= 1 -> appendLine("   Opbouw: geen laps, dus niet herkend")
@@ -431,12 +431,13 @@ class AiAnalysisService(
 
     /** Workout structure (warm-up, sets per rep distance, recovery/floats, cool-down), or null if no intervals. */
     private fun formatIntervalSummary(laps: List<Lap>, workoutType: Int?, elevationPerKm: Double?): String? =
-        WorkoutStructure.describe(laps, workoutType, elevationPerKm)
+        WorkoutStructure.describe(laps, workoutType, elevationPerKm, PersonalBaselines.of(activityRepository, garminRepository))
 
     /** Per-lap role label, consistent with the [WorkoutStructure] summary. */
     private fun lapLabels(laps: List<Lap>, workoutType: Int?, elevationPerKm: Double?): List<String> {
-        val kinds = LapClassifier.classify(laps, workoutType, elevationPerKm)
-        val structure = WorkoutStructure.analyze(laps, workoutType, elevationPerKm)
+        val baseline = PersonalBaselines.of(activityRepository, garminRepository)
+        val kinds = LapClassifier.classify(laps, workoutType, elevationPerKm, baseline)
+        val structure = WorkoutStructure.analyze(laps, workoutType, elevationPerKm, baseline)
         val roles = mutableMapOf<Lap, String>()
         structure?.let { s ->
             var setNo = 0

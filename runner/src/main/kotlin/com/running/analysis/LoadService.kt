@@ -279,7 +279,7 @@ class LoadService(
     private fun sessionClass(a: Activity, laps: List<Lap>, medianMoving: Double?): SessionClass {
         if (!a.isRun()) return SessionClass.OTHER
         val elevPerKm = if (a.distance > 0) a.totalElevationGain / (a.distance / 1000.0) else 0.0
-        val type = SessionClassifier.classify(laps, a.workoutType, elevPerKm.toDouble(), a)
+        val type = SessionClassifier.classify(laps, a.workoutType, elevPerKm.toDouble(), a, PersonalBaselines.of(activityRepository, garminRepository))
         val long = LongRun.isLongRun(a.workoutType, a.movingTime, medianMoving)
         return type.toSessionClass(long)
     }
