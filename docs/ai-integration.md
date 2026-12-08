@@ -1,6 +1,6 @@
 # In-app AI answer (LangChain4j + OpenRouter)
 
-The prompt pages (`/ai`, `/next-training/prompt`, `/rate-training/prompt`, `/compare/prompt`,
+The prompt pages (`/ai`, `/today/prompt`, `/next-training/prompt`, `/rate-training/prompt`, `/compare/prompt`,
 `/compare-runs/prompt`) build a large prompt in the app. Until now the only way to use it was to copy it into an
 external chatbot. This feature adds a second card on the same page that sends the existing prompt to a configured
 LLM and shows the answer next to it. The prompt text itself is unchanged.
@@ -182,5 +182,5 @@ configured default or on the server-side free list. There is no GET variant.
    check in the network tab that `model=` in the POST body is that id. A paid id pasted by hand must give a 400.
 4. Click again while a call is running: nothing extra is sent.
 5. Temporarily use a wrong key: the card shows a clear Dutch error and the page source contains no key.
-6. Check `/next-training/prompt`, `/rate-training/prompt`, `/compare/prompt` and `/compare-runs/prompt`: the same
+6. Check `/today/prompt`, `/next-training/prompt`, `/rate-training/prompt`, `/compare/prompt` and `/compare-runs/prompt`: the same
    card appears because they share `templates/ai.html`.

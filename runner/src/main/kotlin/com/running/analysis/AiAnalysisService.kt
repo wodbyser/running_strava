@@ -344,6 +344,7 @@ class AiAnalysisService(
             |Harde regels:
             |- Verhoog de intensiteit nooit: geen tempo's of hartslagen die verder gaan dan de aanbevolen training toelaat.
             |- Stel geen andere training voor dan de aanbevolen training of het genoemde alternatief.
+            |- Het alternatief staat vast: leg het uit zoals het er staat, maar wijzig, verleng of vervang het niet.
             |- Verzin geen cijfers die niet in de gegevens staan. Ontbreekt iets, zeg dat.
             |- Dit is geen medische beoordeling.
             |

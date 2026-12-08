@@ -120,7 +120,7 @@ class DailyAdviceTest {
         assertEquals(AdviceConfidence.CAUTION, a.confidence)
         assertTrue(a.planDiffers)
         assertTrue(a.reasons.any { it.title == "Pijn" })
-        assertNotNull(a.alternative)
+        assertNull(a.alternative)
     }
 
     // ------------------------------------------------------------------ rule 4: race day
@@ -162,6 +162,17 @@ class DailyAdviceTest {
         assertNotEquals(AdviceKind.RECOVERY, a.kind)
     }
 
+    @Test
+    fun `a strongly reduced recovery gives full rest instead of a recovery run`() {
+        val a = DailyAdvisor.recommend(input(deviating = 1, strong = listOf("HRV")))
+        assertEquals(AdviceKind.REST, a.kind)
+        assertEquals("herstel", a.rule)
+        assertNull(a.minutesLow)
+        assertEquals(AdviceTone.ATTENTION, a.tone)
+        assertTrue(a.reasons.first().detail.contains("sterk verminderd"))
+        assertNull(a.alternative)
+    }
+
     // ------------------------------------------------------------------ rule 6: interruption
 
     @Test
@@ -173,10 +184,17 @@ class DailyAdviceTest {
     }
 
     @Test
-    fun `one week off means an easy run`() {
+    fun `one week off means an easy run and says it is a short break`() {
         val a = DailyAdvisor.recommend(input(daysSinceRun = 8, load7 = 60.0))
         assertEquals(AdviceKind.EASY, a.kind)
         assertEquals(25 to 40, a.minutesLow to a.minutesHigh)
+        assertTrue(a.reasons.first().detail.contains("korte onderbreking"))
+    }
+
+    @Test
+    fun `three weeks off is named as a longer break`() {
+        val a = DailyAdvisor.recommend(input(daysSinceRun = 21, load7 = 0.0))
+        assertTrue(a.reasons.first().detail.contains("langere onderbreking"))
     }
 
     @Test
@@ -225,6 +243,39 @@ class DailyAdviceTest {
         assertEquals(AdviceKind.EASY, a.kind)
         assertEquals("wedstrijdweek", a.rule)
         assertEquals(30 to 40, a.minutesLow to a.minutesHigh)
+    }
+
+    @Test
+    fun `a race planned today wins over the race week of another goal race`() {
+        val goal = CoachGoal(null, 21_097.5, today.plusDays(5), null)
+        val a = DailyAdvisor.recommend(input(goal = goal, plan = plan(PlannedKind.RACE, 10.0)))
+        assertEquals(AdviceKind.RACE, a.kind)
+        assertEquals("wedstrijddag", a.rule)
+        assertEquals(10.0, a.kmLow!!, 1e-9)
+        assertFalse(a.planDiffers)
+        assertNull(a.alternative)
+    }
+
+    @Test
+    fun `a second race in the same week does not start a second race week`() {
+        val goal = CoachGoal(null, 21_097.5, today.plusDays(6), null)
+        val raceInPlan = plan(PlannedKind.RACE, 10.0, today.plusDays(3))
+        val a = DailyAdvisor.recommend(
+            input(goal = goal, plan = plan(PlannedKind.TEMPO, 10.0), weekPlan = listOf(raceInPlan)),
+        )
+        // The nearest race (in three days) decides, and today stays a calm day in that one race week.
+        assertEquals(AdviceKind.EASY, a.kind)
+        assertEquals("wedstrijdweek", a.rule)
+        assertEquals(30 to 40, a.minutesLow to a.minutesHigh)
+    }
+
+    @Test
+    fun `a race in the own plan with no goal race still creates a race week`() {
+        val a = DailyAdvisor.recommend(
+            input(plan = plan(PlannedKind.INTERVAL, 10.0), weekPlan = listOf(plan(PlannedKind.RACE, 10.0, today.plusDays(1)))),
+        )
+        assertEquals(AdviceKind.REST, a.kind)
+        assertEquals("wedstrijdweek_rust", a.rule)
     }
 
     // ------------------------------------------------------------------ rule 8: the plan
@@ -335,6 +386,121 @@ class DailyAdviceTest {
         assertEquals(AdviceKind.EASY, a.kind)
         assertEquals("rustig_bij_frequentie", a.rule)
         assertTrue(a.reasons.first().detail.contains("vaker dan gewoonlijk") || a.reasons.first().title.contains("vaker"))
+    }
+
+    @Test
+    fun `no long run directly after a hard session`() {
+        val a = DailyAdvisor.recommend(input(daysSinceLong = 7, daysSinceHard = 1))
+        assertNotEquals(AdviceKind.LONG, a.kind)
+    }
+
+    @Test
+    fun `no quality session the day after a long run`() {
+        val a = DailyAdvisor.recommend(input(daysSinceLong = 1, daysSinceHard = 4))
+        assertEquals(AdviceKind.EASY, a.kind)
+        assertEquals("rustig_vrij", a.rule)
+    }
+
+    @Test
+    fun `no quality session when the intensive week is already full`() {
+        val a = DailyAdvisor.recommend(input(hardSessionsLast7 = 2))
+        assertEquals(AdviceKind.EASY, a.kind)
+    }
+
+    // ------------------------------------------------------------------ alternative at fatigue
+
+    @Test
+    fun `an easy run has a shorter very easy alternative from the own usual minutes`() {
+        val a = DailyAdvisor.recommend(input(daysSinceHard = 1))
+        assertEquals(AdviceKind.EASY, a.kind)
+        val alt = a.alternative!!
+        assertEquals(AlternativeKind.VERY_EASY, alt.kind)
+        assertEquals(25 to 35, alt.minutesLow to alt.minutesHigh)
+        assertTrue(alt.text.contains("in plaats van de rustige duurloop"))
+        assertNotNull(alt.kmLow)
+    }
+
+    @Test
+    fun `a long run has a short very easy alternative`() {
+        val a = DailyAdvisor.recommend(input(daysSinceLong = 7))
+        assertEquals(AdviceKind.LONG, a.kind)
+        val alt = a.alternative!!
+        assertEquals(AlternativeKind.VERY_EASY, alt.kind)
+        assertEquals(30 to 40, alt.minutesLow to alt.minutesHigh)
+        assertTrue(alt.text.contains("in plaats van de lange duurloop"))
+    }
+
+    @Test
+    fun `a quality session has an easy run as alternative`() {
+        val a = DailyAdvisor.recommend(input())
+        assertEquals(AdviceKind.TEMPO, a.kind)
+        val alt = a.alternative!!
+        assertEquals(AlternativeKind.EASY, alt.kind)
+        assertEquals(40 to 50, alt.minutesLow to alt.minutesHigh)
+        assertTrue(alt.text.contains("in plaats van de kwaliteitstraining"))
+    }
+
+    @Test
+    fun `a recovery run has rest as alternative and no invented duration`() {
+        val a = DailyAdvisor.recommend(input(deviating = 2))
+        assertEquals(AdviceKind.RECOVERY, a.kind)
+        val alt = a.alternative!!
+        assertEquals(AlternativeKind.REST, alt.kind)
+        assertNull(alt.minutesLow)
+        assertNull(alt.kmLow)
+    }
+
+    @Test
+    fun `rest, a planned rest day, a race and pain have no alternative`() {
+        assertNull(DailyAdvisor.recommend(input(plan = plan(PlannedKind.REST))).alternative)
+        assertNull(DailyAdvisor.recommend(input(goal = CoachGoal(null, 10_000.0, today, null))).alternative)
+        assertNull(DailyAdvisor.recommend(input(painAlert = "Je logde knie met 8 op 10.", painSeverity = 8)).alternative)
+        assertNull(DailyAdvisor.recommend(input(done = listOf(run(1, today)))).alternative)
+    }
+
+    @Test
+    fun `an alternative never invents a duration when the usual minutes are unknown`() {
+        val a = DailyAdvisor.recommend(input(daysSinceHard = 1, usualEasyMinutes = null))
+        assertEquals(AdviceKind.EASY, a.kind)
+        val alt = a.alternative!!
+        assertNull(alt.minutesLow)
+        assertNull(alt.kmLow)
+        assertFalse(alt.text.contains("min"))
+    }
+
+    @Test
+    fun `the alternative is part of the advice text for the AI prompt`() {
+        val a = DailyAdvisor.recommend(input(daysSinceHard = 1))
+        assertNotNull(a.alternative)
+        assertTrue(a.alternative!!.summary.contains("Korte, zeer rustige duurloop"))
+    }
+
+    // ------------------------------------------------------------------ reliability
+
+    @Test
+    fun `an advice without a recovery measurement is cautious, not normal`() {
+        val a = DailyAdvisor.recommend(input(deviating = null))
+        assertEquals(AdviceConfidence.CAUTION, a.confidence)
+        assertTrue(a.warnings.any { it.contains("Geen recente Garmin-herstelmetingen") })
+    }
+
+    @Test
+    fun `an advice without a complete load window is cautious`() {
+        val a = DailyAdvisor.recommend(input(load7 = null))
+        assertEquals(AdviceConfidence.CAUTION, a.confidence)
+    }
+
+    @Test
+    fun `a full set of measurements keeps the advice normal`() {
+        val a = DailyAdvisor.recommend(input())
+        assertEquals(AdviceConfidence.NORMAL, a.confidence)
+    }
+
+    @Test
+    fun `no duration is invented for an easy run without own usual minutes`() {
+        val a = DailyAdvisor.recommend(input(daysSinceHard = 1, usualEasyMinutes = null))
+        assertNull(a.minutesLow)
+        assertNull(a.durationText)
     }
 
     // ------------------------------------------------------------------ distances and reasons

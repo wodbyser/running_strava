@@ -751,6 +751,13 @@ de conclusie staat bovenaan het dashboard. Gepland, aanbevolen en gedaan staan e
 elkaar. De AI-uitleg (`/today/prompt`) krijgt het advies als vast blok mee en mag de
 intensiteit niet veranderen.
 
+**`/next-training` blijft bestaan (8 december 2026).** De oude pagina is bewust niet
+vervangen door een redirect: `/today` beantwoordt "wat doe ik vandaag", terwijl
+`/next-training` één zelf ingevulde training uit een extern schema (afstand, type,
+doelwedstrijd, doeltijd) van tempo's en aanpak voorziet, met een eigen prompt
+(`/next-training/prompt`). Beide pagina's blijven dus naast elkaar staan: één advies per
+dag, plus het invulformulier voor een losse geplande training.
+
 ## 2.2. Automatische detectie van trainingspatronen
 
 Je hebt al behoorlijk wat historische data. Daar zou ik meer mee doen.

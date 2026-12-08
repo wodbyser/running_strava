@@ -32,12 +32,13 @@
             <h3>Waarom deze training?</h3>
             <p th:text="${p.ruleText}">Je volgt je eigen weekplanning.</p>
         </div>
-        <p class="note" th:if="${p.alternative != null}"><strong>Alternatief:</strong> <span th:text="${p.alternative}">30 minuten zeer rustig of rust.</span></p>
         <details class="explain">
             <summary>Hoe komt dit advies tot stand?</summary>
             <div><p th:each="m : ${p.method}" th:text="${m}">-</p></div>
         </details>
     </section>
+
+    <p class="note mb-2" th:if="${p.alternative != null}"><strong>Alternatief bij vermoeidheid:</strong> <span th:text="${p.alternative}">Korte, zeer rustige duurloop of rust.</span></p>
 
     <!--/* 2. The reasons, one line each */-->
     <section class="card perf-section" id="waarom" aria-labelledby="h-waarom">

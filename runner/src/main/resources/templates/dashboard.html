@@ -93,6 +93,7 @@
                     <span th:if="${todayPage.goal != null}"><strong>Doel</strong>: <span th:text="${todayPage.goal}">halve marathon</span> <span th:if="${todayPage.goalDays != null}" th:text="'(' + ${todayPage.goalDays} + ')'">(over 30 dagen)</span></span>
                 </div>
                 <p class="note" th:text="${todayPage.ruleText}">Je volgt je eigen weekplanning.</p>
+                <p class="note-xs" th:if="${todayPage.alternative != null}"><strong>Alternatief bij vermoeidheid:</strong> <span th:text="${todayPage.alternativeShort}">Korte, zeer rustige duurloop · 25–35 min</span></p>
                 <div class="actions mt-2">
                     <a class="btn btn-primary btn-sm" href="/today">Waarom deze training?</a>
                 </div>

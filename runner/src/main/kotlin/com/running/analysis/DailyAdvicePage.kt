@@ -19,6 +19,8 @@ data class DailyAdvicePage(
     val distance: String?,
     val lead: String,
     val alternative: String?,
+    /** Compact alternative for the dashboard: type plus duration/distance when known. */
+    val alternativeShort: String?,
     /** `hero-ok`, `hero-warn`, `hero-alert` or `hero-na`, the classes the stylesheet already knows. */
     val css: String,
     val confidenceText: String,
@@ -47,7 +49,8 @@ object DailyAdvicePageBuilder {
         duration = advice.durationText,
         distance = advice.distanceText,
         lead = advice.lead,
-        alternative = advice.alternative,
+        alternative = advice.alternative?.text,
+        alternativeShort = advice.alternative?.summary,
         css = css(advice.tone),
         confidenceText = confidence(advice.confidence),
         confidenceCss = confidenceCss(advice.confidence),
@@ -74,7 +77,7 @@ object DailyAdvicePageBuilder {
 
     private fun confidence(c: AdviceConfidence) = when (c) {
         AdviceConfidence.NORMAL -> "De app heeft genoeg gegevens voor dit advies."
-        AdviceConfidence.CAUTION -> "Voorzichtig advies: een deel van je gegevens pleit tegen de geplande training."
+        AdviceConfidence.CAUTION -> "Voorzichtig advies: een meting ontbreekt of een deel van je gegevens pleit tegen de training."
         AdviceConfidence.INSUFFICIENT -> "Nog te weinig gegevens voor een onderbouwd advies."
     }
 
@@ -96,7 +99,7 @@ object DailyAdvicePageBuilder {
         "training_al_gedaan" -> "Je training van vandaag is al binnen."
         "pijn" -> "Een klacht in je pijnjournaal weegt zwaarder dan je planning."
         "opbouw" -> "De app heeft nog te weinig geschiedenis om je te vergelijken."
-        "wedstrijddag" -> "Vandaag is je doelwedstrijd."
+        "wedstrijddag" -> "Vandaag is het wedstrijddag."
         "herstel" -> "Je herstel vraagt vandaag rust."
         "na_onderbreking" -> "Je bouwt weer op na een onderbreking."
         "wedstrijdweek", "wedstrijdweek_rust" -> "Je wedstrijd komt dichterbij, dus de prikkels gaan omlaag."
@@ -159,6 +162,10 @@ object DailyAdvicePageBuilder {
             "vermoeidheidssignalen zitten daarin.",
         "Gepland, aanbevolen en gedaan zijn drie verschillende dingen. Ze hoeven niet overeen te komen, en een afwijking " +
             "is geen fout.",
+        "Het alternatief is een lichtere variant van dezelfde training: bij een duurloop korter en zeer rustig, bij " +
+            "kwaliteit een rustige duurloop, bij herstel rust. Rust, wedstrijd en pijn hebben geen alternatief.",
+        "Ontbreekt een meting of een volledige week, dan zegt de app dat en wordt het advies voorzichtig. Ze vult geen " +
+            "duur, afstand of herstelstatus in.",
         "Geen AI-model kiest de intensiteit. De app bepaalt de training; een AI-chatbot kan er alleen uitleg bij geven.",
     )
 
@@ -171,9 +178,13 @@ object DailyAdvicePageBuilder {
         advice.durationText?.let { appendLine("Duur: $it") }
         appendLine("Uitgelegd in één zin: ${advice.lead}")
         appendLine("Beslissende regel: ${rule(advice.rule)}")
+        appendLine("Betrouwbaarheid: ${confidence(advice.confidence)}")
         appendLine("Waarom:")
         advice.reasons.forEach { appendLine("- ${it.title}: ${it.detail}") }
-        advice.alternative?.let { appendLine("Alternatief: $it") }
+        advice.alternative?.let {
+            appendLine("Alternatief bij vermoeidheid (ligt vast, niet wijzigen of uitbreiden): ${it.summary}")
+            appendLine("  ${it.text}")
+        }
         advice.plan?.let {
             val km = it.distanceKm?.let { d -> " (" + one(d) + " km)" }.orEmpty()
             appendLine("Gepland door de gebruiker: ${it.kind.label}$km")
