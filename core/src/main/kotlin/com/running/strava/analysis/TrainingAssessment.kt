@@ -569,6 +569,7 @@ object TrainingAssessment {
             SessionType.TEMPO -> tempo?.let { listOfNotNull(paceFadeTone(it.halves.fadePct), decouplingTone(it.halves)) }.orEmpty()
             SessionType.RACE -> listOfNotNull(race?.pacing)
             SessionType.STEADY, SessionType.STRIDES -> steady?.let { listOfNotNull(it.evenness, decouplingTone(it.halves)) }.orEmpty()
+            SessionType.WALK -> emptyList()
         }.filter { it != RatingTone.UNKNOWN }
         return when {
             // No single aspect could be judged (no laps, no HR, or every aspect is outside what the data can support,

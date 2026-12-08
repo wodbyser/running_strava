@@ -251,6 +251,7 @@ object RunComparisonPage {
         SessionType.TEMPO -> "tempo"
         SessionType.STRIDES -> "rustig met versnellingen"
         SessionType.STEADY -> "rustig"
+        SessionType.WALK -> "wandeling"
     }
 
     private fun letters(ids: Collection<Long>, byId: Map<Long, CmpRun>): String =

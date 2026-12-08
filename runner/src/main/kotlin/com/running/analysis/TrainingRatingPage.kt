@@ -101,6 +101,7 @@ object TrainingRatingPageBuilder {
         SessionType.TEMPO -> "tempotraining"
         SessionType.STRIDES -> "duurloop met versnellingen"
         SessionType.STEADY -> "duurloop zonder herkenbare structuur"
+        SessionType.WALK -> "wandeling of gemengd"
     }
 
     fun build(activity: Activity, r: TrainingAssessment.Result): TrainingRatingView {
@@ -111,6 +112,7 @@ object TrainingRatingPageBuilder {
             SessionType.TEMPO -> tempoPoints(r)
             SessionType.RACE -> racePoints(r)
             SessionType.STEADY, SessionType.STRIDES -> steadyPoints(r)
+            SessionType.WALK -> emptyList()
         }
         val conclusion = conclusion(r)
         return TrainingRatingView(
@@ -217,6 +219,7 @@ object TrainingRatingPageBuilder {
                     else -> base
                 }
             }
+            SessionType.WALK -> "Wandeling of gemengd: het gemiddelde tempo is te traag voor een hardloopsessie"
         }
     }
 
@@ -267,6 +270,7 @@ object TrainingRatingPageBuilder {
                     else -> "Eerste helft ${pace(race!!.firstHalfPace)}, tweede helft ${pace(race.secondHalfPace)}: ${pct(abs(fade))} sneller. $goal"
                 }
             }
+            SessionType.WALK -> "Wandelen en jog gemengd: geen oordeel over het tempo. $goal"
             SessionType.STEADY, SessionType.STRIDES -> {
                 val s = r.steady
                 val even = s?.evenness
@@ -662,6 +666,7 @@ object TrainingRatingPageBuilder {
                 }
                 lines += "Een wedstrijd beoordeelt de app alleen op pacing en hartslag. Of je alles gaf, hoe de benen voelden en wat het parcours deed, zit niet in de data."
             }
+            SessionType.WALK -> {}
             SessionType.STEADY, SessionType.STRIDES -> {
                 val s = r.steady
                 val spread = s?.spreadPct
@@ -705,6 +710,7 @@ object TrainingRatingPageBuilder {
                 "De app beoordeelt tempo en hartslag apart en gebruikt per intervaltype eigen grenzen: korte snelheid, middellange intervallen (VO2max) en lange tempo-intervallen. " +
                 "Reps van een andere lengte (warming-up, cooling-down, onvolledig of een tweede set) tellen niet mee in de cijfers. " +
                 "Bij reps korter dan 60 seconden, minder dan drie vergelijkbare reps, een ladder of heuvelachtig terrein geeft de app geen oordeel over de variatie."
+            SessionType.WALK -> {}
             SessionType.TEMPO, SessionType.STEADY, SessionType.STRIDES -> lines += "Gelijkmatigheid = de spreiding van het tempo over de segmenten (rondes, of blokken van 5 minuten): (traagste − snelste) / gemiddelde. " +
                 "Tot ${pct(Evenness.GOOD_PCT)} noemt de app een run gelijkmatig, tot ${pct(Evenness.ATTENTION_PCT)} een aandachtspunt. " +
                 "Ontkoppeling = het verschil in efficiëntie (meter per hartslag) tussen de eerste en tweede helft. " +

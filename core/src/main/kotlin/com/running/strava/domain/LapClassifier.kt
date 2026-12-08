@@ -35,6 +35,9 @@ enum class SessionType {
     /** Easy running with only short strides (< [LapClassifier.MIN_REP_SECONDS] s). */
     STRIDES,
 
+    /** Average moving pace below the minimum running intensity: a walk or a mix of walking and jogging, not a run session. */
+    WALK,
+
     /** Nothing detected: easy / steady running, or not enough laps to tell. */
     STEADY,
 }
@@ -439,10 +442,14 @@ object LapClassifier {
 }
 
 object SessionClassifier {
+    /** Slowest average moving pace (s/km) that still counts as a run session; slower is [SessionType.WALK]. */
+    const val MAX_RUN_PACE_SECONDS_PER_KM = 540.0
+
     /** [elevationPerKm]: Strava climbing per km of the activity; enables the hilly auto-lap rule of [LapClassifier]. */
     fun classify(laps: List<Lap>, workoutType: Int?, elevationPerKm: Double? = null): SessionType {
         if (workoutType == 1) return SessionType.RACE
         if (laps.size < 2) return SessionType.STEADY
+        if (isBelowRunIntensity(laps)) return SessionType.WALK
         val kinds = LapClassifier.classify(laps, workoutType, elevationPerKm)
         val reps = LapClassifier.repEfforts(laps, kinds)
         val realReps = reps.count { it.lap.movingTime >= LapClassifier.MIN_REP_SECONDS }
@@ -453,5 +460,13 @@ object SessionClassifier {
             reps.isNotEmpty() -> SessionType.STRIDES
             else -> SessionType.STEADY
         }
+    }
+
+    /** Average moving pace over all laps (distance / moving time) is slower than [MAX_RUN_PACE_SECONDS_PER_KM]. */
+    fun isBelowRunIntensity(laps: List<Lap>): Boolean {
+        val seconds = laps.sumOf { it.movingTime }
+        val meters = laps.sumOf { it.distance.toDouble() }
+        if (seconds <= 0 || meters <= 0.0) return false
+        return seconds / (meters / 1000.0) > MAX_RUN_PACE_SECONDS_PER_KM
     }
 }

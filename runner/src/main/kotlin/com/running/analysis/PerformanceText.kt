@@ -103,6 +103,7 @@ object PerformanceText {
         SessionType.TEMPO -> "tempo"
         SessionType.STRIDES -> "strides"
         SessionType.STEADY -> "rustig"
+        SessionType.WALK -> "wandelen"
     }
 
     /** Signed value with a tone: [goodWhenHigher] decides which sign is favourable; inside ±[neutral] it is neutral. */

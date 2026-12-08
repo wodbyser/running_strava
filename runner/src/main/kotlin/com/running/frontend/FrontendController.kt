@@ -373,6 +373,7 @@ class FrontendController(
         SessionType.TEMPO -> "tempo-/progressieblok"
         SessionType.STRIDES -> "rustige loop met versnellingen"
         SessionType.STEADY -> "gelijkmatige loop (geen structuur herkend)"
+        SessionType.WALK -> "wandeling of gemengd (wandelen met jogging)"
     }
 
     @GetMapping("/pbs")
@@ -686,6 +687,7 @@ class FrontendController(
                 SessionType.TEMPO -> "lap-tempo"
                 SessionType.RACE -> "lap-race"
                 SessionType.STEADY, SessionType.STRIDES -> "lap-easy"
+                SessionType.WALK -> "lap-walk"
             })
         }
         model.addAttribute("title", "Training beoordelen")
