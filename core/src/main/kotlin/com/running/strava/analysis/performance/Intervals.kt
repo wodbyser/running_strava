@@ -4,6 +4,7 @@ import com.running.strava.analysis.Cadence
 import com.running.strava.analysis.HrZones
 import com.running.strava.analysis.IntervalAnalysis
 import com.running.strava.analysis.speedMs
+import com.running.strava.domain.Activity
 import com.running.strava.domain.ActivityStream
 import com.running.strava.domain.Lap
 import com.running.strava.domain.LapClassifier
@@ -189,8 +190,8 @@ object IntervalPerformance {
 
     const val MIN_REPS_FOR_STATISTICS = IntervalAnalysis.MIN_COMPARABLE_REPS
 
-    fun analyze(laps: List<Lap>, workoutType: Int?, stream: ActivityStream?, maxHr: Int?, elevationPerKm: Double? = null): Session? {
-        if (SessionClassifier.classify(laps, workoutType, elevationPerKm) != SessionType.INTERVAL) return null
+    fun analyze(laps: List<Lap>, workoutType: Int?, stream: ActivityStream?, maxHr: Int?, elevationPerKm: Double? = null, activity: Activity? = null): Session? {
+        if (SessionClassifier.classify(laps, workoutType, elevationPerKm, activity) != SessionType.INTERVAL) return null
         val kinds = LapClassifier.classify(laps, workoutType, elevationPerKm)
         val efforts = LapClassifier.repEfforts(laps, kinds).filter { it.lap.movingTime >= LapClassifier.MIN_REP_SECONDS }
         if (efforts.isEmpty()) return null

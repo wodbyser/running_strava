@@ -164,7 +164,7 @@ class PeriodComparisonService(
         }
 
     private fun classify(runs: List<Activity>, lapsByActivity: Map<Long, List<Lap>>, range: DateRange, label: String, maxHr: Int?): Classified {
-        val types = runs.associateWith { SessionClassifier.classify(lapsByActivity[it.id].orEmpty(), it.workoutType, TerrainClass.elevationPerKm(it)) }
+        val types = runs.associateWith { SessionClassifier.classify(lapsByActivity[it.id].orEmpty(), it.workoutType, TerrainClass.elevationPerKm(it), it) }
 
         val steady = runs.filter { types[it] == SessionType.STEADY }
         val roadSteady = steady.filter { it.type == "Run" && !it.isTrainer }

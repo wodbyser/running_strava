@@ -183,7 +183,7 @@ class CoachService(
         val avgHr = agg.avgHr
         val avgCadence = agg.avgCadenceSpm
 
-        val intervalSessions = recent.filter { SessionClassifier.classify(lapsByActivity[it.id].orEmpty(), it.workoutType, TerrainClass.elevationPerKm(it)) == SessionType.INTERVAL }
+        val intervalSessions = recent.filter { SessionClassifier.classify(lapsByActivity[it.id].orEmpty(), it.workoutType, TerrainClass.elevationPerKm(it), it) == SessionType.INTERVAL }
         val intervalSessionsPerWeek = intervalSessions.size / recentWeeks.coerceAtLeast(1.0)
         // Contiguous rep laps (auto-lap) count as one rep.
         val reps = intervalSessions.flatMap { a -> LapClassifier.realReps(lapsByActivity[a.id].orEmpty(), a.workoutType, TerrainClass.elevationPerKm(a)) }
@@ -272,7 +272,7 @@ class CoachService(
             runs.filter { a ->
                 a.workoutType != 1 && a.distance > 0 && a.movingTime > 0 &&
                     HrZones.isHardEffort(a.averageHeartrate, maxHr) &&
-                    SessionClassifier.classify(lapsByActivity[a.id].orEmpty(), a.workoutType, TerrainClass.elevationPerKm(a)) == SessionType.STEADY
+                    SessionClassifier.classify(lapsByActivity[a.id].orEmpty(), a.workoutType, TerrainClass.elevationPerKm(a), a) == SessionType.STEADY
             }.forEach { a ->
                 result += RacePredictor.Anchor(a.distance.toDouble(), a.movingTime.toDouble(), "harde run ${formatDistance(a.distance)}, gem. HR ≥ 85% max (${date(a)})")
             }

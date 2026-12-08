@@ -184,6 +184,7 @@ fun SessionType.toSessionClass(isLong: Boolean = false): SessionClass = when (th
     SessionType.RACE -> SessionClass.RACE
     SessionType.INTERVAL -> SessionClass.INTERVAL
     SessionType.TEMPO -> SessionClass.TEMPO
+    SessionType.WALK -> SessionClass.OTHER
     else -> if (isLong) SessionClass.LONG else SessionClass.EASY
 }
 

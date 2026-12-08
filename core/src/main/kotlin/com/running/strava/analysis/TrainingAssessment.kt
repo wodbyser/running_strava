@@ -238,7 +238,7 @@ object TrainingAssessment {
     ): Result {
         val elevationPerKm = TerrainClass.elevationPerKm(activity)
         val sessionType = if (laps.size > 1 || activity.workoutType == 1) {
-            SessionClassifier.classify(laps, activity.workoutType, elevationPerKm)
+            SessionClassifier.classify(laps, activity.workoutType, elevationPerKm, activity)
         } else {
             SessionType.STEADY
         }
@@ -607,7 +607,7 @@ object TrainingAssessment {
 
         fun typeOf(run: ContextRun): SessionType =
             if (run.laps.size > 1 || run.activity.workoutType == 1) {
-                SessionClassifier.classify(run.laps, run.activity.workoutType, TerrainClass.elevationPerKm(run.activity))
+                SessionClassifier.classify(run.laps, run.activity.workoutType, TerrainClass.elevationPerKm(run.activity), run.activity)
             } else {
                 SessionType.STEADY
             }

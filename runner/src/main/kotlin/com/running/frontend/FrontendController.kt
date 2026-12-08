@@ -281,7 +281,7 @@ class FrontendController(
         val laps = activityRepository.findLaps(a.id)
         model.addAttribute("laps", buildLapRows(laps, a))
         model.addAttribute("hasLaps", laps.size > 1)
-        model.addAttribute("sessionType", if (laps.size > 1 || a.workoutType == 1) sessionLabel(SessionClassifier.classify(laps, a.workoutType, TerrainClass.elevationPerKm(a))) else null)
+        model.addAttribute("sessionType", if (laps.size > 1 || a.workoutType == 1) sessionLabel(SessionClassifier.classify(laps, a.workoutType, TerrainClass.elevationPerKm(a), a)) else null)
 
         return "activity"
     }
@@ -681,7 +681,7 @@ class FrontendController(
         // The kind of session, recognised from the laps the same way as on the performance and comparison pages.
         val laps = activityRepository.findLapsForActivities(runs.map { it.id })
         val kinds = runs.associate { a ->
-            val type = SessionClassifier.classify(laps[a.id].orEmpty(), a.workoutType, TerrainClass.elevationPerKm(a))
+            val type = SessionClassifier.classify(laps[a.id].orEmpty(), a.workoutType, TerrainClass.elevationPerKm(a), a)
             a.id to (RunComparisonPage.typeLabel(type) to when (type) {
                 SessionType.INTERVAL -> "lap-rep"
                 SessionType.TEMPO -> "lap-tempo"

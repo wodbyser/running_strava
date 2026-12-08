@@ -1,5 +1,6 @@
 package com.running.strava.domain
 
+import com.running.strava.analysis.Cadence
 import kotlin.math.max
 import kotlin.math.min
 
@@ -232,8 +233,8 @@ object LapClassifier {
     }
 
     /** Session type from laps and Strava `workout_type`. */
-    fun sessionType(laps: List<Lap>, workoutType: Int? = null, elevationPerKm: Double? = null): SessionType =
-        SessionClassifier.classify(laps, workoutType, elevationPerKm)
+    fun sessionType(laps: List<Lap>, workoutType: Int? = null, elevationPerKm: Double? = null, activity: Activity? = null): SessionType =
+        SessionClassifier.classify(laps, workoutType, elevationPerKm, activity)
 
     private fun nextValid(valid: List<Int>, idx: Int): Int? = valid.firstOrNull { it > idx }
 
@@ -383,8 +384,8 @@ object LapClassifier {
     fun classifyIntervals(laps: List<Lap>, workoutType: Int? = null, elevationPerKm: Double? = null): List<Boolean> =
         classify(laps, workoutType, elevationPerKm).map { it == LapKind.REP }
 
-    fun hasIntervals(laps: List<Lap>, workoutType: Int? = null, elevationPerKm: Double? = null): Boolean =
-        SessionClassifier.classify(laps, workoutType, elevationPerKm) == SessionType.INTERVAL
+    fun hasIntervals(laps: List<Lap>, workoutType: Int? = null, elevationPerKm: Double? = null, activity: Activity? = null): Boolean =
+        SessionClassifier.classify(laps, workoutType, elevationPerKm, activity) == SessionType.INTERVAL
 
     /** One interval effort: the lap index range it spans and the (merged) lap. */
     data class RepEffort(val first: Int, val last: Int, val lap: Lap)
@@ -442,14 +443,21 @@ object LapClassifier {
 }
 
 object SessionClassifier {
-    /** Slowest average moving pace (s/km) that still counts as a run session; slower is [SessionType.WALK]. */
-    const val MAX_RUN_PACE_SECONDS_PER_KM = 540.0
+    /** Supporting limit: only an activity slower than this (s/km, activity moving time) can be a walk. */
+    const val WALK_CANDIDATE_PACE_SECONDS_PER_KM = 540.0
 
-    /** [elevationPerKm]: Strava climbing per km of the activity; enables the hilly auto-lap rule of [LapClassifier]. */
-    fun classify(laps: List<Lap>, workoutType: Int?, elevationPerKm: Double? = null): SessionType {
+    /** Walking gait: average cadence in steps per minute (both feet) below this. Running gait in the own data is 130+. */
+    const val WALK_MAX_CADENCE_SPM = 120.0
+
+    /**
+     * [elevationPerKm]: Strava climbing per km of the activity; enables the hilly auto-lap rule of [LapClassifier].
+     * [activity]: the whole Strava activity; its moving time, distance and cadence decide [SessionType.WALK]. Laps are
+     * not used for that, because their stored moving time is elapsed time.
+     */
+    fun classify(laps: List<Lap>, workoutType: Int?, elevationPerKm: Double? = null, activity: Activity? = null): SessionType {
         if (workoutType == 1) return SessionType.RACE
         if (laps.size < 2) return SessionType.STEADY
-        if (isBelowRunIntensity(laps)) return SessionType.WALK
+        if (isWalk(activity)) return SessionType.WALK
         val kinds = LapClassifier.classify(laps, workoutType, elevationPerKm)
         val reps = LapClassifier.repEfforts(laps, kinds)
         val realReps = reps.count { it.lap.movingTime >= LapClassifier.MIN_REP_SECONDS }
@@ -462,11 +470,16 @@ object SessionClassifier {
         }
     }
 
-    /** Average moving pace over all laps (distance / moving time) is slower than [MAX_RUN_PACE_SECONDS_PER_KM]. */
-    fun isBelowRunIntensity(laps: List<Lap>): Boolean {
-        val seconds = laps.sumOf { it.movingTime }
-        val meters = laps.sumOf { it.distance.toDouble() }
-        if (seconds <= 0 || meters <= 0.0) return false
-        return seconds / (meters / 1000.0) > MAX_RUN_PACE_SECONDS_PER_KM
+    /**
+     * A walk with short jogging moments: slow overall moving pace AND a walking gait. A slow technical trail run has
+     * a slow pace but a running cadence, so it is not a walk. Missing or unreliable data (no activity, no moving time,
+     * no distance, no cadence) is never a walk: the other rules keep their verdict.
+     */
+    fun isWalk(activity: Activity?): Boolean {
+        if (activity == null || activity.movingTime <= 0 || activity.distance <= 0f) return false
+        val paceSecondsPerKm = activity.movingTime / (activity.distance / 1000.0)
+        if (paceSecondsPerKm <= WALK_CANDIDATE_PACE_SECONDS_PER_KM) return false
+        val spm = Cadence.toSpm(activity.averageCadence, activity.type) ?: return false
+        return spm < WALK_MAX_CADENCE_SPM
     }
 }
