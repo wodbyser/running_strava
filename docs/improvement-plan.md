@@ -971,6 +971,29 @@ Maak onderscheid tussen vastgestelde oorzaken, mogelijke verklaringen en factore
 
 Het doel is niet om iedere afwijking een oorzaak toe te kennen, maar om de gebruiker sneller inzicht te geven in wat er mogelijk gebeurd is.
 
+
+## 2.8. Feature: Weekly Planner & Training Forecast
+
+**Hoge prioriteit — Functionaliteit**
+
+Zie `weekly_recommendation.md` voor de volledige functionele en technische specificatie.
+
+Lees eerst het volledige bestand `weekly_recommendation.md` en analyseer vervolgens de bestaande architectuur en implementatie.
+
+**Implementatie-instructies:**
+1. Volg de volledige functionele specificatie in `weekly_recommendation.md`.
+2. Hergebruik bestaande analyses, services, modellen en beslissingslogica waar mogelijk. Introduceer geen dubbele logica naast de bestaande Daily Advisor.
+3. Werk gefaseerd volgens de implementatiefases in `weekly_recommendation.md`. Begin met een architectuuraudit en concreet implementatieplan voordat je code wijzigt.
+4. Implementeer iedere fase volledig, inclusief relevante tests en integratie met de bestaande applicatie, voordat je naar de volgende fase gaat.
+5. Valideer de functionaliteit met bestaande historische Garmin- en Strava-data waar mogelijk.
+6. Behoud alle bestaande functionaliteit en voorkom regressies in de Daily Advisor.
+7. Update `weekly_recommendation.md` tijdens de implementatie met de status, uitgevoerde wijzigingen, testresultaten, resterende aandachtspunten en eventuele afwijkingen van de oorspronkelijke specificatie.
+8. Vink onderdelen van de Definition of Done uitsluitend af wanneer ze daadwerkelijk geïmplementeerd en getest zijn.
+
+**Belangrijk:** maak geen onnodige architecturale wijzigingen en introduceer geen nieuwe beslissingsregels wanneer bestaande logica hergebruikt kan worden. De Daily Advisor blijft de enige dagelijkse beslissingslaag; de Weekly Planner vormt de meerdaagse planningslaag daarboven.
+
+**Definition of Done:** de volledige functionaliteit uit `weekly_recommendation.md` is geïmplementeerd, geïntegreerd, getest en gedocumenteerd.
+
 # 3. Frontend UI/UX: wat ik fundamenteel zou veranderen
 
 Mijn algemene mening: je frontend moet minder een verzameling
