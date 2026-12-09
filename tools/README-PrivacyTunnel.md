@@ -37,6 +37,30 @@ Werkt het script niet omdat PowerShell het blokkeert, dan helpt:
 Unblock-File .\PrivacyTunnel.ps1
 ```
 
+## OpenCode per tunnel, killswitch en DNS-fix
+
+```powershell
+.\PrivacyTunnel.ps1 connect          # als administrator: tunnel + killswitch + DNS-fix
+.\PrivacyTunnel.ps1 opencode         # OpenCode met eigen data voor deze tunnel
+.\PrivacyTunnel.ps1 opencode run "vraag"   # argumenten gaan ongewijzigd naar OpenCode
+.\PrivacyTunnel.ps1 disconnect       # alles weer terug
+.\PrivacyTunnel.ps1 unlock           # noodknop als je geen internet meer hebt
+```
+
+- **OpenCode:** `opencode` start `opencode --standalone` met `XDG_DATA_HOME`, `XDG_CONFIG_HOME`, `XDG_STATE_HOME` en
+  `XDG_CACHE_HOME` onder `%LOCALAPPDATA%\PrivacyTunnel\identities\<tunnelnaam>\`. Een andere `.conf` = andere
+  map = geen logins, sessies of lokale ID's van de vorige tunnel. `--standalone` is nodig omdat de gedeelde
+  OpenCode-achtergrondservice met de standaardmappen draait. De actie weigert te starten zonder actieve tunnel
+  (`-AllowWithoutTunnel` omzeilt dat). Je moet per identiteit opnieuw inloggen; dezelfde provideraccount blijft
+  herkenbaar. Config uit `~\.config\opencode` wordt alleen gekopieerd met `$OpenCodeSeedConfig = $true`.
+- **Killswitch:** de Windows Firewall zet uitgaand verkeer op "blokkeren" en laat alleen de handshake naar het
+  tunnel-eindpunt, DHCP en verkeer over de tunneladapter toe. Het LAN (printer, NAS) is dan ook dicht. Valt de
+  tunnel weg, dan is er geen internet in plaats van een lek. De oude firewallinstelling komt bij `disconnect` terug.
+- **DNS-fix:** de fysieke adapters (Wi-Fi/Ethernet) krijgen het DNS uit de `.conf`; de oude instelling (DHCP of
+  vast) komt bij `disconnect` terug.
+- Beide schakel je uit met `$EnableKillSwitch` / `$EnableDnsFix` in het configuratieblok. Alleen voor WireGuard.
+- Beheerderrechten zijn nodig. Bij een mislukte `connect` draait het script killswitch en DNS-fix zelf terug.
+
 ## Wat het script controleert
 
 - **IP vóór/na:** het script bewaart het IP van vóór `connect` lokaal en vergelijkt dat met het huidige IP.
@@ -77,6 +101,8 @@ Verwijder de oude tunnel eerst in de WireGuard-app als je niet twee tunnels naas
 
 ## Veiligheid
 
-- Het script wijzigt geen firewall, router, DNS-instellingen of browserprofiel en installeert niets.
+- Het script wijzigt geen router of browserprofiel en installeert niets. Het wijzigt wel (met `connect`, alleen
+  voor WireGuard) de Windows Firewall-standaard voor uitgaand verkeer en het DNS van de fysieke adapters, en
+  draait dat bij `disconnect` of `unlock` terug.
 - Gebruik uitsluitend configuraties van je eigen VPN-provider; nooit een willekeurige `.conf` van internet.
 - Een VPN beschermt niet tegen phishing, malware, browserfingerprinting of tracking via ingelogde accounts.
