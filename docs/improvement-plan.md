@@ -758,6 +758,78 @@ doelwedstrijd, doeltijd) van tempo's en aanpak voorziet, met een eigen prompt
 (`/next-training/prompt`). Beide pagina's blijven dus naast elkaar staan: één advies per
 dag, plus het invulformulier voor een losse geplande training.
 
+8 december 2026 improvements:
+fixed alternative, cautious confidence and no invented durations
+
+- The alternative is a structured AdviceAlternative derived from the advice
+    itself: easy and long become a shorter, very easy run (or rest), quality
+    becomes an easy run, a recovery run becomes rest, and rest, race day and
+    pain have none. Duration and distance use the owner's own usual minutes
+    and easy pace; unknown stays empty. It is shown on /today and compactly on
+    the dashboard.
+- Limited data makes a normal advice cautious: a missing recovery measurement
+    or an incomplete 7-day load no longer passes as measured and fine. Known
+    and fine measures do not become unknown because a third source is missing.
+- A strongly reduced recovery asks for rest instead of a recovery run; two
+    deviating values still ask for a recovery run.
+- Race day and the race week also follow a race in the owner's own week plan,
+    and the nearest race decides, so a second race does not start a second taper.
+- The app no longer invents a duration or distance when the usual minutes or
+    pace are unknown, and a quality session never follows a long run within two
+    days.
+- /next-training stays next to /today: the redirect is undone and the page,
+    both prompt endpoints, NextTrainingParams, buildNextTrainingPrompt, the
+    query helpers, the nav row and the capability row are back. /today answers
+    "what do I do today"; /next-training advises one self-entered planned
+    session.
+- improvement-plan 2.1 records that both pages stay; ai-integration and
+    multi-user-capabilities list /next-training again.
+
+**Uitgevoerd (9 december 2026).** Onafhankelijke controle van de beslislogica, met alleen wijzigingen waar een
+aantoonbaar probleem bestond:
+
+- **Onderbrekingen.** De duur van de onderbreking en de runs daarna worden nu samen gebruikt. Na een korte
+  onderbreking blijven de eerste drie runs rustig, na een lange onderbreking de eerste vier. Zo kan een lange
+  duurloop of kwaliteitstraining niet terugkomen zodra er twee of drie rustige runs zijn gedaan. De eerste dag na
+  een lange onderbreking blijft een herstelloop; de dagen erna een korte rustige duurloop. Er wordt geen
+  trainingscapaciteit of belasting bij verzonnen.
+- **Wedstrijdperiodisering.** Een wedstrijd in de eigen planning van volgende week (maandag/dinsdag) telt nu mee
+  voor de wedstrijdweek. De dichtstbijzijnde wedstrijd blijft beslissen, dus geen dubbele taper. De laatste twee
+  dagen voor een wedstrijd zijn rust, ook op de eerste dag terug na een onderbreking.
+- **Herstel.** De centrale herstelanalyse en haar drempels zijn niet gewijzigd. Eén sterke afwijking blijft
+  volledige rust geven, twee gewone afwijkingen een herstelloop, ontbrekende metingen blijven onbekend en
+  voorzichtig.
+- **Na een wedstrijd.** Er is geen aparte wedstrijdherstelberekening toegevoegd. De bestaande belasting- en
+  herstelanalyse bepaalt het beeld; de vrije keuze laat een lange duurloop nu wel de eigen hersteltijd na een
+  harde sessie of wedstrijd respecteren, net als kwaliteit al deed.
+- **Planning en alternatief.** Een herstelloop of opbouwloop op een geplande rustdag wordt nu als afwijking
+  getoond. Het alternatief blijft deterministisch van de hoofdaanbeveling afgeleid, gebruikt de eigen gewoontes en
+  verzint geen duur of afstand. De AI-uitleg kan het alternatief niet wijzigen.
+- **Tests.** Nieuwe tests dekken de opbouw na een onderbreking, de wedstrijd in volgende week, de rust vlak voor
+  een wedstrijd, de eigen hersteltijd na een race en de afwijking op een geplande rustdag. `:core:test` (635) en
+  `:runner:test` (394) slagen.
+- **Historische controle.** Met de echte historiek (halve marathon 11 oktober, 15 dagen onderbreking, eerste runs
+  26–28 oktober) zou de oude vrije keuze op 27 oktober een lange duurloop van 80–100 min aanraden; nu blijft dat
+  een korte rustige opbouw van 25–40 min. De echte owner liep die dagen 6–7 km rustig. Op 9 december blijft de
+  wedstrijd van 11 december (2 dagen) rust geven, zoals voorheen.
+- **Bewust ongewijzigd.** De vaste grenzen 7 en 14 dagen, de pijnregel op de zwaarste recente log (de app kan niet
+  weten dat pijn weg is zonder log), de regelvolgorde waarin herstel en opbouw vóór de eigen planning komen (een
+  geplande rustdag kan dus nog door een herstelloop of opbouwloop worden overschreven; dat is nu wel zichtbaar als
+  afwijking), en de centrale herstelanalyse.
+
+**Aanvulling (9 december 2026): trainingsbelasting vóór een onderbreking.** De belasting vóór de pauze is
+betrouwbaar beschikbaar via de bestaande analyse (`LoadSession.trimp`, `DayLoad` met `DayStatus`, de complete
+`WeekRow` met `knownDays`; dezelfde definities als de pagina Belasting). Ze wordt bewust niet als actuele
+belastbaarheid gebruikt. Na een korte onderbreking (7–13 dagen) geeft een zware en een beperkte periode vóór de
+pauze hetzelfde voorzichtige advies (rustige duurloop 25–40 min); na een lange onderbreking (14 dagen of meer)
+hetzelfde hersteladvies (20–30 min) en dezelfde opbouw. De duur van de pauze en de actuele herstel- en
+belastinganalyse beslissen; historische belasting zou de opbouw alleen kunstmatig kunnen verruimen of vertragen.
+Ontbreekt de belasting vóór de pauze, dan blijft de onderbrekingsregel gelden en wordt niets verzonnen. In de echte
+historiek (tien onderbrekingen van 7 tot 57 dagen, van 1 tot 14 runs in de twee weken ervoor) kwam de owner na
+zowel zware als beperkte periodes telkens terug met een korte rustige run. Er is dus geen aantoonbare betere
+beslissing mogelijk: geen codewijziging, alleen tests die dit gedrag vastleggen en een verduidelijkende commentaar
+bij de regel. `:core:test` (635) en `:runner:test` (398) slagen.
+
 ## 2.2. Automatische detectie van trainingspatronen
 
 Je hebt al behoorlijk wat historische data. Daar zou ik meer mee doen.

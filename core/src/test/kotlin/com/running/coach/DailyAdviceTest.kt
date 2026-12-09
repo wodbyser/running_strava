@@ -42,6 +42,7 @@ class DailyAdviceTest {
     private fun input(
         plan: PlannedSession? = null,
         weekPlan: List<PlannedSession> = emptyList(),
+        upcomingRaces: List<PlannedSession> = emptyList(),
         done: List<LoadSession> = emptyList(),
         readiness: List<TypeReadiness> = none(),
         deviating: Int? = 0,        strong: List<String> = emptyList(),
@@ -59,6 +60,8 @@ class DailyAdviceTest {
         daysSinceRun: Int? = 1,
         gapKnown: Boolean = true,
         gapUnknownDays: Int = 0,
+        breakDays: Int? = null,
+        runsSinceBreak: Int = 0,
         hardSessionsLast7: Int = 1,
         runDaysLast7: Int = 3,
         weekRuns: Int = 2,
@@ -73,12 +76,14 @@ class DailyAdviceTest {
         painSeverity: Int? = null,
     ) = CoachInput(
         today = today, plan = plan, weekPlan = weekPlan, done = done, readiness = readiness,
+        upcomingRacePlans = upcomingRaces,
         deviatingComponents = deviating, strongComponents = strong,
         sleepShortfallMinutes = sleepShortfall, activeSignals = activeSignals, signalsWithData = signalsWithData,
         loadLevel = loadLevel, load7 = load7, loadDifferencePct = loadDiffPct,
         daysSinceHard = daysSinceHard, hardClass = hardClass, requiredAfterHard = requiredAfterHard,
         daysSinceLong = daysSinceLong, requiredAfterLong = requiredAfterLong,
         daysSinceRun = daysSinceRun, gapKnown = gapKnown, gapUnknownDays = gapUnknownDays,
+        breakDays = breakDays, runsSinceBreak = runsSinceBreak,
         hardSessionsLast7 = hardSessionsLast7, runDaysLast7 = runDaysLast7, weekRuns = weekRuns, weekKm = weekKm,
         usualRunDaysPerWeek = usualRunDaysPerWeek, usualEasyMinutes = usualEasyMinutes,
         usualLongMinutes = usualLongMinutes, usualEasyPaceSecPerKm = usualEasyPaceSecPerKm,
@@ -225,6 +230,56 @@ class DailyAdviceTest {
         assertTrue(a.warnings.any { it.contains("onbekend") })
     }
 
+    @Test
+    fun `two easy runs after a long break are still a build-up, not a long run`() {
+        val a = DailyAdvisor.recommend(
+            input(daysSinceRun = 1, breakDays = 21, runsSinceBreak = 2, daysSinceLong = 30, daysSinceHard = 30),
+        )
+        assertEquals(AdviceKind.EASY, a.kind)
+        assertEquals("na_onderbreking", a.rule)
+        assertEquals(25 to 40, a.minutesLow to a.minutesHigh)
+        assertTrue(a.reasons.first().detail.contains("opbouwen"))
+    }
+
+    @Test
+    fun `two easy runs after a short break do not reopen quality`() {
+        val a = DailyAdvisor.recommend(input(daysSinceRun = 1, breakDays = 7, runsSinceBreak = 2, daysSinceHard = 10))
+        assertEquals(AdviceKind.EASY, a.kind)
+        assertEquals("na_onderbreking", a.rule)
+    }
+
+    @Test
+    fun `a long break keeps one extra calm run before intensity returns`() {
+        val a = DailyAdvisor.recommend(
+            input(daysSinceRun = 1, breakDays = 21, runsSinceBreak = 3, daysSinceLong = 30, daysSinceHard = 30),
+        )
+        assertEquals(AdviceKind.EASY, a.kind)
+        assertEquals("na_onderbreking", a.rule)
+    }
+
+    @Test
+    fun `the build-up ends after enough runs since a short break`() {
+        val a = DailyAdvisor.recommend(input(daysSinceRun = 1, breakDays = 7, runsSinceBreak = 3, daysSinceHard = 10))
+        assertEquals(AdviceKind.TEMPO, a.kind)
+        assertEquals("kwaliteit_vrij", a.rule)
+    }
+
+    @Test
+    fun `a build-up run on a planned rest day is shown as a difference`() {
+        val a = DailyAdvisor.recommend(input(daysSinceRun = 8, plan = plan(PlannedKind.REST)))
+        assertEquals(AdviceKind.EASY, a.kind)
+        assertTrue(a.planDiffers)
+    }
+
+    // ------------------------------------------------------------------ rule 6b: recovery vs a planned rest day
+
+    @Test
+    fun `a recovery run on a planned rest day is shown as a difference`() {
+        val a = DailyAdvisor.recommend(input(deviating = 2, plan = plan(PlannedKind.REST)))
+        assertEquals(AdviceKind.RECOVERY, a.kind)
+        assertTrue(a.planDiffers)
+    }
+
     // ------------------------------------------------------------------ rule 7: race week
 
     @Test
@@ -276,6 +331,38 @@ class DailyAdviceTest {
         )
         assertEquals(AdviceKind.REST, a.kind)
         assertEquals("wedstrijdweek_rust", a.rule)
+    }
+
+    @Test
+    fun `a race in next week's plan still starts the race week`() {
+        val race = plan(PlannedKind.RACE, 10.0, today.plusDays(7))
+        val a = DailyAdvisor.recommend(input(upcomingRaces = listOf(race)))
+        assertEquals(AdviceKind.EASY, a.kind)
+        assertEquals("wedstrijdweek", a.rule)
+        assertEquals(30 to 40, a.minutesLow to a.minutesHigh)
+    }
+
+    @Test
+    fun `a build-up after a break does not override the race week`() {
+        val a = DailyAdvisor.recommend(
+            input(
+                daysSinceRun = 1, breakDays = 21, runsSinceBreak = 2,
+                goal = CoachGoal(null, 10_000.0, today.plusDays(3), null),
+            ),
+        )
+        assertEquals(AdviceKind.EASY, a.kind)
+        assertEquals("wedstrijdweek", a.rule)
+        assertEquals(30 to 40, a.minutesLow to a.minutesHigh)
+    }
+
+    @Test
+    fun `the last two days before a race are rest even on the first day back from a break`() {
+        val a = DailyAdvisor.recommend(
+            input(daysSinceRun = 21, goal = CoachGoal(null, 10_000.0, today.plusDays(2), null)),
+        )
+        assertEquals(AdviceKind.REST, a.kind)
+        assertEquals("wedstrijdweek_rust", a.rule)
+        assertNull(a.minutesLow)
     }
 
     // ------------------------------------------------------------------ rule 8: the plan
@@ -391,6 +478,15 @@ class DailyAdviceTest {
     @Test
     fun `no long run directly after a hard session`() {
         val a = DailyAdvisor.recommend(input(daysSinceLong = 7, daysSinceHard = 1))
+        assertNotEquals(AdviceKind.LONG, a.kind)
+    }
+
+    @Test
+    fun `a long run waits for the own recovery time after a race`() {
+        val a = DailyAdvisor.recommend(
+            input(daysSinceLong = 10, daysSinceHard = 2, hardClass = SessionClass.RACE, requiredAfterHard = 5),
+        )
+        assertEquals(AdviceKind.EASY, a.kind)
         assertNotEquals(AdviceKind.LONG, a.kind)
     }
 

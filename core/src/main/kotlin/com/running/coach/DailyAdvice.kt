@@ -136,6 +136,11 @@ data class CoachInput(
     val weekPlan: List<PlannedSession> = emptyList(),
     /** Runs already done today. */
     val done: List<LoadSession> = emptyList(),
+    /**
+     * Race sessions in the owner's own plan that fall outside the current calendar week but still inside the race
+     * horizon. Without this a race on Monday or Tuesday of next week would be invisible to the race week.
+     */
+    val upcomingRacePlans: List<PlannedSession> = emptyList(),
     val readiness: List<TypeReadiness> = emptyList(),
     /** Recovery values outside the own norm, or null when the summary is not available. Zero means measured and fine. */
     val deviatingComponents: Int? = null,
@@ -157,6 +162,14 @@ data class CoachInput(
     /** False when some days since the last run are unknown: then the gap is not proof of an interruption. */
     val gapKnown: Boolean = true,
     val gapUnknownDays: Int = 0,
+    /**
+     * Length in days of the interruption that ended just before the current run streak, or null when there was no
+     * interruption. Together with [runsSinceBreak] this keeps the first runs after a break a calm build-up even after
+     * the last-run gap itself is gone.
+     */
+    val breakDays: Int? = null,
+    /** Distinct run days since [breakDays]. Zero when there is no recent interruption. */
+    val runsSinceBreak: Int = 0,
     val hardSessionsLast7: Int = 0,
     val runDaysLast7: Int = 0,
     val weekRuns: Int = 0,
@@ -237,6 +250,9 @@ object DailyAdvisor {
     const val SOME_SIGNALS = 2
     const val RETURN_RECOVERY_DAYS = 14
     const val SHORT_BREAK_DAYS = 7
+    /** The first runs after a short break stay easy; a long break earns one extra calm run before intensity returns. */
+    const val RETURN_BUILDUP_RUNS = 3
+    const val RETURN_BUILDUP_RUNS_LONG = 4
     const val RACE_WEEK_DAYS = 7
     const val FREE_LONG_DAYS = 6
     const val MIN_DAYS_AFTER_HARD = 2
@@ -250,10 +266,12 @@ object DailyAdvisor {
         val today = i.today
         val goalDays = i.goal?.let { ChronoUnit.DAYS.between(today, it.date) }
         // Several races in one week stay one race week: only the nearest race decides, so a second race does not start
-        // a second taper. A race in the owner's own plan counts too.
-        val plannedRaceDays = i.weekPlan
+        // a second taper. A race in the owner's own plan counts too, also when it falls in next week but still within
+        // the race horizon.
+        val plannedRaceDays = (i.weekPlan + i.upcomingRacePlans)
             .filter { it.kind == PlannedKind.RACE && it.date.isAfter(today) }
             .map { ChronoUnit.DAYS.between(today, it.date) }
+            .distinct()
         val raceDays = (listOfNotNull(goalDays?.takeIf { it > 0 }) + plannedRaceDays)
             .filter { it in 1..RACE_WEEK_DAYS.toLong() }
             .minOrNull()
@@ -367,30 +385,55 @@ object DailyAdvisor {
                 tone = AdviceTone.ATTENTION, confidence = AdviceConfidence.CAUTION,
                 key = listOf(key),
                 extras = listOfNotNull(signalsReason(i), loadReason(i), planReason(i), goalReason(i, goalDays)),
-                planDiffers = i.plan != null && !i.plan.kind.isRest, warnings = warnings,
+                planDiffers = i.plan != null && AdviceKind.of(i.plan.kind) != kind, warnings = warnings,
             )
         }
 
         // 6. Coming back after an interruption. An unknown day in the gap is stated, and makes the advice cautious. A
         // short break gets a different build-up than a long one, and training that already resumed is in daysSinceRun.
+        // A break also stays visible after the last-run gap is gone: the first runs after it are still a build-up, so
+        // two or three calm runs cannot reopen quality or the long run. That uses the real run history, not a new
+        // capacity estimate. The load before the break is deliberately not projected forward: it says what the runner
+        // could do then, not what is safe now. The break length and the current recovery and load analyses decide.
         val gap = i.daysSinceRun
-        if (gap != null && gap >= SHORT_BREAK_DAYS) {
-            val long = gap >= RETURN_RECOVERY_DAYS
-            val kind = if (long) AdviceKind.RECOVERY else AdviceKind.EASY
-            val breakText = if (long) "een langere onderbreking" else "een korte onderbreking"
-            val key = AdviceReason(
-                "Na een onderbreking",
-                "Je laatste run was $gap dagen geleden: $breakText" +
-                    (if (i.gapKnown) "" else " (met ${i.gapUnknownDays} onbekende ${if (i.gapUnknownDays == 1) "dag" else "dagen"} ertussen)") +
-                    ". Bouw rustig op en zoek nog geen intensiteit.",
-                ReasonTone.KEY,
-            )
-            return finish(
-                i, kind, if (long) 20 else 25, if (long) 30 else 40, null, null, "na_onderbreking",
-                tone = AdviceTone.ATTENTION, confidence = AdviceConfidence.CAUTION,
-                key = listOf(key), extras = listOfNotNull(loadReason(i), recoveryReason(i), planReason(i), goalReason(i, goalDays)),
-                planDiffers = i.plan != null && !i.plan.kind.isRest && AdviceKind.of(i.plan.kind) != kind, warnings = warnings,
-            )
+        if (gap != null) {
+            val firstDayAfterBreak = gap >= SHORT_BREAK_DAYS
+            // A nearby race keeps its own rule; the returning build-up must never turn a race-week rest into a run.
+            val returning = !firstDayAfterBreak && raceDays == null && i.breakDays != null &&
+                i.breakDays >= SHORT_BREAK_DAYS && i.runsSinceBreak < requiredBuildUpRuns(i.breakDays)
+            // The last two days before a race are rest, also on the first day back from a break. The rest rule wins
+            // there; for a race further away the safer build-up stays.
+            val raceRest = raceDays != null && raceDays <= 2
+            if ((firstDayAfterBreak || returning) && !raceRest) {
+                val longBreak = if (returning) i.breakDays!! >= RETURN_RECOVERY_DAYS else gap >= RETURN_RECOVERY_DAYS
+                // The first day after a long break is a recovery run; the following build-up days are short easy runs.
+                val kind = if (longBreak && !returning) AdviceKind.RECOVERY else AdviceKind.EASY
+                val key = if (returning) {
+                    val runs = if (i.runsSinceBreak == 1) "1 run" else "${i.runsSinceBreak} runs"
+                    AdviceReason(
+                        "Na een onderbreking",
+                        "Je bent terug aan het opbouwen na een onderbreking van ${i.breakDays} dagen. " +
+                            "Je deed sindsdien $runs; houd het nog even rustig voor je weer intensiteit toevoegt.",
+                        ReasonTone.KEY,
+                    )
+                } else {
+                    val breakText = if (longBreak) "een langere onderbreking" else "een korte onderbreking"
+                    AdviceReason(
+                        "Na een onderbreking",
+                        "Je laatste run was $gap dagen geleden: $breakText" +
+                            (if (i.gapKnown) "" else " (met ${i.gapUnknownDays} onbekende ${if (i.gapUnknownDays == 1) "dag" else "dagen"} ertussen)") +
+                            ". Bouw rustig op en zoek nog geen intensiteit.",
+                        ReasonTone.KEY,
+                    )
+                }
+                return finish(
+                    i, kind, if (kind == AdviceKind.RECOVERY) 20 else 25, if (kind == AdviceKind.RECOVERY) 30 else 40,
+                    null, null, "na_onderbreking",
+                    tone = AdviceTone.ATTENTION, confidence = AdviceConfidence.CAUTION,
+                    key = listOf(key), extras = listOfNotNull(loadReason(i), recoveryReason(i), planReason(i), goalReason(i, goalDays)),
+                    planDiffers = i.plan != null && AdviceKind.of(i.plan.kind) != kind, warnings = warnings,
+                )
+            }
         }
 
         // 7. The race week of the nearest race. The last two days are rest; earlier in the week an easy run keeps the
@@ -533,7 +576,7 @@ object DailyAdvisor {
 
         // The long run comes first when it is due: it is the anchor of the week. It is never stacked on a hard session.
         val longLevel = level(i, ReadinessType.LONG)
-        val hardTooRecent = i.daysSinceHard != null && i.daysSinceHard < MIN_DAYS_AFTER_HARD
+        val hardTooRecent = hardTooRecent(i)
         val longDue = i.usualLongMinutes != null && i.daysSinceLong != null &&
             i.daysSinceLong >= FREE_LONG_DAYS &&
             (i.requiredAfterLong == null || i.daysSinceLong >= maxOf(i.requiredAfterLong, MIN_DAYS_AFTER_LONG)) &&
@@ -578,8 +621,7 @@ object DailyAdvisor {
         // A quality session directly after a long run stacks two heavy days, which the free choice never does.
         if (i.daysSinceLong != null && i.daysSinceLong < MIN_DAYS_QUALITY_AFTER_LONG) return null
         val days = i.daysSinceHard ?: return null
-        val required = maxOf(i.requiredAfterHard ?: MIN_DAYS_AFTER_HARD, MIN_DAYS_AFTER_HARD)
-        if (days < required) return null
+        if (days < requiredAfterHard(i)) return null
         val kind = when (i.hardClass) {
             SessionClass.INTERVAL -> AdviceKind.TEMPO
             SessionClass.TEMPO -> AdviceKind.INTERVAL
@@ -831,6 +873,19 @@ object DailyAdvisor {
             (i.deviatingComponents ?: 0) >= 2 ||
             (i.activeSignals ?: 0) >= MANY_SIGNALS ||
             (i.sleepShortfallMinutes ?: 0.0) > SLEEP_SHORTFALL_MINUTES
+
+    /** A long break needs one more calm run than a short one before quality or the long run may return. */
+    private fun requiredBuildUpRuns(breakDays: Int): Int =
+        if (breakDays >= RETURN_RECOVERY_DAYS) RETURN_BUILDUP_RUNS_LONG else RETURN_BUILDUP_RUNS
+
+    /** The owner's own recovery time after a hard session, with the fixed fallback when that time is unknown. */
+    private fun requiredAfterHard(i: CoachInput): Int =
+        maxOf(i.requiredAfterHard ?: MIN_DAYS_AFTER_HARD, MIN_DAYS_AFTER_HARD)
+
+    private fun hardTooRecent(i: CoachInput): Boolean {
+        val days = i.daysSinceHard ?: return false
+        return days < requiredAfterHard(i)
+    }
 
     private fun toneForRecovery(i: CoachInput): AdviceTone = when {
         i.strongComponents.isNotEmpty() || (i.deviatingComponents ?: 0) >= 2 -> AdviceTone.ATTENTION

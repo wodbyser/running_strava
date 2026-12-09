@@ -176,6 +176,28 @@ class DailyRecommendationServiceTest {
         if (i % 6 == 0) run(i + 1L, daysAgo, km = 18.0, minutes = 90) else run(i + 1L, daysAgo)
     }
 
+    /**
+     * History before a break whose last run is [lastRunDaysAgo] days ago. A [heavy] period has a run on each of the
+     * fourteen days before the break; a limited one has four runs spread over those two weeks. The two histories differ
+     * in the load the existing analysis computes, so they can show whether that load changes the advice.
+     */
+    private fun beforeBreak(lastRunDaysAgo: Long, heavy: Boolean): List<Activity> {
+        val days = if (heavy) {
+            (0L until 14L).map { lastRunDaysAgo + it }
+        } else {
+            listOf(lastRunDaysAgo, lastRunDaysAgo + 5, lastRunDaysAgo + 10, lastRunDaysAgo + 15)
+        }
+        return days.mapIndexed { i, d -> run(5000L + i, d) }
+    }
+
+    /** The load the existing analysis computed over the two weeks ending with the last run before the break. */
+    private fun preBreakLoad(snapshot: LoadSnapshot, lastRunDaysAgo: Long): Double = snapshot.sessions
+        .filter {
+            it.isRun && !it.date.isBefore(today.minusDays(lastRunDaysAgo + 14)) &&
+                !it.date.isAfter(today.minusDays(lastRunDaysAgo))
+        }
+        .sumOf { it.trimp ?: 0.0 }
+
     private fun plan(kind: PlannedKind, km: Double? = null, date: LocalDate = today) = PlannedSession(1, date, kind, km, null)
 
     // ------------------------------------------------------------------ ordinary week and the plan
@@ -278,6 +300,18 @@ class DailyRecommendationServiceTest {
     }
 
     @Test
+    fun `a race in next week's plan also starts the race week`() {
+        val raceDate = today.plusDays(7)
+        val plans = MemoryPlans().apply {
+            rows[raceDate] = PlannedSession(1, raceDate, PlannedKind.RACE, 10.0, null)
+        }
+        val advice = rig(history(), plans).recommendation.advice()
+        assertEquals(AdviceKind.EASY, advice.kind)
+        assertEquals("wedstrijdweek", advice.rule)
+        assertEquals(30 to 40, advice.minutesLow to advice.minutesHigh)
+    }
+
+    @Test
     fun `the condition verdict is the same one the race page uses`() {
         val goals = MemoryGoals().apply { save(10_000.0, today.plusDays(30), 3_000, "Tien") }
         val rig = rig(history(), plans = MemoryPlans(), goals = goals)
@@ -349,6 +383,78 @@ class DailyRecommendationServiceTest {
         assertTrue(advice.reasons.first().detail.contains("langere onderbreking"))
         assertEquals(com.running.coach.AlternativeKind.REST, advice.alternative!!.kind)
         assertNull(advice.alternative!!.minutesLow)
+    }
+
+    @Test
+    fun `two easy runs after a long break stay a build-up, not a long run`() {
+        val old = history().filter { java.time.temporal.ChronoUnit.DAYS.between(it.startDate.toLocalDate(), today) >= 30 }
+        val resumed = listOf(run(1001, 2), run(1002, 1))
+        val advice = rig(old + resumed).recommendation.advice()
+        assertEquals(AdviceKind.EASY, advice.kind)
+        assertEquals("na_onderbreking", advice.rule)
+        assertEquals(25 to 40, advice.minutesLow to advice.minutesHigh)
+        assertTrue(advice.reasons.first().detail.contains("opbouwen"))
+    }
+
+    @Test
+    fun `a short break gives the same cautious advice after a heavy or a limited period`() {
+        val heavy = rig(beforeBreak(lastRunDaysAgo = 8, heavy = true))
+        val limited = rig(beforeBreak(lastRunDaysAgo = 8, heavy = false))
+        val heavySnapshot = heavy.load.snapshot()
+        val limitedSnapshot = limited.load.snapshot()
+        // The existing analysis really sees two different pre-break loads; the advice must not treat them as capacity.
+        assertTrue(preBreakLoad(heavySnapshot, 8) > 2 * preBreakLoad(limitedSnapshot, 8))
+
+        val heavyAdvice = heavy.recommendation.advice(heavySnapshot)
+        val limitedAdvice = limited.recommendation.advice(limitedSnapshot)
+        for (advice in listOf(heavyAdvice, limitedAdvice)) {
+            assertEquals(AdviceKind.EASY, advice.kind)
+            assertEquals("na_onderbreking", advice.rule)
+            assertEquals(25 to 40, advice.minutesLow to advice.minutesHigh)
+            assertTrue(advice.reasons.first().detail.contains("korte onderbreking"))
+        }
+    }
+
+    @Test
+    fun `a long break gives the same recovery run after a heavy or a limited period`() {
+        val heavy = rig(beforeBreak(lastRunDaysAgo = 23, heavy = true))
+        val limited = rig(beforeBreak(lastRunDaysAgo = 23, heavy = false))
+        val heavySnapshot = heavy.load.snapshot()
+        val limitedSnapshot = limited.load.snapshot()
+        assertTrue(preBreakLoad(heavySnapshot, 23) > 2 * preBreakLoad(limitedSnapshot, 23))
+
+        val heavyAdvice = heavy.recommendation.advice(heavySnapshot)
+        val limitedAdvice = limited.recommendation.advice(limitedSnapshot)
+        for (advice in listOf(heavyAdvice, limitedAdvice)) {
+            assertEquals(AdviceKind.RECOVERY, advice.kind)
+            assertEquals("na_onderbreking", advice.rule)
+            assertEquals(20 to 30, advice.minutesLow to advice.minutesHigh)
+            assertTrue(advice.reasons.first().detail.contains("langere onderbreking"))
+        }
+    }
+
+    @Test
+    fun `two easy runs after a short break stay a build-up`() {
+        val activities = beforeBreak(lastRunDaysAgo = 9, heavy = true) + listOf(run(6001, 2), run(6002, 1))
+        val advice = rig(activities).recommendation.advice()
+        assertEquals(AdviceKind.EASY, advice.kind)
+        assertEquals("na_onderbreking", advice.rule)
+        assertEquals(25 to 40, advice.minutesLow to advice.minutesHigh)
+        assertTrue(advice.reasons.first().detail.contains("opbouwen"))
+    }
+
+    @Test
+    fun `a break without known load before it is still handled as a break`() {
+        // The runs before the break have no heart rate, so the analysis knows the dates but no load.
+        val activities = (0L until 14L).map { run(7000L + it, 8 + it, hr = null) }
+        val rig = rig(activities)
+        val snapshot = rig.load.snapshot()
+        assertEquals(0.0, preBreakLoad(snapshot, 8))
+        val advice = rig.recommendation.advice(snapshot)
+        assertEquals(AdviceKind.EASY, advice.kind)
+        assertEquals("na_onderbreking", advice.rule)
+        assertEquals(25 to 40, advice.minutesLow to advice.minutesHigh)
+        assertEquals(AdviceConfidence.CAUTION, advice.confidence)
     }
 
     @Test
