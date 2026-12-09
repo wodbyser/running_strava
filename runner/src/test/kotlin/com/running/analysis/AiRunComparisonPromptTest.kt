@@ -50,7 +50,10 @@ class AiRunComparisonPromptTest {
         val rows = listOf(1000 to 350, 1000 to 345) + (1..6).flatMap { listOf(800 to 180, 200 to 90) } + listOf(1000 to 355)
         return rows.mapIndexed { i, (d, t) ->
             Lap(i.toLong(), null, t, t, start, 0, 0, d.toFloat(), d.toFloat() / t, 0f,
-                if (d == 800) 172.4f else 140f, null, 84f, i + 1, 0)
+                if (d == 800) 172.4f else 140f,
+                // Peak HR per lap, as Strava stores it: the interval evidence rule reads the lap maximum.
+                if (d == 800) 178f else 150f,
+                84f, i + 1, 0)
         }
     }
 

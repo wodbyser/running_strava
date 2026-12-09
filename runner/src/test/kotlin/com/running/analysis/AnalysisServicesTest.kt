@@ -21,8 +21,12 @@ class AnalysisServicesTest {
         val rows = listOf(1000 to 350, 1000 to 345) + (1..6).flatMap { listOf(800 to 180, 200 to 90) } + listOf(1000 to 355)
         return rows.mapIndexed { i, (d, t) ->
             val isRep = d == 800
+            // Strava stores a maximum per lap too, and the interval evidence rule reads exactly that peak: a rep without
+            // one is not provably hard work.
             Lap(i.toLong(), null, t, t, at("2026-01-01"), 0, 0, d.toFloat(), d.toFloat() / t, 0f,
-                if (hr == null) null else if (isRep) hr else 140f, null, 84f, i + 1, 0)
+                if (hr == null) null else if (isRep) hr else 140f,
+                if (hr == null) null else if (isRep) hr + 8f else 150f,
+                84f, i + 1, 0)
         }
     }
 
@@ -106,7 +110,7 @@ class AnalysisServicesTest {
     fun `period comparison - auto-lapped reps count once`() {
         // 3 sessions of 3x 2 km (each rep auto-lapped into 2x 1 km) -> 9 reps, not 18.
         fun lap(i: Int, d: Int, t: Int, hr: Float) =
-            Lap(i.toLong(), null, t, t, at("2026-01-01"), 0, 0, d.toFloat(), d.toFloat() / t, 0f, hr, null, 84f, i + 1, 0)
+            Lap(i.toLong(), null, t, t, at("2026-01-01"), 0, 0, d.toFloat(), d.toFloat() / t, 0f, hr, hr + 8f, 84f, i + 1, 0)
         val rows = listOf(Triple(1000, 345, 135f), Triple(1000, 345, 140f)) +
             (1..3).flatMap { listOf(Triple(1000, 270, 168f), Triple(1000, 270, 168f), Triple(400, 150, 150f)) } +
             listOf(Triple(1000, 350, 150f))
