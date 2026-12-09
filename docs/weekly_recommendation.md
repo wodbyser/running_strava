@@ -1,9 +1,109 @@
 # Feature: Weekly Planner & Training Forecast
 
-**Status:** Proposed  
+**Status:** Done (Fase 1–6; historische validatie met de beperking dat er geen snapshots zijn opgeslagen)  
 **Priority:** High  
 **Scope:** Core + Runner + Frontend  
 **Depends on:** Daily Advisor v2 (`improvement-plan.md` §2.1.1)
+
+---
+
+## 0. Implementatiestatus en architectuuraudit
+
+### 0.1 Wat al bestaat en rechtstreeks hergebruikt wordt
+
+| Bestaand onderdeel | Hergebruik in de Weekly Planner |
+|---|---|
+| `core/.../coach/DailyAdvice.kt` (`DailyAdvisor`, `CoachInput`, `DailyAdvice`, `AdviceKind`, `AdviceAlternative`, `AdviceConfidence`) | De enige dagelijkse beslissingslaag. De planner roept `DailyAdvisor.recommend` per dag aan met een gesimuleerde context. Geen tweede coach. |
+| `runner/.../analysis/DailyRecommendationService.kt` | Levert de gemeten `CoachInput` van vandaag (load, herstel, pijn, wedstrijd, planning, historiek). Wordt uitgebreid met `input(snapshot)` zodat de weekly service exact dezelfde basis gebruikt. |
+| `LoadService.snapshot()` (`LoadSnapshot`) | Sessies, dagen, recovery-reeks, `overview` (acute/chronic load, band, signalen, readiness) en `hardIds`. |
+| `PlanService` / `PlanRepository` | Bestaand weekplan, per dag. Alleen lezen; de planner schrijft nooit. |
+| `RaceService.advice()` | Volgend doel en het gedeelde conditieoordeel (`RaceReadiness.condition`). |
+| `PainSignal.of(...)` | Pijnalert/notitie; pijn wordt voor de hele horizon gerespecteerd. |
+| `PlanMath` | Bestaande schatting van geplande belasting per km (niet opnieuw bedacht). |
+| `PerfDates` | Nederlandse datums. |
+| `DailyAdvicePageBuilder` | Bestaande redenen, confidence- en alternatiefteksten. |
+| `AiAnalysisService` | Bestaande promptopbouw en guardrails. |
+
+### 0.2 Afhankelijkheden op “vandaag” en hoe de planner daarmee omgaat
+
+`DailyAdvisor` is datumgebaseerd via `CoachInput.today` en gebruikt `weekPlan`, `done`, `readiness`, `daysSinceRun/Hard/Long`, `breakDays`, `weekRuns`, `load7`, `activeSignals`, `painAlert` en `goal`. De planner:
+
+- **Vandaag** gebruikt exact dezelfde `CoachInput` als `DailyRecommendationService.advice()`. Daardoor is het advies van vandaag gegarandeerd identiek (geen regressie).
+- **Toekomstige dagen** krijgen een gesimuleerde `CoachInput`: de datum schuift op, de reeds voorgestelde sessies worden in `weekPlan` en in de tellers (`daysSinceRun/Hard/Long`, `runsSinceBreak`, `weekRuns`, `hardSessionsLast7`) meegenomen, `done` is leeg en er worden **geen toekomstige herstelmetingen verzonnen**. Alleen de gemeten toestand van vandaag (en voor morgen de laatst gemeten recovery, expliciet als aanname) beïnvloedt de planning.
+- **Verleden dagen** in de geselecteerde periode krijgen geen nieuw advies: daar staan de werkelijk uitgevoerde trainingen en het oude plan. Uitgevoerde trainingen worden nooit overschreven.
+- **Wedstrijden** worden via het bestaande `PlannedKind.RACE` en `CoachGoal` aan de advisor doorgegeven, ook als ze in de tweede week of buiten de gekozen week vallen.
+- **Pijn** is een gemeten beperking en geldt voor de hele horizon tot de gebruiker een nieuwe registratie doet.
+- **Onbekende dagen** blijven onbekend: de planner gebruikt `DayStatus`/`LoadSnapshot.days` niet als nul en de advisor krijgt de bestaande waarschuwingen.
+
+### 0.3 Gekozen architectuur
+
+- **Core (Fase 2):** nieuw bestand `core/.../coach/WeeklyPlan.kt` met `WeeklyPlanner`, `WeeklyInput`, `WeeklyPlan`, `WeeklyPlanDay`, `WhatIf` en `WeeklyConfidence`. De planner is puur en deterministisch, zonder Spring.
+- **Runner (Fase 3):** `WeeklyPlanningService` assembleert `WeeklyInput` uit de bestaande services en roept `WeeklyPlanner.plan` aan. `WeeklyController` levert `/week`, `/week/data`, `/week/plan`, `/week/what-if`, `/week/prompt`.
+- **Frontend (Fase 4):** `templates/week.html` + `WeeklyPageBuilder`, een compacte weekkaart op het dashboard en een navigatie-item onder **Coach**.
+- **AI (Fase 5):** `AiAnalysisService.buildWeeklyPlanPrompt(plan)` met de deterministische week als bron van waarheid en expliciete “niet wijzigen”-regels.
+
+### 0.4 Risico’s en mitigatie
+
+| Risico | Mitigatie |
+|---|---|
+| Dubbele beslissingslogica | De planner bevat geen nieuwe trainingsdrempels; hij roept `DailyAdvisor` aan. Alleen de weeklaag kiest tussen toegestane dagen en spreidt sessies. |
+| Toekomst voorgesteld als gemeten | `DaySource` maakt per dag expliciet onderscheid tussen gemeten, eigen plan, aanname en onbekend. De tweede week krijgt lagere confidence. |
+| Regressie in de Daily Advisor | Vandaag gebruikt de originele `CoachInput`; de bestaande `/today`-tests blijven ongewijzigd en er komt een test dat `WeeklyPlanner` voor vandaag hetzelfde advies geeft. |
+| Onbekende dag als rust | De planner gebruikt de bestaande `DayStatus`-gegevens en de advisorwaarschuwingen; een ontbrekende meting wordt nooit nul. |
+| What-if schrijft per ongeluk | What-if is een puur `WeeklyInput`-overlay; de planner heeft geen repository en de controller schrijft niet. |
+| Trage dashboardload | Het dashboard hergebruikt de al berekende `LoadSnapshot` voor de weekberekening. |
+
+### 0.5 Implementatieplan per fase
+
+1. **Fase 1 (audit):** uitgevoerd, zie 0.1–0.4.
+2. **Fase 2 (core):** `WeeklyPlan.kt` + core-tests voor normale week, load, recovery, onderbreking, pijn, wedstrijd, lange duurloop/kwaliteit, gemiste training, extra training, beschikbaarheid, what-if, 7/14 dagen en confidence.
+3. **Fase 3 (runner) — done:** `DailyRecommendationService.input()`/`basis()`, `PlanService.plansBetween()`, `WeeklyPlanningService`, `WeeklyController`, `WeeklyPageBuilder`.
+4. **Fase 4 (frontend) — done:** `/week`, Coach-navigatie, dagkaarten, statistieken, what-if-formulier, dashboardkaart.
+5. **Fase 5 (AI) — done:** `AiAnalysisService.buildWeeklyPlanPrompt()`, `/week/prompt`, `/week/prompt/download`, tests.
+6. **Fase 6 (validatie) — done:** historische weken op de echte database, controle op afstand, dagen, onbekend en rust; bevindingen en beperking in §0.6 en §12.3.
+
+> **Afwijking van de specificatie:** de planner bewaart geen planningssnapshots in de database (spec §8.2 zegt “onderzoek … vermijd onnodige databasecomplexiteit”). De eerste versie rekent alles on demand opnieuw; de what-if- en herberekenfunctionaliteit is daardoor altijd actueel en er is geen migratie nodig. Dit staat als aandachtspunt in §0.6.
+
+### 0.6 Stand per fase
+
+**Fase 2 (core) — done.** Nieuw: `core/.../coach/WeeklyPlan.kt` (`WeeklyMode`, `WeeklyConfidence`, `DaySource`, `WeeklyPlanDay`, `WeeklyStats`, `WeeklyPlan`, `WhatIf`, `WeeklyInput`, `WeeklyPlanner`) en `core/.../coach/BreakState.kt`. `BreakState` is uit `DailyRecommendationService` naar `core` verhuisd zodat dagadvies en weekplanning dezelfde onderbrekingsregel gebruiken. `DailyAdvisor` kreeg de gedeelde checks `gapAfterHard`, `gapAfterLong`, `nextQuality`, `qualityFits`, `longFits`; `recommend` gebruikt ze nu zelf, dus er is één bron voor de drempels.
+
+Keuzes die in de code staan en niet in de oorspronkelijke tekst:
+
+- **Vandaag** is exact `DailyAdvisor.recommend(base)` met de originele `CoachInput`. De weeklaag raakt vandaag niet aan.
+- **Toekomstige dagen** krijgen `readiness = emptyList()`, `deviatingComponents/load7/activeSignals/sleepShortfall = null`, `loadLevel = UNKNOWN`. Er wordt dus geen herstelmeting verzonnen. De tellers (`daysSinceRun/Hard/Long`, `hardSessionsLast7`, `runDaysLast7`, `weekRuns`, `runsSinceBreak`) worden opnieuw berekend uit gemeten historie plus de al voorgestelde sessies.
+- De **weekverdeling** komt uit het eigen ritme: `usualRunDaysPerWeek` (fallback `runDaysLast7`, dan `weekRuns`, laatste redmiddel 3), kwaliteit uit `hardSessionsLast7` (minstens 1 als er ooit hard gelopen is, hoogstens `MAX_QUALITY_LAST_7`), lange duurloop 1 als `usualLongMinutes` bekend is. De weekdagen zijn de dagen die de eigenaar werkelijk gebruikt.
+- Een **gegenereerde sessie** gaat als plan door `DailyAdvisor` (die kan weigeren of verzachten); de reden wordt daarna “Deze week …” in plaats van “Je eigen planning”. Een **rustdag** uit de verdeling vervangt alleen een vrije keuze; pijn, wedstrijd, herstel, onderbreking en het eigen plan houden voorrang.
+- **Wat-als** en **niet beschikbaar** zijn overlays op `WeeklyInput`; de planner heeft geen repository en schrijft niets.
+- **Confidence** van de week is die van de minst zekere dag (vandaag hoog, dagen 1–6 middel, dag 7+ laag; ontbrekende metingen verlagen).
+- **Na een wedstrijd** geldt de bestaande harde-trainingsafstand; er is geen nieuwe post-race-regel toegevoegd.
+
+Tests: `core/src/test/.../WeeklyPlannerTest.kt` dekt de scenario's uit §12.1/12.2 (normale week, hoge/lage belasting, slecht herstel, onvolledige dekking, onbekende dag, 7- en 14-daagse onderbreking, wedstrijd binnen 7 dagen en in de volgende week, dag na wedstrijd, pijn, kwaliteit na lange duurloop, gemist, extra, beschikbaarheid, what-if, 14 dagen, vandaag identiek aan `/today`). `:core:test :runner:test` is groen (1077 tests, 0 failures).
+
+**Fase 3 (runner) — done.** `DailyRecommendationService` stelt nu `basis(snapshot)`/`input(snapshot)` beschikbaar (`DailyBasis(input, runs, weekPlan, upcomingRacePlans)`), zodat de week exact dezelfde gemeten basis en dezelfde runs gebruikt als het dagadvies; `advice()` delegeert daarnaar en verandert niet van uitkomst. `PlanService.plansBetween(from, to)` is de enige nieuwe leesfunctie. Nieuw: `runner/.../analysis/WeeklyPlanningService.kt` (maandag als weekstart, 7 of 14 dagen, plannen van start tot en met `eind + 7` zodat de wedstrijdweek van de laatste dagen klopt, `hardIds` en `DayStatus` uit dezelfde `LoadSnapshot`, "kan niet" uit de planregel met `WeeklyPlanner.UNAVAILABLE_NOTE`) en `runner/.../frontend/WeeklyController.kt` (`GET /week`, `GET /week/data`, `POST /week/what-if`, `POST /week/unavailable`, `POST /week/plan`, `GET /week/prompt`, `GET /week/prompt/download`). Geen enkele GET schrijft; what-if is een queryparameter en de controller schrijft die nooit weg.
+
+Afwijkingen en keuzes in de runner:
+
+- **Geen nieuwe opslag.** Een dag die niet kan, wordt bewaard als bestaande planregel `REST` met note `niet beschikbaar` (constante in `core`). Daardoor is er geen extra tabel, geen migratie en blijven `/plan` en de bestaande planopslag werken.
+- **`/week` rendert altijd.** Een onleesbare `week`-parameter geeft een melding en de huidige week; `days` wordt op 7 of 14 afgekapt (alles ≥ 14 wordt 14).
+- **Dashboard hergebruikt zijn snapshot.** `FrontendController` laadt `LoadService.snapshot()` één keer en gebruikt die voor zowel het dagadvies als de weekkaart, zodat de pagina de belastinganalyse niet twee keer draait.
+- **`/week/data`** geeft de ruwe `WeeklyPlan` als JSON voor tests en latere clients; het is geen tweede berekening.
+
+Tests: `runner/src/test/.../WeeklyPlanningServiceTest.kt` (vandaag identiek aan het dagadvies, maandagstart en 7/14 dagen, gemeten dag als `DONE`, eigen plan in beide modi, "kan niet", what-if schrijft niets, tweede week laag, AI-prompt zonder verzonnen cijfers) en `runner/src/test/.../WeekControllerTest.kt` (renderen zonder halve template, onleesbare week, 14 dagen, opslaan, "kan niet" aan/uit, what-if als redirect zonder schrijfactie, AI-pagina).
+
+**Fase 4 (frontend) — done.** `week.html` op de bestaande bouwstenen: conclusie eerst (`.hero`), statistieken in `.stat-grid`, 7/14 en modus als `.seg`, per dag een `.day-card` met bronpil, advies, eigen plan, gedaan, reden en een `details` met what-if, "kan niet" en "zet in mijn plan". Nederlandse datums via `PerfDates`, geen ISO-datums in de tekst, alles zonder JavaScript-behoefte. Coach-menu heeft "Weekadvies"; het dashboard heeft een kaart "Deze week" met zeven chips (`.week-strip`, twee kolommen op mobiel). `WeeklyPageBuilder` formatteert alleen: geen drempel of beslissing staat in de runner.
+
+**Fase 5 (AI) — done.** `AiAnalysisService.buildWeeklyPlanPrompt(plan)` bouwt dezelfde context en guardrails als het dagadvies, met de verdeling, elke dag met bron, eigen plan, "waarom", afwijking en de waarschuwingen. De prompt zegt expliciet dat de AI niets mag toevoegen, verplaatsen of verzwaren en dat onbekend onbekend blijft. Zonder gegevens geeft de prompt de bestaande "geen trainingsdata"-tekst terug in plaats van een verzonnen week. `/week/prompt` toont hem, `/week/prompt/download` geeft `weekplanning.txt`.
+
+**Fase 6 (historische validatie) — done, met één harde beperking.** De validatie liep op de echte database (PostgreSQL, 535 runs) via `/week/data` voor twaalf weken:
+
+- **Afstand en dagen kloppen exact met de database.** Voor twaalf opeenvolgende weken (3 aug – 26 okt 2026) is `stats.doneKm` van de pagina gelijk aan de SQL-som per week: 72,9 / 17,1 / 37,4 / 70,3 / 75,8 / 39,2 / 79,5 / 85,3 / 57,5 / 45,7 / 0,0 / 32,1 km. Ook het aantal dagen met een training klopt per week.
+- **Onbekend blijft onbekend.** Weken zonder registratie én zonder horlogebewijs (9 nov – 6 dec) tonen zeven dagen `Onbekend`, geen rust en geen training.
+- **Gevonden en hersteld tijdens de validatie:** een bevestigde rustdag in het verleden werd als `Uitgevoerd` met "Geen training" getoond; dat is nu `DaySource.REST` met "Rust". Een dag met een andere sport dan lopen heet nu "Andere activiteit". Beide zijn met tests vastgelegd.
+- **Beperking:** omdat er bewust geen snapshots worden bewaard (§0.5, afwijking), is niet te herspelen wat de app op dat moment had geadviseerd. De validatie controleert daarom de reconstrueerbare delen (uitgevoerd, onbekend, rust, eigen plan) en de invarianten van de verdeling zitten in de core-tests. Wie later een echt "toen versus nu" wil, heeft daarvoor wél opslag van de input nodig.
+- **Datacontrole:** de owner-database heeft sinds 31 oktober geen looptraining. De week van 9 december laat daarom terecht een herstelopbouw zien en de confidence staat op laag; dat is gedrag van de bestaande Daily Advisor, niet van de weeklaag.
+
+Frontend gecontroleerd in een browser (Chrome, echte data, tweede instantie op poort 8091, de app op 8080 bleef draaien): `/week` op 1280 px en op 390 px (echte mobiele viewport), `/week?days=14`, een what-if dat door de daglaag geweigerd wordt, `/week/prompt` en het dashboard met de weekkaart. Daarbij zijn de encoding van `–` en `·`, de dubbele "vandaag, vandaag" in de prompt, de kop boven een 14-daagse week en de onduidelijke weergave van een geweigerde what-if hersteld.
 
 ---
 
@@ -679,6 +779,8 @@ Onderzoek specifiek of de planner realistische weken genereert en geen trainings
 
 Historische validatie is een kwaliteitscontrole, geen bewijs dat een bepaalde planning fysiologisch optimaal is.
 
+**Uitgevoerd (zie §0.6).** Twaalf weken op de echte database: afstand en trainingsdagen per week kloppen exact met SQL, onbekende weken blijven onbekend, en een bevestigde rustdag in het verleden wordt sindsdien als rust getoond. De aanbevelingen van de planner zijn niet te herspelen omdat er geen snapshots worden bewaard (bewuste afwijking, §0.5); de invarianten daarvan zijn in de core-tests afgedekt.
+
 ### 12.4 Frontend tests
 
 Controleer minimaal:
@@ -772,22 +874,22 @@ Werk in afzonderlijke fases. Implementeer niet alles in één grote wijziging.
 
 De feature is afgerond wanneer:
 
-- [ ] Een volledige aanbevolen trainingsweek gegenereerd kan worden.
-- [ ] Een planning voor 14 dagen mogelijk is.
-- [ ] De bestaande DailyAdvisor-logica hergebruikt wordt.
-- [ ] De planner rekening houdt met de onderlinge afhankelijkheid van trainingen.
-- [ ] De huidige trainingsbelasting en recovery correct worden meegenomen.
-- [ ] Wedstrijden en tapering correct verwerkt worden.
-- [ ] Trainingsonderbrekingen correct verwerkt worden.
-- [ ] Het bestaande trainingsplan vergeleken kan worden met het coachadvies.
-- [ ] De gebruiker toekomstige weken kan bekijken.
-- [ ] De gebruiker what-if scenario's kan testen.
-- [ ] De resterende planning opnieuw berekend kan worden na nieuwe data.
-- [ ] Uitgevoerde trainingen nooit worden overschreven.
-- [ ] AI uitsluitend uitleg geeft.
-- [ ] De API- en core-tests slagen.
-- [ ] De frontend op desktop en mobiel gecontroleerd is.
-- [ ] Historische validatie is uitgevoerd.
+- [x] Een volledige aanbevolen trainingsweek gegenereerd kan worden. (`WeeklyPlanner`, `/week`, dashboardkaart; `WeeklyPlannerTest`.)
+- [x] Een planning voor 14 dagen mogelijk is. (7/14-segment, `days=14`, `WeeklyPlannerTest` en `WeekControllerTest`.)
+- [x] De bestaande DailyAdvisor-logica hergebruikt wordt. (`DailyAdvisor.recommend` per dag, vandaag letterlijk dezelfde `CoachInput`; `WeeklyPlanningServiceTest` vergelijkt vandaag met `/today`.)
+- [x] De planner rekening houdt met de onderlinge afhankelijkheid van trainingen. (Simulatie van de voorgestelde sessies, `gapAfterHard/Long`, `qualityFits/longFits`; core-tests.)
+- [x] De huidige trainingsbelasting en recovery correct worden meegenomen. (Zelfde `LoadSnapshot` en `basis()`; toekomstige dagen krijgen géén verzonnen herstel, de confidence en waarschuwing zeggen dat.)
+- [x] Wedstrijden en tapering correct verwerkt worden. (Raceplan blijft in beide modi staan, wedstrijdweek uit de advisor, plannen tot `eind + 7`; core-tests.)
+- [x] Trainingsonderbrekingen correct verwerkt worden. (`BreakState` in `core` voor dag en week; core- en runner-tests.)
+- [x] Het bestaande trainingsplan vergeleken kan worden met het coachadvies. (Per dag "Plan", "Gedaan", `changed`/`changeNote`, `stats.plannedKm`; tests.)
+- [x] De gebruiker toekomstige weken kan bekijken. (`/week` met vorige/volgende week en 7/14 dagen.)
+- [x] De gebruiker what-if scenario's kan testen. (`POST /week/what-if`, pure overlay, antwoord van de daglaag zichtbaar; `WeekControllerTest`, `WeeklyPlannerTest`, `WeeklyPlanningServiceTest`.)
+- [x] De resterende planning opnieuw berekend kan worden na nieuwe data. (Niets wordt opgeslagen: elke request rekent opnieuw uit de database.)
+- [x] Uitgevoerde trainingen nooit worden overschreven. (De planner schrijft nooit; alleen het eigen plan en "kan niet" gaan via de bestaande planopslag.)
+- [x] AI uitsluitend uitleg geeft. (`buildWeeklyPlanPrompt` met expliciete verboden en dezelfde guardrails.)
+- [x] De API- en core-tests slagen. (`:core:test :runner:test`: 1077 tests, 0 failures.)
+- [x] De frontend op desktop en mobiel gecontroleerd is. (Chrome, echte data, 1280 px en 390 px, plus 14 dagen, what-if, prompt en dashboard.)
+- [x] Historische validatie is uitgevoerd. (Twaalf weken op de echte database; beperking en bevindingen in §0.6.)
 
 ---
 

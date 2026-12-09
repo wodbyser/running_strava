@@ -76,6 +76,9 @@ class PlanService(
 
     fun plansForWeek(start: LocalDate): List<PlannedSession> = repository.findBetween(start, start.plusDays(6))
 
+    /** Every plan row between two dates, for a horizon that can be longer or shorter than one week. */
+    fun plansBetween(from: LocalDate, to: LocalDate): List<PlannedSession> = repository.findBetween(from, to)
+
     /** Only the seven days of the week are writable; anything else from a hand-made request is ignored. */
     fun saveWeek(weekStart: LocalDate, rows: List<PlanRow>): SaveResult {
         val end = weekStart.plusDays(6)

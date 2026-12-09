@@ -974,6 +974,8 @@ Het doel is niet om iedere afwijking een oorzaak toe te kennen, maar om de gebru
 
 ## 2.8. Feature: Weekly Planner & Training Forecast
 
+**Status:** done. Audit, core, runner, frontend, AI en historische validatie zijn uitgevoerd; zie `weekly_recommendation.md` §0.6 voor de stand per fase, de afwijkingen en de beperkingen.
+
 **Hoge prioriteit — Functionaliteit**
 
 Zie `weekly_recommendation.md` voor de volledige functionele en technische specificatie.

@@ -48,6 +48,7 @@ STRAVA_CLIENT_ID=xxx STRAVA_CLIENT_SECRET=xxx ./gradlew :runner:bootRun
 | `GET /admin/users` | Owner only, only with `app.multi-user.enabled=true` (404 otherwise): users, counts, last sync, disable/enable, single-use invite codes |
 | `GET /blocks` | Two training blocks side by side (default 6 weeks; blocks end the day before a Strava-marked race or yesterday for "nu"; `fromA/tillA/fromB/tillB`, `weeks`, `w=true` applies a new length around the same end): volume, load, recovery, fitness. Read-only, computed on demand |
 | `GET /plan` | Weekly plan per day (`?week=YYYY-MM-DD`, Monday of that week), planned against done, estimated planned load against the usual build-up. `POST /plan/save` stores the seven days (a blank type clears a day) |
+| `GET /week` | Week forecast (7 or 14 days, `?week=&days=&mode=OPTIMIZE_PLAN\|RECOMMEND`): the distribution above the Daily Advisor, per day source/confidence, own plan against advice, what-if and "kan niet" (read-only, computed on demand; `/week/data` is the JSON, `/week/prompt` the AI explanation). `POST /week/plan`, `POST /week/what-if`, `POST /week/unavailable` |
 | `GET /ai` | AI prompt page (copy-paste for external chatbots, no API key needed) |
 | `POST /ai/answer` | Optional in-app AI answer for the generated prompt (JSON; needs `AI_API_KEY`, see `docs/ai-integration.md`) |
 | `GET /auth/strava` | Strava OAuth initiation |

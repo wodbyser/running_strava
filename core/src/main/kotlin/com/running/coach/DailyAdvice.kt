@@ -262,6 +262,53 @@ object DailyAdvisor {
     /** A quality session needs at least one calm day after a long run: never two heavy days in a row. */
     const val MIN_DAYS_QUALITY_AFTER_LONG = 2
 
+    // ------------------------------------------------------------------ shared checks
+
+    /*
+     * The checks below are the ones [recommend] already uses. The Weekly Planner calls the same functions instead of
+     * repeating the thresholds, so a day can never be "too soon" on one page and fine on the other.
+     */
+
+    /** The owner's own recovery time after a hard session, with the fixed fallback when that time is unknown. */
+    fun gapAfterHard(requiredAfterHard: Int?): Int =
+        maxOf(requiredAfterHard ?: MIN_DAYS_AFTER_HARD, MIN_DAYS_AFTER_HARD)
+
+    /** The owner's own recovery time after a long run, with the fixed floor when that time is unknown. */
+    fun gapAfterLong(requiredAfterLong: Int?): Int =
+        maxOf(requiredAfterLong ?: MIN_DAYS_AFTER_LONG, MIN_DAYS_AFTER_LONG)
+
+    /** The quality type that alternates with the last hard session: after intervals a tempo, after a tempo intervals. */
+    fun nextQuality(hardClass: SessionClass?): AdviceKind? = when (hardClass) {
+        SessionClass.INTERVAL -> AdviceKind.TEMPO
+        SessionClass.TEMPO -> AdviceKind.INTERVAL
+        else -> null
+    }
+
+    /**
+     * Whether a quality session fits the recent history, apart from today's readiness and the plan: enough days since
+     * the last hard session, no third quality inside seven days, not right after a long run, and no condition trend
+     * against it. The readiness check stays in [recommend], because it needs today's measurement.
+     */
+    fun qualityFits(
+        daysSinceHard: Int?,
+        daysSinceLong: Int?,
+        hardSessionsLast7: Int,
+        condition: RPart?,
+        requiredAfterHard: Int?,
+    ): Boolean {
+        if (hardSessionsLast7 >= MAX_QUALITY_LAST_7) return false
+        if (condition?.stance == RStance.AGAINST) return false
+        if (daysSinceLong != null && daysSinceLong < MIN_DAYS_QUALITY_AFTER_LONG) return false
+        val days = daysSinceHard ?: return false
+        return days >= gapAfterHard(requiredAfterHard)
+    }
+
+    /** Whether a long run fits the recent history: not right after a hard session and not too soon after a long one. */
+    fun longFits(daysSinceLong: Int?, daysSinceHard: Int?, requiredAfterLong: Int?, requiredAfterHard: Int?): Boolean {
+        if (daysSinceLong != null && daysSinceLong < gapAfterLong(requiredAfterLong)) return false
+        return daysSinceHard == null || daysSinceHard >= gapAfterHard(requiredAfterHard)
+    }
+
     fun recommend(i: CoachInput): DailyAdvice {
         val today = i.today
         val goalDays = i.goal?.let { ChronoUnit.DAYS.between(today, it.date) }
@@ -615,18 +662,9 @@ object DailyAdvisor {
 
     private fun qualityCandidate(i: CoachInput, laterQuality: Boolean): AdviceKind? {
         if (laterQuality) return null
-        if (i.hardSessionsLast7 >= MAX_QUALITY_LAST_7) return null
         if ((i.activeSignals ?: 0) >= SOME_SIGNALS) return null
-        if (i.condition?.stance == RStance.AGAINST) return null
-        // A quality session directly after a long run stacks two heavy days, which the free choice never does.
-        if (i.daysSinceLong != null && i.daysSinceLong < MIN_DAYS_QUALITY_AFTER_LONG) return null
-        val days = i.daysSinceHard ?: return null
-        if (days < requiredAfterHard(i)) return null
-        val kind = when (i.hardClass) {
-            SessionClass.INTERVAL -> AdviceKind.TEMPO
-            SessionClass.TEMPO -> AdviceKind.INTERVAL
-            else -> return null
-        }
+        if (!qualityFits(i.daysSinceHard, i.daysSinceLong, i.hardSessionsLast7, i.condition, i.requiredAfterHard)) return null
+        val kind = nextQuality(i.hardClass) ?: return null
         return if (level(i, kind.readinessType()) == ReadinessLevel.NONE) kind else null
     }
 
@@ -879,8 +917,7 @@ object DailyAdvisor {
         if (breakDays >= RETURN_RECOVERY_DAYS) RETURN_BUILDUP_RUNS_LONG else RETURN_BUILDUP_RUNS
 
     /** The owner's own recovery time after a hard session, with the fixed fallback when that time is unknown. */
-    private fun requiredAfterHard(i: CoachInput): Int =
-        maxOf(i.requiredAfterHard ?: MIN_DAYS_AFTER_HARD, MIN_DAYS_AFTER_HARD)
+    private fun requiredAfterHard(i: CoachInput): Int = gapAfterHard(i.requiredAfterHard)
 
     private fun hardTooRecent(i: CoachInput): Boolean {
         val days = i.daysSinceHard ?: return false

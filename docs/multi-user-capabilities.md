@@ -17,6 +17,7 @@ De eigenaar is altijd `BOTH` (alles volledig, geen enkele melding). Een account 
 | `/ai` | volledig | gedeeltelijk: prompt zegt expliciet dat rondes en hoogtemeters ontbreken | volledig |
 | `/next-training`, `/rate-training`, `/compare`, `/compare-runs`, `/coach` | volledig | gedeeltelijk (zelfde reden als hierboven) | volledig |
 | `/plan` | volledig | volledig | volledig |
+| `/week` | gedeeltelijk: het advies van vandaag mist je herstelmetingen; de dagen erna zijn altijd een verwachting met de zekerheid erbij | volledig | volledig |
 
 Gedeeltelijke pagina's tonen bovenaan één gele regel (`capabilityNote`, layout). Niet-beschikbare pagina's sturen naar `/unavailable`
 (één vast paneel, `unavailable.html`), nooit een lege grafiek of een foutpagina.

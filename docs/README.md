@@ -16,6 +16,7 @@ Start here when you need documentation. Only the files listed under **Active** a
 | [`multi-user-status.md`](multi-user-status.md) | Multi-user: state, flag, pre-launch checklist | Tenant, security, admin, launch work |
 | [`multi-user-design.md`](multi-user-design.md) | Multi-user design, phases, owner-safety rules, review corrections | Before changing `SecurityConfig`, datasource/JPA, schedulers |
 | [`multi-user-capabilities.md`](multi-user-capabilities.md) | Which page needs which data source (`STRAVA`/`GARMIN`/`BOTH`) | Capability matrix work |
+| [`weekly_recommendation.md`](weekly_recommendation.md) | Weekly planner: audit, phase status, deviations, validation | Week forecast / `/week` work |
 
 Open work lives in `improvement-plan.md`; do not add a second "ideas" or "TODO" file.
 

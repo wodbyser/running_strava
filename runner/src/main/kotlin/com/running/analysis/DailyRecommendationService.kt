@@ -1,15 +1,18 @@
 package com.running.analysis
 
+import com.running.coach.BreakState
 import com.running.coach.CoachGoal
 import com.running.coach.CoachInput
 import com.running.coach.DailyAdvice
 import com.running.coach.DailyAdvisor
 import com.running.coach.PainSignal
 import com.running.load.DayStatus
+import com.running.load.LoadSession
 import com.running.load.LoadStats
 import com.running.load.RecoveryTime
 import com.running.load.SessionClass
 import com.running.plan.PlannedKind
+import com.running.plan.PlannedSession
 import org.springframework.stereotype.Service
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -31,7 +34,13 @@ class DailyRecommendationService(
 
     fun advice(): DailyAdvice = advice(loadService.snapshot())
 
-    fun advice(snapshot: LoadSnapshot): DailyAdvice {
+    fun advice(snapshot: LoadSnapshot): DailyAdvice = DailyAdvisor.recommend(input(snapshot))
+
+    /** The measured input of today, exactly as the daily advice builds it. The weekly planner starts from this. */
+    fun input(snapshot: LoadSnapshot): CoachInput = basis(snapshot).input
+
+    /** Input, measured runs and the own plan around today: the weekly planner needs all three, without redoing them. */
+    fun basis(snapshot: LoadSnapshot): DailyBasis {
         val today = snapshot.today
         val overview = snapshot.overview
         // Without a heart-rate reference the load analysis has no sessions at all, but the runs still exist. Then the
@@ -63,7 +72,7 @@ class DailyRecommendationService(
         val last7 = runs.filter { !it.date.isBefore(today.minusDays(6)) }
         // The break that ended just before the current run streak. The last-run gap alone forgets it as soon as the
         // owner runs once or twice; this keeps those first runs a build-up.
-        val (breakDays, runsSinceBreak) = breakState(runs.map { it.date }.distinct().sorted())
+        val (breakDays, runsSinceBreak) = BreakState.of(runs.map { it.date }).let { it.breakDays to it.runsSinceBreak }
         val hardLast7 = runs.count { it.id in snapshot.hardIds && !it.date.isBefore(today.minusDays(6)) }
         val usualRunDays = LoadStats.median(
             overview.weeks.filter { it.week.complete && it.week.knownDays == 7 }.map { it.week.runs.toDouble() },
@@ -111,31 +120,10 @@ class DailyRecommendationService(
             acuteDays = overview.windows.acuteDays,
             chronicDays = overview.windows.chronicDays,
         )
-        return DailyAdvisor.recommend(input)
+        return DailyBasis(input, runs, weekPlan, upcomingRacePlans)
     }
 
     private fun mornings(time: RecoveryTime?): Int? = (time as? RecoveryTime.Mornings)?.mornings
-
-    /**
-     * The interruption that ended just before the current run streak, if any. The walk starts at the last run and goes
-     * back while the gaps between run days stay shorter than a break; the gap that stops it is the interruption. The
-     * result is that gap in days and the number of distinct run days after it. No runs, or only short gaps, give null.
-     */
-    private fun breakState(runDates: List<LocalDate>): Pair<Int?, Int> {
-        if (runDates.isEmpty()) return null to 0
-        var start = runDates.lastIndex
-        var breakDays: Int? = null
-        while (start > 0) {
-            val gap = ChronoUnit.DAYS.between(runDates[start - 1], runDates[start]).toInt()
-            if (gap >= DailyAdvisor.SHORT_BREAK_DAYS) {
-                breakDays = gap
-                break
-            }
-            start--
-        }
-        if (breakDays == null) return null to 0
-        return breakDays to (runDates.size - start)
-    }
 
     companion object {
         /** An easy run from the last eight weeks describes what "usual" means now. */
@@ -145,3 +133,15 @@ class DailyRecommendationService(
         const val LONG_LOOKBACK_DAYS = 112L
     }
 }
+
+/**
+ * The measured base of the daily advice: the input itself, the runs it was built from, and the owner's plan around
+ * today. The weekly planner takes the input for today and the runs as the measured history of the days after today, so
+ * both layers work from exactly the same numbers.
+ */
+data class DailyBasis(
+    val input: CoachInput,
+    val runs: List<LoadSession>,
+    val weekPlan: List<PlannedSession>,
+    val upcomingRacePlans: List<PlannedSession>,
+)

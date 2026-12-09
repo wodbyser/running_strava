@@ -355,6 +355,99 @@ class AiAnalysisService(
         """.trimMargin()
     }
 
+    fun buildWeeklyPlanPrompt(plan: com.running.coach.WeeklyPlan): String {
+        val context = buildTrainingContext()
+        if (context == NO_DATA || context == NO_DATA_GARMIN) return context
+        val block = weeklyPlanBlock(plan)
+
+        return """
+            |Je bent een ervaren hardloopcoach. De app heeft de komende week al verdeeld met vaste, deterministische
+            |regels: per dag dezelfde Daily Advisor als op de pagina van vandaag, met daarboven een verdeling over de
+            |week. Jouw taak is die week uitleggen. Je mag geen training toevoegen, verplaatsen of verzwaren.
+            |
+            |$block
+            |
+            |Leg in het Nederlands uit, in deze volgorde:
+            |1. Waarom deze verdeling bij deze loper past: hoeveel trainingsdagen, waarom daar kwaliteit en daar de lange
+            |   duurloop, en waarom de rustdagen op die plaats staan.
+            |2. Wat de belangrijkste beperking van deze week is: welke gegevens ontbreken (herstel van toekomstige dagen,
+            |   onvolledige belasting, onbekende dagen) en wat de app dus niet ziet.
+            |3. Hoe de zwaarste dag van de week uit te voeren, in gewone taal.
+            |4. Wat de loper zelf in de gaten moet houden: pijn, slaap, vermoeidheid en zin, en wanneer hij een dag
+            |   rustiger moet maken.
+            |
+            |Harde regels:
+            |- Verhoog de intensiteit nooit en voeg geen training of trainingsdag toe.
+            |- Verplaats geen sessie naar een dag die in de week als rust of onbekend staat.
+            |- Het aantal kwaliteitssessies en de lange duurloop staan vast; leg uit, verander niet.
+            |- Onbekend blijft onbekend: een dag zonder registratie is geen rustdag en geen training.
+            |- Verzin geen cijfers die niet in de gegevens staan. Ontbreekt iets, zeg dat.
+            |- Dit is geen medische beoordeling.
+            |
+            |${guardrailsBlock(withLaps = false)}
+            |<trainingshistoriek>
+            |$context
+            |</trainingshistoriek>
+        """.trimMargin()
+    }
+
+    private fun weeklyPlanBlock(plan: com.running.coach.WeeklyPlan): String = buildString {
+        val s = plan.stats
+        appendLine("Week van ${PerfDates.day(plan.startDate)} tot en met ${PerfDates.day(plan.endDate)} (${plan.days} dagen).")
+        appendLine("Vandaag: ${PerfDates.dayLong(plan.today)}.")
+        appendLine("Modus: ${plan.mode.label}.")
+        appendLine()
+        appendLine("Verdeling $TAG_COMPUTED:")
+        appendLine("- Trainingen: ${s.runDays}; rustdagen: ${s.restDays}; kwaliteit: ${s.qualityDays}.")
+        appendLine(
+            "- Afstand: " + (
+                if (s.kmLow != null && s.kmHigh != null) {
+                    "${"%.1f".format(Locale.ROOT, s.kmLow).replace('.', ',')}–${"%.1f".format(Locale.ROOT, s.kmHigh).replace('.', ',')} km"
+                } else "onbekend"
+                ),
+        )
+        s.longRunDate?.let { appendLine("- Lange duurloop: ${PerfDates.dayLong(it)}.") }
+        if (s.raceDates.isNotEmpty()) {
+            appendLine("- Wedstrijd: ${s.raceDates.joinToString(", ") { PerfDates.dayLong(it) }}.")
+        }
+        appendLine("- Zekerheid: ${plan.confidence.label}.")
+        appendLine("- Je eigen plan: ${"%.1f".format(Locale.ROOT, s.plannedKm).replace('.', ',')} km in deze periode.")
+        appendLine()
+        appendLine("Per dag (bron en advies zijn $TAG_COMPUTED; uitgevoerde trainingen zijn $TAG_MEASURED):")
+        plan.dayPlans.forEach { day ->
+            val head = buildString {
+                append("- ${PerfDates.dayLong(day.date)} (${day.source.label.lowercase()}")
+                if (day.date == plan.today && day.source != com.running.coach.DaySource.TODAY) append(", vandaag")
+                append("): ")
+                append(day.kind?.label ?: "geen training")
+                day.advice?.summary?.let { append(" · $it") }
+                if (day.done.isNotEmpty()) {
+                    append(" · gedaan: ")
+                    append(day.done.joinToString(", ") { "${it.name} (${"%.1f".format(Locale.ROOT, it.distanceMeters / 1000).replace('.', ',')} km)" })
+                }
+            }
+            appendLine(head)
+            day.plan?.let { p ->
+                appendLine("  Eigen plan: ${p.kind.label.lowercase()}" + (p.distanceKm?.let { " (${"%.1f".format(Locale.ROOT, it).replace('.', ',')} km)" } ?: ""))
+            }
+            day.advice?.reasons?.firstOrNull { it.tone == com.running.coach.ReasonTone.KEY }?.let { r ->
+                appendLine("  Waarom: ${r.title} — ${r.detail}")
+            }
+            day.changeNote?.let { appendLine("  Afwijking van het eigen plan: $it") }
+            if (day.source == com.running.coach.DaySource.UNKNOWN) {
+                appendLine("  Onbekend: er is geen registratie en geen bevestigde rustdag.")
+            }
+            if (day.source == com.running.coach.DaySource.UNAVAILABLE) {
+                appendLine("  Niet beschikbaar: de loper kan op deze dag niet trainen.")
+            }
+        }
+        if (plan.warnings.isNotEmpty()) {
+            appendLine()
+            appendLine("Wat de app niet weet:")
+            plan.warnings.forEach { appendLine("- $it") }
+        }
+    }
+
     fun buildActivityRatingPrompt(activityId: Long): String? {
         val activity = activityRepository.findById(activityId) ?: return null
         val laps = activityRepository.findLaps(activityId)

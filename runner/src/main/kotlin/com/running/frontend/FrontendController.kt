@@ -20,7 +20,10 @@ import com.running.analysis.PerformanceGlossary
 import com.running.analysis.SessionKindService
 import com.running.analysis.TrainingRatingGlossary
 import com.running.analysis.TrainingRatingPageBuilder
+import com.running.analysis.WeeklyPageBuilder
+import com.running.analysis.WeeklyPlanningService
 import com.running.analysis.TrainingRatingService
+import com.running.coach.WeeklyMode
 import com.running.strava.domain.Activity
 import com.running.strava.domain.ActivityStream
 import com.running.strava.domain.Lap
@@ -73,6 +76,7 @@ class FrontendController(
     private val bestEffortService: BestEffortService,
     private val loadService: LoadService,
     private val dailyRecommendationService: DailyRecommendationService,
+    private val weeklyPlanningService: WeeklyPlanningService,
     private val trainingRatingService: TrainingRatingService,
     private val garminSync: com.running.garmin.web.GarminSyncView,
     private val garminRepository: com.running.garmin.spi.GarminRepository,
@@ -160,9 +164,14 @@ class FrontendController(
         }
         // The daily recommendation is the conclusion of the app, so the dashboard opens with it (improvement plan 2.1).
         if (allRuns.isNotEmpty()) {
-            val advice = dailyRecommendationService.advice()
+            // One snapshot for both the day and the week: the dashboard never runs the load analysis twice.
+            val snapshot = loadService.snapshot()
+            val advice = dailyRecommendationService.advice(snapshot)
             model.addAttribute("todayAdvice", advice)
             model.addAttribute("todayPage", DailyAdvicePageBuilder.build(advice))
+            val week = weeklyPlanningService.plan(snapshot, null, 7, WeeklyMode.OPTIMIZE_PLAN, null)
+            model.addAttribute("weekPage", WeeklyPageBuilder.build(week))
+            model.addAttribute("weekLink", "/week?week=${week.startDate}&days=7&mode=${WeeklyMode.OPTIMIZE_PLAN.name}")
         }
         model.addAttribute("hasData", runs.isNotEmpty())
         model.addAttribute("stats", mapOf<String, Any>(

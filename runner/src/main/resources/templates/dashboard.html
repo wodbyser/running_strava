@@ -100,6 +100,21 @@
             </section>
         </th:block>
 
+        <section class="card" th:if="${weekPage != null}" aria-labelledby="h-week">
+            <div class="card-head">
+                <h2 id="h-week">Deze week</h2>
+                <a class="btn btn-secondary btn-sm" th:href="@{${weekLink}}">Bekijk de week</a>
+            </div>
+            <p class="lead" th:text="${weekPage.heroTitle} + '. ' + ${weekPage.heroSub}">Deze week 4 trainingen en 2 rustdagen.</p>
+            <div class="week-strip">
+                <a class="week-chip" th:each="d : ${weekPage.days}" th:href="@{${weekLink}}"
+                   th:classappend="${d.isToday} ? ' is-today'">
+                    <span class="week-chip-day" th:text="${d.dayName.substring(0, 2)}">ma</span>
+                    <span class="week-chip-kind" th:text="${d.kind}">Rustige duurloop</span>
+                </a>
+            </div>
+        </section>
+
         <section class="card" aria-labelledby="h-totals">
             <div class="card-head">
                 <h2 id="h-totals">Totaaloverzicht</h2>
