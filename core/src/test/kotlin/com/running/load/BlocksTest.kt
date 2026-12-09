@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 class BlocksTest {
     private val from = T.D0
@@ -74,5 +75,36 @@ class BlocksTest {
         assertEquals(6, b.days)
         assertEquals(0, b.weeks.size)
         assertNull(b.longestRunKm)
+    }
+
+    @Test
+    fun `every week covers its own seven days, so the chart adds up to the block`() {
+        // One 1 km run a day and a load equal to the day number: week i must hold exactly days 7i .. 7i+6.
+        val sessions = (0 until 28).map { T.session(100L + it, from.plusDays(it.toLong()), km = 1.0) }
+        val d = daily { (it + 1).toDouble() }
+        val b = BlockCompare.analyze(from, till, sessions, d, RecoverySeries.EMPTY, emptySet())
+
+        assertEquals(listOf(0L, 7L, 14L, 21L), b.weeks.map { ChronoUnit.DAYS.between(from, it.start) })
+        assertEquals(listOf(1, 2, 3, 4), b.weeks.map { it.number })
+        assertEquals(List(4) { 7.0 }, b.weeks.map { it.km })
+        // Week 1 = days 1..7 = 28, week 2 = 8..14 = 77, and so on; together the whole block.
+        assertEquals(listOf(28.0, 77.0, 126.0, 175.0), b.weeks.map { it.trimp })
+        assertEquals(b.km, b.weeks.sumOf { it.km }, 1e-9)
+        // The block average is over the whole block, not over the four weeks only.
+        assertEquals(listOf(28.0, 77.0, 126.0, 175.0).sum() / 28 * 7, b.loadPerWeek!!, 1e-9)
+    }
+
+    @Test
+    fun `days past the last whole week stay out of the weekly chart but not out of the totals`() {
+        // 45 days: six whole weeks in the chart, the last three days only in the totals.
+        val long = from.plusDays(44)
+        val sessions = (0 until 45).map { T.session(200L + it, from.plusDays(it.toLong()), km = 1.0) }
+        val b = BlockCompare.analyze(from, long, sessions, emptyMap(), RecoverySeries.EMPTY, emptySet())
+
+        assertEquals(45, b.days)
+        assertEquals(6, b.weeks.size)
+        assertEquals(45.0, b.km, 1e-9)
+        assertEquals(42.0, b.weeks.sumOf { it.km }, 1e-9)
+        assertEquals(3, b.days - b.weeks.size * 7)
     }
 }

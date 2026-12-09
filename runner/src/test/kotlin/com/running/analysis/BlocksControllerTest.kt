@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.test.annotation.DirtiesContext
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
@@ -20,18 +21,23 @@ import java.time.ZonedDateTime
     "garmin.api-key=",
 ])
 @AutoConfigureMockMvc
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class BlocksControllerTest @Autowired constructor(
     private val mvc: MockMvc,
     private val activityRepository: ActivityRepository,
+    private val blockService: BlockService,
 ) {
     private fun at(date: String) = ZonedDateTime.parse("${date}T08:00:00Z")
 
+    private fun page(url: String) = mvc.perform(get(url)).andExpect(status().isOk).andReturn().response.contentAsString
+
     @Test
     fun `page explains what to do without training data`() {
-        val html = mvc.perform(get("/blocks")).andExpect(status().isOk).andReturn().response.contentAsString
-        assertTrue(html.contains("Nog geen trainingsdata"))
-        assertTrue(html.contains("Blok A") && html.contains("vroeger"))
-        assertFalse(html.contains("id=\"conclusie\""))
+        val out = page("/blocks")
+        assertTrue(out.contains("Nog geen trainingsdata"))
+        assertTrue(out.contains("Blok A") && out.contains("vroeger"))
+        assertTrue(out.contains("Vergelijk met nu"))
+        assertFalse(out.contains("id=\"conclusie\""))
     }
 
     @Test
@@ -43,17 +49,68 @@ class BlocksControllerTest @Autowired constructor(
         )
         activityRepository.saveAll(runs + races)
 
-        val html = mvc.perform(get("/blocks")).andExpect(status().isOk).andReturn().response.contentAsString
+        val out = page("/blocks")
 
-        val order = listOf("id=\"conclusie\"", "id=\"opbouw\"", "id=\"mix\"", "id=\"herstel\"", "id=\"cijfers\"", "id=\"begrippen\"").map { html.indexOf(it) }
+        val order = listOf("id=\"conclusie\"", "id=\"opbouw\"", "id=\"mix\"", "id=\"herstel\"", "id=\"cijfers\"", "id=\"begrippen\"").map { out.indexOf(it) }
         assertTrue(order.all { it > 0 } && order == order.sorted(), order.toString())
-        // 8 weeks before the races, up to the day before
-        assertTrue(html.contains("value=\"2026-02-08\"") && html.contains("value=\"2026-04-04\""))
-        assertTrue(html.contains("value=\"2026-05-10\"") && html.contains("value=\"2026-07-04\""))
-        assertTrue(html.contains("id=\"cKm\""))
-        assertTrue(html.contains("Verband, geen oorzaak"))
-        assertTrue(html.contains("Kies als A") && html.contains("Kies als B"))
-        assertFalse(html.contains("\${"))
+        // The default is 6 weeks before the races, up to the day before
+        assertTrue(out.contains("value=\"2026-02-22\"") && out.contains("value=\"2026-04-04\""), out)
+        assertTrue(out.contains("value=\"2026-05-24\"") && out.contains("value=\"2026-07-04\""))
+        assertTrue(out.contains("id=\"cKm\""))
+        assertTrue(out.contains("Verband, geen oorzaak"))
+        assertTrue(out.contains("Kies als A") && out.contains("Kies als B"))
+        assertFalse(out.contains("\${"))
+    }
+
+    @Test
+    fun `a race block always gets the chosen length, also after a custom period`() {
+        val runs = (0 until 24).map { Fixtures.run(6000L + it, at("2026-01-01").plusDays(it * 2L), 8000.0, 2700, hr = 145.0, maxHr = 190.0) }
+        val race = Fixtures.run(7001, at("2026-04-05"), 10000.0, 2400, hr = 175.0, workoutType = 1, maxHr = 190.0)
+        activityRepository.saveAll(runs + listOf(race))
+
+        // 6 weeks is the default: the race block is 22 feb – 4 apr, and every pick shows that length too.
+        val six = page("/blocks")
+        assertTrue(six.contains("value=\"2026-02-22\"") && six.contains("value=\"2026-04-04\""), six)
+        assertTrue(six.contains("22 feb – 4 apr 2026"), six)
+
+        // Only the length changes: the block keeps its last day and only its start moves.
+        val four = page("/blocks?fromB=2026-02-22&tillB=2026-04-04&w=true&weeks=4")
+        assertTrue(four.contains("value=\"2026-03-08\"") && four.contains("value=\"2026-04-04\""), four)
+
+        // The same length also applies to a period the user typed himself, around its own end date.
+        val custom = page("/blocks?fromB=2026-01-01&tillB=2026-04-04&w=true&weeks=4&fromA=2026-05-01&tillA=2026-05-20")
+        assertTrue(custom.contains("value=\"2026-03-08\"") && custom.contains("value=\"2026-04-04\""), custom)
+        assertTrue(custom.contains("value=\"2026-04-23\"") && custom.contains("value=\"2026-05-20\""), custom)
+    }
+
+    @Test
+    fun `a block can go up to yesterday, not to today`() {
+        val runs = (0 until 20).map { Fixtures.run(8000L + it, at("2026-02-01").plusDays(it.toLong()), 8000.0, 2700, hr = 145.0, maxHr = 190.0) }
+        activityRepository.saveAll(runs)
+        val today = blockService.today()
+        val now = BlockService.upToToday(today, 6)
+
+        // Asking for today is capped at yesterday and says so: a day that is not over is not a training day.
+        val capped = page("/blocks?fromA=${now.from}&tillA=$today")
+        assertTrue(capped.contains("value=\"${now.till}\""), capped)
+        assertTrue(capped.contains("De einddatum is"), capped)
+
+        // The "compare with now" row offers exactly those weeks and marks them when they are one of the blocks.
+        assertTrue(capped.contains("nu blok A"), capped)
+        assertTrue(capped.contains(now.from.toString()) && capped.contains(now.till.toString()), capped)
+    }
+
+    @Test
+    fun `the weekly table shows which day each week starts and says where extra days went`() {
+        val runs = (0 until 45).map { Fixtures.run(11000L + it, at("2026-03-02").plusDays(it.toLong()), 1000.0, 300, hr = 140.0, maxHr = 190.0) }
+        activityRepository.saveAll(runs)
+
+        // A is 45 days (six whole weeks), B is 38 days (five): the chart shows six columns and both start dates per week.
+        val out = page("/blocks?fromA=2026-03-02&tillA=2026-04-15&fromB=2026-03-02&tillB=2026-04-08")
+        assertTrue(out.contains("A vanaf") && out.contains("B vanaf"), out)
+        assertTrue(out.contains("Week 6") && !out.contains("Week 7"), out)
+        assertTrue(out.contains("de weekgrafiek toont de eerste 6 hele weken"), out)
+        assertTrue(out.contains("De laatste 3 dagen tellen alleen mee in de totalen"), out)
     }
 
     @Test
@@ -62,30 +119,35 @@ class BlocksControllerTest @Autowired constructor(
         val race = Fixtures.run(5001, at("2026-04-05"), 10000.0, 2400, hr = 175.0, workoutType = 1, maxHr = 190.0)
         activityRepository.saveAll(runs + listOf(race))
 
-        val html = mvc.perform(get("/blocks")).andExpect(status().isOk).andReturn().response.contentAsString
-        assertTrue(html.contains("nu blok B"))
-        assertTrue(html.contains("block-tag block-tag--b"))
-        assertTrue(html.contains("is-picked"))
-        assertTrue(html.contains("class=\"duel-head\""))
-    }
-
-    @Test
-    fun `only the block length changes keeps the race of the current blocks`() {
-        val runs = (0 until 24).map { Fixtures.run(6000L + it, at("2026-01-01").plusDays(it * 2L), 8000.0, 2700, hr = 145.0, maxHr = 190.0) }
-        val race = Fixtures.run(7001, at("2026-04-05"), 10000.0, 2400, hr = 175.0, workoutType = 1, maxHr = 190.0)
-        activityRepository.saveAll(runs + listOf(race))
-
-        // blok B is the 8 weeks before the race; asking for 4 weeks must move its start, not keep the old dates.
-        val html = mvc.perform(get("/blocks?fromB=2026-02-08&tillB=2026-04-04&w=true&weeks=4"))
-            .andExpect(status().isOk).andReturn().response.contentAsString
-        assertTrue(html.contains("value=\"2026-03-08\"") && html.contains("value=\"2026-04-04\""))
+        val out = page("/blocks")
+        assertTrue(out.contains("in blok B"))
+        assertTrue(out.contains("block-tag block-tag--b"))
+        assertTrue(out.contains("is-picked"))
+        assertTrue(out.contains("class=\"duel-head\""))
     }
 
     @Test
     fun `an invalid block falls back to the default and says so`() {
         activityRepository.saveAll(listOf(Fixtures.run(3001, at("2026-05-01"), 8000.0, 2400, hr = 145.0, maxHr = 190.0)))
-        val html = mvc.perform(get("/blocks?fromA=2026-05-10&tillA=2026-05-12&fromB=x&tillB=y")).andExpect(status().isOk)
-            .andReturn().response.contentAsString
-        assertTrue(html.contains("geen geldige periode"))
+        val out = page("/blocks?fromA=2026-05-10&tillA=2026-05-12&fromB=x&tillB=y")
+        assertTrue(out.contains("geen geldige periode"))
+
+        // Only one block given is not an error: the other one simply keeps the default.
+        val one = page("/blocks?fromA=2026-05-01&tillA=2026-05-20")
+        assertTrue(one.contains("value=\"2026-05-01\"") && one.contains("value=\"2026-05-20\""), one)
+        assertFalse(one.contains("geen geldige periode"), one)
+    }
+
+    @Test
+    fun `a length outside the allowed range is clamped instead of breaking the page`() {
+        activityRepository.saveAll(listOf(Fixtures.run(9001, at("2026-05-01"), 8000.0, 2400, hr = 145.0, maxHr = 190.0)))
+        val out = page("/blocks?weeks=abc&fromA=2026-05-01&tillA=2026-05-20")
+        assertTrue(out.contains("id=\"conclusie\""), out)
+        assertFalse(out.contains("\${"))
+
+        // A length on its own is not an invalid period: it only changes the default blocks.
+        val longer = page("/blocks?weeks=8")
+        assertTrue(longer.contains("value=\"8\""), longer)
+        assertFalse(longer.contains("geen geldige periode"), longer)
     }
 }

@@ -16,6 +16,9 @@ import java.time.LocalDate
 @Controller
 class BlocksController(private val service: BlockService) {
 
+    /** A block as the user asked for it: the dates from the URL, and whether the end had to be moved to yesterday. */
+    private data class Asked(val range: DateRange, val capped: Boolean)
+
     @GetMapping("/blocks")
     fun blocks(
         model: Model,
@@ -23,23 +26,31 @@ class BlocksController(private val service: BlockService) {
         @RequestParam tillA: String? = null,
         @RequestParam fromB: String? = null,
         @RequestParam tillB: String? = null,
-        @RequestParam weeks: Int? = null,
-        /** Set by the "block length" form: keep the races of the current blocks and move their start with the new length. */
-        @RequestParam w: Boolean? = null,
+        @RequestParam weeks: String? = null,
+        /** Set by the block-length control: both blocks keep their last day and only their start moves. */
+        @RequestParam w: String? = null,
     ): String {
-        val weeksWanted = (weeks ?: BlockService.DEFAULT_WEEKS).coerceIn(BlockService.MIN_WEEKS, BlockService.MAX_WEEKS)
+        val today = service.today()
+        // A day that is not over is not a training day, so no block runs past yesterday (same rule as the load analysis).
+        val lastDay = today.minusDays(1)
+        val weeksWanted = (weeks?.trim()?.toIntOrNull() ?: BlockService.DEFAULT_WEEKS)
+            .coerceIn(BlockService.MIN_WEEKS, BlockService.MAX_WEEKS)
         val races = service.races()
-        val defaults = defaults(races, weeksWanted, LocalDate.now())
-        val askedA = DateRange(date(fromA), date(tillA))
-        val askedB = DateRange(date(fromB), date(tillB))
-        val asked = listOf(fromA, tillA, fromB, tillB).any { !it.isNullOrBlank() }
-        var a = askedA.takeIf { BlockService.valid(it) } ?: defaults.first
-        var b = askedB.takeIf { BlockService.valid(it) } ?: defaults.second
-        // Only the block length changed: both current blocks keep their race and get the new start.
-        if (w == true) {
-            a = raceOf(askedA, races)?.let { BlockService.before(it.date, weeksWanted) } ?: a
-            b = raceOf(askedB, races)?.let { BlockService.before(it.date, weeksWanted) } ?: b
+        val defaults = defaults(races, weeksWanted, today)
+        val askedA = asked(fromA, tillA, lastDay)
+        val askedB = asked(fromB, tillB, lastDay)
+        val datesAskedA = !fromA.isNullOrBlank() || !tillA.isNullOrBlank()
+        val datesAskedB = !fromB.isNullOrBlank() || !tillB.isNullOrBlank()
+        var a = askedA.range.takeIf { BlockService.valid(it) } ?: defaults.first
+        var b = askedB.range.takeIf { BlockService.valid(it) } ?: defaults.second
+        // Only the block length changed: the race (or today) a block ends on stays, the start moves with the new length.
+        if (w?.trim() == "true") {
+            a = a.till?.let { BlockService.endingAt(it, weeksWanted) } ?: a
+            b = b.till?.let { BlockService.endingAt(it, weeksWanted) } ?: b
         }
+        // A block that was asked for but could not be used: say so instead of silently showing the default.
+        val fixed = w?.trim() != "true" &&
+            ((datesAskedA && askedA.range != a) || (datesAskedB && askedB.range != b))
 
         model.addAttribute("title", "Blokken vergelijken")
         model.addAttribute("fromA", a.from.toString())
@@ -47,15 +58,20 @@ class BlocksController(private val service: BlockService) {
         model.addAttribute("fromB", b.from.toString())
         model.addAttribute("tillB", b.till.toString())
         model.addAttribute("weeks", weeksWanted)
+        model.addAttribute("defaultWeeks", BlockService.DEFAULT_WEEKS)
         model.addAttribute("minWeeks", BlockService.MIN_WEEKS)
         model.addAttribute("maxWeeks", BlockService.MAX_WEEKS)
         model.addAttribute("minDays", BlockCompare.MIN_DAYS)
         model.addAttribute("maxDays", BlockCompare.MAX_DAYS)
-        model.addAttribute("customBlocks", asked)
-        model.addAttribute("rangeFixed", asked && w != true && (askedA != a || askedB != b))
+        model.addAttribute("customBlocks", a != defaults.first || b != defaults.second)
+        model.addAttribute("rangeFixed", fixed)
+        model.addAttribute("cappedEnd", !fixed && (askedA.capped || askedB.capped))
         model.addAttribute("note", BlocksPage.NOTE)
         model.addAttribute("swapUrl", BlocksPage.url(b.from.toString(), b.till.toString(), a.from.toString(), a.till.toString(), weeksWanted))
         model.addAttribute("glossary", BlocksGlossary.all)
+        model.addAttribute("nowPick", BlocksPage.now(
+            weeksWanted, today, a.from.toString(), a.till.toString(), b.from.toString(), b.till.toString(),
+        ))
         model.addAttribute("picks", BlocksPage.picks(
             races, weeksWanted, a.from.toString(), a.till.toString(), b.from.toString(), b.till.toString(),
         ))
@@ -76,26 +92,22 @@ class BlocksController(private val service: BlockService) {
         model.addAttribute("v", v)
         model.addAttribute("headA", v.headA)
         model.addAttribute("headB", v.headB)
-        model.addAttribute("picks", BlocksPage.picks(
-            races, weeksWanted, a.from.toString(), a.till.toString(), b.from.toString(), b.till.toString(),
-            activeA = result.raceA?.id, activeB = result.raceB?.id,
-        ))
         return "blocks"
-    }
-
-    private fun raceOf(r: DateRange, races: List<BlockRace>): BlockRace? {
-        val from = r.from ?: return null
-        val till = r.till ?: return null
-        return if (BlockService.valid(r)) service.raceOf(from, till, races) else null
     }
 
     /** B = the weeks before the latest race, A = the weeks before the race before it; without races the last weeks against the weeks before. */
     private fun defaults(races: List<BlockRace>, weeks: Int, today: LocalDate): Pair<DateRange, DateRange> {
-        val b = if (races.isNotEmpty()) BlockService.before(races.last().date, weeks)
-        else DateRange(today.minusWeeks(weeks.toLong()), today.minusDays(1))
+        val b = if (races.isNotEmpty()) BlockService.before(races.last().date, weeks) else BlockService.upToToday(today, weeks)
         val a = if (races.size >= 2) BlockService.before(races[races.size - 2].date, weeks)
         else DateRange(b.from!!.minusWeeks(weeks.toLong()), b.from!!.minusDays(1))
         return a to b
+    }
+
+    /** Reads one block from the URL. An end date in the future is pulled back to yesterday instead of producing an empty block. */
+    private fun asked(from: String?, till: String?, lastDay: LocalDate): Asked {
+        val tillDate = date(till)
+        val capped = tillDate != null && tillDate.isAfter(lastDay)
+        return Asked(DateRange(date(from), if (capped) lastDay else tillDate), capped)
     }
 
     private fun date(v: String?): LocalDate? = v?.takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }

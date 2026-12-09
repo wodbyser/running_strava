@@ -35,6 +35,9 @@ class BlockService(
 ) {
     fun hasData(): Boolean = activityRepository.findAll().isNotEmpty()
 
+    /** The app's today, from the same clock and zone as the load analysis, so the blocks agree with the other pages. */
+    fun today(): LocalDate = loadService.today()
+
     /** Races, oldest first. Only runs the owner marked as a race on Strava count. */
     fun races(): List<BlockRace> =
         activityRepository.findAll()
@@ -66,12 +69,23 @@ class BlockService(
 
     companion object {
         const val RACE_GAP_DAYS = 3L
-        const val DEFAULT_WEEKS = 8
+
+        /** The length a block gets when the user does not choose one. */
+        const val DEFAULT_WEEKS = 6
         const val MIN_WEEKS = 2
         const val MAX_WEEKS = 26
 
         /** The [weeks] weeks before [raceDate], ending the day before the race. */
-        fun before(raceDate: LocalDate, weeks: Int): DateRange = DateRange(raceDate.minusWeeks(weeks.toLong()), raceDate.minusDays(1))
+        fun before(raceDate: LocalDate, weeks: Int): DateRange = endingAt(raceDate.minusDays(1), weeks)
+
+        /** The last [weeks] complete weeks: up to yesterday, because a day that is not over is not a training day. */
+        fun upToToday(today: LocalDate, weeks: Int): DateRange = endingAt(today.minusDays(1), weeks)
+
+        /**
+         * A block of [weeks] weeks that ends on [till]: the length control never moves the last day of a block, so a race
+         * block keeps ending the day before its race and a block "tot vandaag" keeps ending yesterday.
+         */
+        fun endingAt(till: LocalDate, weeks: Int): DateRange = DateRange(till.minusDays(weeks * 7L - 1), till)
 
         /** Both dates present, from <= till, at least [BlockCompare.MIN_DAYS] and at most [BlockCompare.MAX_DAYS] days. */
         fun valid(r: DateRange): Boolean {

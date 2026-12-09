@@ -5,7 +5,7 @@ object BlocksGlossary {
     val all: List<Term> = listOf(
         Term(
             "blok", "Trainingsblok",
-            "Een periode van enkele weken die je als één stuk training bekijkt, bijvoorbeeld de acht weken vóór een wedstrijd. " +
+            "Een periode van enkele weken die je als één stuk training bekijkt, bijvoorbeeld de weken vóór een wedstrijd of de laatste weken tot vandaag. " +
                 "De app zet twee blokken naast elkaar en vergelijkt wat je deed, niet wat je had moeten doen. " +
                 "Een blok telt minstens 14 dagen en hoogstens een jaar.",
             "/blocks",

@@ -1512,6 +1512,20 @@ fieldset.block-card {
 .block-form-foot .btn-primary:hover span { transform: translateY(2px); }
 .block-picker .picker { margin-top: var(--sp-4); }
 
+/* The block length is the first choice on the page: it decides how many weeks both blocks hold. */
+.block-picker .block-length { margin: var(--sp-3) 0 0; }
+.block-length-hint { margin: var(--sp-1) 0 var(--sp-3); color: var(--muted); }
+
+/* "Vergelijk met nu": the last weeks up to yesterday, offered next to the races. */
+.block-now {
+    display: flex; align-items: center; gap: var(--sp-2) var(--sp-4); flex-wrap: wrap;
+    margin-top: var(--sp-4); padding: var(--sp-3) var(--sp-4);
+    border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface-2);
+}
+.block-now-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 18rem; min-width: 0; font-size: var(--fs-sm); color: var(--ink-2); }
+.block-now-text strong { font-size: var(--fs-2xs); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink); }
+.block-now-actions { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+
 /* The same pair, compact, at the top of the conclusion. */
 .duel-head { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--sp-3); align-items: stretch; margin: 0 0 var(--sp-4); }
 .duel-side {

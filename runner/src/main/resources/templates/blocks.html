@@ -16,11 +16,34 @@
     <section class="card perf-section block-picker" id="kies" aria-labelledby="h-kies">
         <div class="card-head">
             <h2 id="h-kies">Kies je twee blokken</h2>
-            <a th:if="${customBlocks}" class="btn btn-ghost btn-sm" th:href="@{/blocks}">Laatste twee wedstrijden</a>
+            <a th:if="${customBlocks}" class="btn btn-ghost btn-sm" th:href="@{/blocks(weeks=${weeks})}">Terug naar de standaardkeuze</a>
         </div>
         <p class="lead">
-            Blok A staat links, blok B rechts; standaard is A de vroegere periode. Pas de datums aan of kies
-            hieronder een wedstrijd als startpunt. Daarna rekent de app meteen de vergelijking uit.
+            Blok A staat links, blok B rechts; standaard is A de vroegere periode. Kies een lengte en daarna een startpunt:
+            een wedstrijd, de laatste weken tot gisteren, of twee datums die je zelf invult. Daarna rekent de app meteen de
+            vergelijking uit.
+        </p>
+
+        <form method="get" action="/blocks#conclusie" class="window-form block-length" aria-label="Lengte van de blokken">
+            <input type="hidden" name="fromA" th:value="${fromA}">
+            <input type="hidden" name="tillA" th:value="${tillA}">
+            <input type="hidden" name="fromB" th:value="${fromB}">
+            <input type="hidden" name="tillB" th:value="${tillB}">
+            <input type="hidden" name="w" value="true">
+            <span class="filter-group">
+                <label for="w-weeks">Lengte van elk blok</label>
+                <span class="inline">
+                    <input type="number" id="w-weeks" name="weeks" th:value="${weeks}"
+                           th:min="${minWeeks}" th:max="${maxWeeks}" required>
+                    <span class="unit">weken</span>
+                    <span class="field-hint" th:text="${weeks == defaultWeeks} ? '(standaard)' : '(standaard ' + ${defaultWeeks} + ')'">(standaard)</span>
+                </span>
+            </span>
+            <button type="submit" class="btn btn-secondary btn-sm">Pas toe</button>
+        </form>
+        <p class="field-hint block-length-hint">
+            Elk blok houdt zijn laatste dag (de dag vóór de wedstrijd, of gisteren) en begint het gekozen aantal weken
+            eerder. Zo zijn de twee blokken even lang en staan de weken op dezelfde plek in de grafiek.
         </p>
 
         <form method="get" action="/blocks#conclusie" class="block-form" aria-label="Blokken kiezen">
@@ -73,35 +96,40 @@
                 <a class="btn btn-ghost btn-sm block-swap" th:href="${swapUrl}" title="Verwissel blok A en blok B">Wissel A en B</a>
             </div>
         </form>
-        <p class="note-xs mt-2">
-            Een blok duurt <span th:text="${minDays}">14</span> tot <span th:text="${maxDays}">366</span> dagen.
-            <a href="#wedstrijden" data-open-picker>Of kies een wedstrijd als blok</a>.
-        </p>
+        <div class="block-now">
+            <div class="block-now-text">
+                <strong>Vergelijk met nu</strong>
+                <span>
+                    De laatste <span th:text="${nowPick.weeks}">6</span> weken tot gisteren
+                    (<span th:text="${nowPick.range}">-</span>), dus wat je nu doet. Vandaag telt nog niet mee.
+                </span>
+            </div>
+            <div class="block-now-actions">
+                <span class="pick-badge pick-badge--a" th:if="${nowPick.isA}">nu blok A</span>
+                <span class="pick-badge pick-badge--b" th:if="${nowPick.isB}">nu blok B</span>
+                <a class="btn btn-ghost btn-sm" th:if="${!nowPick.isA}" th:href="${nowPick.linkA}">Zet in blok A</a>
+                <a class="btn btn-ghost btn-sm" th:if="${!nowPick.isB}" th:href="${nowPick.linkB}">Zet in blok B</a>
+            </div>
+        </div>
+
         <p class="callout mt-2" th:if="${rangeFixed}">
             Een van de blokken was geen geldige periode (kies een begin- en einddatum die <span th:text="${minDays}">14</span> tot
             <span th:text="${maxDays}">366</span> dagen beslaan). Daarvoor is het standaardblok gebruikt.
         </p>
+        <p class="callout mt-2" th:if="${cappedEnd}">
+            Een blok kan niet tot vandaag of later lopen: een dag die nog niet voorbij is, telt niet mee. De einddatum is
+            op gisteren gezet.
+        </p>
+
+        <p class="note-xs mt-2">
+            Een blok duurt <span th:text="${minDays}">14</span> tot <span th:text="${maxDays}">366</span> dagen.
+        </p>
 
         <details class="picker" id="wedstrijden" th:if="${!picks.isEmpty()}">
-            <summary>Kies een wedstrijd als startpunt van een blok</summary>
-            <form method="get" action="/blocks#conclusie" class="window-form">
-                <input type="hidden" name="fromA" th:value="${fromA}">
-                <input type="hidden" name="tillA" th:value="${tillA}">
-                <input type="hidden" name="fromB" th:value="${fromB}">
-                <input type="hidden" name="tillB" th:value="${tillB}">
-                <input type="hidden" name="w" value="true">
-                <span class="filter-group">
-                    <label for="w-weeks">Lengte van een wedstrijdblok</label>
-                    <span class="inline">
-                        <input type="number" id="w-weeks" name="weeks" th:value="${weeks}" th:min="${minWeeks}" th:max="${maxWeeks}" required>
-                        <span class="unit">weken</span>
-                    </span>
-                </span>
-                <button type="submit" class="btn btn-secondary btn-sm">Pas toe</button>
-                <span class="field-hint">Geldt voor de blokken hierboven als ze van een wedstrijd komen, en voor de keuzes hieronder.</span>
-            </form>
-            <p class="note-xs mb-2 mt-2">
-                De gekleurde rijen zijn je huidige blokken. De kolom <em>Periode</em> toont welke weken je kiest.
+            <summary>Kies een wedstrijd als blok</summary>
+            <p class="note-xs mb-2">
+                De kolom <em>Periode</em> toont de weken die je bij deze lengte
+                (<span th:text="${weeks}">6</span> weken) krijgt. De gekleurde rijen zijn je huidige blokken.
             </p>
             <div class="table-wrap">
                 <table class="pick-table">
@@ -119,8 +147,8 @@
                         <td class="nowrap" th:text="${p.date}">-</td>
                         <td>
                             <a class="row-link" th:href="'/activity/' + ${p.id}" th:text="${p.name}">-</a>
-                            <span class="pick-badge pick-badge--a" th:if="${p.isA}">nu blok A</span>
-                            <span class="pick-badge pick-badge--b" th:if="${p.isB}">nu blok B</span>
+                            <span class="pick-badge pick-badge--a" th:if="${p.isA}">in blok A</span>
+                            <span class="pick-badge pick-badge--b" th:if="${p.isB}">in blok B</span>
                         </td>
                         <td th:text="${p.meta}">-</td>
                         <td class="nowrap" th:text="${p.block}">-</td>
@@ -218,8 +246,9 @@
             <h2 id="h-opbouw">Opbouw per week <span class="badge badge-calc" title="Met een vaste formule berekend uit je gemeten data.">berekend</span></h2>
             <p class="lead">
                 Week 1 is de eerste week van het blok, week 2 de week erna, enzovoort. Zo leg je het begin, de opbouw
-                en het einde van de twee blokken boven elkaar, ook als ze op andere data vielen.
-                Meer is niet automatisch beter. Belasting is de eigen hartslagberekening van de app (zwaarder en langer = hoger).
+                en het einde van de twee blokken boven elkaar, ook als ze op andere data vielen. De tabel eronder toont
+                per week op welke dag elk blok begint. Meer is niet automatisch beter. Belasting is de eigen
+                hartslagberekening van de app (zwaarder en langer = hoger).
             </p>
             <p class="note" th:if="${!v.hasWeeks}">Een blok van minder dan 7 dagen heeft geen weekgrafiek.</p>
             <div class="chart-grid" th:if="${v.hasWeeks}">
@@ -244,6 +273,8 @@
                         <thead>
                         <tr>
                             <th>Week</th>
+                            <th class="num">A vanaf</th>
+                            <th class="num">B vanaf</th>
                             <th class="num">A <span class="unit">km</span></th>
                             <th class="num">B <span class="unit">km</span></th>
                             <th class="num">A <span class="unit">belasting</span></th>
@@ -253,6 +284,8 @@
                         <tbody>
                         <tr th:each="w,i : ${v.chart.weeks}">
                             <td class="nowrap" th:text="${w}">Week 1</td>
+                            <td class="num" th:text="${v.chart.weekStartA.get(i.index) == null ? '–' : v.chart.weekStartA.get(i.index)}">-</td>
+                            <td class="num" th:text="${v.chart.weekStartB.get(i.index) == null ? '–' : v.chart.weekStartB.get(i.index)}">-</td>
                             <td class="num" th:text="${v.chart.kmA.get(i.index) == null ? '–' : #numbers.formatDecimal(v.chart.kmA.get(i.index), 1, 1)}">-</td>
                             <td class="num" th:text="${v.chart.kmB.get(i.index) == null ? '–' : #numbers.formatDecimal(v.chart.kmB.get(i.index), 1, 1)}">-</td>
                             <td class="num" th:text="${v.chart.loadA.get(i.index) == null ? '–' : #numbers.formatDecimal(v.chart.loadA.get(i.index), 1, 0)}">-</td>
@@ -483,13 +516,9 @@
 
     <script>
         (function () {
-            // The race picker is folded; the link above it (and a #wedstrijden hash) opens it.
+            // A link to #wedstrijden opens the folded race picker.
             var panel = document.getElementById('wedstrijden');
-            if (!panel) return;
-            document.querySelectorAll('[data-open-picker]').forEach(function (a) {
-                a.addEventListener('click', function () { panel.open = true; });
-            });
-            if (window.location.hash === '#wedstrijden') panel.open = true;
+            if (panel && window.location.hash === '#wedstrijden') panel.open = true;
         })();
     </script>
 </th:block>

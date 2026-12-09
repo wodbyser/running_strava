@@ -60,8 +60,21 @@ object BlocksPage {
         val isB: Boolean,
     )
 
+    /** "Vergelijk met nu": the same number of weeks up to yesterday, offered as a pick for either block. */
+    data class NowPick(
+        val range: String,
+        val weeks: Int,
+        val linkA: String,
+        val linkB: String,
+        val isA: Boolean,
+        val isB: Boolean,
+    )
+
     data class Chart(
         val weeks: List<String>,
+        /** First day of each week, for block A and B: the table shows them so the reader can check the alignment. */
+        val weekStartA: List<String?>,
+        val weekStartB: List<String?>,
         val kmA: List<Double?>,
         val kmB: List<Double?>,
         val loadA: List<Double?>,
@@ -146,6 +159,7 @@ object BlocksPage {
         val length = when {
             weeks == 0 -> "${s.days} dagen"
             rest == 0 -> "$weeks weken"
+            rest == 1 -> "$weeks weken en 1 dag"
             else -> "$weeks weken en $rest dagen"
         }
         val runs = if (s.runs == 1) "1 training" else "${s.runs} trainingen"
@@ -290,6 +304,11 @@ object BlocksPage {
             if (s.loadPerWeek == null) out += "Blok $name: de belasting is onbekend. Er is hartslag nodig en die is maar van ${s.knownLoadDays} van de ${s.days} dagen bekend."
             if (s.hrv.days == 0 && s.restingHr.days == 0) out += "Blok $name: geen Garmin-herstelgegevens in deze periode."
             if (s.days < 28) out += "Blok $name is korter dan 4 weken: een gemiddelde over weinig dagen schommelt sterk."
+            val rest = s.days % 7
+            if (s.weeks.isNotEmpty() && rest > 0) {
+                out += "Blok $name duurt ${s.days} dagen: de weekgrafiek toont de eerste ${s.weeks.size} hele weken. " +
+                    (if (rest == 1) "De laatste dag telt alleen mee in de totalen." else "De laatste $rest dagen tellen alleen mee in de totalen.")
+            }
         }
         if (r.a.days != r.b.days) out += "De blokken zijn niet even lang (${r.a.days} en ${r.b.days} dagen). Totalen staan daarom ook per week."
         if (!r.a.till.isBefore(r.b.from) && !r.a.from.isAfter(r.b.till)) out += "De twee blokken overlappen elkaar."
@@ -392,6 +411,8 @@ object BlocksPage {
         fun hours(minutes: Double?) = minutes?.div(60)
         return Chart(
             weeks = (1..n).map { "Week $it" },
+            weekStartA = col(a) { PerfDates.dayShort(it.start) },
+            weekStartB = col(b) { PerfDates.dayShort(it.start) },
             kmA = col(a) { it.km }, kmB = col(b) { it.km },
             loadA = col(a) { it.trimp }, loadB = col(b) { it.trimp },
             hrvA = col(a) { it.hrv }, hrvB = col(b) { it.hrv },
@@ -403,6 +424,24 @@ object BlocksPage {
 
     // ---------------------------------------------------------------- race shortcuts
 
+    /**
+     * "Vergelijk met nu": the same [weeks] weeks up to yesterday. The page offers it next to the races, because a block
+     * does not have to end on a race: the most recent weeks are compared just as well.
+     */
+    fun now(weeks: Int, today: java.time.LocalDate, fromA: String, tillA: String, fromB: String, tillB: String): NowPick {
+        val r = BlockService.upToToday(today, weeks)
+        val from = r.from.toString()
+        val till = r.till.toString()
+        return NowPick(
+            range = PerfDates.range(r.from!!, r.till!!),
+            weeks = weeks,
+            linkA = url(from, till, fromB, tillB, weeks),
+            linkB = url(fromA, tillA, from, till, weeks),
+            isA = fromA == from && tillA == till,
+            isB = fromB == from && tillB == till,
+        )
+    }
+
     fun picks(
         races: List<BlockRace>,
         weeks: Int,
@@ -410,12 +449,12 @@ object BlocksPage {
         tillA: String,
         fromB: String,
         tillB: String,
-        activeA: Long? = null,
-        activeB: Long? = null,
     ): List<Pick> =
         races.sortedByDescending { it.date }.take(12).map { race ->
             val block = BlockService.before(race.date, weeks)
-            fun link(a: Boolean) = if (a) url(block.from.toString(), block.till.toString(), fromB, tillB, weeks) else url(fromA, tillA, block.from.toString(), block.till.toString(), weeks)
+            val from = block.from.toString()
+            val till = block.till.toString()
+            fun link(a: Boolean) = if (a) url(from, till, fromB, tillB, weeks) else url(fromA, tillA, from, till, weeks)
             Pick(
                 id = race.id,
                 name = race.name,
@@ -424,8 +463,9 @@ object BlocksPage {
                 block = PerfDates.range(block.from!!, block.till!!),
                 linkA = link(true),
                 linkB = link(false),
-                isA = race.id == activeA,
-                isB = race.id == activeB,
+                // Marked by the block itself, not by "a race inside it": block B can be the weeks up to today.
+                isA = from == fromA && till == tillA,
+                isB = from == fromB && till == tillB,
             )
         }
 
