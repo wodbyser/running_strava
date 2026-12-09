@@ -16,6 +16,8 @@ import com.running.analysis.LoadService
 import com.running.analysis.NextTrainingParams
 import com.running.analysis.PerfDates
 import com.running.analysis.PeriodComparisonService
+import com.running.analysis.PerformanceGlossary
+import com.running.analysis.SessionKindService
 import com.running.analysis.TrainingRatingGlossary
 import com.running.analysis.TrainingRatingPageBuilder
 import com.running.analysis.TrainingRatingService
@@ -74,6 +76,7 @@ class FrontendController(
     private val trainingRatingService: TrainingRatingService,
     private val garminSync: com.running.garmin.web.GarminSyncView,
     private val garminRepository: com.running.garmin.spi.GarminRepository,
+    private val sessionKindService: SessionKindService,
     private val caps: com.running.tenant.web.TenantCapabilities,
 ) {
     /** Server-side mode guard for the manual Strava routes (design §9.2): a GARMIN-only account never reaches the Strava use cases. */
@@ -193,6 +196,8 @@ class FrontendController(
         @RequestParam type: String? = "all",
         @RequestParam sort: String? = null,
         @RequestParam order: String? = null,
+        @RequestParam(name = "q") search: String? = null,
+        @RequestParam kind: String? = null,
         @RequestParam(name = "distanceMin") distanceMin: String? = null,
         @RequestParam(name = "distanceMax") distanceMax: String? = null,
         @RequestParam(name = "durationMin") durationMin: String? = null,
@@ -203,11 +208,18 @@ class FrontendController(
         val allActivities = activityRepository.findAll()
         // `ids` (from a clicked chart point) selects exactly those trainings and bypasses the other filters.
         val idSet = ids?.split(',')?.mapNotNull { it.trim().toLongOrNull() }?.toSet()?.takeIf { it.isNotEmpty() }
-        var filtered = if (idSet != null) {
+        val candidates = if (idSet != null) {
             allActivities.filter { it.id in idSet }
         } else {
-            filterByDistanceAndDuration(filterActivities(allActivities, period, from, till, type), distanceMin, distanceMax, durationMin, durationMax)
+            filterBySearch(
+                filterByDistanceAndDuration(filterActivities(allActivities, period, from, till, type), distanceMin, distanceMax, durationMin, durationMax),
+                search,
+            )
         }
+        // The kind of session comes from the laps, exactly as on the Prestaties and Trainingen vergelijken pages.
+        val kinds = if (idSet != null) emptyMap() else sessionKindService.kinds(candidates)
+        val wantedKind = sessionKindService.parse(kind)
+        val filtered = if (wantedKind == null) candidates else candidates.filter { kinds[it.id] == wantedKind }
 
         val effectiveSort = sort ?: "date"
         val effectiveOrder = order ?: "desc"
@@ -232,7 +244,7 @@ class FrontendController(
             filtered.sortedWith(comparator.reversed())
         }
 
-        model.addAttribute("activities", sorted.map { toActivityRow(it) })
+        model.addAttribute("activities", sorted.map { toActivityRow(it, kinds[it.id]) })
         model.addAttribute("total", sorted.size)
         model.addAttribute("title", "Trainingen")
         model.addAttribute("currentSort", effectiveSort)
@@ -241,6 +253,10 @@ class FrontendController(
         model.addAttribute("filterDistanceMax", distanceMax ?: "")
         model.addAttribute("filterDurationMin", durationMin ?: "")
         model.addAttribute("filterDurationMax", durationMax ?: "")
+        model.addAttribute("filterQuery", search?.trim().orEmpty())
+        model.addAttribute("filterKind", wantedKind?.name?.lowercase().orEmpty())
+        model.addAttribute("kindOptions", sessionKindService.options(kinds.values))
+        model.addAttribute("sessionKindHelp", PerformanceGlossary.terms["sessietype"])
         model.addAttribute("filterIds", idSet?.joinToString(","))
         model.addAttribute("filterLabel", label?.takeIf { it.isNotBlank() }?.take(120))
         addFilterAttributes(model, period, from, till, type)
@@ -892,6 +908,8 @@ class FrontendController(
         val date: String,
         val type: String,
         val typeClass: String,
+        /** The recognised kind of session ("interval", "rustig", ...); null for other sports than running. */
+        val kind: String?,
         val distance: String,
         val pace: String,
         val avgHr: String,
@@ -902,12 +920,13 @@ class FrontendController(
         val sufferScore: String?,
     )
 
-    private fun toActivityRow(a: Activity) = ActivityRow(
+    private fun toActivityRow(a: Activity, kind: SessionType? = null) = ActivityRow(
         id = a.id,
         name = a.name,
         date = PerfDates.day(ActivityTime.localDate(a)),
         type = displayType(a.type),
         typeClass = typeClass(a.type),
+        kind = kind?.let { RunComparisonPage.typeLabel(it) },
         distance = "%.2f km".format(Locale.ROOT, a.distance / 1000),
         pace = Format.pace(a.speedMs()),
         avgHr = Format.hr(a.averageHeartrate, unit = false),
@@ -1016,6 +1035,20 @@ class FrontendController(
         if (durMin != null) result = result.filter { it.movingTime >= durMin }
         if (durMax != null) result = result.filter { it.movingTime <= durMax }
         return result
+    }
+
+    /**
+     * Free-text search on the run name or its date, like the choice list on Trainingen vergelijken. Every word must
+     * occur in the name or the date ("interval", "9 dec", "2026-12-09"), case does not matter.
+     */
+    private fun filterBySearch(activities: List<Activity>, search: String?): List<Activity> {
+        val words = search?.trim()?.lowercase()?.split(' ')?.filter { it.isNotEmpty() }.orEmpty()
+        if (words.isEmpty()) return activities
+        return activities.filter { a ->
+            val day = ActivityTime.localDate(a)
+            val haystack = (a.name + " " + PerfDates.day(day) + " " + PerfDates.dayShort(day) + " " + day).lowercase()
+            words.all { haystack.contains(it) }
+        }
     }
 
     companion object {

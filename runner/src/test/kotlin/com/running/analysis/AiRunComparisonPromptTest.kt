@@ -41,6 +41,7 @@ class AiRunComparisonPromptTest {
             PerformanceService(repo, GarminStub(), GarminProperties(), clock),
             TrainingRatingService(repo),
             repo,
+            SessionKindService(repo, GarminStub()),
         )
         return AiAnalysisService(repo, PeriodComparisonService(repo), runComparisonService = comparison)
     }

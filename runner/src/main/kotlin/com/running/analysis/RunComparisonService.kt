@@ -9,9 +9,7 @@ import com.running.strava.analysis.performance.IntervalSummary
 import com.running.strava.analysis.performance.RunComparison
 import com.running.strava.analysis.performance.RunCurves
 import com.running.strava.analysis.performance.Stats
-import com.running.strava.analysis.performance.TerrainClass
 import com.running.strava.domain.Activity
-import com.running.strava.domain.SessionClassifier
 import com.running.strava.domain.SessionType
 import com.running.strava.spi.ActivityRepository
 import org.springframework.stereotype.Service
@@ -26,6 +24,7 @@ class RunComparisonService(
     private val performanceService: PerformanceService,
     private val trainingRatingService: TrainingRatingService,
     private val activityRepository: ActivityRepository,
+    private val sessionKinds: SessionKindService,
 ) {
     data class Entry(
         val activity: Activity,
@@ -87,13 +86,11 @@ class RunComparisonService(
             performanceService.runReport(first)?.comparable?.matches.orEmpty().take(8).mapNotNull { byId[it.run.activityId] }
         }.orEmpty()
         val chosen = selected.mapNotNull { byId[it] ?: activityRepository.findById(it) }
-        val laps = activityRepository.findLapsForActivities((runs + chosen).map { it.id }.distinct())
-        val baseline = PersonalBaselines.of(activityRepository, null)
-        fun type(a: Activity) = SessionClassifier.classify(laps[a.id].orEmpty(), a.workoutType, TerrainClass.elevationPerKm(a), a, baseline)
         val similarIds = similar.map { it.id }.toSet()
         val ordered = LinkedHashMap<Long, Activity>()
         (chosen + similar + runs).forEach { ordered.putIfAbsent(it.id, it) }
-        return ordered.values.map { Candidate(it, it.id in similarIds, type(it)) }
+        val kinds = sessionKinds.kinds(ordered.values.toList())
+        return ordered.values.map { Candidate(it, it.id in similarIds, kinds[it.id] ?: SessionType.STEADY) }
     }
 
     private fun compared(r: RunAnalysis, assessment: TrainingAssessment.Result?): ComparedRun {

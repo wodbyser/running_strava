@@ -34,7 +34,7 @@ class RunComparisonServiceTest {
         val runs = listOf(run(1, 2, 3.4, 150.0), run(2, 9, 3.0, 150.0), run(3, 16, 3.0, 150.0))
         val repo = FakeActivityRepository(runs, streams = runs.associate { it.id to stream(2400, it.distance / 2400.0, 150) })
         val perf = PerformanceService(repo, GarminStub(), GarminProperties(), clock)
-        return RunComparisonService(perf, TrainingRatingService(repo), repo)
+        return RunComparisonService(perf, TrainingRatingService(repo), repo, SessionKindService(repo, GarminStub()))
     }
 
     @Test

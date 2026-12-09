@@ -562,6 +562,8 @@ tr.row-muted td { color: var(--muted); }
 .badge-ride { background: #e4eef9; color: #1d4f8a; }
 .badge-swim { background: #e0f1f0; color: #0d5c56; }
 .badge-other { background: #efe9f5; color: var(--s-violet-ink); }
+/* The recognised kind of session under the sport badge in the Trainingen list. */
+.cell-kind { display: block; margin-top: 2px; font-size: var(--fs-2xs); color: var(--muted); }
 /* Estimate marker: dashed border = app estimate / heuristic, never a measurement. */
 .badge-est { background: var(--est-soft); color: var(--est); border: 1px dashed var(--est-line); cursor: help; }
 .badge-calc { background: var(--surface-2); color: var(--ink-2); border: 1px solid var(--line-strong); cursor: help; }
@@ -672,6 +674,9 @@ fieldset.filter-group legend { padding: 0; margin-bottom: 5px; }
 .field-hint { font-size: var(--fs-xs); color: var(--muted); }
 .filter-group input[type="number"] { width: 92px; }
 .filter-group .unit { font-size: var(--fs-xs); color: var(--muted); }
+/* Free-text search in a filter row (Trainingen): wide enough to type a name. */
+.filter-search { flex: 1 1 14rem; }
+.filter-search input { width: 100%; }
 .filter-divider { width: 1px; align-self: stretch; background: var(--line); margin: 0 var(--sp-1); }
 .custom-dates { display: inline-flex; gap: var(--sp-2); align-items: center; }
 .custom-dates span { font-size: var(--fs-sm); color: var(--muted); }
@@ -1799,6 +1804,7 @@ html.theme-switching *::after {
     select, textarea { min-height: 44px; font-size: 16px; }
     .filter-divider { display: none; }
     .filter-row > .filter-group { flex: 1 1 9rem; }
+    .filter-row > .filter-search { flex-basis: 100%; }
     .filter-row > fieldset.filter-group { flex: 1 1 100%; }
     .filter-group > .inline { display: flex; }
     .filter-row > .custom-dates { flex: 1 1 100%; }
