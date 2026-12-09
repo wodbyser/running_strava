@@ -37,7 +37,7 @@ $OpenVpnConfig = 'C:\Users\JOU\Downloads\vpn\client.ovpn'
 # WireGuard: installeer de officiële WireGuard Windows-client en gebruik een
 # configuratiebestand dat je bij je provider hebt aangemaakt.
 $WireGuardExe = 'C:\Program Files\WireGuard\wireguard.exe'
-$WireGuardConfig = 'C:\Users\Gebruiker\AppData\Local\PrivacyTunnel\Wout-NL-FREE-226.conf'
+$WireGuardConfig = 'C:\Users\Gebruiker\AppData\Local\PrivacyTunnel\Wout-NL-FREE-128.conf'
 # De tunnelnaam leidt het script af uit de bestandsnaam van de .conf: Windows
 # maakt de service "WireGuardTunnel$<bestandsnaam>". Leeg laten = automatisch.
 $WireGuardTunnelName = ''
@@ -73,6 +73,17 @@ function Write-Fail([string] $Message) { Write-Host "[FOUT] $Message" -Foregroun
 function Assert-File([string] $Path, [string] $Description) {
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
         throw "$Description niet gevonden: $Path"
+    }
+}
+
+# Het installeren/stoppen van een WireGuard-tunnelservice vraagt beheerder-
+# rechten. Zonder deze check lijkt het starten te lukken terwijl er niets
+# gebeurt, en pas status vertelt dat de tunnel niet actief is.
+function Assert-Admin {
+    $principal = New-Object Security.Principal.WindowsPrincipal(
+        [Security.Principal.WindowsIdentity]::GetCurrent())
+    if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+        throw 'Hiervoor zijn beheerderrechten nodig. Open PowerShell als administrator (rechtermuisknop > Als administrator uitvoeren) en voer het commando opnieuw uit.'
     }
 }
 
@@ -257,11 +268,16 @@ function Connect-Tunnel {
             if ($existing -and $existing.Status -eq 'Running') {
                 Write-Ok "WireGuard-tunnel '$WireGuardTunnelName' draait al; niets te doen."
             } elseif ($existing) {
+                Assert-Admin
                 Write-Info 'WireGuard-tunnel bestaat maar staat uit; wordt gestart (kan om beheerderstoestemming vragen).'
                 Start-Service -Name "WireGuardTunnel`$$WireGuardTunnelName"
             } else {
+                Assert-Admin
                 Write-Info 'WireGuard wordt gestart. Windows kan om beheerderstoestemming vragen.'
                 Start-Process -FilePath $WireGuardExe -ArgumentList @('/installtunnelservice', "`"$WireGuardConfig`"") -Wait
+                if (-not (Get-Service -Name "WireGuardTunnel`$$WireGuardTunnelName" -ErrorAction SilentlyContinue)) {
+                    throw "De tunnelservice 'WireGuardTunnel`$$WireGuardTunnelName' is niet aangemaakt. Controleer of WireGuard is geinstalleerd en of de configuratie geldig is."
+                }
                 Write-Info 'Wacht enkele seconden en voer daarna status uit.'
             }
         }
@@ -284,6 +300,11 @@ function Disconnect-Tunnel {
         }
         'WireGuard' {
             Assert-File $WireGuardExe 'WireGuard-programma'
+            if (-not (Get-Service -Name "WireGuardTunnel`$$WireGuardTunnelName" -ErrorAction SilentlyContinue)) {
+                Write-Warn "Tunnel '$WireGuardTunnelName' is niet geinstalleerd; niets te stoppen."
+                return
+            }
+            Assert-Admin
             Start-Process -FilePath $WireGuardExe -ArgumentList @('/uninstalltunnelservice', $WireGuardTunnelName) -Wait
             Write-Ok 'WireGuard-tunnel gestopt.'
         }
