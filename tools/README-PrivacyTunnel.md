@@ -1,49 +1,82 @@
 # PrivacyTunnel voor Windows
 
-Dit gratis PowerShell-hulpscript (`PrivacyTunnel.ps1`) is bedoeld voor de privé-laptop. Het helpt op openbare wifi door een bestaande VPN-tunnel te starten en te controleren of het openbare IP verandert. Het script is geen VPN-provider en bevat geen gratis VPN-dienst.
+Dit gratis PowerShell-hulpscript (`PrivacyTunnel.ps1`) is bedoeld voor de privé-laptop. Het start een bestaande
+VPN-tunnel en controleert of het openbare IP verandert. Het script is geen VPN-provider en bevat geen gratis
+VPN-dienst: je hebt een eigen tunnelconfiguratie nodig.
 
-## Installeren
+## Deze laptop: al ingesteld
 
-1. Installeer op de privé-laptop één officiële client:
-   - **OpenVPN Community** en een `.ovpn`-configuratie van je VPN-provider, of
-   - **WireGuard** en een `.conf`-configuratie van je VPN-provider.
-2. Kopieer `PrivacyTunnel.ps1` naar bijvoorbeeld `C:\Tools\PrivacyTunnel\`.
-3. Open het bestand in Kladblok/VS Code en pas alleen het configuratieblok aan:
-   - zet `$Mode` op `OpenVPN`, `WireGuard` of `Proxy`;
-   - vul het volledige pad naar de client en je eigen config in;
-   - vul bij een proxy `$ProxyUrl` in, bijvoorbeeld `http://host:8080` of `socks5://host:1080`.
-4. Gebruik uitsluitend configbestanden van je eigen VPN-provider. Zet geen VPN-wachtwoord in dit script. Als OpenVPN om inloggegevens vraagt, gebruik de officiële client of de beveiligde credential-methode van de provider.
+| Instelling | Waarde |
+|---|---|
+| Modus | `WireGuard` |
+| WireGuard-programma | `C:\Program Files\WireGuard\wireguard.exe` (officieel, ondertekend door WireGuard LLC) |
+| Tunnelconfiguratie | `C:\Users\Gebruiker\AppData\Local\PrivacyTunnel\Wout-NL-FREE-226.conf` (Proton VPN, gratis) |
+| Tunnelnaam | `Wout-NL-FREE-226` — wordt automatisch uit de bestandsnaam van de `.conf` afgeleid |
 
-## Uitvoeren
+Gemeten resultaat op deze laptop: IP vóór verbinden `94.109.57.187`, via de tunnel `190.2.152.238`
+(Proton-netwerk), standaardroute via de WireGuard-adapter, DNS via `10.2.0.1` van de tunnel.
 
-Open PowerShell in de scriptmap:
+## Gebruiken
+
+Open PowerShell en ga naar de map van het script:
 
 ```powershell
-Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
-.\PrivacyTunnel.ps1 status
-.\PrivacyTunnel.ps1 connect
-.\PrivacyTunnel.ps1 status
-.\PrivacyTunnel.ps1 disconnect
+cd C:\Users\Gebruiker\running\tools
+.\PrivacyTunnel.ps1 status       # controleer of de tunnel aan staat en of je IP klopt
+.\PrivacyTunnel.ps1 connect      # tunnel aan (vraagt eenmalig om beheerderstoestemming)
+.\PrivacyTunnel.ps1 disconnect   # tunnel uit (vraagt ook om beheerderstoestemming)
 ```
 
-OpenVPN of WireGuard kan zelf om beheerderstoestemming vragen voor het installeren van een netwerkadapter. Geef die toestemming alleen aan de officieel geïnstalleerde client; start PowerShell niet standaard als administrator.
+`connect` is veilig om te herhalen: als de tunnel al draait, doet het script niets en blijft het
+oorspronkelijke IP van vóór het verbinden bewaard voor de vergelijking.
 
-## Proxy-modus
+De uitvoeringsbeleid-instelling staat al goed (`CurrentUser = RemoteSigned`), dus je hoeft niets aan te passen.
+Werkt het script niet omdat PowerShell het blokkeert, dan helpt:
 
-In proxy-modus gebruikt het script de proxy voor zijn eigen IP-check. Dat maakt niet automatisch alle browserverkeer proxy-verkeer. Stel dezelfde proxy daarom ook in de browser in (instellingen voor netwerk/proxy). Een SOCKS5-proxy wordt niet door elke browser of Windows-app ondersteund. Een proxy beschermt bovendien niet tegen DNS- of WebRTC-lekken zoals een goed geconfigureerde VPN dat kan doen.
+```powershell
+Unblock-File .\PrivacyTunnel.ps1
+```
 
-## Status en lekcontroles
+## Wat het script controleert
 
-- **IP vóór/na:** het script bewaart lokaal het IP vóór `connect` en vergelijkt dit met het huidige IP.
-- **Tunnel:** OpenVPN-proces, WireGuard-service en de standaardroute worden gecontroleerd.
-- **DNS:** de scriptmelding is een lokale aanwijzing, geen absolute garantie. Controleer na verbinden ook in de browser via bijvoorbeeld `https://www.dnsleaktest.com/` (Extended test). Verwacht uitsluitend DNS-servers van de VPN-provider of de door de VPN ingestelde beveiligde DNS.
-- **WebRTC:** PowerShell kan WebRTC niet betrouwbaar testen. Open in de browser een WebRTC-lekpagina, of controleer in Firefox de WebRTC-instellingen. Een WebRTC-pagina mag niet het echte publieke IP tonen.
+- **IP vóór/na:** het script bewaart het IP van vóór `connect` lokaal en vergelijkt dat met het huidige IP.
+- **Tunnel:** de Windows-service `WireGuardTunnel$<tunnelnaam>` moet `Running` zijn.
+- **Route:** de goedkoopste standaardroute (`0.0.0.0/0`) moet naar de tunneladapter wijzen. Herkenning gaat op
+  het type adapter, niet op de naam, zodat een zelfgekozen tunnelnaam geen valse waarschuwing geeft.
+- **DNS:** het script laat zien welke DNS-servers per adapter zijn ingesteld.
+- **WebRTC:** kan PowerShell niet betrouwbaar testen; daarvoor is een browsercheck nodig.
 
-Als het IP niet verandert, er geen tunneladapter verschijnt of een lek wordt gemeld: stop met browsen op die verbinding, verbreek de tunnel, controleer de providerconfiguratie en verbind opnieuw. Een VPN is geen garantie tegen phishing, malware, browserfingerprinting of tracking via ingelogde accounts; dit script doet uitsluitend IP-/tunnelprivacy.
+## Let op: DNS-lek
 
-## Belangrijke veiligheidskeuzes
+De VPN zet DNS `10.2.0.1` op de tunneladapter, maar je Wi-Fi adapter houdt zijn eigen DNS (bijvoorbeeld
+`172.20.10.1` van een hotspot). Windows kan die naast de tunnel gebruiken, dus een DNS-lek is niet uitgesloten.
+Controleer na het verbinden in de browser:
 
-- Het script wijzigt geen Windows-firewall, router, DNS-instellingen of browserprofiel.
-- Het script installeert niets en maakt geen account aan.
-- Gebruik bij voorkeur de **kill switch** van de officiële VPN-client. Dit losse script kan niet garanderen dat verkeer nooit kort buiten de tunnel om loopt tijdens verbinden of verbreken.
-- Deel `.ovpn`-, `.conf`- en eventuele credentialbestanden nooit; daarin kunnen sleutels of privégegevens staan.
+- <https://www.dnsleaktest.com/> (Extended test) — je hoort alleen DNS-servers van Proton te zien;
+- een WebRTC-lekpagina — die hoort niet je echte IP te tonen.
+
+Wil je dit gegarandeerd dicht hebben, gebruik dan de officiële Proton VPN-app met kill switch en
+DNS-lekbescherming. Een losse WireGuard-`.conf` heeft geen kill switch: tijdens verbinden en verbreken kan
+verkeer heel kort buiten de tunnel lopen.
+
+## Andere Proton-server kiezen
+
+1. Log in op protonvpn.com en download een nieuwe WireGuard-configuratie (`.conf`).
+2. Zet het bestand in `C:\Users\Gebruiker\AppData\Local\PrivacyTunnel\`.
+3. Pas in `PrivacyTunnel.ps1` alleen `$WireGuardConfig` aan naar het nieuwe pad.
+   De tunnelnaam volgt automatisch de bestandsnaam, dus `$WireGuardTunnelName` leeg laten is goed.
+4. `.\PrivacyTunnel.ps1 connect` en daarna `status`.
+
+Verwijder de oude tunnel eerst in de WireGuard-app als je niet twee tunnels naast elkaar wilt.
+
+## Bestanden
+
+- `PrivacyTunnel.ps1` — het script (configuratieblok bovenaan).
+- `%LOCALAPPDATA%\PrivacyTunnel\state.json` — het laatst bewaarde IP van vóór het verbinden.
+- De `.conf` met je privésleutel staat bewust buiten deze git-repo. Deel of commit die nooit.
+
+## Veiligheid
+
+- Het script wijzigt geen firewall, router, DNS-instellingen of browserprofiel en installeert niets.
+- Gebruik uitsluitend configuraties van je eigen VPN-provider; nooit een willekeurige `.conf` van internet.
+- Een VPN beschermt niet tegen phishing, malware, browserfingerprinting of tracking via ingelogde accounts.

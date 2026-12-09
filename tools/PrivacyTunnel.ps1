@@ -1,4 +1,4 @@
-<#
+﻿<#
 PrivacyTunnel.ps1
 Een kleine, lokale helper voor een privé-Windows-laptop.
 
@@ -27,7 +27,7 @@ param(
 
 # --------------------------- CONFIGURATION -------------------------------
 # Kies precies één modus: OpenVPN, WireGuard of Proxy.
-$Mode = 'OpenVPN'
+$Mode = 'WireGuard'
 
 # OpenVPN: installeer OpenVPN Community en gebruik een .ovpn-bestand van je
 # VPN-provider. Gebruik geen willekeurige config van internet.
@@ -37,8 +37,10 @@ $OpenVpnConfig = 'C:\Users\JOU\Downloads\vpn\client.ovpn'
 # WireGuard: installeer de officiële WireGuard Windows-client en gebruik een
 # configuratiebestand dat je bij je provider hebt aangemaakt.
 $WireGuardExe = 'C:\Program Files\WireGuard\wireguard.exe'
-$WireGuardConfig = 'C:\Users\JOU\Downloads\vpn\private-tunnel.conf'
-$WireGuardTunnelName = 'private-tunnel'
+$WireGuardConfig = 'C:\Users\Gebruiker\AppData\Local\PrivacyTunnel\Wout-NL-FREE-226.conf'
+# De tunnelnaam leidt het script af uit de bestandsnaam van de .conf: Windows
+# maakt de service "WireGuardTunnel$<bestandsnaam>". Leeg laten = automatisch.
+$WireGuardTunnelName = ''
 
 # Proxy: bijvoorbeeld http://proxy.example:8080 of socks5://proxy.example:1080.
 # Laat leeg wanneer je een VPN gebruikt. Vul geen wachtwoord in dit bestand in
@@ -59,6 +61,10 @@ if ($Mode -notin @('OpenVPN', 'WireGuard', 'Proxy')) {
     throw "Ongeldige Mode '$Mode'. Kies OpenVPN, WireGuard of Proxy."
 }
 
+if ($Mode -eq 'WireGuard' -and -not $WireGuardTunnelName) {
+    $WireGuardTunnelName = [System.IO.Path]::GetFileNameWithoutExtension($WireGuardConfig)
+}
+
 function Write-Info([string] $Message) { Write-Host "[INFO] $Message" -ForegroundColor Cyan }
 function Write-Ok([string] $Message) { Write-Host "[ OK ] $Message" -ForegroundColor Green }
 function Write-Warn([string] $Message) { Write-Host "[WARN] $Message" -ForegroundColor Yellow }
@@ -70,22 +76,52 @@ function Assert-File([string] $Path, [string] $Description) {
     }
 }
 
+function Assert-WireGuardConfig([string] $Path) {
+    Assert-File $Path 'WireGuard-configuratie'
+    $text = Get-Content -LiteralPath $Path -Raw
+    if ($text -notmatch '\[Interface\]') {
+        throw "Dit lijkt geen geldige WireGuard-configuratie (geen [Interface]-blok): $Path"
+    }
+    if ($text -notmatch '(?m)^\s*PrivateKey\s*=') {
+        throw "De configuratie bevat geen PrivateKey-regel: $Path"
+    }
+    if ($text -notmatch '(?m)^\s*AllowedIPs\s*=.*0\.0\.0\.0/0') {
+        Write-Warn 'AllowedIPs bevat geen 0.0.0.0/0: niet al het verkeer gaat door de tunnel.'
+    }
+}
+
 function Get-PublicIp([string] $Proxy = '') {
-    try {
-        $params = @{ Uri = $IpCheckUrl; UseBasicParsing = $true; TimeoutSec = 15 }
-        if ($Proxy) { $params.Proxy = $Proxy }
-        $response = Invoke-RestMethod @params
-        if ($response.ip) { return [string]$response.ip }
-        return [string]$response
-    } catch {
-        Write-Warn "Publiek IP kon niet worden opgehaald: $($_.Exception.Message)"
-        return $null
+    for ($attempt = 1; $attempt -le 2; $attempt++) {
+        try {
+            $params = @{ Uri = $IpCheckUrl; UseBasicParsing = $true; TimeoutSec = 30 }
+            if ($Proxy) { $params.Proxy = $Proxy }
+            $response = Invoke-RestMethod @params
+            if ($response.ip) { return [string]$response.ip }
+            return [string]$response
+        } catch {
+            if ($attempt -ge 2) {
+                Write-Warn "Publiek IP kon niet worden opgehaald: $($_.Exception.Message)"
+                return $null
+            }
+            # Een tunnel die net start heeft even nodig voor de eerste handshake.
+            Start-Sleep -Seconds 3
+        }
     }
 }
 
 function Get-ActiveAdapters {
     Get-NetAdapter -Physical -ErrorAction SilentlyContinue |
         Where-Object Status -eq 'Up'
+}
+
+# Herkent een echte tunneladapter. Bewust op InterfaceDescription, want de naam
+# van een WireGuard-tunnel kiest de gebruiker zelf (bijv. "Wout-NL-FREE-226").
+# Tailscale staat er niet in: dat is alleen een volledige tunnel met een exit-node.
+function Test-VpnAdapter($Adapter) {
+    if (-not $Adapter) { return $false }
+    if ($Adapter.InterfaceDescription -match 'WireGuard|TAP-Windows|OpenVPN|Wintun WFP') { return $true }
+    if ($Adapter.Name -match 'WireGuard|TAP|OpenVPN|Wintun|VPN|Mullvad|Nord|Proton') { return $true }
+    return $false
 }
 
 function Get-DefaultRoutes {
@@ -95,22 +131,40 @@ function Get-DefaultRoutes {
 
 function Get-DnsAssessment {
     $adapters = Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object Status -eq 'Up'
-    $dns = foreach ($adapter in $adapters) {
-        Get-DnsClientServerAddress -InterfaceIndex $adapter.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue |
-            Select-Object -ExpandProperty ServerAddresses
+    $rows = foreach ($adapter in $adapters) {
+        $servers = @(Get-DnsClientServerAddress -InterfaceIndex $adapter.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+            Select-Object -ExpandProperty ServerAddresses |
+            Where-Object { $_ -and $_ -notlike '127.*' } | Select-Object -Unique)
+        [pscustomobject]@{
+            Name  = $adapter.Name
+            IsVpn = Test-VpnAdapter $adapter
+            Dns   = $servers
+        }
     }
-    $dns = @($dns | Where-Object { $_ -and $_ -notlike '127.*' } | Select-Object -Unique)
-    $vpnAdapter = $adapters | Where-Object {
-        $_.Name -match 'WireGuard|TAP|OpenVPN|Wintun|VPN|Mullvad|Nord|Proton'
-    }
+    $rows = @($rows)
 
     if ($Mode -eq 'Proxy') {
-        return "Niet door een proxy te bepalen; controleer DNS in de browser. Lokale DNS: $($dns -join ', ')"
+        return "Niet door een proxy te bepalen; controleer DNS in de browser."
     }
-    if ($vpnAdapter -and $dns.Count -gt 0) {
-        return "Controleer handmatig: actieve VPN-adapter(s) gevonden ($($vpnAdapter.Name -join ', ')); DNS: $($dns -join ', ')"
+
+    $vpnRows = @($rows | Where-Object IsVpn)
+    $allDns = @($rows | ForEach-Object { $_.Dns } | Select-Object -Unique)
+
+    if ($vpnRows.Count -eq 0) {
+        return "MOGELIJK DNS-LEK: geen herkenbare VPN-adapter actief; DNS: $($allDns -join ', ')"
     }
-    return "MOGELIJK DNS-LEK: geen herkenbare VPN-adapter gevonden; DNS: $($dns -join ', ')"
+
+    $vpnDns = @($vpnRows | ForEach-Object { $_.Dns } | Select-Object -Unique)
+    $otherRows = @($rows | Where-Object { -not $_.IsVpn -and $_.Dns.Count -gt 0 })
+    $otherDns = @($otherRows | ForEach-Object { $_.Dns } | Where-Object { $vpnDns -notcontains $_ } | Select-Object -Unique)
+
+    if ($otherDns.Count -eq 0) {
+        return "VPN-DNS: $($vpnDns -join ', ') (geen andere DNS ingesteld)"
+    }
+
+    $otherNames = ($otherRows | ForEach-Object { $_.Name }) -join ', '
+    return "VPN-DNS: $($vpnDns -join ', ') | LET OP: $otherNames heeft ook nog DNS ($($otherDns -join ', ')); " +
+        'Windows kan die naast de tunnel gebruiken. Controleer op dnsleaktest.com (Extended test).'
 }
 
 function Show-Status {
@@ -133,7 +187,7 @@ function Show-Status {
         }
         if ($running) { Write-Ok "OpenVPN-proces draait (PID $openVpnPid)." } else { Write-Warn 'OpenVPN-proces draait niet.' }
     } elseif ($Mode -eq 'WireGuard') {
-        $service = Get-Service "WireGuardTunnel$WireGuardTunnelName" -ErrorAction SilentlyContinue
+        $service = Get-Service -Name "WireGuardTunnel`$$WireGuardTunnelName" -ErrorAction SilentlyContinue
         if ($service -and $service.Status -eq 'Running') { Write-Ok "WireGuard-tunnel is actief ($WireGuardTunnelName)." }
         else { Write-Warn 'WireGuard-tunnel is niet actief.' }
     } else {
@@ -145,7 +199,7 @@ function Show-Status {
     if ($routes) {
         $routeAdapter = Get-NetAdapter -InterfaceIndex $routes[0].ifIndex -ErrorAction SilentlyContinue
         Write-Host "Standaardroute:      interface $($routes[0].ifIndex) ($($routeAdapter.Name)), metric $($routes[0].RouteMetric)"
-        if ($Mode -in @('OpenVPN', 'WireGuard') -and $routeAdapter.Name -notmatch 'WireGuard|TAP|OpenVPN|Wintun|VPN|Mullvad|Nord|Proton') {
+        if ($Mode -in @('OpenVPN', 'WireGuard') -and -not (Test-VpnAdapter $routeAdapter)) {
             Write-Warn 'De goedkoopste standaardroute lijkt geen VPN-interface; tunnelrouting is niet bevestigd.'
         } elseif ($Mode -in @('OpenVPN', 'WireGuard')) {
             Write-Ok 'De standaardroute wijst naar een herkenbare VPN-interface.'
@@ -157,29 +211,61 @@ function Show-Status {
 }
 
 function Connect-Tunnel {
+    # Eerst controleren, pas daarna state wegschrijven: bij een ontbrekend of
+    # ongeldig bestand mag er geen verkeerd "IP van voor het verbinden" blijven staan.
+    switch ($Mode) {
+        'OpenVPN' {
+            Assert-File $OpenVpnExe 'OpenVPN-programma'
+            Assert-File $OpenVpnConfig 'OpenVPN-configuratie'
+        }
+        'WireGuard' {
+            Assert-File $WireGuardExe 'WireGuard-programma'
+            Assert-WireGuardConfig $WireGuardConfig
+        }
+        'Proxy' {
+            if (-not $ProxyUrl) { throw 'Vul ProxyUrl in het configuratieblok in.' }
+            if ($ProxyUrl -notmatch '^(https?|socks5)://') { throw 'ProxyUrl moet met http://, https:// of socks5:// beginnen.' }
+        }
+    }
+
     New-Item -ItemType Directory -Path $StateDirectory -Force | Out-Null
-    $beforeIp = if ($Mode -eq 'Proxy' -and $ProxyUrl) { Get-PublicIp $ProxyUrl } else { Get-PublicIp }
+    $wasActive = $false
+    if ($Mode -eq 'WireGuard') {
+        $svc = Get-Service -Name "WireGuardTunnel`$$WireGuardTunnelName" -ErrorAction SilentlyContinue
+        $wasActive = [bool]($svc -and $svc.Status -eq 'Running')
+    }
+    # Stond de tunnel al aan, dan is het huidige IP al het tunnel-IP. Bewaar dan
+    # het eerder opgeslagen IP, anders vergelijkt status straks twee keer hetzelfde.
+    $beforeIp = $null
+    if ($wasActive -and (Test-Path $StateFile)) {
+        $beforeIp = (Get-Content $StateFile -Raw | ConvertFrom-Json).BeforeIp
+    }
+    if (-not $beforeIp) {
+        $beforeIp = if ($Mode -eq 'Proxy' -and $ProxyUrl) { Get-PublicIp $ProxyUrl } else { Get-PublicIp }
+    }
     @{ BeforeIp = $beforeIp; ConnectedAt = (Get-Date).ToString('o') } |
         ConvertTo-Json | Set-Content -LiteralPath $StateFile -Encoding UTF8
 
     switch ($Mode) {
         'OpenVPN' {
-            Assert-File $OpenVpnExe 'OpenVPN-programma'
-            Assert-File $OpenVpnConfig 'OpenVPN-configuratie'
             $process = Start-Process -FilePath $OpenVpnExe -ArgumentList @('--config', "`"$OpenVpnConfig`"") -PassThru
             $process.Id | Set-Content -LiteralPath $OpenVpnPidFile
             Write-Info 'OpenVPN gestart. Wacht enkele seconden en voer daarna status uit.'
         }
         'WireGuard' {
-            Assert-File $WireGuardExe 'WireGuard-programma'
-            Assert-File $WireGuardConfig 'WireGuard-configuratie'
-            Write-Info 'WireGuard wordt gestart. Windows kan om beheerderstoestemming vragen.'
-            Start-Process -FilePath $WireGuardExe -ArgumentList @('/installtunnelservice', "`"$WireGuardConfig`"") -Wait
-            Write-Info 'Wacht enkele seconden en voer daarna status uit.'
+            $existing = Get-Service -Name "WireGuardTunnel`$$WireGuardTunnelName" -ErrorAction SilentlyContinue
+            if ($existing -and $existing.Status -eq 'Running') {
+                Write-Ok "WireGuard-tunnel '$WireGuardTunnelName' draait al; niets te doen."
+            } elseif ($existing) {
+                Write-Info 'WireGuard-tunnel bestaat maar staat uit; wordt gestart (kan om beheerderstoestemming vragen).'
+                Start-Service -Name "WireGuardTunnel`$$WireGuardTunnelName"
+            } else {
+                Write-Info 'WireGuard wordt gestart. Windows kan om beheerderstoestemming vragen.'
+                Start-Process -FilePath $WireGuardExe -ArgumentList @('/installtunnelservice', "`"$WireGuardConfig`"") -Wait
+                Write-Info 'Wacht enkele seconden en voer daarna status uit.'
+            }
         }
         'Proxy' {
-            if (-not $ProxyUrl) { throw 'Vul ProxyUrl in het configuratieblok in.' }
-            if ($ProxyUrl -notmatch '^(https?|socks5)://') { throw 'ProxyUrl moet met http://, https:// of socks5:// beginnen.' }
             $null = Get-PublicIp $ProxyUrl
             Write-Ok 'Proxy bereikt voor de IP-check. Stel dezelfde proxy ook in je browser in.'
         }
