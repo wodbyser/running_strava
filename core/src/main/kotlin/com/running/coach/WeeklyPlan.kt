@@ -2,6 +2,7 @@ package com.running.coach
 
 import com.running.load.DayStatus
 import com.running.load.LoadSession
+import com.running.load.LoadStats
 import com.running.load.OwnLevel
 import com.running.load.SessionClass
 import com.running.plan.PlanMath
@@ -65,7 +66,11 @@ data class WeeklyPlanDay(
     val isTraining: Boolean get() = kind != null && kind != AdviceKind.REST
 }
 
-/** The totals of the week. A distance or duration stays null when one of the underlying days is not known. */
+/**
+ * The totals of the week. A day without an estimate (for example a race whose distance is not known) does not hide
+ * the whole week: the sums cover the days that do have an estimate and [daysWithoutEstimate] says how many do not.
+ * Only when no training day has an estimate at all do the totals stay null.
+ */
 data class WeeklyStats(
     val runDays: Int,
     val restDays: Int,
@@ -79,7 +84,12 @@ data class WeeklyStats(
     /** Kilometres in the owner's own plan for the period, and the kilometres actually run. */
     val plannedKm: Double,
     val doneKm: Double,
-)
+    /** Training days without a distance or duration estimate; the totals are then a lower bound. */
+    val daysWithoutEstimate: Int = 0,
+) {
+    /** True when the totals leave out at least one training day. */
+    val totalsAreLowerBound: Boolean get() = daysWithoutEstimate > 0 && runDays > daysWithoutEstimate
+}
 
 /** A complete week or two weeks: the days, the totals, the confidence and the data warnings. Pure data. */
 data class WeeklyPlan(
@@ -142,6 +152,9 @@ object WeeklyPlanner {
     const val EXTENDED_DAYS = 14
     const val MAX_DAYS = 14
 
+    /** The recent weeks whose rhythm defines the week: the same window the easy-run averages use. */
+    private const val RHYTHM_WEEKS = 8L
+
     /** Note on a session that the planner generated instead of the owner. No distance: the advisor derives it. */
     const val GENERATED_NOTE = "weekplanning"
 
@@ -167,7 +180,7 @@ object WeeklyPlanner {
         val history = input.history.filter { it.isRun && !it.date.isAfter(today) }
         val plans = input.plans.filter { !it.date.isBefore(start) && !it.date.isAfter(end) }
         val races = input.plans.filter { it.kind == PlannedKind.RACE }
-        val target = WeekTarget.of(base, history)
+        val target = WeekTarget.of(base, history, input.hardIds, today)
         val sim = ArrayList<SimRun>()
         val days = ArrayList<WeeklyPlanDay>(count)
         var todaySeen = history.any { it.date == today }
@@ -204,6 +217,7 @@ object WeeklyPlanner {
         }
 
         val live = days.filter { !it.date.isBefore(today) }
+        val stats = stats(days, today)
         return WeeklyPlan(
             startDate = start,
             endDate = end,
@@ -211,10 +225,10 @@ object WeeklyPlanner {
             days = count,
             mode = input.mode,
             dayPlans = days,
-            stats = stats(days, today),
+            stats = stats,
             // The week is as certain as its least certain day: one rough forecast makes the whole week an estimate.
             confidence = live.minByOrNull { it.confidence.certainty }?.confidence ?: WeeklyConfidence.HIGH,
-            warnings = warnings(base, start, count),
+            warnings = warnings(base, start, count) + lowerBoundNote(stats),
             missedDates = days.filter { it.planStatus == PlanStatus.MISSED }.map { it.date },
             changedDates = days.filter { it.changed }.map { it.date },
         )
@@ -532,22 +546,46 @@ object WeeklyPlanner {
     private fun stats(days: List<WeeklyPlanDay>, today: LocalDate): WeeklyStats {
         val live = days.filter { !it.date.isBefore(today) }
         val running = live.filter { it.isTraining }
-        val minutes = running.map { it.advice?.minutesLow to it.advice?.minutesHigh }
-        val km = running.map { it.advice?.kmLow to it.advice?.kmHigh }
-        val knownMinutes = minutes.isNotEmpty() && minutes.all { it.first != null && it.second != null }
-        val knownKm = km.isNotEmpty() && km.all { it.first != null && it.second != null }
+        val minutes = running.mapNotNull { d ->
+            d.advice?.let { a ->
+                if (a.minutesLow != null && a.minutesHigh != null) a.minutesLow!! to a.minutesHigh!! else null
+            }
+        }
+        val km = running.mapNotNull { d ->
+            d.advice?.let { a ->
+                if (a.kmLow != null && a.kmHigh != null) a.kmLow!! to a.kmHigh!! else null
+            }
+        }
+        // A day without an estimate may not wipe out the week: the sums are then a lower bound and say so.
+        val without = running.count { d ->
+            val a = d.advice
+            a == null || a.kmLow == null || a.kmHigh == null || a.minutesLow == null || a.minutesHigh == null
+        }
         return WeeklyStats(
             runDays = running.size,
             restDays = live.count { it.kind == AdviceKind.REST },
             qualityDays = live.count { it.kind == AdviceKind.TEMPO || it.kind == AdviceKind.INTERVAL },
-            minutesLow = if (knownMinutes) minutes.sumOf { it.first!! } else null,
-            minutesHigh = if (knownMinutes) minutes.sumOf { it.second!! } else null,
-            kmLow = if (knownKm) km.sumOf { it.first!! } else null,
-            kmHigh = if (knownKm) km.sumOf { it.second!! } else null,
+            minutesLow = if (minutes.isEmpty()) null else minutes.sumOf { it.first },
+            minutesHigh = if (minutes.isEmpty()) null else minutes.sumOf { it.second },
+            kmLow = if (km.isEmpty()) null else km.sumOf { it.first },
+            kmHigh = if (km.isEmpty()) null else km.sumOf { it.second },
             longRunDate = live.firstOrNull { it.kind == AdviceKind.LONG }?.date,
             raceDates = days.filter { it.kind == AdviceKind.RACE }.map { it.date },
             plannedKm = days.sumOf { it.plan?.distanceKm ?: 0.0 },
             doneKm = days.sumOf { it.doneKm },
+            daysWithoutEstimate = without,
+        )
+    }
+
+    /**
+     * A total that leaves a training day out is a lower bound. Saying that is better than hiding the whole week because
+     * one day (a race, for example) has no distance yet.
+     */
+    private fun lowerBoundNote(s: WeeklyStats): List<String> = if (!s.totalsAreLowerBound) emptyList() else {
+        val days = s.daysWithoutEstimate
+        listOf(
+            "Voor ${if (days == 1) "1 trainingsdag" else "$days trainingsdagen"} is geen afstand of duur bekend; " +
+                "het weektotaal is een ondergrens.",
         )
     }
 
@@ -647,12 +685,15 @@ object WeeklyPlanner {
         val condition: com.running.race.RPart?,
     ) {
         companion object {
-            fun of(base: CoachInput, history: List<LoadSession>): WeekTarget {
+            fun of(base: CoachInput, history: List<LoadSession>, hardIds: Set<Long>, today: LocalDate): WeekTarget {
                 val usual = base.usualRunDaysPerWeek?.roundToInt()
                 val runs = (usual ?: base.runDaysLast7.takeIf { it > 0 } ?: base.weekRuns.takeIf { it > 0 } ?: 3)
                     .coerceIn(1, 6)
+                // Quality comes from the owner's own rhythm per complete week, not from the last seven days: that window
+                // is the daily rule (at most MAX_QUALITY_LAST_7 hard sessions), so using it as the weekly target made a
+                // second quality session in one week impossible by construction. One hard session if he ever did one.
                 val quality = if (base.hardClass == null) 0
-                else base.hardSessionsLast7.coerceIn(1, DailyAdvisor.MAX_QUALITY_LAST_7)
+                else usualQualityPerWeek(history, hardIds, today).coerceIn(1, DailyAdvisor.MAX_QUALITY_LAST_7)
                 val long = if (base.usualLongMinutes != null && runs >= 3) 1 else 0
                 val byRun = countsByWeekday(history)
                 val byLong = countsByWeekday(history.filter { it.cls == SessionClass.LONG })
@@ -671,6 +712,22 @@ object WeeklyPlanner {
                     requiredAfterLong = base.requiredAfterLong,
                     condition = base.condition,
                 )
+            }
+
+            /**
+             * Median number of hard sessions in the weeks with at least one run, over the same recent window as the
+             * run-day median. A week without any registration is left out (that week is not a measured zero), a week
+             * with runs but no hard session counts as zero.
+             */
+            private fun usualQualityPerWeek(history: List<LoadSession>, hardIds: Set<Long>, today: LocalDate): Int {
+                val thisWeek = today.with(DayOfWeek.MONDAY)
+                val from = thisWeek.minusWeeks(RHYTHM_WEEKS)
+                val past = history.filter { it.date.isBefore(thisWeek) && !it.date.isBefore(from) }
+                val perWeek = past.groupBy { it.date.with(DayOfWeek.MONDAY) }
+                    .map { (_, runs) ->
+                        runs.filter { it.id in hardIds || it.cls.hardByClass }.map { it.date }.distinct().size
+                    }
+                return LoadStats.median(perWeek.map { it.toDouble() })?.roundToInt() ?: 1
             }
 
             /** Distinct run days per weekday, so two runs on one day count once. */

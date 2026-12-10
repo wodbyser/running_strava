@@ -509,6 +509,22 @@ class DailyRecommendationServiceTest {
         assertNull(advice.alternative!!.minutesLow)
     }
 
+    /**
+     * Audit 2026-12-10: `usualRunDaysPerWeek` was the median of every complete week in the 26-week load window. A
+     * build-up of six runs a week therefore still read as four, and the weekly plan proposed three or four run days in
+     * weeks where the owner ran six (14 and 21 Sep, 16 and 23 Nov). The number now uses the same recent eight weeks as
+     * the easy-run average.
+     */
+    @Test
+    fun `the usual run days follow the recent weeks, not an older quiet period`() {
+        val older = (9..26).flatMap { w -> listOf(1L, 3L, 5L).map { w * 7L + it } }
+        val recent = (1..8).flatMap { w -> (0L..5L).map { w * 7L + it } }
+        val activities = (older + recent).mapIndexed { i, daysAgo -> run(i + 1L, daysAgo) }
+        val rig = rig(activities)
+        val base = rig.recommendation.basis(rig.load.snapshot())
+        assertEquals(6.0, base.input.usualRunDaysPerWeek!!, 0.001)
+    }
+
     @Test
     fun `the dashboard and the today page use the same advice fields`() {
         val rig = rig(history())

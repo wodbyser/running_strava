@@ -377,4 +377,66 @@ class WeeklyPlannerTest {
         assertNotEquals("plan", thursday.advice!!.rule)
         assertEquals(AdviceKind.RACE, plan.day(LocalDate.of(2026, 12, 11)).kind)
     }
+
+    // ------------------------------------------------------------------ audit regressions (10 Dec 2026)
+
+    /**
+     * Audit 2026-12-10: the weekly quality target came from `hardSessionsLast7`. That window is the daily rule (at most
+     * two hard sessions per seven days), so two quality sessions in one week were impossible by construction and a
+     * stable two-per-week rhythm was planned as zero or one. Real weeks: 21 Sep (one planned, two done), 16 Nov (none
+     * planned, two done). The target now follows the owner's own complete weeks.
+     */
+    @Test
+    fun `two quality sessions a week are planned when the owner's own weeks have two`() {
+        val hardDates = listOf(
+            LocalDate.of(2026, 11, 12), LocalDate.of(2026, 11, 14),
+            LocalDate.of(2026, 11, 19), LocalDate.of(2026, 11, 21),
+            LocalDate.of(2026, 11, 26), LocalDate.of(2026, 11, 28),
+            LocalDate.of(2026, 12, 3), LocalDate.of(2026, 12, 5),
+        )
+        val easyDates = listOf(
+            LocalDate.of(2026, 11, 10), LocalDate.of(2026, 11, 17),
+            LocalDate.of(2026, 11, 24), LocalDate.of(2026, 12, 1),
+        )
+        val hist = hardDates.mapIndexed { i, d -> run(100L + i, d, SessionClass.INTERVAL) } +
+            easyDates.mapIndexed { i, d -> run(200L + i, d) }
+        val plan = input(
+            base = base(
+                daysSinceHard = 4, hardClass = SessionClass.INTERVAL, hardSessionsLast7 = 1,
+                usualRunDaysPerWeek = 6.0, usualLongMinutes = null, weekRuns = 0,
+            ),
+            history = hist,
+            hardIds = hardDates.indices.map { 100L + it }.toSet(),
+        )
+        val shown = plan.dayPlans.joinToString { "${it.date} ${it.kind} ${it.advice?.rule}" }
+        assertEquals(2, plan.stats.qualityDays, shown)
+        val qualityDates = plan.dayPlans.filter { it.kind == AdviceKind.TEMPO || it.kind == AdviceKind.INTERVAL }.map { it.date }
+        assertTrue(qualityDates.zipWithNext().all { (a, b) -> java.time.temporal.ChronoUnit.DAYS.between(a, b) >= 2L }, shown)
+    }
+
+    /**
+     * Audit 2026-12-10: `stats` summed the week only when every training day had an estimate. A race day without a
+     * distance (the race goal was not registered yet, and Strava only marks a race afterwards) therefore hid every
+     * total: the week of 30 Nov 2026 showed four training days, no distance and no minutes at all.
+     */
+    @Test
+    fun `a race day without a distance leaves the week total as a lower bound`() {
+        val race = PlannedSession(1, LocalDate.of(2026, 12, 11), PlannedKind.RACE, null, null)
+        val plan = input(plans = listOf(race))
+        assertEquals(AdviceKind.RACE, plan.day(LocalDate.of(2026, 12, 11)).kind)
+        assertNotNull(plan.stats.kmLow, "the week total may not disappear because of one day")
+        assertNotNull(plan.stats.minutesLow)
+        assertEquals(1, plan.stats.daysWithoutEstimate)
+        assertTrue(plan.stats.totalsAreLowerBound)
+        assertTrue(plan.warnings.any { it.contains("ondergrens") }, plan.warnings.toString())
+    }
+
+    @Test
+    fun `a normal week has complete totals without a lower bound note`() {
+        val plan = input()
+        assertNotNull(plan.stats.kmLow)
+        assertEquals(0, plan.stats.daysWithoutEstimate)
+        assertFalse(plan.stats.totalsAreLowerBound)
+        assertFalse(plan.warnings.any { it.contains("ondergrens") }, plan.warnings.toString())
+    }
 }

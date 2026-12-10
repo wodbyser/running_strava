@@ -75,7 +75,11 @@ class DailyRecommendationService(
         val (breakDays, runsSinceBreak) = BreakState.of(runs.map { it.date }).let { it.breakDays to it.runsSinceBreak }
         val hardLast7 = runs.count { it.id in snapshot.hardIds && !it.date.isBefore(today.minusDays(6)) }
         val usualRunDays = LoadStats.median(
-            overview.weeks.filter { it.week.complete && it.week.knownDays == 7 }.map { it.week.runs.toDouble() },
+            // The recent weeks describe the current rhythm; over the whole load window an older, quieter period keeps
+            // pulling the number down, so a build-up of six runs a week was still "four days a week" in the plan.
+            overview.weeks.filter { it.week.complete && it.week.knownDays == 7 }
+                .takeLast(RUN_DAYS_WEEKS)
+                .map { it.week.runs.toDouble() },
         )
 
         val input = CoachInput(
@@ -128,6 +132,9 @@ class DailyRecommendationService(
     companion object {
         /** An easy run from the last eight weeks describes what "usual" means now. */
         const val EASY_LOOKBACK_DAYS = 56L
+
+        /** The median run days of the last eight complete weeks, the same recent window as the easy-run average. */
+        const val RUN_DAYS_WEEKS = 8
 
         /** A long run is rarer, so it looks further back. */
         const val LONG_LOOKBACK_DAYS = 112L

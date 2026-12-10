@@ -974,7 +974,7 @@ Het doel is niet om iedere afwijking een oorzaak toe te kennen, maar om de gebru
 
 ## 2.8. Feature: Weekly Planner & Training Forecast
 
-**Status:** done. Audit, core, runner, frontend, AI en historische validatie zijn uitgevoerd; zie `weekly_recommendation.md` §0.6 voor de stand per fase, de afwijkingen en de beperkingen.
+**Status:** done. Audit, core, runner, frontend, AI en historische validatie zijn uitgevoerd; zie `weekly_recommendation.md` §0.6 voor de stand per fase, de afwijkingen en de beperkingen. Een tweede, kritische audit op echte data (10 december 2026, met replay van acht beslismomenten) staat in §0.7 van datzelfde document: drie bevindingen zijn daar hersteld (loopdagen uit de laatste acht volledige weken in plaats van het hele laadvenster, kwaliteitsdoel uit de eigen weken zodat twee kwaliteitstrainingen per week weer mogelijk zijn, en een weektotaal dat bij een wedstrijddag zonder afstand een ondergrens is in plaats van "onbekend"), de rest is als beperking gedocumenteerd. Productie is niet aangeraakt en er is niets gecommit.
 
 **Hoge prioriteit — Functionaliteit**
 

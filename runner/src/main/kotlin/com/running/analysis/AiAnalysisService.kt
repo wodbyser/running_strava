@@ -402,7 +402,8 @@ class AiAnalysisService(
         appendLine(
             "- Afstand: " + (
                 if (s.kmLow != null && s.kmHigh != null) {
-                    "${"%.1f".format(Locale.ROOT, s.kmLow).replace('.', ',')}–${"%.1f".format(Locale.ROOT, s.kmHigh).replace('.', ',')} km"
+                    val bound = if (s.totalsAreLowerBound) " (ondergrens: ${s.daysWithoutEstimate} dag zonder schatting)" else ""
+                    "${"%.1f".format(Locale.ROOT, s.kmLow).replace('.', ',')}–${"%.1f".format(Locale.ROOT, s.kmHigh).replace('.', ',')} km$bound"
                 } else "onbekend"
                 ),
         )

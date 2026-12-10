@@ -147,7 +147,8 @@ object WeeklyPageBuilder {
         val low = s.kmLow
         val high = s.kmHigh
         if (low != null && high != null) {
-            parts += "${one(low)}–${one(high)} km"
+            val bound = if (s.totalsAreLowerBound) " (ondergrens)" else ""
+            parts += "${one(low)}–${one(high)} km$bound"
         }
         s.longRunDate?.let { parts += "lange duurloop op ${PerfDates.dayLong(it).substringBefore(' ')}" }
         if (s.qualityDays > 0) parts += "${s.qualityDays} kwaliteit${if (s.qualityDays == 1) "" else "en"}"
@@ -165,7 +166,11 @@ object WeeklyPageBuilder {
         val low = s.kmLow
         val high = s.kmHigh
         val km = if (low != null && high != null) "${one(low)}–${one(high)} km" else "onbekend"
-        val kmSub = if (s.plannedKm > 0) "eigen plan: ${one(s.plannedKm)} km" else "geen afstand in je plan"
+        val kmSub = when {
+            s.plannedKm > 0 -> "eigen plan: ${one(s.plannedKm)} km"
+            s.totalsAreLowerBound -> "${s.daysWithoutEstimate} dag zonder schatting"
+            else -> "geen afstand in je plan"
+        }
         return listOf(
             WeekStat(
                 "Trainingen",

@@ -257,6 +257,20 @@ class WeeklyPlanningServiceTest {
     }
 
     @Test
+    fun `the AI prompt says the week total is a lower bound when a race day has no distance`() {
+        val rig = rig()
+        val monday = LocalDate.of(2026, 12, 7)
+        val raceDay = LocalDate.of(2026, 12, 11)
+        rig.plans.rows[raceDay] = PlannedSession(1, raceDay, PlannedKind.RACE, null, null)
+
+        val week = rig.weekly.plan(monday, 7, WeeklyMode.RECOMMEND, null)
+
+        assertTrue(week.stats.totalsAreLowerBound)
+        val prompt = rig.ai.buildWeeklyPlanPrompt(week)
+        assertTrue(prompt.contains("ondergrens"), prompt.take(1200))
+    }
+
+    @Test
     fun `a plan just after the period still counts for the race week`() {
         val rig = rig()
         val monday = LocalDate.of(2026, 12, 7)
