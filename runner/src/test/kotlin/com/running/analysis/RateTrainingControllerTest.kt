@@ -1,0 +1,105 @@
+package com.running.analysis
+
+import com.running.plan.PlanRepository
+import com.running.plan.PlannedKind
+import com.running.strava.domain.Lap
+import com.running.strava.spi.ActivityRepository
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import java.time.LocalDate
+import java.time.ZonedDateTime
+
+/**
+ * Renders the real training-assessment page, so a broken Thymeleaf fragment or a missing model field shows up without
+ * a browser. The numbers themselves are tested in `core`; this checks the plan card, the six analysis points and the
+ * next-morning card end up on the page.
+ */
+@SpringBootTest(properties = [
+    "spring.datasource.url=jdbc:h2:mem:ratetraining;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
+    "spring.datasource.driver-class-name=org.h2.Driver", "spring.datasource.username=sa", "spring.datasource.password=",
+    "spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.H2Dialect", "spring.jpa.hibernate.ddl-auto=create-drop",
+    "garmin.api-key=",
+])
+@AutoConfigureMockMvc
+class RateTrainingControllerTest @Autowired constructor(
+    private val mvc: MockMvc,
+    private val activityRepository: ActivityRepository,
+    private val plans: PlanRepository,
+) {
+
+    private val start = ZonedDateTime.parse("2026-05-05T08:00:00Z")
+    private val date: LocalDate = LocalDate.of(2026, 5, 5)
+
+    /** Each test starts without a plan on this day; the H2 database is shared by both tests. */
+    @org.junit.jupiter.api.BeforeEach
+    fun cleanPlan() {
+        plans.delete(date)
+    }
+
+    private fun lap(index: Int, meters: Double, pace: Int, hr: Int) = Lap(
+        id = index.toLong(), name = "Lap $index", elapsedTime = Math.round(meters / 1000.0 * pace).toInt(),
+        movingTime = Math.round(meters / 1000.0 * pace).toInt(), startDate = start.plusMinutes(index.toLong() * 5),
+        startIndex = 0, endIndex = 0, distance = meters.toFloat(), averageSpeed = (1000.0 / pace).toFloat(), maxSpeed = 0f,
+        averageHeartrate = hr.toFloat(), maxHeartrate = (hr + 8).toFloat(), averageCadence = 84f,
+        lapIndex = index, split = index + 1,
+    )
+
+    private fun tempoLaps(): List<Lap> = listOf(
+        lap(1, 1000.0, 345, 135), lap(2, 1000.0, 345, 140),
+        lap(3, 1000.0, 270, 165), lap(4, 1000.0, 270, 168), lap(5, 1000.0, 270, 170),
+        lap(6, 1000.0, 268, 172), lap(7, 1000.0, 272, 173),
+        lap(8, 1000.0, 350, 150),
+    )
+
+    private fun seededRun(id: Long): Long {
+        val laps = tempoLaps()
+        val seconds = laps.sumOf { it.movingTime }
+        val metres = laps.sumOf { it.distance.toDouble() }
+        activityRepository.save(Fixtures.run(id, start, metres, seconds, hr = 160.0, maxHr = 192.0))
+        activityRepository.saveLaps(id, laps)
+        return id
+    }
+
+    @Test
+    fun `a planned tempo run shows the plan, the six analyses and no unresolved placeholders`() {
+        val id = seededRun(701)
+        plans.upsert(date, PlannedKind.TEMPO, 8.0, "5 km tempo", targetPaceSecondsPerKm = 268.0)
+
+        val html = mvc.perform(get("/rate-training/$id")).andExpect(status().isOk).andReturn().response.contentAsString
+
+        assertEquals(1, Regex("""id="h-plan"""").findAll(html).count())
+        assertTrue(html.contains("Gepland en gedaan"))
+        assertTrue(html.contains("Dicht bij je plan"))
+        // Plan 4:28 vs the run's 4:30 tempo block: both paces are on the card, no double units.
+        assertTrue(html.contains("4:28"))
+        assertTrue(html.contains("4:30"))
+
+        assertTrue(html.contains("id=\"h-analysis\""))
+        listOf("Uitvoering", "Intensiteit", "Intervallen", "Vermoeidheid", "Efficiëntie", "Herstel").forEach {
+            assertTrue(html.contains(">$it<"), it)
+        }
+        // No Garmin rows were seeded, so the morning card is left out instead of showing invented numbers.
+        assertFalse(html.contains("id=\"h-morning\""))
+        assertFalse(html.contains("\${"))
+    }
+
+    @Test
+    fun `without a plan the page still explains what the app cannot judge`() {
+        val id = seededRun(702)
+
+        val html = mvc.perform(get("/rate-training/$id")).andExpect(status().isOk).andReturn().response.contentAsString
+
+        assertTrue(html.contains("Geen plan voor deze dag"))
+        assertTrue(html.contains("Vul je weekplanning in om de uitvoering aan je doel te toetsen."))
+        assertTrue(html.contains("id=\"h-analysis\""))
+        assertFalse(html.contains("\${"))
+    }
+}

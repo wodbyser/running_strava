@@ -49,8 +49,14 @@ class WeeklyPlanningServiceTest {
         override fun findBetween(from: LocalDate, to: LocalDate) =
             rows.values.filter { !it.date.isBefore(from) && !it.date.isAfter(to) }.sortedBy { it.date }
 
-        override fun upsert(date: LocalDate, kind: PlannedKind, distanceKm: Double?, note: String?): PlannedSession =
-            PlannedSession(1, date, kind, distanceKm, note).also { rows[date] = it }
+        override fun upsert(
+            date: LocalDate,
+            kind: PlannedKind,
+            distanceKm: Double?,
+            note: String?,
+            targetPaceSecondsPerKm: Double?,
+        ): PlannedSession =
+            PlannedSession(1, date, kind, distanceKm, note, targetPaceSecondsPerKm).also { rows[date] = it }
 
         override fun delete(date: LocalDate) {
             rows.remove(date)

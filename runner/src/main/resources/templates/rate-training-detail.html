@@ -50,6 +50,72 @@
         <p class="legend">Kleurrand = het oordeel van de app over dat onderdeel. Een ontbrekend oordeel is geen slecht teken: dan zegt de data te weinig.</p>
     </section>
 
+    <!--/* ============================== planned vs done ============================== */-->
+    <section class="card" aria-labelledby="h-plan">
+        <div class="card-head">
+            <h2 id="h-plan">Gepland en gedaan</h2>
+            <span class="pill" th:classappend="${v.plan.tone.css}" th:text="${v.plan.headline}">Dicht bij je plan</span>
+            <a class="btn btn-ghost btn-sm" th:href="${v.plan.weekUrl}">Weekplanning &rarr;</a>
+        </div>
+        <p class="lead" th:if="${v.plan.hasPlan}">
+            Wat je van plan was naast wat je liep. Een plan is een voornemen, geen opdracht: afwijken is geen fout.
+        </p>
+        <p class="lead" th:unless="${v.plan.hasPlan}">
+            De app kan je uitvoering alleen aan een plan toetsen als je op deze dag iets gepland hebt.
+        </p>
+        <div class="stat-grid" th:if="${!#lists.isEmpty(v.plan.tiles)}">
+            <div class="stat stat-text" th:each="t : ${v.plan.tiles}" th:classappend="${t.tone.css}">
+                <span class="label" th:text="${t.label}">Tempo</span>
+                <span class="value" th:text="${t.value}">4:00 → 4:08</span>
+                <span class="stat-sub" th:text="${t.sub}">verschil +3,3 %</span>
+            </div>
+        </div>
+        <p class="note mt-2" th:each="line : ${v.plan.lines}" th:text="${line}">-</p>
+    </section>
+
+    <!--/* ============================== automatic analysis ============================== */-->
+    <section class="card" aria-labelledby="h-analysis">
+        <div class="card-head">
+            <h2 id="h-analysis">Automatische analyse</h2>
+            <span class="badge badge-est" title="Conclusies van de app uit je rondes, plan, vergelijkbare trainingen en Garmin. Geen meting en geen medisch oordeel.">app-schatting</span>
+        </div>
+        <p class="lead">
+            Zes vaste vragen na elke training: volgde je je plan, was de inspanning zoals gepland, waren de herhalingen consistent,
+            was er verval, hoe efficiënt liep je ten opzichte van vergelijkbare trainingen, en hoe reageerde je lichaam de volgende ochtend?
+        </p>
+        <div class="stat-grid">
+            <div class="stat stat-text" th:each="p : ${v.analysis}" th:classappend="${p.tone.css}">
+                <span class="label">
+                    <span th:text="${p.label}">Uitvoering</span>
+                    <th:block th:replace="~{fragments :: help(${p.tip == null ? null : g[p.tip]})}"/>
+                </span>
+                <span class="value" th:text="${p.value}">-</span>
+                <span class="stat-sub" th:text="${p.sub}">-</span>
+            </div>
+        </div>
+        <p class="note-xs">Een ontbrekend oordeel is geen slecht teken: dan zegt de data te weinig. Kleur is een signaal, geen cijfer.</p>
+    </section>
+
+    <!--/* ============================== next morning ============================== */-->
+    <section class="card" th:if="${v.morning.hasData}" aria-labelledby="h-morning">
+        <div class="card-head">
+            <h2 id="h-morning">Herstel de volgende ochtend</h2>
+            <span class="pill" th:classappend="${v.morning.tone.css}" th:text="${v.morning.headline}">Binnen je eigen norm</span>
+            <span class="badge badge-est" title="Garmin-metingen vergeleken met je eigen norm. Kleur is afstand tot je norm, niet goed of slecht.">app-schatting</span>
+        </div>
+        <p class="lead">
+            Hoe je lichaam reageerde op de eerste ochtend na de training, naast je eigen norm van de 28 dagen ervoor.
+        </p>
+        <div class="stat-grid">
+            <div class="stat" th:each="t : ${v.morning.tiles}" th:classappend="${t.tone.css}">
+                <span class="label" th:text="${t.label}">HRV</span>
+                <span class="value" th:text="${t.value}">-</span>
+                <span class="stat-sub" th:text="${t.sub}">-</span>
+            </div>
+        </div>
+        <p class="note-xs" th:text="${v.morning.note}">-</p>
+    </section>
+
     <!--/* ============================== reps ============================== */-->
     <section class="card" th:if="${!#lists.isEmpty(v.repRows)}" aria-labelledby="h-reps">
         <h2 id="h-reps" th:text="'De ' + ${#lists.size(v.repRows)} + ' reps'">De reps</h2>

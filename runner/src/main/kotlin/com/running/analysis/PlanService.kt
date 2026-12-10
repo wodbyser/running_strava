@@ -91,6 +91,8 @@ class PlanService(
                 "De afstand van ${PerfDates.dayShort(row.date)} begrijp ik niet."
             } else if (row.distanceKm != null && (row.distanceKm < 0.1 || row.distanceKm > 200)) {
                 "De afstand van ${PerfDates.dayShort(row.date)} moet tussen 0,1 en 200 km liggen."
+            } else if (row.rawTargetPace.isNotBlank() && row.targetPaceSecondsPerKm == null) {
+                "Het doeltempo van ${PerfDates.dayShort(row.date)} begrijp ik niet. Gebruik bv. 4:00 of 4.30 (min/km)."
             } else null
         }
         if (errors.isNotEmpty()) return SaveResult(0, 0, errors)
@@ -107,7 +109,7 @@ class PlanService(
                     }
                 }
                 else -> {
-                    repository.upsert(row.date, kind, row.distanceKm, row.note)
+                    repository.upsert(row.date, kind, row.distanceKm, row.note, row.targetPaceSecondsPerKm)
                     saved++
                 }
             }
@@ -121,6 +123,8 @@ class PlanService(
         val distanceKm: Double?,
         val rawDistance: String,
         val note: String?,
+        val targetPaceSecondsPerKm: Double? = null,
+        val rawTargetPace: String = "",
     )
     data class SaveResult(val saved: Int, val removed: Int, val errors: List<String>)
 }

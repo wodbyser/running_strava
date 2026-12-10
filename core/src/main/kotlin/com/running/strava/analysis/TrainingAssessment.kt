@@ -1,6 +1,9 @@
 package com.running.strava.analysis
 
+import com.running.load.MorningAfter
 import com.running.load.toSessionClass
+import com.running.plan.PlannedKind
+import com.running.plan.PlannedSession
 import com.running.strava.analysis.performance.TerrainClass
 import com.running.strava.domain.Activity
 import com.running.strava.domain.Lap
@@ -64,6 +67,24 @@ object TrainingAssessment {
     const val LOAD_DAYS = 7
     const val LOAD_COMPARE_DAYS = 28
 
+    /** Plan execution: within this pace difference the app calls the session "volgens plan". */
+    const val PLAN_PACE_GOOD_SECONDS = 3.0
+    const val PLAN_PACE_GOOD_PCT = 1.5
+    const val PLAN_PACE_ATTENTION_SECONDS = 10.0
+    const val PLAN_PACE_ATTENTION_PCT = 4.0
+
+    /** An easy or long run is less pace-bound than a tempo or interval session. */
+    const val PLAN_EASY_GOOD_SECONDS = 10.0
+    const val PLAN_EASY_GOOD_PCT = 3.0
+    const val PLAN_EASY_ATTENTION_SECONDS = 20.0
+    const val PLAN_EASY_ATTENTION_PCT = 6.0
+
+    /** A heart-rate difference of this many bpm next to comparable runs makes the intensity "zwaarder" / "lichter". */
+    const val PLAN_HR_DIFF_BPM = 5.0
+
+    /** Pace difference from the target that counts as "zwaarder" when there is no comparable heart rate. */
+    const val PLAN_PACE_INTENSITY_PCT = 2.0
+
     // ---------------------------------------------------------------- result model
 
     /** Visual/interpretive tone of one aspect. UNKNOWN = not enough data for a verdict, not "bad". */
@@ -73,6 +94,12 @@ object TrainingAssessment {
     enum class RatingLevel { SOUND, MIXED, OFF, INSUFFICIENT }
 
     enum class DataConfidence { HIGH, MEDIUM, LOW }
+
+    /** How the executed pace relates to the planned target pace. UNKNOWN = no target pace filled in. */
+    enum class PlanPaceVerdict { ON_PLAN, SLIGHTLY_OFF, OFF, NO_TARGET, UNKNOWN }
+
+    /** Whether the session was heavier or lighter than comparable sessions / the planned pace. */
+    enum class IntensityVerdict { HEAVIER, AS_PLANNED, LIGHTER, UNKNOWN }
 
     /** Reasons why a judgement is missing or weak. The page turns these into plain Dutch. */
     enum class Caveat {
@@ -201,6 +228,38 @@ object TrainingAssessment {
         val daysSinceAnyRun: Long?,
     )
 
+    /**
+     * What the plan says about the day, and what the training did with it. No judgement about whether the plan was
+     * sensible: the app only sees the plan the owner wrote down.
+     */
+    data class PlanComparison(
+        val plannedKind: PlannedKind,
+        val plannedDistanceKm: Double?,
+        val expectedType: SessionType?,
+        val actualType: SessionType,
+        val kindMatches: Boolean?,
+        val distanceActualKm: Double,
+        val distanceDeltaPct: Double?,
+        val targetPaceSecondsPerKm: Double?,
+        /** The pace the plan is judged on: the rep pace for intervals, the tempo block pace for tempo, else the whole run. */
+        val judgedPaceSecondsPerKm: Double?,
+        val paceDeltaSeconds: Double?,
+        val paceDeltaPct: Double?,
+        val paceVerdict: PlanPaceVerdict,
+        val paceTone: RatingTone,
+        val intensity: IntensityVerdict,
+        val comparableHr: Double?,
+        val hrDeltaBpm: Double?,
+        val comparableRuns: Int,
+    )
+
+    /** Extra analysis that needs data outside the laps and summaries (plan, comparable EF, Garmin morning values). */
+    data class ExtraContext(
+        val plan: PlannedSession? = null,
+        val efSamples: List<EfficiencyComparison.RunEf> = emptyList(),
+        val morning: MorningAfter? = null,
+    )
+
     data class Result(
         val sessionType: SessionType,
         val level: RatingLevel,
@@ -222,6 +281,9 @@ object TrainingAssessment {
         val load: Load,
         val caveats: List<Caveat>,
         val structureText: String?,
+        val plan: PlanComparison? = null,
+        val efficiency: EfficiencyComparison.Result? = null,
+        val morning: MorningAfter? = null,
     )
 
     /**
@@ -236,6 +298,7 @@ object TrainingAssessment {
         allRuns: List<Activity>,
         contextRuns: List<ContextRun>,
         garminMaxHr: Int? = null,
+        extra: ExtraContext = ExtraContext(),
     ): Result {
         val elevationPerKm = TerrainClass.elevationPerKm(activity)
         val baseline = PersonalBaseline.from(allRuns.filter { it.isRun() }, garminMaxHr, activity.startDate)
@@ -278,6 +341,22 @@ object TrainingAssessment {
         }
         val race = if (sessionType == SessionType.RACE) race(laps, activity) else null
 
+        val refEf = EfficiencyComparison.referenceFor(
+            activityId = activity.id,
+            date = ActivityTime.localDate(activity),
+            sessionType = sessionType,
+            distanceMeters = activity.distance.toDouble(),
+            movingSeconds = activity.movingTime,
+            avgHr = activity.averageHeartrate?.toDouble(),
+            elevationPerKm = elevationPerKm,
+            isTrainer = activity.isTrainer,
+            eligible = !activity.isManual && !activity.isFlagged,
+        )
+        val efficiency = refEf?.let { EfficiencyComparison.analyze(it, extra.efSamples) }
+        val plan = extra.plan?.let {
+            planComparison(it, sessionType, activity, interval, tempo, efficiency)
+        }
+
         val level = level(sessionType, interval, tempo, steady, race, laps.size, activity, caveats)
         val confidence = when {
             activity.isTrainer || activity.isManual || (laps.size <= 1 && activity.averageHeartrate == null) -> DataConfidence.LOW
@@ -307,6 +386,9 @@ object TrainingAssessment {
             load = load,
             caveats = caveats.distinct(),
             structureText = structure?.let { WorkoutStructure.describe(laps, activity.workoutType, elevationPerKm, baseline) },
+            plan = plan,
+            efficiency = efficiency,
+            morning = extra.morning,
         )
     }
 
@@ -550,6 +632,92 @@ object TrainingAssessment {
         return n.coerceAtMost(maxOf(0, laps.size - 2))
     }
 
+    // ---------------------------------------------------------------- plan comparison
+
+    private fun expectedType(kind: PlannedKind): SessionType? = when (kind) {
+        PlannedKind.EASY, PlannedKind.RECOVERY, PlannedKind.LONG -> SessionType.STEADY
+        PlannedKind.TEMPO -> SessionType.TEMPO
+        PlannedKind.INTERVAL -> SessionType.INTERVAL
+        PlannedKind.RACE -> SessionType.RACE
+        PlannedKind.OTHER, PlannedKind.REST -> null
+    }
+
+    private fun planComparison(
+        plan: PlannedSession,
+        sessionType: SessionType,
+        activity: Activity,
+        interval: Interval?,
+        tempo: Tempo?,
+        efficiency: EfficiencyComparison.Result?,
+    ): PlanComparison {
+        val expected = expectedType(plan.kind)
+        val actualKm = activity.distance / 1000.0
+        val distanceDelta = plan.distanceKm
+            ?.takeIf { it > 0 }
+            ?.let { (actualKm - it) / it * 100 }
+        val judgedPace = when (sessionType) {
+            SessionType.INTERVAL -> interval?.paceSecondsPerKm
+            SessionType.TEMPO -> tempo?.paceSecondsPerKm
+            else -> activity.speedMs().takeIf { it > 0 }?.let { 1000.0 / it }
+        }
+        val target = plan.targetPaceSecondsPerKm?.takeIf { it > 0 }
+        val paceDelta = if (target != null && judgedPace != null) judgedPace - target else null
+        val paceDeltaPct = if (target != null && paceDelta != null && target > 0) paceDelta / target * 100 else null
+        val easy = plan.kind == PlannedKind.EASY || plan.kind == PlannedKind.LONG || plan.kind == PlannedKind.RECOVERY
+        val goodSeconds = if (easy) PLAN_EASY_GOOD_SECONDS else PLAN_PACE_GOOD_SECONDS
+        val goodPct = if (easy) PLAN_EASY_GOOD_PCT else PLAN_PACE_GOOD_PCT
+        val attentionSeconds = if (easy) PLAN_EASY_ATTENTION_SECONDS else PLAN_PACE_ATTENTION_SECONDS
+        val attentionPct = if (easy) PLAN_EASY_ATTENTION_PCT else PLAN_PACE_ATTENTION_PCT
+        val paceVerdict = when {
+            target == null || paceDelta == null || paceDeltaPct == null -> PlanPaceVerdict.NO_TARGET
+            abs(paceDelta) <= goodSeconds || abs(paceDeltaPct) <= goodPct -> PlanPaceVerdict.ON_PLAN
+            abs(paceDelta) <= attentionSeconds || abs(paceDeltaPct) <= attentionPct -> PlanPaceVerdict.SLIGHTLY_OFF
+            else -> PlanPaceVerdict.OFF
+        }
+        val paceTone = when (paceVerdict) {
+            PlanPaceVerdict.ON_PLAN -> RatingTone.GOOD
+            PlanPaceVerdict.SLIGHTLY_OFF -> RatingTone.ATTENTION
+            PlanPaceVerdict.OFF -> RatingTone.BAD
+            PlanPaceVerdict.NO_TARGET, PlanPaceVerdict.UNKNOWN -> RatingTone.UNKNOWN
+        }
+        val hrDelta = if (efficiency != null && efficiency.matches >= EfficiencyComparison.MIN_MATCHES) {
+            efficiency.hrMedian?.let { median -> activity.averageHeartrate?.toDouble()?.minus(median) }
+        } else null
+        val intensity = when {
+            hrDelta != null && hrDelta >= PLAN_HR_DIFF_BPM -> IntensityVerdict.HEAVIER
+            hrDelta != null && hrDelta <= -PLAN_HR_DIFF_BPM -> IntensityVerdict.LIGHTER
+            hrDelta != null -> IntensityVerdict.AS_PLANNED
+            paceDeltaPct != null && paceDeltaPct <= -PLAN_PACE_INTENSITY_PCT -> IntensityVerdict.HEAVIER
+            paceDeltaPct != null && paceDeltaPct >= PLAN_PACE_INTENSITY_PCT -> IntensityVerdict.LIGHTER
+            paceDeltaPct != null -> IntensityVerdict.AS_PLANNED
+            else -> IntensityVerdict.UNKNOWN
+        }
+        return PlanComparison(
+            plannedKind = plan.kind,
+            plannedDistanceKm = plan.distanceKm,
+            expectedType = expected,
+            actualType = sessionType,
+            kindMatches = when {
+                plan.kind.isRest -> false
+                expected == null -> null
+                expected == SessionType.STEADY -> sessionType == SessionType.STEADY || sessionType == SessionType.STRIDES
+                else -> sessionType == expected
+            },
+            distanceActualKm = actualKm,
+            distanceDeltaPct = distanceDelta,
+            targetPaceSecondsPerKm = target,
+            judgedPaceSecondsPerKm = judgedPace,
+            paceDeltaSeconds = paceDelta,
+            paceDeltaPct = paceDeltaPct,
+            paceVerdict = paceVerdict,
+            paceTone = paceTone,
+            intensity = intensity,
+            comparableHr = efficiency?.hrMedian,
+            hrDeltaBpm = hrDelta,
+            comparableRuns = efficiency?.matches ?: 0,
+        )
+    }
+
     private fun level(
         type: SessionType,
         interval: Interval?,
@@ -562,7 +730,7 @@ object TrainingAssessment {
     ): RatingLevel {
         if (activity.isTrainer || activity.isManual) return RatingLevel.INSUFFICIENT
         if (lapCount <= 1 && activity.averageHeartrate == null) return RatingLevel.INSUFFICIENT
-        val tones = when (type) {
+        val tones = (when (type) {
             SessionType.INTERVAL -> listOfNotNull(
                 interval?.consistency,
                 interval?.recoveryTone,
@@ -573,7 +741,8 @@ object TrainingAssessment {
             SessionType.RACE -> listOfNotNull(race?.pacing)
             SessionType.STEADY, SessionType.STRIDES -> steady?.let { listOfNotNull(it.evenness, decouplingTone(it.halves)) }.orEmpty()
             SessionType.WALK -> emptyList()
-        }.filter { it != RatingTone.UNKNOWN }
+        })
+            .filter { it != RatingTone.UNKNOWN }
         return when {
             // No single aspect could be judged (no laps, no HR, or every aspect is outside what the data can support,
             // e.g. a hilly auto-lapped run): no level, instead of a green level that would suggest a verdict.

@@ -86,7 +86,7 @@
         </div>
         <p class="lead">
             Kies per dag een type training en vul de afstand in. Laat het type leeg om niets te plannen;
-            kies <strong>Rustdag</strong> als je bewust niet loopt. Een notitie is optioneel.
+            kies <strong>Rustdag</strong> als je bewust niet loopt. Een doeltempo en een notitie zijn optioneel.
         </p>
         <div class="note-xs mb-2">
             <span th:text="${v.note}">Een plan is een voornemen, geen opdracht.</span>
@@ -115,6 +115,12 @@
                     <label th:for="'km-' + ${d.iso}">Afstand (km)</label>
                     <input type="number" step="0.1" min="0.1" max="200" inputmode="decimal"
                            th:id="'km-' + ${d.iso}" name="km" th:value="${d.km}" placeholder="bv. 8">
+                </span>
+
+                <span class="filter-group">
+                    <label th:for="'pace-' + ${d.iso}">Doeltempo (min/km)</label>
+                    <input type="text" inputmode="decimal" maxlength="8"
+                           th:id="'pace-' + ${d.iso}" name="pace" th:value="${d.pace}" placeholder="bv. 4:00">
                 </span>
 
                 <label class="field-label" th:for="'note-' + ${d.iso}">Notitie</label>

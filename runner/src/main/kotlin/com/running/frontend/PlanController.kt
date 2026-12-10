@@ -5,6 +5,7 @@ import com.running.analysis.PlanGlossary
 import com.running.analysis.PlanPageBuilder
 import com.running.analysis.PlanService
 import com.running.analysis.PlanText
+import com.running.plan.PlanTargetPace
 import com.running.plan.PlannedKind
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
@@ -46,6 +47,7 @@ class PlanController(
         @RequestParam(name = "date", required = false) dates: List<String>?,
         @RequestParam(name = "kind", required = false) kinds: List<String>?,
         @RequestParam(name = "km", required = false) kms: List<String>?,
+        @RequestParam(name = "pace", required = false) paces: List<String>?,
         @RequestParam(name = "note", required = false) notes: List<String>?,
         ra: RedirectAttributes,
     ): String {
@@ -64,12 +66,15 @@ class PlanController(
         val rows = dates.orEmpty().mapIndexedNotNull { i, rawDate ->
             val date = parseDate(rawDate) ?: return@mapIndexedNotNull null
             val rawKm = kms?.getOrNull(i)?.trim().orEmpty()
+            val rawPace = paces?.getOrNull(i)?.trim().orEmpty()
             PlanService.PlanRow(
                 date = date,
                 kind = PlannedKind.parse(kinds?.getOrNull(i)),
                 distanceKm = rawKm.replace(',', '.').toDoubleOrNull(),
                 rawDistance = rawKm,
                 note = notes?.getOrNull(i)?.trim()?.takeIf { it.isNotEmpty() }?.take(200),
+                targetPaceSecondsPerKm = PlanTargetPace.parse(rawPace),
+                rawTargetPace = rawPace,
             )
         }
 

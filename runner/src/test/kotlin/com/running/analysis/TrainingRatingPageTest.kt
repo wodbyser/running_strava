@@ -1,12 +1,19 @@
 package com.running.analysis
 
 import com.running.analysis.Fixtures.run
+import com.running.garmin.recovery.DeviationBand
+import com.running.garmin.recovery.HrvBasis
+import com.running.load.MorningAfter
+import com.running.load.MorningMetric
+import com.running.load.MorningVerdict
+import com.running.load.ResponseMetric
 import com.running.strava.analysis.TrainingAssessment
 import com.running.strava.domain.Lap
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.time.LocalDate
 import java.time.ZonedDateTime
 
 /** Wording of the training assessment page: the numbers come from core, this checks how they are named. */
@@ -29,7 +36,6 @@ class TrainingRatingPageTest {
 
     private fun view(activity: com.running.strava.domain.Activity, laps: List<Lap>) =
         TrainingRatingPageBuilder.build(activity, TrainingAssessment.assess(activity, laps, listOf(activity), emptyList()))
-
     @Test
     fun `an even easy run gets a Dutch conclusion without repeated units`() {
         val activity = run(1, start, 10000.0, 3230, hr = 150.0, maxHr = 190.0)
@@ -59,5 +65,38 @@ class TrainingRatingPageTest {
         assertTrue(v.hero.sub.contains("geen rondes"))
         assertTrue(v.caveats.any { it.startsWith("Loopband") })
         assertTrue(v.repRows.isEmpty())
+    }
+
+    @Test
+    fun `the morning after the training is shown per value, without a verdict about the training`() {
+        val activity = run(3, start, 10000.0, 3230, hr = 150.0, maxHr = 190.0)
+        val morning = MorningAfter(
+            runDate = LocalDate.of(2026, 11, 15),
+            morning = LocalDate.of(2026, 11, 16),
+            metrics = listOf(
+                MorningMetric(ResponseMetric.HRV, 82.0, 70.0, 12.0, 2.0, DeviationBand.DEVIATING, HrvBasis.GARMIN_RANGE),
+                MorningMetric(ResponseMetric.RESTING_HR, 47.0, 49.0, -2.0, -2.0, DeviationBand.WITHIN),
+                MorningMetric(ResponseMetric.SLEEP, 460.0, 450.0, 10.0, 0.5, DeviationBand.WITHIN),
+                MorningMetric(ResponseMetric.BODY_BATTERY, 55.0, 62.0, -7.0, -1.8, DeviationBand.DEVIATING),
+            ),
+            judged = 4,
+            deviating = 2,
+            strong = false,
+            verdict = MorningVerdict.MULTIPLE,
+        )
+        val result = TrainingAssessment.assess(
+            activity, steadyLaps(), listOf(activity), emptyList(),
+            extra = TrainingAssessment.ExtraContext(morning = morning),
+        )
+        val v = TrainingRatingPageBuilder.build(activity, result)
+
+        assertTrue(v.morning.hasData)
+        assertEquals("Meerdere waarden wijken af", v.morning.headline)
+        assertEquals(4, v.morning.tiles.size)
+        val hrv = v.morning.tiles.first { it.label == "HRV" }
+        assertEquals("82 ms", hrv.value)
+        assertTrue(hrv.sub?.contains("Garmin-band") == true)
+        assertTrue(v.morning.note.contains("geen bewijs"))
+        assertTrue(v.analysis.any { it.label == "Herstel" && it.value == "2 van 4" })
     }
 }

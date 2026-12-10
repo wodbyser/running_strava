@@ -29,20 +29,60 @@ enum class PlannedKind(val label: String, val sessionClass: SessionClass?) {
     }
 }
 
-/** One planned day. There is at most one plan per date; a rest day is an explicit plan. */
+/**
+ * One planned day. There is at most one plan per date; a rest day is an explicit plan.
+ *
+ * [targetPaceSecondsPerKm] is optional and only means something when the owner filled it in. It makes the comparison
+ * after the run concrete ("gepland 4:00/km, gelopen 4:08/km") without pretending that the plan is a prescription.
+ */
 data class PlannedSession(
     val id: Long,
     val date: LocalDate,
     val kind: PlannedKind,
     val distanceKm: Double?,
     val note: String?,
+    val targetPaceSecondsPerKm: Double? = null,
 )
 
 /** Storage of the weekly plan. The adapter lives in the runner module (an additive table, `ddl-auto: update`). */
 interface PlanRepository {
     fun findBetween(from: LocalDate, to: LocalDate): List<PlannedSession>
-    fun upsert(date: LocalDate, kind: PlannedKind, distanceKm: Double?, note: String?): PlannedSession
+    fun upsert(
+        date: LocalDate,
+        kind: PlannedKind,
+        distanceKm: Double?,
+        note: String?,
+        targetPaceSecondsPerKm: Double? = null,
+    ): PlannedSession
     fun delete(date: LocalDate)
+}
+
+/** Parsing for the one target-pace input on the plan page. Accepts "4:00", "4.00" and "4,00" as min/km. */
+object PlanTargetPace {
+    const val MIN_SECONDS = 120.0
+    const val MAX_SECONDS = 900.0
+
+    fun parse(raw: String?): Double? {
+        val text = raw?.trim()?.replace(',', '.')?.takeIf { it.isNotEmpty() } ?: return null
+        val seconds = if (text.contains(':')) {
+            val parts = text.split(':')
+            if (parts.size != 2) return null
+            val minutes = parts[0].trim().toIntOrNull() ?: return null
+            val rest = parts[1].trim().toDoubleOrNull() ?: return null
+            if (minutes < 0 || rest < 0 || rest >= 60) return null
+            minutes * 60.0 + rest
+        } else {
+            val minutes = text.toDoubleOrNull() ?: return null
+            if (minutes <= 0) return null
+            minutes * 60.0
+        }
+        return seconds.takeIf { it in MIN_SECONDS..MAX_SECONDS }
+    }
+
+    fun format(seconds: Double?): String? = seconds?.takeIf { it > 0 }?.let {
+        val rounded = it.toInt()
+        "${rounded / 60}:${(rounded % 60).toString().padStart(2, '0')}"
+    }
 }
 
 /** How a planned day compares with what was actually run. No judgement: "other training" is not a failure. */

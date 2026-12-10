@@ -1,0 +1,188 @@
+package com.running.strava.analysis
+
+import com.running.load.MorningAfterAnalysis
+import com.running.load.MorningVerdict
+import com.running.load.RecoverySeries
+import com.running.plan.PlannedKind
+import com.running.plan.PlannedSession
+import com.running.strava.analysis.TrainingAssessment.IntensityVerdict
+import com.running.strava.analysis.TrainingAssessment.PlanPaceVerdict
+import com.running.strava.analysis.TrainingAssessment.RatingTone
+import com.running.strava.domain.Activity
+import com.running.strava.domain.GoldenLaps
+import com.running.strava.domain.Lap
+import com.running.strava.domain.SessionType
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import java.time.LocalDate
+import java.time.ZonedDateTime
+
+/** The plan comparison, the EF comparison and the next-morning analysis that sit next to the existing training verdict. */
+class TrainingAnalysisExtraTest {
+
+    private val start = ZonedDateTime.parse("2026-09-01T08:00:00Z")
+    private val date: LocalDate = ActivityTime.localDate(activity(emptyList()))
+
+    private fun activity(
+        laps: List<Lap>,
+        hr: Double? = 150.0,
+        trainer: Boolean = false,
+        startDate: ZonedDateTime = start,
+        elevationPerKm: Double = 0.0,
+        id: Long = 1,
+    ): Activity {
+        val distance = laps.sumOf { it.distance.toDouble() }
+        val seconds = laps.sumOf { it.movingTime }
+        val withHr = laps.filter { it.averageHeartrate != null }
+        val avgHr = if (withHr.isEmpty()) null else withHr.sumOf { it.averageHeartrate!!.toDouble() * it.movingTime } / withHr.sumOf { it.movingTime }
+        return Activity(
+            id = id, name = "testrun", distance = distance.toFloat(), movingTime = seconds, elapsedTime = seconds,
+            totalElevationGain = (distance / 1000.0 * elevationPerKm).toFloat(), type = "Run", sportType = "Run", startDate = startDate,
+            timezone = "(GMT+01:00) Europe/Brussels", averageSpeed = (distance / seconds).toFloat(), maxSpeed = 0f,
+            averageHeartrate = (avgHr ?: hr)?.toFloat(), maxHeartrate = withHr.maxOfOrNull { it.maxHeartrate ?: 0f } ?: hr?.plus(20)?.toFloat(),
+            averageCadence = 84f, averageWatts = null, maxWatts = null, weightedAverageWatts = null, kilojoules = null,
+            deviceWatts = null, description = null, calories = null, sufferScore = null, hasHeartrate = avgHr != null || hr != null,
+            elevHigh = null, elevLow = null, gearId = null, startLatlng = null, endLatlng = null, isTrainer = trainer,
+            isCommute = false, isManual = false, isFlagged = false, workoutType = null, originalStartDate = null,
+            laps = null, splits = null, bestEfforts = null,
+        )
+    }
+
+    private fun assessed(
+        laps: List<Lap>,
+        plan: PlannedSession? = null,
+        efSamples: List<EfficiencyComparison.RunEf> = emptyList(),
+        hr: Double? = 150.0,
+    ): TrainingAssessment.Result {
+        val a = activity(laps, hr = hr)
+        return TrainingAssessment.assess(
+            a, laps, listOf(a), emptyList(),
+            extra = TrainingAssessment.ExtraContext(plan = plan, efSamples = efSamples),
+        )
+    }
+
+    @Test
+    fun `a tempo run is compared with the planned target pace and type`() {
+        val plan = PlannedSession(1, date, PlannedKind.TEMPO, 8.0, "5 km tempo", targetPaceSecondsPerKm = 260.0)
+        val r = assessed(GoldenLaps.tempo, plan)
+        val p = r.plan!!
+        assertEquals(SessionType.TEMPO, p.actualType)
+        assertEquals(PlannedKind.TEMPO, p.plannedKind)
+        assertEquals(true, p.kindMatches)
+        assertEquals(260.0, p.targetPaceSecondsPerKm!!, 0.01)
+        // The tempo block is 5 km at 270 s/km, so 10 s/km slower than the target.
+        assertEquals(270.0, p.judgedPaceSecondsPerKm!!, 0.5)
+        assertEquals(10.0, p.paceDeltaSeconds!!, 0.5)
+        assertEquals(PlanPaceVerdict.SLIGHTLY_OFF, p.paceVerdict)
+        assertEquals(RatingTone.ATTENTION, p.paceTone)
+    }
+
+    @Test
+    fun `without a target pace the plan still compares type and distance`() {
+        val plan = PlannedSession(1, date, PlannedKind.INTERVAL, 8.0, "6 x 800 m")
+        val r = assessed(GoldenLaps.tempo, plan)
+        val p = r.plan!!
+        assertEquals(false, p.kindMatches)
+        assertEquals(PlanPaceVerdict.NO_TARGET, p.paceVerdict)
+        assertEquals(RatingTone.UNKNOWN, p.paceTone)
+        assertEquals(0.0, p.distanceDeltaPct!!, 0.01)
+
+        val easy = PlannedSession(2, date, PlannedKind.EASY, 12.0, null)
+        val e = assessed(GoldenLaps.tempo, easy).plan!!
+        assertEquals(false, e.kindMatches)
+        assertEquals(-33.3, e.distanceDeltaPct!!, 0.2)
+    }
+
+    @Test
+    fun `a higher heart rate than comparable runs makes the session heavier`() {
+        val ref = activity(GoldenLaps.tempo, id = 9)
+        val samples = (1..3).map {
+            EfficiencyComparison.RunEf(
+                activityId = 100L + it,
+                date = date.minusDays(it.toLong()),
+                sessionType = SessionType.TEMPO,
+                distanceMeters = ref.distance.toDouble(),
+                movingSeconds = ref.movingTime,
+                avgHr = 150.0,
+                elevationPerKm = 0.0,
+                isTrainer = false,
+                eligible = true,
+            )
+        }
+        val plan = PlannedSession(1, date, PlannedKind.TEMPO, ref.distance / 1000.0, null, targetPaceSecondsPerKm = 270.0)
+        val p = assessed(GoldenLaps.tempo, plan, samples).plan!!
+        assertTrue(p.comparableRuns >= 3)
+        assertTrue(p.hrDeltaBpm!! > TrainingAssessment.PLAN_HR_DIFF_BPM)
+        assertEquals(IntensityVerdict.HEAVIER, p.intensity)
+    }
+
+    @Test
+    fun `efficiency is compared with similar runs and stays honest about too few matches`() {
+        val ref = EfficiencyComparison.RunEf(
+            1, date, SessionType.TEMPO, 8000.0, 2160, 165.0, 0.0, false, true,
+        )
+        val samples = listOf(
+            EfficiencyComparison.RunEf(2, date.minusDays(4), SessionType.TEMPO, 8000.0, 2300, 165.0, 0.0, false, true),
+            EfficiencyComparison.RunEf(3, date.minusDays(9), SessionType.TEMPO, 8100.0, 2280, 168.0, 0.0, false, true),
+            EfficiencyComparison.RunEf(4, date.minusDays(16), SessionType.TEMPO, 7900.0, 2270, 170.0, 0.0, false, true),
+            // Too far in heart rate: this run is not comparable.
+            EfficiencyComparison.RunEf(5, date.minusDays(20), SessionType.TEMPO, 8000.0, 2000, 190.0, 0.0, false, true),
+            // Other session type: never used.
+            EfficiencyComparison.RunEf(6, date.minusDays(5), SessionType.INTERVAL, 8000.0, 2100, 165.0, 0.0, false, true),
+        )
+        val result = EfficiencyComparison.analyze(ref, samples)!!
+        assertEquals(3, result.matches)
+        assertNotNull(result.medianEf)
+        assertTrue(result.changePct!! > 0)
+        assertEquals(RatingTone.GOOD, result.tone)
+
+        val tooFew = EfficiencyComparison.analyze(ref, samples.filterIndexed { i, _ -> i != 2 })!!
+        assertEquals(2, tooFew.matches)
+        assertEquals(RatingTone.UNKNOWN, tooFew.tone)
+        assertEquals(EfficiencyComparison.Reason.NOT_ENOUGH_MATCHES, tooFew.reason)
+
+        val other = ref.copy(sessionType = SessionType.STEADY)
+        assertNull(EfficiencyComparison.analyze(other, samples)?.medianEf)
+    }
+
+    @Test
+    fun `the morning after is judged against the norm before the training`() {
+        val runDate = LocalDate.of(2026, 9, 1)
+        val days = (1L..28L).map { runDate.minusDays(it) }
+        fun series(value: Double) = days.associateWith { value }
+        val normal = RecoverySeries(
+            hrv = series(60.0),
+            restingHr = series(50.0),
+            sleepMinutes = series(480.0),
+            bodyBatteryWake = series(60.0),
+        ).let {
+            it.copy(
+                hrv = it.hrv + (runDate.plusDays(1) to 30.0),
+                restingHr = it.restingHr + (runDate.plusDays(1) to 56.0),
+                sleepMinutes = it.sleepMinutes + (runDate.plusDays(1) to 400.0),
+                bodyBatteryWake = it.bodyBatteryWake + (runDate.plusDays(1) to 45.0),
+            )
+        }
+        val after = MorningAfterAnalysis.after(normal, runDate, runDate.plusDays(2))
+        assertEquals(4, after.judged)
+        assertEquals(4, after.deviating)
+        assertEquals(MorningVerdict.MULTIPLE, after.verdict)
+        assertTrue(after.strong)
+
+        val within = RecoverySeries(
+            hrv = normal.hrv + (runDate.plusDays(1) to 61.0),
+            restingHr = normal.restingHr + (runDate.plusDays(1) to 50.0),
+            sleepMinutes = normal.sleepMinutes + (runDate.plusDays(1) to 480.0),
+            bodyBatteryWake = normal.bodyBatteryWake + (runDate.plusDays(1) to 61.0),
+        )
+        assertEquals(MorningVerdict.WITHIN, MorningAfterAnalysis.after(within, runDate, runDate.plusDays(2)).verdict)
+
+        assertEquals(
+            MorningVerdict.UNKNOWN,
+            MorningAfterAnalysis.after(normal, runDate, runDate).verdict,
+        )
+    }
+}

@@ -918,6 +918,32 @@ hartslag, pauzes of omstandigheden dat kunnen verklaren.
 
 Dat is nuttiger dan alleen een algemene trainingsscore.
 
+- **Status (10 december 2026).** Ingebouwd op de trainingsbeoordeling
+  (`/rate-training/{id}`), zonder cijfer of medisch oordeel.
+  - **Plan met doeltempo.** De weekplanning heeft naast type en afstand nu een optioneel doeltempo per dag
+    (`4:00`, `4.00` of `4,00` min/km; kolom `target_pace_seconds_per_km`, additief via `ddl-auto: update`).
+    Leeg laten mag; zonder doeltempo toetst de app alleen type en afstand en zegt ze dat.
+  - **Zes vaste punten** in `Automatische analyse`: Uitvoering (gelopen tegenover gepland tempo), Intensiteit
+    (gemiddelde HR tegenover vergelijkbare trainingen, anders het tempoverschil), Intervallen (consistentie),
+    Vermoeidheid (verval of ontkoppeling), Efficiëntie (EF tegenover vergelijkbare trainingen) en Herstel.
+  - **Uitvoering per reps.** Bij een intervaltraining vergelijkt de app het tempo van de reps met het doeltempo,
+    niet het gemiddelde van de hele training met warming-up. Bij tempo het tempoblok; bij een duurloop de hele run.
+    De marge is ruimer bij een rustige duurloop (10 s/km of 3 %) dan bij tempo en intervallen (3 s/km of 1,5 %),
+    met een "let op"-band daartussen. Alle marges zijn app-schattingen (klasse D), geen wetenschap.
+  - **Verklaringen, geen excuses.** Het plan-kaartje zegt het wanneer de app een ander type training herkent, wanneer
+    de pauzes tussen de reps korter werden (dan komt een deel van het verval daarvan), en wanneer het parcours
+    heuvelachtig was. Het noemt ook wat de app niet kan beoordelen: je doel, RPE, het weer en je schema.
+  - **Efficiëntie** gebruikt de bestaande EF (meter per hartslag) en vergelijkt met trainingen van dezelfde soort,
+    dezelfde afstand (80-125 %), hetzelfde terrein en een hartslag binnen 10 bpm, uit de laatste 180 dagen.
+    Onder drie vergelijkbare trainingen zegt de app niets. Binnen 2 % is geen duidelijk verschil.
+  - **Herstel de volgende ochtend** leest HRV, rusthartslag, slaapduur en Body Battery bij het opstaan uit Garmin en
+    toetst die aan de eigen norm van de 28 dagen vóór de training (Garmin's gebalanceerde HRV-band waar die bestaat).
+    Zonder metingen toont de app geen kaart en verzint ze niets. Eén ochtend is expliciet geen bewijs.
+  - **Tests.** `TrainingAnalysisExtraTest` (plan, EF, ochtend), `TrainingRatingPageTest` (tekst) en
+    `RateTrainingControllerTest` (echte pagina in H2, inclusief het sjabloon). `:core:test` en `:runner:test` slagen.
+  - **Bewust niet.** Geen algemene score, geen oorzaak en geen medische claim: verband blijft verband. De analyse
+    vervangt de bestaande beoordeling niet, ze vult ze aan.
+
 ## 2.4. Persoonlijke trainingszones dynamisch aanpassen
 
 Je max-HR en hartslagzones zijn fundamentele inputs voor veel andere

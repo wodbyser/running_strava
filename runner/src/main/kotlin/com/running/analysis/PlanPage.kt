@@ -4,6 +4,7 @@ import com.running.load.LoadSession
 import com.running.plan.PlanDay
 import com.running.plan.PlanMath
 import com.running.plan.PlanStatus
+import com.running.plan.PlanTargetPace
 import com.running.plan.PlanWeekReport
 import com.running.plan.PlanWeekSummary
 import com.running.plan.PlannedKind
@@ -41,6 +42,7 @@ data class WeeklyPlanDay(
     val isRest: Boolean,
     val planName: String,
     val km: String,
+    val pace: String,
     val note: String,
     val estimate: String?,
     val status: PlanStatus,
@@ -362,6 +364,7 @@ object PlanPageBuilder {
             isRest = plan?.kind?.isRest == true,
             planName = plan?.kind?.name ?: "",
             km = plan?.distanceKm?.let { f(it) } ?: "",
+            pace = PlanTargetPace.format(plan?.targetPaceSecondsPerKm) ?: "",
             note = plan?.note ?: "",
             estimate = when {
                 plan == null || plan.kind.isRest -> null

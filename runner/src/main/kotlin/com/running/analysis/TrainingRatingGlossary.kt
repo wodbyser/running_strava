@@ -54,6 +54,19 @@ object TrainingRatingGlossary {
                 "Dat is een heuristiek: heuvels, een loopband, korte reps of GPS-fouten kunnen de herkenning verstoren. Markeer wedstrijden in " +
                 "Strava voor het beste resultaat.", PAGE,
         ),
+        Term(
+            "efficientie", "Efficiëntie (EF)",
+            "Efficiëntie is je snelheid gedeeld door je hartslag: hoeveel meter je per hartslag aflegt. De app vergelijkt deze training met " +
+                "trainingen van dezelfde soort, met een vergelijkbare afstand, hetzelfde terrein en een hartslag binnen 10 bpm. " +
+                "Een verschil binnen 2 % noemt ze geen duidelijk verschil; boven 5 % is het een duidelijk verschil. " +
+                "Warmte, wind, vermoeidheid en een verkeerde hartslagmeting beïnvloeden EF, dus het is een signaal en geen fitheidsmeting.", PAGE,
+        ),
+        Term(
+            "ochtend", "Herstel de volgende ochtend",
+            "De ochtend na de training vergelijkt de app je HRV, rusthartslag, slaapduur en Body Battery met je eigen norm van de 28 dagen " +
+                "vóór de training. Eén ochtend is geen bewijs: slaap, stress, het weer en een toevallig slechte nacht spelen mee. " +
+                "Kleur betekent hier afstand tot je norm, niet goed of slecht. Zonder Garmin-metingen zegt de app niets over je herstel.", PAGE,
+        ),
     )
 
     val terms: Map<String, Term> = list.associateBy { it.key }

@@ -1,11 +1,20 @@
 package com.running.analysis
 
+import com.running.garmin.recovery.DeviationBand
+import com.running.garmin.recovery.HrvBasis
+import com.running.load.MorningVerdict
+import com.running.load.ResponseMetric
+import com.running.plan.PlanTargetPace
+import com.running.plan.PlannedKind
 import com.running.strava.analysis.ActivityTime
+import com.running.strava.analysis.EfficiencyComparison
 import com.running.strava.analysis.Evenness
 import com.running.strava.analysis.Format
 import com.running.strava.analysis.IntervalAnalysis
 import com.running.strava.analysis.TrainingAssessment
 import com.running.strava.analysis.TrainingAssessment.Caveat
+import com.running.strava.analysis.TrainingAssessment.IntensityVerdict
+import com.running.strava.analysis.TrainingAssessment.PlanPaceVerdict
 import com.running.strava.analysis.TrainingAssessment.RatingLevel
 import com.running.strava.analysis.TrainingAssessment.RatingTone
 import com.running.strava.analysis.performance.TerrainClass
@@ -60,6 +69,28 @@ data class TrainingRatingView(
     val repRows: List<RatingRepRow>,
     val load: RatingLoad,
     val caveats: List<String>,
+    val analysis: List<RatingPointView>,
+    val plan: PlanCompareView,
+    val morning: MorningView,
+)
+
+/** The planned day next to what was actually run. [hasPlan] false still shows a short card: the feature is discoverable. */
+data class PlanCompareView(
+    val hasPlan: Boolean,
+    val headline: String,
+    val tone: Tone,
+    val tiles: List<RatingPointView>,
+    val lines: List<String>,
+    val weekUrl: String,
+)
+
+/** The Garmin values of the morning after the training, next to the owner's own norm. */
+data class MorningView(
+    val hasData: Boolean,
+    val headline: String,
+    val tone: Tone,
+    val tiles: List<RatingPointView>,
+    val note: String,
 )
 
 /**
@@ -104,6 +135,16 @@ object TrainingRatingPageBuilder {
         SessionType.WALK -> "wandeling of gemengd"
     }
 
+    /** The same types in one or two words, for a tile that has to fit next to another value. */
+    private fun shortSession(t: SessionType): String = when (t) {
+        SessionType.RACE -> "wedstrijd"
+        SessionType.INTERVAL -> "interval"
+        SessionType.TEMPO -> "tempo"
+        SessionType.STRIDES -> "duurloop + versnellingen"
+        SessionType.STEADY -> "duurloop"
+        SessionType.WALK -> "wandeling"
+    }
+
     fun build(activity: Activity, r: TrainingAssessment.Result): TrainingRatingView {
         val (css, label, tone) = level(r)
         val facts = facts(activity)
@@ -143,6 +184,9 @@ object TrainingRatingPageBuilder {
             },
             load = load(r),
             caveats = caveats(r),
+            analysis = analysisPoints(r),
+            plan = planView(activity, r),
+            morning = morningView(r),
         )
     }
 
@@ -492,6 +536,321 @@ object TrainingRatingPageBuilder {
         if (i.excludedReps > 0) append("; ${i.comparableRepCount} daarvan zijn vergelijkbaar en tellen mee in de cijfers")
         append(". De rol van elke ronde is een automatische herkenning; de volledige rondes staan op de trainingspagina.")
     }
+
+    // ---------------------------------------------------------------- automatic analysis
+
+    private fun analysisPoints(r: TrainingAssessment.Result): List<RatingPointView> {
+        val plan = r.plan
+        val execution = when {
+            plan == null -> RatingPointView(
+                "Uitvoering", "geen plan",
+                "Vul je weekplanning in om de uitvoering aan je doel te toetsen.", Tone.NONE,
+            )
+            plan.paceVerdict != PlanPaceVerdict.NO_TARGET && plan.paceDeltaPct != null -> RatingPointView(
+                "Uitvoering", signedPct(plan.paceDeltaPct!!),
+                "plan ${pace(plan.targetPaceSecondsPerKm)} · gelopen ${pace(plan.judgedPaceSecondsPerKm)}",
+                tone(plan.paceTone),
+            )
+            else -> RatingPointView(
+                "Uitvoering", plan.plannedKind.label.lowercase(),
+                if (plan.kindMatches == false) "de app herkent ${sessionLabel(plan.actualType)}" else "geen doeltempo ingevuld",
+                when (plan.kindMatches) {
+                    true -> Tone.GOOD
+                    false -> Tone.UNCERTAIN
+                    null -> Tone.NONE
+                },
+            )
+        }
+
+        val intensity = when (plan?.intensity ?: IntensityVerdict.UNKNOWN) {
+            IntensityVerdict.HEAVIER -> RatingPointView(
+                "Intensiteit", "zwaarder",
+                intensitySub(plan!!),
+                Tone.UNCERTAIN,
+            )
+            IntensityVerdict.AS_PLANNED -> RatingPointView(
+                "Intensiteit", "zoals gepland",
+                intensitySub(plan!!),
+                Tone.GOOD,
+            )
+            IntensityVerdict.LIGHTER -> RatingPointView(
+                "Intensiteit", "lichter",
+                intensitySub(plan!!),
+                Tone.NONE,
+            )
+            IntensityVerdict.UNKNOWN -> RatingPointView(
+                "Intensiteit", "-",
+                "geen plan of vergelijkbare trainingen om de inspanning aan te toetsen", Tone.NONE,
+            )
+        }
+
+        val i = r.interval
+        val intervals = if (i != null) {
+            RatingPointView(
+                "Intervallen", i.cvPct?.let { pct(it) } ?: "-",
+                if (i.cvPct != null) "${paceRange(i.paceMin, i.paceMax)} · ${i.type.label}" else consistencyReason(r),
+                tone(i.consistency), estimate = true, tip = "gelijkmatigheid",
+            )
+        } else {
+            RatingPointView("Intervallen", "n.v.t.", "geen intervaltraining herkend", Tone.NONE)
+        }
+
+        val fatigue = when {
+            i?.paceFadePct != null -> RatingPointView(
+                "Vermoeidheid", signedPct(i.paceFadePct!!),
+                if (i.paceFadePct!! > 0) "tempo zakte weg over de reps" else "tempo werd sneller over de reps",
+                tone(i.paceFadeTone), estimate = true, tip = "gelijkmatigheid",
+            )
+            r.tempo?.halves?.decouplingPct != null -> RatingPointView(
+                "Vermoeidheid", pct(r.tempo!!.halves.decouplingPct!!),
+                "efficiëntieverlies tussen de helften van het tempoblok",
+                tone(decouplingTone(r.tempo!!.halves)), estimate = true, tip = "ontkoppeling",
+            )
+            r.steady?.halves?.decouplingPct != null -> RatingPointView(
+                "Vermoeidheid", pct(r.steady!!.halves.decouplingPct!!),
+                if (r.steady!!.halves.comparable) "efficiëntieverlies tussen de helften" else "tempo verschilde te veel tussen de helften",
+                tone(decouplingTone(r.steady!!.halves)), estimate = true, tip = "ontkoppeling",
+            )
+            else -> RatingPointView("Vermoeidheid", "-", "te weinig data voor een verval", Tone.NONE)
+        }
+
+        val ef = r.efficiency
+        val efficiency = if (ef?.changePct != null) {
+            RatingPointView(
+                "Efficiëntie", signedPct(ef.changePct!!),
+                "${f(ef.metersPerHeartbeat, 2)} m per hartslag · mediaan van ${ef.matches} vergelijkbare trainingen",
+                tone(ef.tone), estimate = true, tip = "efficientie",
+            )
+        } else {
+            RatingPointView(
+                "Efficiëntie", "-",
+                efficiencyReason(ef), Tone.NONE, estimate = true, tip = "efficientie",
+            )
+        }
+
+        val morning = r.morning
+        val recovery = if (morning != null && morning.hasData) {
+            RatingPointView(
+                "Herstel", "${morning.deviating} van ${morning.judged}",
+                "waarden buiten je eigen norm · ${morningLabel(morning.verdict).lowercase()}",
+                if (morning.deviating > 0) Tone.UNCERTAIN else Tone.NONE,
+                tip = "ochtend",
+            )
+        } else {
+            RatingPointView("Herstel", "-", "geen Garmin-meting van de volgende ochtend", Tone.NONE, tip = "ochtend")
+        }
+
+        return listOf(execution, intensity, intervals, fatigue, efficiency, recovery)
+    }
+
+    private fun intensitySub(plan: TrainingAssessment.PlanComparison): String {
+        val hr = plan.comparableHr
+        val hrDelta = plan.hrDeltaBpm
+        val paceDelta = plan.paceDeltaPct
+        return when {
+            hr != null && hrDelta != null ->
+                "gem. HR ${Format.hr(hr + hrDelta, unit = false)} tegenover ${Format.hr(hr, unit = false)} bij ${plan.comparableRuns} vergelijkbare trainingen"
+            paceDelta != null && plan.targetPaceSecondsPerKm != null ->
+                "tempo ${signedPct(paceDelta)} tegenover je doeltempo"
+            else -> "geen vergelijkbare trainingen met hartslag"
+        }
+    }
+
+    private fun efficiencyReason(ef: EfficiencyComparison.Result?): String = when (ef?.reason) {
+        EfficiencyComparison.Reason.NOT_ENOUGH_HISTORY -> "te weinig eerdere trainingen in de laatste 180 dagen"
+        EfficiencyComparison.Reason.NOT_ENOUGH_MATCHES -> "te weinig vergelijkbare trainingen (${ef.matches} van minstens ${EfficiencyComparison.MIN_MATCHES})"
+        EfficiencyComparison.Reason.NO_HR -> "geen hartslag, dus geen efficiëntie te berekenen"
+        else -> "geen vergelijkbare trainingen met hartslag"
+    }
+
+    private fun planView(activity: Activity, r: TrainingAssessment.Result): PlanCompareView {
+        val plan = r.plan
+        val weekUrl = "/plan?week=" + ActivityTime.localDate(activity).with(java.time.DayOfWeek.MONDAY)
+        if (plan == null) {
+            return PlanCompareView(
+                hasPlan = false,
+                headline = "Geen plan voor deze dag",
+                tone = Tone.NONE,
+                tiles = emptyList(),
+                lines = listOf(
+                    "De app kan je uitvoering alleen aan een plan toetsen als je op deze dag iets gepland hebt. " +
+                        "Een plan is een voornemen, geen opdracht; je mag er altijd van afwijken.",
+                ),
+                weekUrl = weekUrl,
+            )
+        }
+        val plannedKm = plan.plannedDistanceKm?.let { km(it * 1000) } ?: "geen afstand"
+        val actualKm = km(r.distanceMeters)
+        val target = plan.targetPaceSecondsPerKm
+        val judged = plan.judgedPaceSecondsPerKm
+        val paceTile = if (target != null && judged != null) {
+            RatingPointView(
+                "Tempo", "${pace(target)} → ${pace(judged)}",
+                "verschil ${signedPct(plan.paceDeltaPct ?: 0.0)}", tone(plan.paceTone),
+            )
+        } else {
+            RatingPointView("Tempo", "geen doeltempo", "vul een doeltempo in bij je weekplanning", Tone.NONE)
+        }
+        val distanceTile = RatingPointView(
+            "Afstand", "$plannedKm → $actualKm",
+            plan.distanceDeltaPct?.let { if (abs(it) < 0.5) "geen verschil" else "verschil ${signedPct(it)}" }
+                ?: "geen afstand gepland",
+            if (plan.distanceDeltaPct == null) Tone.NONE else if (abs(plan.distanceDeltaPct!!) <= 10) Tone.GOOD else Tone.UNCERTAIN,
+        )
+        val typeTile = RatingPointView(
+            "Type", "${plan.plannedKind.label} → ${shortSession(plan.actualType)}",
+            when (plan.kindMatches) {
+                true -> "dezelfde soort training"
+                false -> "de app herkent een andere training"
+                null -> "niet te vergelijken"
+            },
+            when (plan.kindMatches) {
+                true -> Tone.GOOD
+                false -> Tone.UNCERTAIN
+                null -> Tone.NONE
+            },
+        )
+        val severe = plan.paceVerdict == PlanPaceVerdict.OFF || plan.kindMatches == false
+        val okay = plan.paceVerdict == PlanPaceVerdict.ON_PLAN && plan.kindMatches != false
+        val headline = when {
+            plan.kindMatches == false -> "Andere training dan gepland"
+            plan.paceVerdict == PlanPaceVerdict.OFF -> "Wijkt af van je plan"
+            plan.paceVerdict == PlanPaceVerdict.SLIGHTLY_OFF -> "Week licht af van je plan"
+            plan.paceVerdict == PlanPaceVerdict.ON_PLAN -> "Dicht bij je plan"
+            else -> "Type klopt, tempo niet te toetsen"
+        }
+        val tone = when {
+            severe -> Tone.UNCERTAIN
+            okay -> Tone.GOOD
+            else -> Tone.NONE
+        }
+        val lines = buildList {
+            if (plan.plannedKind.isRest) {
+                add("Je had een rustdag gepland, maar de app ziet wel een training. Dat is geen fout: een plan is een voornemen.")
+            }
+            if (plan.kindMatches == false && !plan.plannedKind.isRest) {
+                add("Je plan zei ${plan.plannedKind.label.lowercase()}, de app herkent ${sessionLabel(plan.actualType)}. " +
+                    "De herkenning komt uit je rondes, dus bij heuvels of korte reps kan ze fout zijn.")
+            }
+            val delta = plan.paceDeltaPct
+            if (delta != null && target != null && judged != null) {
+                add(
+                    "Je liep ${pace(judged)} tegenover een doeltempo van ${pace(target)}: " +
+                        if (delta > 0) "${pct(delta)} trager." else "${pct(abs(delta))} sneller.",
+                )
+            } else if (target == null) {
+                add("Er stond geen doeltempo in je plan. Vul dat in bij je weekplanning om de uitvoering aan het tempo te toetsen.")
+            }
+            if (plan.intensity == IntensityVerdict.HEAVIER) {
+                add("De inspanning lag hoger dan gepland. " + intensitySub(plan) + ".")
+            } else if (plan.intensity == IntensityVerdict.LIGHTER) {
+                add("De inspanning lag lager dan gepland. " + intensitySub(plan) + ".")
+            }
+            val interval = r.interval
+            if (interval?.fadeExplainedByRecovery == true && interval.paceFadePct != null && interval.paceFadePct!! > 0) {
+                add("De pauzes tussen de reps werden korter, dus een deel van het tempoverval komt daarvandaan.")
+            }
+            if (r.caveats.contains(Caveat.HILLY)) {
+                add("Het parcours was heuvelachtig: een deel van het tempoverschil komt uit het terrein, niet uit je inspanning.")
+            }
+            if (r.morning?.hasData == true && r.morning!!.deviating > 0) {
+                add("De ochtend na de training weken ${r.morning!!.deviating} van ${r.morning!!.judged} herstelwaarden af van je eigen norm. " +
+                    "Dat kan met de training te maken hebben, maar ook met slaap, stress of het weer.")
+            }
+            if (plan.plannedKind.isRest || plan.kindMatches == false) add("Wat de app hier niet kan beoordelen: je doel, je gevoel (RPE), het weer en je schema.")
+        }
+        return PlanCompareView(
+            hasPlan = true,
+            headline = headline,
+            tone = tone,
+            tiles = listOf(typeTile, distanceTile, paceTile),
+            lines = lines,
+            weekUrl = weekUrl,
+        )
+    }
+
+    private fun morningView(r: TrainingAssessment.Result): MorningView {
+        val m = r.morning
+        if (m == null || !m.hasData) {
+            return MorningView(
+                hasData = false,
+                headline = "Geen herstelmeting van de volgende ochtend",
+                tone = Tone.NONE,
+                tiles = emptyList(),
+                note = "De app leest HRV, rusthartslag, slaapduur en Body Battery bij het opstaan uit Garmin. " +
+                    "Zonder die metingen zegt ze niets over je herstel.",
+            )
+        }
+        val tiles = m.metrics.map { metric ->
+            val band = metric.band
+            RatingPointView(
+                metric.metric.label,
+                metricValue(metric),
+                metricSub(metric),
+                if (band == null || band == DeviationBand.WITHIN) Tone.NONE else Tone.UNCERTAIN,
+            )
+        }
+        val tone = if (m.deviating > 0) Tone.UNCERTAIN else Tone.NONE
+        return MorningView(
+            hasData = true,
+            headline = morningLabel(m.verdict),
+            tone = tone,
+            tiles = tiles,
+            note = "Eén ochtend is geen bewijs: slaap, stress, het weer en een toevallig slechte nacht spelen mee. " +
+                "De app zegt alleen hoe ver de waarden van je eigen norm lagen, niet wat de oorzaak is. " +
+                "Kleur betekent hier afstand tot je norm, niet goed of slecht.",
+        )
+    }
+
+    private fun morningLabel(verdict: MorningVerdict): String = when (verdict) {
+        MorningVerdict.WITHIN -> "Binnen je eigen norm"
+        MorningVerdict.SINGLE -> "Eén waarde wijkt af"
+        MorningVerdict.MULTIPLE -> "Meerdere waarden wijken af"
+        MorningVerdict.UNKNOWN -> "Onvoldoende metingen"
+    }
+
+    private fun metricValue(metric: com.running.load.MorningMetric): String = when (metric.metric) {
+        ResponseMetric.HRV -> metric.value?.let { "${f(it, 0)} ms" } ?: "-"
+        ResponseMetric.RESTING_HR -> metric.value?.let { "${f(it, 0)} bpm" } ?: "-"
+        ResponseMetric.SLEEP -> metric.value?.let { clockDuration(it) } ?: "-"
+        ResponseMetric.BODY_BATTERY -> metric.value?.let { "${f(it, 0)} punten" } ?: "-"
+    }
+
+    /** "5:50 u", the shape the recovery page uses for a night, instead of a raw h:mm:ss. */
+    private fun clockDuration(minutes: Double): String {
+        val m = kotlin.math.round(minutes).toInt()
+        return "${m / 60}:${(m % 60).toString().padStart(2, '0')} u"
+    }
+
+    private fun metricSub(metric: com.running.load.MorningMetric): String {
+        val parts = mutableListOf<String>()
+        metric.median?.let {
+            parts += when (metric.metric) {
+                ResponseMetric.HRV -> "eigen mediaan ${f(it, 0)} ms"
+                ResponseMetric.RESTING_HR -> "eigen mediaan ${f(it, 0)} bpm"
+                ResponseMetric.SLEEP -> "eigen mediaan ${clockDuration(it)}"
+                ResponseMetric.BODY_BATTERY -> "eigen mediaan ${f(it, 0)} punten"
+            }
+        }
+        metric.diff?.let {
+            parts += when (metric.metric) {
+                ResponseMetric.HRV -> "verschil ${signed(it, "ms")}"
+                ResponseMetric.RESTING_HR -> "verschil ${signed(it, "bpm")}"
+                ResponseMetric.SLEEP -> "verschil ${signed(it, "min")}"
+                ResponseMetric.BODY_BATTERY -> "verschil ${signed(it, "punten")}"
+            }
+        }
+        if (metric.metric == ResponseMetric.HRV && metric.basis != null) {
+            when (metric.basis) {
+                HrvBasis.GARMIN_RANGE -> parts += "Garmin-band"
+                HrvBasis.OWN_NORM -> parts += "eigen norm"
+                null -> {}
+            }
+        }
+        return if (parts.isEmpty()) "geen norm" else parts.joinToString(" · ")
+    }
+
+    private fun signed(value: Double, unit: String) = "%+.0f %s".format(ROOT, value, unit)
 
     // ---------------------------------------------------------------- load
 
