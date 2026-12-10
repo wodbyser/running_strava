@@ -44,6 +44,7 @@ object CapabilityMatrix {
         PageCapability("/pbs", "Persoonlijke records", Level.FULL, Level.PARTIAL, garminNote = "Gedeeltelijk beschikbaar: records over een deel van een training hebben seconde-data nodig. Alleen hele trainingen tellen."),
         PageCapability("/recovery", "Herstel", Level.NOT_AVAILABLE, Level.FULL),
         PageCapability("/performance", "Prestaties", Level.FULL, Level.NOT_AVAILABLE),
+        PageCapability("/patterns", "Patronen", Level.FULL, Level.NOT_AVAILABLE),
         PageCapability("/load", "Belasting", Level.PARTIAL, Level.FULL, stravaNote = "Gedeeltelijk beschikbaar: zonder Garmin berekent de app de belasting uit je hartslag per training, zonder Garmin-trainingseffect."),
         PageCapability("/today", "Vandaag", Level.PARTIAL, Level.FULL, stravaNote = "Gedeeltelijk beschikbaar: zonder Garmin mist het advies je herstelmetingen en leunt het op je belasting, planning en pijnjournaal."),
         PageCapability("/pain", "Pijn en klachten", Level.FULL, Level.FULL),        PageCapability("/race", "Wedstrijd", Level.FULL, Level.PARTIAL, garminNote = "Gedeeltelijk beschikbaar: de voorspelling werkt op wedstrijdtijden; tempoplan en specificiteit hebben seconde-data nodig."),

@@ -10,6 +10,7 @@ De eigenaar is altijd `BOTH` (alles volledig, geen enkele melding). Een account 
 | `/pbs` | volledig | gedeeltelijk: alleen hele trainingen | volledig |
 | `/recovery` | **niet beschikbaar** (paneel: "Deze analyse heeft Garmin-data nodig.") | volledig | volledig |
 | `/performance`, `/performance/run/{id}` | volledig | **niet beschikbaar** (paneel: "Deze analyse heeft Strava-data nodig (seconde-data per training).") | volledig |
+| `/patterns` | volledig | **niet beschikbaar** (paneel: "Deze analyse heeft Strava-data nodig (seconde-data per training).") | volledig |
 | `/load`, `/load/response` | gedeeltelijk: belasting uit hartslag, zonder Garmin-trainingseffect | volledig | volledig |
 | `/pain` | volledig | volledig (de week ervoor mist alleen Garmin-herstelwaarden) | volledig |
 | `/today` | gedeeltelijk: het advies mist je herstelmetingen en leunt op belasting, planning en pijnjournaal | volledig | volledig |

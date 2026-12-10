@@ -252,6 +252,10 @@
                         <span class="nav-item-title">Prestaties</span>
                         <span class="nav-item-desc">Conditie, tempo en efficiëntie over tijd</span>
                     </a>
+                    <a th:if="${@tenantCaps.available('/patterns')}" href="/patterns" data-match="/patterns">
+                        <span class="nav-item-title">Patronen</span>
+                        <span class="nav-item-desc">Wat er echt verandert in je training</span>
+                    </a>
                     <a href="/load" data-match="/load">
                         <span class="nav-item-title">Belasting</span>
                         <span class="nav-item-desc">Hoe zwaar je traint en of dat opbouwt</span>

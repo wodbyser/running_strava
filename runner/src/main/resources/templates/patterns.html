@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
+<th:block th:fragment="content">
+    <div class="page-head">
+        <div>
+            <h1>Patronen</h1>
+            <p th:text="${intro}">-</p>
+        </div>
+        <div class="page-actions">
+            <span class="badge badge-est" title="Conclusies van de app op basis van je eigen cijfers, geen meting en geen diagnose.">app-schatting</span>
+        </div>
+    </div>
+
+    <nav class="toc" aria-label="Onderdelen van deze pagina">
+        <a href="#conclusie">Conclusie</a>
+        <a href="#patronen">Gevonden patronen</a>
+        <a href="#efficientie">Efficiëntie per run</a>
+        <a href="#methode">Hoe de app vergelijkt</a>
+        <a href="#begrippen">Begrippen</a>
+    </nav>
+
+    <p class="disclaimer" th:text="${safety}">Geen medische beoordeling.</p>
+    <p class="note mb-2" th:if="${windowsChanged}">Je bekijkt een aangepaste periode. <a th:href="${resetUrl}">Terug naar standaard</a></p>
+
+    <!--/* Conclusion first: what the app found, and how sure it is. */-->
+    <section class="card perf-section trend-hero" id="conclusie" aria-labelledby="h-conclusie">
+        <div class="trend-head">
+            <h2 id="h-conclusie" class="sr-only">Conclusie</h2>
+            <span class="note">Patronen · 6 vergelijkingen over je trainingen</span>
+            <span class="badge badge-est" title="Conclusies van de app op basis van je eigen cijfers, geen meting en geen diagnose.">app-schatting</span>
+            <th:block th:replace="~{fragments :: help(${g['bewijs']})}"/>
+        </div>
+        <p class="trend-headline" th:text="${p.headline}">-</p>
+        <p class="note" th:text="${p.sub}">-</p>
+        <th:block th:replace="~{fragments :: windowForm(${ {'days'} }, 'conclusie')}"/>
+        <div class="stat-grid">
+            <div class="stat tone-good">
+                <span class="label">Duidelijke veranderingen</span>
+                <span class="value" th:text="${p.strong}">0</span>
+                <span class="stat-sub">sterk bewijs</span>
+            </div>
+            <div class="stat tone-uncertain">
+                <span class="label">Indicaties</span>
+                <span class="value" th:text="${p.indications}">0</span>
+                <span class="stat-sub">nog niet sterk genoeg</span>
+            </div>
+            <div class="stat tone-neutral">
+                <span class="label">Geen verschil</span>
+                <span class="value" th:text="${p.neutral}">0</span>
+                <span class="stat-sub">geen betekenisvolle verandering</span>
+            </div>
+            <div class="stat">
+                <span class="label">Onvoldoende data</span>
+                <span class="value" th:text="${p.notJudged}">0</span>
+                <span class="stat-sub">te weinig of niet-vergelijkbaar</span>
+            </div>
+        </div>
+    </section>
+
+    <section class="card perf-section" id="patronen" aria-labelledby="h-patronen">
+        <div class="card-head">
+            <h2 id="h-patronen">Gevonden patronen</h2>
+        </div>
+        <p class="lead">De sterkste veranderingen staan bovenaan. Elk patroon begint met het oordeel, met daaronder de cijfers en waarom de trainingen vergelijkbaar zijn.</p>
+        <div class="cmp-grid">
+            <article class="cmp-card" th:each="c : ${p.cards}" th:classappend="${c.tone.css}" th:id="'patroon-' + ${c.key}">
+                <div class="cmp-card-head">
+                    <h3 th:text="${c.title}">-</h3>
+                    <span class="pill" th:text="${c.evidence}">-</span>
+                </div>
+                <p class="lead" th:text="${c.conclusion}">-</p>
+                <p th:text="${c.detail}">-</p>
+                <p class="note-xs" th:text="${c.periods}">-</p>
+                <p class="note-xs" th:if="${c.comparability != null}" th:text="${c.comparability}">-</p>
+                <p class="note-xs" th:if="${c.caveat != null}" th:text="${c.caveat}">-</p>
+                <p class="note-xs"><a th:href="${c.link}" th:text="${c.linkText}">-</a></p>
+            </article>
+        </div>
+    </section>
+
+    <section class="card perf-section" id="efficientie" aria-labelledby="h-efficientie">
+        <div class="card-head">
+            <h2 id="h-efficientie">Efficiëntie per rustige run <span class="badge badge-calc" title="Met een vaste formule berekend uit je gemeten data.">berekend</span><th:block th:replace="~{fragments :: help(${g['efficientie']})}"/></h2>
+        </div>
+        <p class="lead">Elk punt is een stabiele run: hoeveel meter je per hartslag aflegde. <strong>Hoger is efficiënter.</strong> De kleur toont de recente periode tegenover de periode ervoor.</p>
+        <div class="chart-box" th:if="${!p.chart.isEmpty()}"><canvas id="patternChart" role="img" aria-label="Efficiëntie per stabiele run, recent tegenover ervoor"></canvas></div>
+        <p class="chart-empty" th:if="${p.chart.isEmpty()}">Nog geen stabiele runs met hartslag in deze periodes.</p>
+        <p class="note-xs mt-2">Klik op een punt om die run te openen. De grafiek toont alleen de runs die de vergelijking ook gebruikt: het stabiele deel van een rustige run.</p>
+    </section>
+
+    <section class="card perf-section" id="methode" aria-labelledby="h-methode">
+        <div class="card-head">
+            <h2 id="h-methode">Hoe de app vergelijkt</h2>
+        </div>
+        <details class="explain" open>
+            <summary>Meer uitleg over de methode</summary>
+            <div>
+                <p><strong>Eerst vergelijkbaarheid, dan pas een cijfer.</strong> Twee periodes mogen alleen vergeleken worden als je trainingen op elkaar lijken. Voor efficiëntie moeten de gemiddelde hartslagen binnen 5 bpm liggen; voor hartslag bij hetzelfde tempo mag het tempo hooguit 3 % verschillen. Verder moeten de mediane afstand binnen 20-25 % liggen, het terrein hetzelfde zijn en de temperatuur hooguit 5 graden verschillen. Ontbreekt een gegeven (bijvoorbeeld temperatuur), dan vervalt die controle en zegt de kaart waarop de app echt vergeleek. Klopt het niet, dan zegt de pagina waarom er geen oordeel is.</p>
+                <p><strong>Daarna het bewijs.</strong> De app gebruikt dezelfde vier klassen als op de andere analysepagina's: sterk bewijs, indicatie, geen verschil aangetoond en onvoldoende data. Een verschil telt pas als het groter is dan de praktische drempel (3 % voor efficiëntie en tempo, 2 bpm voor hartslag, 1 bpm voor hartslagherstel, 2 procentpunt voor lange runs) en statistisch aangetoond is met een Welch t-test.</p>
+                <p><strong>Zes patronen samen.</strong> Omdat de app zes dingen tegelijk test, corrigeert ze de p-waarden met Holm. Een patroon dat die correctie niet doorstaat, blijft als indicatie staan en wordt nooit sterk bewijs.</p>
+                <p><strong>Wat de app niet ziet.</strong> Rust is alleen afgeleid uit het ontbreken van een opgeslagen run; een niet-gesynchroniseerde training of een dag zonder horloge ziet de app niet. Ze meet geen inspanning, geen slaap en geen blessurerisico. Verband is geen oorzaak. <span th:text="${safety}"></span></p>
+                <p class="note-xs">Algoritmeversie <span th:text="${version}">patterns-v1</span>. Alle drempels zijn voorstellen van de app, niet extern gevalideerd. De pagina wordt bij elk bezoek opnieuw berekend uit de data die dan in de app staat.</p>
+            </div>
+        </details>
+    </section>
+
+    <section class="card perf-section" id="begrippen" aria-labelledby="h-begrippen">
+        <h2 id="h-begrippen">Begrippen</h2>
+        <p class="note mb-2">Alle termen van deze pagina in gewone taal.</p>
+        <dl class="glossary">
+            <div th:each="t : ${glossary}" th:id="'term-' + ${t.key}"><dt th:text="${t.title}">-</dt><dd th:text="${t.text}">-</dd></div>
+        </dl>
+    </section>
+
+    <script th:inline="javascript">
+        (function () {
+            if (!window.Chart) return;
+            var C = /*[[${p.chart}]]*/ [];
+            var el = document.getElementById('patternChart');
+            if (!el || !C.length) return;
+            var MONTHS = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+            function ts(iso) { return new Date(iso + 'T12:00:00').getTime(); }
+            function monthTick(v) { var d = new Date(v); return MONTHS[d.getMonth()] + ' ' + String(d.getFullYear()).slice(2); }
+            function points(recent) {
+                return C.filter(function (p) { return p.recent === recent; }).map(function (p) {
+                    return { x: ts(p.x), y: p.y, id: p.id, t: p.t };
+                });
+            }
+            var datasets = [
+                { label: 'Ervoor', data: points(false), backgroundColor: RC.muted + '55', borderColor: RC.muted, pointRadius: 3, pointHoverRadius: 5 },
+                { label: 'Recent', data: points(true), backgroundColor: RC.accent + '55', borderColor: RC.accent, pointRadius: 3, pointHoverRadius: 5 }
+            ];
+            new Chart(el, { type: 'scatter', data: { datasets: datasets }, options: {
+                maintainAspectRatio: false,
+                onClick: function (e) {
+                    var pts = this.getElementsAtEventForMode(e, 'nearest', { intersect: true }, true);
+                    if (pts.length) {
+                        var p = datasets[pts[0].datasetIndex].data[pts[0].index];
+                        if (p && p.id) window.location.href = '/performance/run/' + p.id;
+                    }
+                },
+                scales: { x: { type: 'linear', ticks: { callback: monthTick, maxTicksLimit: 10 } }, y: { title: RC.axisTitle('Meter per hartslag', 'm/slag') } },
+                plugins: { tooltip: { callbacks: {
+                    title: function (items) { return items.length ? items[0].raw.t : ''; },
+                    label: function (c) { return c.dataset.label + ': ' + c.raw.y.toFixed(2) + ' m'; }
+                } } }
+            } });
+        })();
+    </script>
+</th:block>
+</html>

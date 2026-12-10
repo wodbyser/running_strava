@@ -853,6 +853,45 @@ Je hebt de benodigde basis hiervoor al grotendeels. Het belangrijkste is
 dat de app niet simpelweg meer statistieken berekent, maar relevante
 veranderingen ontdekt.
 
+**Status: geïmplementeerd (10 december 2026) als `patterns-v1`.** De zes patronen worden nu automatisch
+gedetecteerd en op één pagina gezet: `/patterns` (lezen only, berekend op aanvraag, venster instelbaar van 28 tot
+365 dagen, standaard 90 tegenover de 90 dagen ervoor).
+
+- **Eerst vergelijkbaarheid, dan een cijfer.** De detector in `core` (`com.running.patterns.PatternDetector`) gebruikt
+  de bestaande grens van `ComparableRuns` voor afstand (mediaan 0,8–1,25×) en temperatuur (5 °C), aangevuld met
+  hooguit 5 bpm hartslagverschil (efficiëntie, na rust) of 3 % tempoverschil (hartslag bij hetzelfde tempo) en
+  hetzelfde dominante terrein. Elke kaart zegt waarop de app écht vergeleek; ontbreekt een gegeven (temperatuur
+  zit niet in de Strava-data), dan wordt die controle niet geclaimd. Wijkt er iets te veel af, dan geeft de kaart
+  de reden en géén oordeel in plaats van een cijfer.
+- **Daarna het bewijs.** Alle conclusies lopen door de ene bewijsdlaag (`Conclusions.compare` /
+  `compareAbsolute`: Welch t-test plus de praktische drempel en, waar van toepassing, de equivalentietoets). De
+  drempels staan één keer in `PatternConfig`: 3 % efficiëntie, 2 bpm hartslag, 1 bpm hartslagherstel, 2
+  procentpunt lange runs, 10 % volume. De app toont dezelfde vier klassen als de andere analysepagina's.
+- **Zes patronen samen.** De p-waarden worden met Holm gecorrigeerd over de zes patronen. Een patroon dat die
+  correctie niet doorstaat, zakt naar "indicatie" en wordt nooit sterk bewijs.
+- **Herstel na intervallen** vergelijkt alleen trainingen met dezelfde intervalopbouw en hetzelfde
+  herstelprotocol (staan, wandelen, joggen). Metingen waarvan de hartslag in de herstelminuut niet daalde, tellen
+  niet mee: dat is geen herstelmeting. Dat staat ook als voorbehoud op de kaart.
+- **Beter na rust** is afgeleid uit het ontbreken van een opgeslagen run: minstens twee volledige dagen zonder
+  run tegenover een run op de dag na een training. De pagina zegt erbij dat een niet-gesynchroniseerde training
+  onzichtbaar is.
+- **Pagina.** Conclusie eerst (hoeveel duidelijke veranderingen, indicaties, geen verschil, onvoldoende data),
+  daarna de zes kaarten met oordeel, cijfers, periode, vergelijkbaarheid en voorbehoud, en een grafiek met de
+  efficiëntie per stabiele run (recent tegenover ervoor, klikbaar naar de run). Navigatie onder Analyse,
+  `tenantCaps`-rij toegevoegd, begrippen in gewone taal onderaan.
+- **Tests.** `:core:test` (675) en `:runner:test` (428) slagen. Nieuwe tests dekken de vergelijkbaarheidsgrens
+  (afstand, tempo, hartslag, temperatuur), een lege historiek (nooit "geen verschil" zonder data), de Holm-correctie
+  en de tekst en het sjabloon van de pagina.
+- **Echte historiek (10 december 2026, 90 tegenover 90 dagen).** Efficiëntie: +3,2 % bij ongeveer dezelfde
+  hartslag (25 tegenover 21 stabiele runs, p = 0,037; na Holm 0,11 → indicatie). Hartslagherstel na intervallen:
+  4,2 bpm minder (8 tegenover 8 trainingen, beperkt vergelijkbaar want de opbouw verschilde; indicatie). Hartslag
+  bij hetzelfde tempo, duurloopprestaties en "beter na rust" kregen geen oordeel: het tempo of de afstand
+  verschilde te veel en er waren maar drie runs na twee rustdagen. Het volume daalde 26 %, dus het
+  volumepatroon was niet van toepassing. Dat is precies de bedoeling: liever geen oordeel dan een cijfer op
+  onvergelijkbare trainingen.
+- **Bewust niet.** Geen medische claim, geen conditiescore en geen oorzaak: verband blijft verband. De detector
+  kijkt niet naar slaap, voeding of blessures en vervangt de bestaande analyses niet; hij combineert ze alleen.
+
 ## 2.3. Een echte trainingsanalyse na iedere training
 
 Je hebt al een trainingsbeoordelingspagina. Ik zou die verder uitbouwen

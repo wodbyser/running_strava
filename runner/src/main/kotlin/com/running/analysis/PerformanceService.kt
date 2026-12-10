@@ -177,6 +177,19 @@ class PerformanceService(
     fun today(): LocalDate = LocalDate.now(clock.withZone(ZONE))
 
     /**
+     * Every eligible run with its per-run analysis (steady window, EF, intervals, long-run thirds), oldest first.
+     * Read-only pages that combine several existing analyses (pattern detection) ask this instead of loading streams
+     * themselves; every run stays cached, so a second page does not recompute it.
+     */
+    fun allAnalyses(): List<RunAnalysis> {
+        val runs = eligibleRuns().sortedBy { it.startDate }
+        if (runs.isEmpty()) return emptyList()
+        val laps = activityRepository.findLapsForActivities(runs.map { it.id })
+        val maxHr = HrZones.resolveMaxHr(runs, garminRepository.findHeartRateZones(), ZonedDateTime.now(clock))?.maxHr
+        return runs.map { analyze(it, laps[it.id].orEmpty(), maxHr) }
+    }
+
+    /**
      * Where a run took place, using the same three values as the compare-runs picker: trail and treadmill/virtual runs
      * are a different kind of running than the road. Used by the filters on both run lists.
      */

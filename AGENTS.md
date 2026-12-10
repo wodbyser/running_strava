@@ -43,6 +43,7 @@ STRAVA_CLIENT_ID=xxx STRAVA_CLIENT_SECRET=xxx ./gradlew :runner:bootRun
 | `GET /activities` | Activity list |
 | `GET /activity/{id}` | Activity detail |
 | `GET /recovery`, `/performance`, `/load`, `/load/response` | Garmin recovery, performance, training load and "reaction to training" pages (read-only, computed on demand; `/load/data` is the JSON) |
+| `GET /patterns` | Detected training patterns: faster at the same heart rate, higher/lower HR at the same pace, faster interval recovery, long-run performance, volume without gain, better after rest. Comparability is checked first (HR or pace, distance, terrain, temperature); read-only, computed on demand |
 | `GET /race`, `/race/history` | Race prediction, goals, pacing plan, race readiness, and the look back at past races (read-only, computed on demand; `/race/data` is the JSON). Goals: `POST /race/goal`, `POST /race/goal/{id}/delete`; `POST /race/strava-recheck` re-reads every Strava summary once |
 | `GET /pain` | Pain journal (read-only, computed on demand): log where it hurts, 0 to 10 and the trend, next to the load and recovery of the 7 days before. `POST /pain/log`, `POST /pain/{id}/delete`; the load timeline shows the logs as markers |
 | `GET /admin/users` | Owner only, only with `app.multi-user.enabled=true` (404 otherwise): users, counts, last sync, disable/enable, single-use invite codes |
