@@ -100,6 +100,12 @@ class PeriodComparisonService(
         val intervalVerdict: EfVerdict.Result,
         val verdict: String,
         val monthlyTrend: List<MonthlyPoint>,
+        /** The easy runs and interval reps behind the numbers of period A, with their day, for a chart per week. */
+        val easySamplesA: List<EfficiencyFactor.DatedSample> = emptyList(),
+        val intervalSamplesA: List<EfficiencyFactor.DatedSample> = emptyList(),
+        /** The same for period B. */
+        val easySamplesB: List<EfficiencyFactor.DatedSample> = emptyList(),
+        val intervalSamplesB: List<EfficiencyFactor.DatedSample> = emptyList(),
     )
 
     /** Per-period classification result, kept internal so the verdict can use per-session values. */
@@ -109,6 +115,8 @@ class PeriodComparisonService(
         val intervalPerSessionEf: List<Double>,
         val easyRunIds: List<Long> = emptyList(),
         val intervalSessionIds: List<Long> = emptyList(),
+        val easySamples: List<EfficiencyFactor.DatedSample> = emptyList(),
+        val intervalSamples: List<EfficiencyFactor.DatedSample> = emptyList(),
     )
 
     fun compare(rangeA: DateRange, rangeB: DateRange, labelA: String = "Periode A", labelB: String = "Periode B"): ComparisonResult {
@@ -131,6 +139,10 @@ class PeriodComparisonService(
             intervalVerdict = interval,
             verdict = buildVerdict(easy, interval, a.stats, b.stats),
             monthlyTrend = buildMonthlyTrend(allRuns, lapsByActivity, maxHr),
+            easySamplesA = a.easySamples,
+            intervalSamplesA = a.intervalSamples,
+            easySamplesB = b.easySamples,
+            intervalSamplesB = b.intervalSamples,
         )
     }
 
@@ -172,7 +184,13 @@ class PeriodComparisonService(
         // A steady run at race-like HR (e.g. a race not tagged as race on Strava) is not an easy run.
         val hardEfforts = roadSteady.filter { HrZones.isHardEffort(it.averageHeartrate, maxHr) }
         val easyWithHr = roadSteady.filter { it !in hardEfforts && (it.averageHeartrate ?: 0f) > 0f && it.movingTime > 0 && it.distance > 0 }
-        val easySamples = easyWithHr.map { Sample(it.distance.toDouble(), it.movingTime.toDouble(), it.averageHeartrate!!.toDouble()) }
+        val easyDated = easyWithHr.map {
+            EfficiencyFactor.DatedSample(
+                ActivityTime.localDate(it),
+                Sample(it.distance.toDouble(), it.movingTime.toDouble(), it.averageHeartrate!!.toDouble()),
+            )
+        }
+        val easySamples = easyDated.map { it.sample }
         val easyPerRun = easySamples.mapNotNull { EfficiencyFactor.pooled(listOf(it)) }
 
         val intervalSessions = runs.filter { types[it] == SessionType.INTERVAL }
@@ -214,7 +232,14 @@ class PeriodComparisonService(
             intervalEf = EfficiencyFactor.pooled(allRepSamples),
             intervalEfSd = EfVerdict.sd(intervalPerSession),
         )
-        return Classified(stats, easyPerRun, intervalPerSession, easyWithHr.map { it.id }, repSamplesPerSession.keys.map { it.id })
+        return Classified(
+            stats, easyPerRun, intervalPerSession, easyWithHr.map { it.id }, repSamplesPerSession.keys.map { it.id },
+            easyDated,
+            repSamplesPerSession.flatMap { (session, reps) ->
+                val date = ActivityTime.localDate(session)
+                reps.map { EfficiencyFactor.DatedSample(date, it) }
+            },
+        )
     }
 
     private fun describe(kind: String, r: EfVerdict.Result, minN: Int): String {

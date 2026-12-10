@@ -1,5 +1,6 @@
 package com.running.load
 
+import com.running.strava.analysis.EfficiencyFactor
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
@@ -20,6 +21,19 @@ data class BlockWeek(
 
 /** One training type inside a block: how often it was run and how many kilometres it covered. */
 data class BlockMix(val cls: SessionClass, val runs: Int, val km: Double)
+
+/**
+ * The efficiency of one whole week of a block, pooled over the easy runs or the interval reps of that week. Null means
+ * there was nothing to pool that week; the chart then leaves a gap instead of drawing a zero.
+ */
+data class BlockPerfWeek(
+    val number: Int,
+    val easyEf: Double?,
+    /** Easy pace in seconds per kilometre (lower is faster). */
+    val easyPaceSeconds: Double?,
+    val easyHr: Double?,
+    val intervalEf: Double?,
+)
 
 /** Everything one training block shows. Nothing here is a score: the page puts two blocks next to each other. */
 data class BlockStats(
@@ -120,5 +134,34 @@ object BlockCompare {
             mix = mix,
             weeks = weeks,
         )
+    }
+
+    /**
+     * The same weeks as [BlockStats.weeks], but with the efficiency of the easy runs and of the interval reps that fall
+     * in each week. Pooled exactly like the whole block (distance over heartbeats), so the weeks together give the
+     * block's own number. Only whole weeks count, the same rule as the volume chart.
+     */
+    fun perfWeeks(
+        from: LocalDate,
+        till: LocalDate,
+        easy: List<EfficiencyFactor.DatedSample>,
+        interval: List<EfficiencyFactor.DatedSample>,
+    ): List<BlockPerfWeek> {
+        val days = (ChronoUnit.DAYS.between(from, till) + 1).toInt()
+        fun inWeek(samples: List<EfficiencyFactor.DatedSample>, start: LocalDate, end: LocalDate) =
+            samples.filter { !it.date.isBefore(start) && !it.date.isAfter(end) }.map { it.sample }
+        return (0 until days / 7).map { i ->
+            val start = from.plusDays(i * 7L)
+            val end = start.plusDays(6)
+            val easySamples = inWeek(easy, start, end)
+            val speed = EfficiencyFactor.avgSpeed(easySamples)
+            BlockPerfWeek(
+                number = i + 1,
+                easyEf = EfficiencyFactor.pooled(easySamples),
+                easyPaceSeconds = speed?.takeIf { it > 0 }?.let { 1000.0 / it },
+                easyHr = EfficiencyFactor.avgHr(easySamples),
+                intervalEf = EfficiencyFactor.pooled(inWeek(interval, start, end)),
+            )
+        }
     }
 }

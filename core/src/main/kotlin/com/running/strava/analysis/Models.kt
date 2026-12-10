@@ -5,6 +5,7 @@ import com.running.evidence.Conclusions
 import com.running.evidence.Evidence
 import com.running.garmin.domain.GarminHeartRateZones
 import com.running.strava.domain.Activity
+import java.time.LocalDate
 import java.time.ZonedDateTime
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -24,6 +25,12 @@ import kotlin.math.sqrt
  */
 object EfficiencyFactor {
     data class Sample(val distanceMeters: Double, val seconds: Double, val hr: Double?)
+
+    /**
+     * One [Sample] on the day it happened: an easy run, or one rep of an interval session. A page that shows the
+     * efficiency per week pools the samples of that week, so the weeks add up to the number of the whole block.
+     */
+    data class DatedSample(val date: LocalDate, val sample: Sample)
 
     fun usable(samples: List<Sample>) = samples.filter { it.hr != null && it.hr > 0 && it.seconds > 0 && it.distanceMeters > 0 }
 

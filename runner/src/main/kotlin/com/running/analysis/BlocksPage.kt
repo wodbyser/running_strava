@@ -1,5 +1,6 @@
 package com.running.analysis
 
+import com.running.load.BlockCompare
 import com.running.load.BlockMetric
 import com.running.load.BlockStats
 import com.running.load.SessionClass
@@ -87,6 +88,16 @@ object BlocksPage {
         val sleepB: List<Double?>,
         val batteryA: List<Double?>,
         val batteryB: List<Double?>,
+        /** The efficiency of the easy runs per week, in metres per heartbeat (EF × 60). */
+        val easyEfA: List<Double?>,
+        val easyEfB: List<Double?>,
+        /** Easy pace in seconds per kilometre; the chart draws speed, so a higher point is faster. */
+        val easyPaceA: List<Double?>,
+        val easyPaceB: List<Double?>,
+        val easyHrA: List<Double?>,
+        val easyHrB: List<Double?>,
+        val intervalEfA: List<Double?>,
+        val intervalEfB: List<Double?>,
     )
 
     data class View(
@@ -109,13 +120,14 @@ object BlocksPage {
         val hasLoad: Boolean,
         val hasRecovery: Boolean,
         val hasSleep: Boolean,
+        val hasPerf: Boolean,
         val notes: List<String>,
     )
 
     fun of(r: BlockResult): View {
         val a = r.a
         val b = r.b
-        val chart = chart(a, b)
+        val chart = chart(r)
         // A stays the earlier block when the two are swapped the other way round, so the role labels never lie.
         val aFirst = !a.from.isAfter(b.from)
         return View(
@@ -138,6 +150,7 @@ object BlocksPage {
             hasLoad = a.loadPerWeek != null || b.loadPerWeek != null,
             hasRecovery = listOf(a, b).any { it.hrv.median != null || it.restingHr.median != null },
             hasSleep = listOf(a, b).any { it.sleepMinutes.median != null || it.bodyBattery.median != null },
+            hasPerf = (chart.easyEfA + chart.easyEfB + chart.intervalEfA + chart.intervalEfB).any { it != null },
             notes = notes(r),
         )
     }
@@ -405,10 +418,18 @@ object BlocksPage {
 
     // ---------------------------------------------------------------- charts
 
-    private fun chart(a: BlockStats, b: BlockStats): Chart {
+    private fun chart(r: BlockResult): Chart {
+        val a = r.a
+        val b = r.b
         val n = maxOf(a.weeks.size, b.weeks.size)
         fun <T> col(s: BlockStats, f: (com.running.load.BlockWeek) -> T?): List<T?> = (0 until n).map { i -> s.weeks.getOrNull(i)?.let(f) }
         fun hours(minutes: Double?) = minutes?.div(60)
+        val perfA = BlockCompare.perfWeeks(a.from, a.till, r.fitness.easySamplesA, r.fitness.intervalSamplesA)
+        val perfB = BlockCompare.perfWeeks(b.from, b.till, r.fitness.easySamplesB, r.fitness.intervalSamplesB)
+        fun <T> perfCol(weeks: List<com.running.load.BlockPerfWeek>, f: (com.running.load.BlockPerfWeek) -> T?): List<T?> =
+            (0 until n).map { i -> weeks.getOrNull(i)?.let(f) }
+        // EF in metres per heartbeat, the same unit as the tiles and the table.
+        fun metres(ef: Double?) = ef?.times(60)
         return Chart(
             weeks = (1..n).map { "Week $it" },
             weekStartA = col(a) { PerfDates.dayShort(it.start) },
@@ -419,6 +440,10 @@ object BlocksPage {
             restingHrA = col(a) { it.restingHr }, restingHrB = col(b) { it.restingHr },
             sleepA = col(a) { hours(it.sleepMinutes) }, sleepB = col(b) { hours(it.sleepMinutes) },
             batteryA = col(a) { it.bodyBattery }, batteryB = col(b) { it.bodyBattery },
+            easyEfA = perfCol(perfA) { metres(it.easyEf) }, easyEfB = perfCol(perfB) { metres(it.easyEf) },
+            easyPaceA = perfCol(perfA) { it.easyPaceSeconds }, easyPaceB = perfCol(perfB) { it.easyPaceSeconds },
+            easyHrA = perfCol(perfA) { it.easyHr }, easyHrB = perfCol(perfB) { it.easyHr },
+            intervalEfA = perfCol(perfA) { metres(it.intervalEf) }, intervalEfB = perfCol(perfB) { metres(it.intervalEf) },
         )
     }
 

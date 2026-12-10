@@ -1,5 +1,6 @@
 package com.running.load
 
+import com.running.strava.analysis.EfficiencyFactor
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
@@ -106,5 +107,39 @@ class BlocksTest {
         assertEquals(45.0, b.km, 1e-9)
         assertEquals(42.0, b.weeks.sumOf { it.km }, 1e-9)
         assertEquals(3, b.days - b.weeks.size * 7)
+    }
+
+    @Test
+    fun `efficiency per week pools the same way as the whole block`() {
+        // Two easy runs in weeks 1 and 3, one in week 2, none in week 4; the interval reps only exist in weeks 2 and 4.
+        fun easy(day: Int, metres: Double, seconds: Double, hr: Double) =
+            EfficiencyFactor.DatedSample(from.plusDays(day.toLong()), EfficiencyFactor.Sample(metres, seconds, hr))
+        val easySamples = listOf(
+            easy(0, 10_000.0, 3_000.0, 150.0), easy(3, 8_000.0, 2_400.0, 140.0),
+            easy(7, 9_000.0, 2_700.0, 145.0),
+            easy(14, 12_000.0, 3_600.0, 148.0), easy(17, 6_000.0, 1_800.0, 138.0),
+        )
+        val intervalSamples = listOf(
+            EfficiencyFactor.DatedSample(from.plusDays(8), EfficiencyFactor.Sample(1_000.0, 200.0, 170.0)),
+            EfficiencyFactor.DatedSample(from.plusDays(8), EfficiencyFactor.Sample(1_000.0, 200.0, 172.0)),
+            EfficiencyFactor.DatedSample(from.plusDays(22), EfficiencyFactor.Sample(1_000.0, 190.0, 165.0)),
+        )
+
+        val weeks = BlockCompare.perfWeeks(from, till, easySamples, intervalSamples)
+
+        assertEquals(listOf(1, 2, 3, 4), weeks.map { it.number })
+        assertNull(weeks[3].easyEf)
+        assertNull(weeks[0].intervalEf)
+        assertNull(weeks[2].intervalEf)
+        // Week 1: 18 km in 5400 s at 150 and 140 bpm, pooled as distance over heartbeats.
+        assertEquals(18_000.0 / (150 * 3_000 + 140 * 2_400), weeks[0].easyEf!!, 1e-12)
+        assertEquals(300.0, weeks[0].easyPaceSeconds!!, 1e-9)
+        assertEquals((150 * 3_000 + 140 * 2_400) / 5_400.0, weeks[0].easyHr!!, 1e-9)
+        // Week 2 holds one easy run, week 3 two: no value is borrowed from another week.
+        assertEquals(9_000.0 / (145 * 2_700), weeks[1].easyEf!!, 1e-12)
+        assertEquals(18_000.0 / (148 * 3_600 + 138 * 1_800), weeks[2].easyEf!!, 1e-12)
+        // Two reps in week 2 are pooled together; week 4 has one rep.
+        assertEquals(2_000.0 / (170 * 200 + 172 * 200), weeks[1].intervalEf!!, 1e-12)
+        assertEquals(1_000.0 / (165 * 190), weeks[3].intervalEf!!, 1e-12)
     }
 }

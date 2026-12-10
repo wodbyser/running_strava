@@ -176,6 +176,7 @@
             <a href="#opbouw">Opbouw per week</a>
             <a href="#mix">Trainingsmix</a>
             <a href="#herstel">Herstel</a>
+            <a href="#prestaties">Prestaties</a>
             <a href="#cijfers">Alle cijfers</a>
             <a href="#begrippen">Begrippen</a>
         </nav>
@@ -397,6 +398,55 @@
             </div>
         </section>
 
+        <section class="card perf-section" id="prestaties" aria-labelledby="h-prestaties">
+            <h2 id="h-prestaties">Prestaties per week <span class="badge badge-calc" title="Met een vaste formule berekend uit je gemeten data.">berekend</span></h2>
+            <p class="lead">
+                De efficiëntie van je rustige lopen in meter per hartslag, met het tempo en de hartslag erbij, en de
+                efficiëntie van je intervallen. Zo zie je of een blok zich opbouwde of wegzakte, niet alleen wat het
+                gemiddelde was. Bij efficiëntie betekent hoger beter; bij tempo staat hoger voor sneller lopen. Een week
+                zonder lopen met hartslag blijft een gat, in plaats van een nul.
+            </p>
+            <p class="note" th:if="${!v.hasPerf}">Geen rustige lopen of intervaltrainingen met hartslag in de hele weken van deze blokken.</p>
+            <div class="chart-grid" th:if="${v.hasWeeks and v.hasPerf}">
+                <figure class="mini-chart">
+                    <figcaption>Efficiëntie rustige lopen <span class="unit">meter per hartslag</span></figcaption>
+                    <div class="chart-box chart-box--sm"><canvas id="cEasyEf" role="img" aria-label="Efficiëntie van rustige lopen per week, in meter per hartslag, blok A tegenover blok B"></canvas></div>
+                </figure>
+                <figure class="mini-chart">
+                    <figcaption>Tempo rustige lopen <span class="unit">min/km, hoger in de grafiek = sneller</span></figcaption>
+                    <div class="chart-box chart-box--sm"><canvas id="cEasyPace" role="img" aria-label="Tempo van rustige lopen per week, in minuten per kilometer, blok A tegenover blok B"></canvas></div>
+                </figure>
+                <figure class="mini-chart">
+                    <figcaption>Hartslag rustige lopen <span class="unit">bpm</span></figcaption>
+                    <div class="chart-box chart-box--sm"><canvas id="cEasyHr" role="img" aria-label="Gemiddelde hartslag van rustige lopen per week, blok A tegenover blok B"></canvas></div>
+                </figure>
+                <figure class="mini-chart">
+                    <figcaption>Efficiëntie intervallen <span class="unit">meter per hartslag</span></figcaption>
+                    <div class="chart-box chart-box--sm"><canvas id="cIntervalEf" role="img" aria-label="Efficiëntie van intervallen per week, in meter per hartslag, blok A tegenover blok B"></canvas></div>
+                </figure>
+            </div>
+            <p class="note-xs mt-2" th:if="${v.hasWeeks and v.hasPerf}">
+                De as begint niet bij 0: kleine verschillen lijken groter. De cijfers van het hele blok staan bij
+                <a href="#cijfers">Alle cijfers</a>.
+            </p>
+            <details class="explain" th:if="${v.hasPerf}">
+                <summary>Hoe lees ik deze grafieken?</summary>
+                <div>
+                    <p>
+                        <strong>Efficiëntie</strong> is meter per hartslag: hoeveel meter je per hartslag aflegt. Loop je
+                        even snel met een lagere hartslag, of sneller met dezelfde hartslag, dan stijgt de lijn. De app
+                        telt per week alleen dezelfde lopen mee als in de tabel: rustige weglopen met hartslag, en bij de
+                        intervallen alleen de snelle reps met hartslag.
+                    </p>
+                    <p>
+                        <strong>Weinig lopen in een week.</strong> Een week met één rustige loop zegt weinig over je
+                        conditie: weer, terrein, vermoeidheid en een slecht zittende hartslagband wegen dan zwaar. Kijk
+                        naar de richting over meerdere weken, niet naar één punt.
+                    </p>
+                </div>
+            </details>
+        </section>
+
         <section class="card perf-section" id="cijfers" aria-labelledby="h-cijfers">
             <h2 id="h-cijfers">Alle cijfers</h2>
             <p class="lead">
@@ -510,6 +560,57 @@
                 line('cRhr', c.restingHrA, c.restingHrB, 'bpm', 0);
                 line('cSleep', c.sleepA, c.sleepB, 'uur', 1);
                 line('cBattery', c.batteryA, c.batteryB, '', 0);
+
+                // Efficiency in metres per heartbeat; pace as speed on the axis so a higher point is faster.
+                function paceTick(seconds) {
+                    var s = Math.round(seconds);
+                    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+                }
+
+                function linePace(id, a, b) {
+                    var el = document.getElementById(id);
+                    if (!el) return;
+                    function speed(v) { return v == null ? null : 1000 / v; }
+                    function paceLabel(raw) {
+                        if (raw == null) return 'geen data';
+                        var s = Math.round(1000 / raw);
+                        return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' /km';
+                    }
+                    new Chart(el, {
+                        type: 'line',
+                        data: {
+                            labels: c.weeks,
+                            datasets: [
+                                { label: 'Blok A', data: a.map(speed), borderColor: RC.s1, backgroundColor: RC.s1, borderWidth: 2, spanGaps: false, tension: 0, pointStyle: 'circle', pointRadius: 4 },
+                                { label: 'Blok B', data: b.map(speed), borderColor: RC.s2, backgroundColor: RC.s2, borderWidth: 2, borderDash: [6, 4], spanGaps: false, tension: 0, pointStyle: 'triangle', pointRadius: 5 }
+                            ]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            interaction: { mode: 'index', intersect: false },
+                            plugins: {
+                                legend: { position: legendPos },
+                                tooltip: { callbacks: { label: function (x) { return x.dataset.label + ': ' + paceLabel(x.raw); } } }
+                            },
+                            scales: {
+                                y: {
+                                    beginAtZero: false,
+                                    grace: '10%',
+                                    title: RC.axisTitle('Tempo per km', 'min/km'),
+                                    grid: { color: RC.line },
+                                    ticks: { callback: function (v) { return v > 0 ? paceTick(1000 / v) : ''; } }
+                                },
+                                x: { grid: { display: false }, ticks: { autoSkip: true, maxTicksLimit: RC.narrow() ? 5 : 14, maxRotation: 0 } }
+                            }
+                        }
+                    });
+                }
+
+                line('cEasyEf', c.easyEfA, c.easyEfB, 'm per hartslag', 2);
+                linePace('cEasyPace', c.easyPaceA, c.easyPaceB);
+                line('cEasyHr', c.easyHrA, c.easyHrB, 'bpm', 0);
+                line('cIntervalEf', c.intervalEfA, c.intervalEfB, 'm per hartslag', 2);
             })();
         </script>
     </th:block>

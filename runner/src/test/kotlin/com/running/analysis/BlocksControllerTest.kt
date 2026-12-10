@@ -51,12 +51,13 @@ class BlocksControllerTest @Autowired constructor(
 
         val out = page("/blocks")
 
-        val order = listOf("id=\"conclusie\"", "id=\"opbouw\"", "id=\"mix\"", "id=\"herstel\"", "id=\"cijfers\"", "id=\"begrippen\"").map { out.indexOf(it) }
+        val order = listOf("id=\"conclusie\"", "id=\"opbouw\"", "id=\"mix\"", "id=\"herstel\"", "id=\"prestaties\"", "id=\"cijfers\"", "id=\"begrippen\"").map { out.indexOf(it) }
         assertTrue(order.all { it > 0 } && order == order.sorted(), order.toString())
         // The default is 6 weeks before the races, up to the day before
         assertTrue(out.contains("value=\"2026-02-22\"") && out.contains("value=\"2026-04-04\""), out)
         assertTrue(out.contains("value=\"2026-05-24\"") && out.contains("value=\"2026-07-04\""))
         assertTrue(out.contains("id=\"cKm\""))
+        assertTrue(out.contains("id=\"cEasyEf\"") && out.contains("id=\"cEasyPace\"") && out.contains("id=\"cEasyHr\"") && out.contains("id=\"cIntervalEf\""), out)
         assertTrue(out.contains("Verband, geen oorzaak"))
         assertTrue(out.contains("Kies als A") && out.contains("Kies als B"))
         assertFalse(out.contains("\${"))
@@ -137,6 +138,25 @@ class BlocksControllerTest @Autowired constructor(
         assertTrue(one.contains("value=\"2026-05-01\"") && one.contains("value=\"2026-05-20\""), one)
         assertFalse(one.contains("geen geldige periode"), one)
     }
+
+    @Test
+    fun `the efficiency charts show both blocks, not only block A`() {
+        val a = (0 until 14).map { Fixtures.run(20000L + it, at("2024-01-02").plusDays(it * 3L), 8000.0, 2700, hr = 145.0, maxHr = 190.0) }
+        val b = (0 until 14).map { Fixtures.run(21000L + it, at("2024-03-02").plusDays(it * 3L), 8000.0, 3000, hr = 145.0, maxHr = 190.0) }
+        activityRepository.saveAll(a + b)
+
+        val out = page("/blocks?fromA=2024-01-01&tillA=2024-02-11&fromB=2024-03-01&tillB=2024-04-11")
+        val easyA = jsonList(out, "easyEfA")
+        val easyB = jsonList(out, "easyEfB")
+        assertTrue(easyA.any { it != "null" }, easyA.toString())
+        assertTrue(easyB.any { it != "null" }, easyB.toString())
+        // The same pace at a slower time is a lower efficiency, so A and B cannot be the same series.
+        assertTrue(easyA.first { it != "null" }.toDouble() > easyB.first { it != "null" }.toDouble(), "$easyA against $easyB")
+        assertTrue(out.contains("id=\"cEasyEf\"") && out.contains("id=\"cIntervalEf\""), out)
+    }
+
+    private fun jsonList(html: String, key: String): List<String> =
+        Regex("\"$key\":\\[([^\\]]*)]").find(html)?.groupValues?.get(1)?.split(',')?.map { it.trim() }.orEmpty()
 
     @Test
     fun `a length outside the allowed range is clamped instead of breaking the page`() {
