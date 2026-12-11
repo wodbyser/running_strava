@@ -10,6 +10,7 @@ import com.running.coach.WeeklyPlanDay
 import com.running.coach.WeeklyPlanner
 import com.running.coach.WhatIf
 import com.running.load.SessionClass
+import com.running.plan.PlanDescription
 import com.running.plan.PlanStatus
 import com.running.plan.PlannedKind
 import com.running.plan.PlannedSession
@@ -248,7 +249,7 @@ object WeeklyPageBuilder {
                 "zekerheid: ${day.confidence.label}"
             } else null,
             detail = detail(day),
-            planned = day.plan?.let { "Plan: ${it.kind.label.lowercase()}${it.distanceKm?.let { km -> " (" + one(km) + " km)" } ?: ""}" },
+            planned = day.plan?.let { "Plan: ${PlanDescription.full(it)}${it.plannedDistanceKm?.let { km -> " (" + one(km) + " km)" } ?: ""}" },
             done = done(day),
             reasonTitle = if (unavailable || unknown) null else reason?.title,
             reasonDetail = if (unavailable || unknown) null else reason?.detail,

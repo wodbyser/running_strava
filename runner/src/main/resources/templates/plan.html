@@ -85,8 +85,11 @@
             <button type="submit" class="btn btn-primary btn-sm">Week opslaan</button>
         </div>
         <p class="lead">
-            Kies per dag een type training en vul de afstand in. Laat het type leeg om niets te plannen;
-            kies <strong>Rustdag</strong> als je bewust niet loopt. Een doeltempo en een notitie zijn optioneel.
+            Kies per dag een type training. Bij <strong>interval</strong> en <strong>tempo</strong> bouw je de training uit stappen op:
+            per stap het aantal herhalingen, de afstand, het tempo waartussen je wilt blijven (snelste en rustigste, in min/km) en de pauze.
+            Zo kun je ook een piramide of 400 en 800 afwisselend plannen. Laat een veld leeg
+            als je het nog niet weet; de app toetst alleen wat je invult. Een leeg type maakt de dag leeg, en
+            <strong>Rustdag</strong> betekent bewust niet lopen.
         </p>
         <div class="note-xs mb-2">
             <span th:text="${v.note}">Een plan is een voornemen, geen opdracht.</span>
@@ -105,27 +108,85 @@
                 </div>
 
                 <label class="field-label" th:for="'kind-' + ${d.iso}">Training</label>
-                <select th:id="'kind-' + ${d.iso}" name="kind">
+                <select th:id="'kind-' + ${d.iso}" name="kind" data-plan-kind>
                     <option value="" th:selected="${!d.hasPlan}">&mdash; geen plan &mdash;</option>
                     <option th:each="k : ${v.kinds}" th:value="${k.first}" th:text="${k.second}"
                             th:selected="${d.planName == k.first}">Interval</option>
                 </select>
 
                 <span class="filter-group">
-                    <label th:for="'km-' + ${d.iso}">Afstand (km)</label>
+                    <label th:for="'km-' + ${d.iso}">Totale afstand (km)</label>
                     <input type="number" step="0.1" min="0.1" max="200" inputmode="decimal"
-                           th:id="'km-' + ${d.iso}" name="km" th:value="${d.km}" placeholder="bv. 8">
+                           th:id="'km-' + ${d.iso}" name="km" th:value="${d.km}" placeholder="bv. 8" data-plan-distance>
                 </span>
 
-                <span class="filter-group">
-                    <label th:for="'pace-' + ${d.iso}">Doeltempo (min/km)</label>
-                    <input type="text" inputmode="decimal" maxlength="8"
-                           th:id="'pace-' + ${d.iso}" name="pace" th:value="${d.pace}" placeholder="bv. 4:00">
+                <span class="filter-group" data-plan-simple>
+                    <label th:for="'paceFast-' + ${d.iso}">Tempo (min/km)</label>
+                    <span class="pace-band">
+                        <input type="text" inputmode="decimal" maxlength="8" name="paceFast"
+                               th:id="'paceFast-' + ${d.iso}" th:value="${d.paceFast}"
+                               placeholder="van 4:00" aria-label="Snelste tempo in minuten per kilometer" data-plan-pace>
+                        <span class="unit">&ndash;</span>
+                        <input type="text" inputmode="decimal" maxlength="8" name="paceSlow"
+                               th:value="${d.paceSlow}" placeholder="tot 4:20"
+                               aria-label="Rustigste tempo in minuten per kilometer" data-plan-pace>
+                    </span>
                 </span>
+
+                <div class="day-extra" data-plan-extra>
+                    <span class="filter-group">
+                        <label th:for="'form-' + ${d.iso}">Soort</label>
+                        <select th:id="'form-' + ${d.iso}" name="form" data-plan-form>
+                            <option value="" th:selected="${d.form == ''}">&mdash; nog niet gekozen &mdash;</option>
+                            <optgroup label="Intervallen" data-plan-group="INTERVAL">
+                                <option th:each="f : ${v.intervalForms}" th:value="${f.name}" th:text="${f.label}"
+                                        th:selected="${d.form == f.name}">Korte intervallen</option>
+                            </optgroup>
+                            <optgroup label="Tempo" data-plan-group="TEMPO">
+                                <option th:each="f : ${v.tempoForms}" th:value="${f.name}" th:text="${f.label}"
+                                        th:selected="${d.form == f.name}">Duurtempo</option>
+                            </optgroup>
+                        </select>
+                    </span>
+
+                    <span class="filter-group">
+                        <label th:for="'tpl-' + ${d.iso}">Sjabloon (vult de stappen in)</label>
+                        <select th:id="'tpl-' + ${d.iso}" data-plan-template>
+                            <option value="">&mdash; kies een voorbeeld &mdash;</option>
+                            <option value="6x400">6 &times; 400 m</option>
+                            <option value="5x1000">5 &times; 1 km</option>
+                            <option value="3x2000">3 &times; 2 km</option>
+                            <option value="pyramid">Piramide 200-400-600-800-600-400-200</option>
+                            <option value="ladder">Ladder 400-800-1200</option>
+                            <option value="mixed">400 en 800 afwisselend, 4 keer</option>
+                            <option value="progressive">Progressief: 3 km, 2 km, 1 km</option>
+                        </select>
+                    </span>
+
+                    <div class="steps" data-plan-steps>
+                        <p class="field-label">Stappen</p>
+                        <div class="steps-list" data-plan-step-list></div>
+                        <button type="button" class="btn btn-secondary btn-sm" data-plan-add-step>+ Stap toevoegen</button>
+                        <p class="field-hint">
+                            Elke stap is een aantal herhalingen van een afstand, met een tempo tussen snelste en rustigste
+                            (min/km) en de pauze erna in seconden. Een piramide is gewoon meerdere stappen van 1 herhaling.
+                        </p>
+                    </div>
+                    <input type="hidden" name="steps" th:value="${d.steps}" data-plan-steps-value>
+
+                    <span class="filter-group">
+                        <label th:for="'blockRepeat-' + ${d.iso}">Herhaal het hele blok (keer)</label>
+                        <input type="number" min="1" max="50" inputmode="numeric"
+                               th:id="'blockRepeat-' + ${d.iso}" name="blockRepeat" th:value="${d.blockRepeat}"
+                               placeholder="1 = niet herhalen" data-plan-block>
+                    </span>
+                </div>
 
                 <label class="field-label" th:for="'note-' + ${d.iso}">Notitie</label>
                 <input type="text" maxlength="200" th:id="'note-' + ${d.iso}" name="note"
                        th:value="${d.note}" placeholder="bv. 6 &times; 800 m">
+
+                <p class="day-structure" data-plan-summary th:text="${d.structure}"></p>
 
                 <div class="day-load" th:if="${d.estimate != null}">
                     <span th:text="${d.estimate}">&asymp; 42 punten</span>
@@ -249,19 +310,231 @@
     </script>
 
     <script>
-        // A rest day has no distance: clear and disable the field until another type is chosen.
-        document.querySelectorAll('.day-card select').forEach(function (select) {
-            var card = select.closest('.day-card');
-            var km = card ? card.querySelector('input[name="km"]') : null;
-            if (!km) return;
-            function sync() {
-                var rest = select.value === 'REST';
-                km.disabled = rest;
-                if (rest) km.value = '';
+        // Per day: the structure editor for interval and tempo (steps with their own pace band), a one-line summary
+        // that matches the server's wording, and the plain pace fields for every other kind.
+        (function () {
+            var STRUCTURED = ['INTERVAL', 'TEMPO'];
+            var MAX_STEPS = 12;
+
+            function clock(seconds) {
+                return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
             }
-            select.addEventListener('change', sync);
-            sync();
-        });
+
+            function duration(seconds) {
+                if (seconds < 120) return seconds + ' s';
+                return seconds % 60 === 0 ? (seconds / 60) + ' min' : clock(seconds) + ' min';
+            }
+
+            function meters(value) {
+                var rounded = Math.round(value / 10) * 10;
+                if (rounded < 1000) return rounded + ' m';
+                if (rounded % 1000 === 0) return (rounded / 1000) + ' km';
+                return (rounded / 1000).toFixed(1).replace('.', ',') + ' km';
+            }
+
+            // "4:00" or "4.30" (min/km) to seconds; null when it is not a pace.
+            function paceSeconds(raw) {
+                var text = (raw || '').trim().replace(',', '.');
+                if (!text) return null;
+                var seconds;
+                if (text.indexOf(':') >= 0) {
+                    var parts = text.split(':');
+                    if (parts.length !== 2) return null;
+                    var minutes = parseInt(parts[0], 10);
+                    var rest = parseInt(parts[1], 10);
+                    if (isNaN(minutes) || isNaN(rest) || rest < 0 || rest > 59) return null;
+                    seconds = minutes * 60 + rest;
+                } else {
+                    var value = parseFloat(text);
+                    if (isNaN(value) || value <= 0) return null;
+                    seconds = Math.round(value * 60);
+                }
+                return seconds >= 120 && seconds <= 900 ? seconds : null;
+            }
+
+            function paceText(seconds) {
+                return Math.floor(seconds / 60) + ':' + String(Math.round(seconds) % 60).padStart(2, '0');
+            }
+
+            function paceRange(fast, slow) {
+                var a = paceSeconds(fast);
+                var b = paceSeconds(slow);
+                if (a && b && a !== b) return paceText(Math.min(a, b)) + '–' + paceText(Math.max(a, b));
+                return a || b ? paceText(a || b) : null;
+            }
+
+            // A plain number is seconds, a colon means m:ss.
+            function recoverySeconds(raw) {
+                var text = (raw || '').trim();
+                if (!text) return null;
+                if (text.indexOf(':') >= 0) {
+                    var parts = text.split(':');
+                    var m = parseInt(parts[0], 10);
+                    var s = parseInt(parts[1], 10);
+                    return isNaN(m) || isNaN(s) ? null : m * 60 + s;
+                }
+                var v = parseInt(text, 10);
+                return isNaN(v) ? null : v;
+            }
+
+            function stepRowHtml() {
+                return '<div class="step-row">' +
+                    '<label>Herhalingen<input type="number" min="1" max="50" inputmode="numeric" data-f="reps" placeholder="6"></label>' +
+                    '<label>Afstand (m)<input type="number" min="50" max="20000" step="10" inputmode="numeric" data-f="meters" placeholder="400"></label>' +
+                    '<label>Snelste (min/km)<input type="text" maxlength="6" inputmode="decimal" data-f="fast" placeholder="3:50"></label>' +
+                    '<label>Rustigste (min/km)<input type="text" maxlength="6" inputmode="decimal" data-f="slow" placeholder="3:55"></label>' +
+                    '<label>Pauze (s)<input type="text" maxlength="6" inputmode="numeric" data-f="rest" placeholder="90"></label>' +
+                    '<button type="button" class="btn btn-ghost btn-sm" data-plan-remove aria-label="Stap verwijderen">&times;</button>' +
+                    '</div>';
+            }
+
+            // Steps as "reps|metres|fast|slow|pause" strings (no nested arrays: Thymeleaf reads [[ as an inline expression).
+            var TEMPLATES = {
+                '6x400': { steps: ['6|400|||90'], repeat: '' },
+                '5x1000': { steps: ['5|1000|||120'], repeat: '' },
+                '3x2000': { steps: ['3|2000|||120'], repeat: '' },
+                'pyramid': { steps: ['1|200|||60', '1|400|||75', '1|600|||90', '1|800|||90', '1|600|||90', '1|400|||75', '1|200|||'], repeat: '' },
+                'ladder': { steps: ['1|400|||90', '1|800|||120', '1|1200|||'], repeat: '' },
+                'mixed': { steps: ['1|400|||60', '1|800|||90'], repeat: '4' },
+                'progressive': { steps: ['1|3000|||', '1|2000|||', '1|1000|||'], repeat: '' }
+            };
+
+            document.querySelectorAll('.day-card').forEach(function (card) {
+                var select = card.querySelector('[data-plan-kind]');
+                if (!select) return;
+                var extra = card.querySelector('[data-plan-extra]');
+                var form = card.querySelector('[data-plan-form]');
+                var summary = card.querySelector('[data-plan-summary]');
+                var km = card.querySelector('[data-plan-distance]');
+                var paces = card.querySelectorAll('[data-plan-pace]');
+                var simple = card.querySelector('[data-plan-simple]');
+                var list = card.querySelector('[data-plan-step-list]');
+                var hidden = card.querySelector('[data-plan-steps-value]');
+                var block = card.querySelector('[data-plan-block]');
+                var template = card.querySelector('[data-plan-template]');
+                var add = card.querySelector('[data-plan-add-step]');
+
+                function structured() {
+                    return STRUCTURED.indexOf(select.value) >= 0;
+                }
+
+                function readRows() {
+                    return Array.prototype.map.call(list.querySelectorAll('.step-row'), function (row) {
+                        var get = function (f) { return row.querySelector('[data-f="' + f + '"]').value.trim(); };
+                        return { reps: get('reps'), meters: get('meters'), fast: get('fast'), slow: get('slow'), rest: get('rest') };
+                    });
+                }
+
+                // The hidden field is what is posted: only rows with a distance count, an empty repetition field means 1.
+                function writeHidden() {
+                    var parts = readRows().filter(function (r) { return r.meters !== ''; }).map(function (r) {
+                        return [r.reps || '1', r.meters, r.fast, r.slow, r.rest].join('|');
+                    });
+                    hidden.value = structured() ? parts.join(';') : '';
+                }
+
+                function addRow(values) {
+                    if (list.querySelectorAll('.step-row').length >= MAX_STEPS) return;
+                    var holder = document.createElement('div');
+                    holder.innerHTML = stepRowHtml();
+                    var row = holder.firstChild;
+                    if (values) {
+                        row.querySelector('[data-f="reps"]').value = values[0];
+                        row.querySelector('[data-f="meters"]').value = values[1];
+                        row.querySelector('[data-f="fast"]').value = values[2];
+                        row.querySelector('[data-f="slow"]').value = values[3];
+                        row.querySelector('[data-f="rest"]').value = values[4];
+                    }
+                    list.appendChild(row);
+                }
+
+                function loadFromHidden() {
+                    list.innerHTML = '';
+                    (hidden.value || '').split(';').filter(Boolean).forEach(function (part) {
+                        var f = part.split('|');
+                        addRow([f[0] || '', f[1] || '', f[2] || '', f[3] || '', f[4] || '']);
+                    });
+                }
+
+                function writeSummary() {
+                    if (!summary) return;
+                    if (select.value === 'REST' || select.value === '') {
+                        summary.textContent = '';
+                        return;
+                    }
+                    var parts = [];
+                    var formOption = form && form.selectedIndex > 0 ? form.options[form.selectedIndex] : null;
+                    if (structured() && formOption && formOption.value) parts.push(formOption.text.toLowerCase());
+                    if (structured()) {
+                        var steps = readRows().filter(function (r) { return r.meters !== '' && parseFloat(r.meters) > 0; }).map(function (r) {
+                            var reps = parseInt(r.reps, 10) || 1;
+                            var text = (reps > 1 ? reps + ' × ' : '') + meters(parseFloat(r.meters));
+                            var range = paceRange(r.fast, r.slow);
+                            if (range) text += ' aan ' + range + '/km';
+                            var rest = recoverySeconds(r.rest);
+                            if (rest && rest > 0) text += ', pauze ' + duration(rest);
+                            return text;
+                        });
+                        if (steps.length) {
+                            var repeat = parseInt(block && block.value, 10) || 1;
+                            var body = steps.join(' + ');
+                            parts.push(repeat > 1 ? repeat + ' × (' + body + ')' : body);
+                        }
+                    } else {
+                        var range = paceRange(paces[0] && paces[0].value, paces[1] && paces[1].value);
+                        if (range) parts.push(range + '/km');
+                    }
+                    summary.textContent = parts.join(' · ');
+                }
+
+                function sync(userChange) {
+                    var rest = select.value === 'REST';
+                    var on = structured();
+                    // Fields are hidden, never disabled: a disabled input is skipped on submit, which would shift every
+                    // per-day list the form posts.
+                    if (km && rest) km.value = '';
+                    if (rest || (on && userChange === true)) paces.forEach(function (input) { input.value = ''; });
+                    if (simple) simple.hidden = rest || on;
+                    if (extra) extra.hidden = !on;
+                    if (form) {
+                        var selected = form.options[form.selectedIndex];
+                        var group = selected && selected.parentElement && selected.parentElement.tagName === 'OPTGROUP'
+                            ? selected.parentElement.getAttribute('data-plan-group') : null;
+                        if (group != null && group !== select.value) form.value = '';
+                        form.querySelectorAll('optgroup').forEach(function (optGroup) {
+                            optGroup.hidden = optGroup.getAttribute('data-plan-group') !== select.value;
+                        });
+                    }
+                    if (on && list.children.length === 0) addRow(null);
+                    writeHidden();
+                    writeSummary();
+                }
+
+                select.addEventListener('change', function () { sync(true); });
+                card.addEventListener('input', function () { writeHidden(); writeSummary(); });
+                card.addEventListener('change', function () { writeHidden(); writeSummary(); });
+                if (add) add.addEventListener('click', function () { addRow(null); writeHidden(); });
+                list.addEventListener('click', function (event) {
+                    var button = event.target.closest('[data-plan-remove]');
+                    if (!button) return;
+                    button.closest('.step-row').remove();
+                    writeHidden();
+                    writeSummary();
+                });
+                if (template) template.addEventListener('change', function () {
+                    var t = TEMPLATES[template.value];
+                    if (!t) return;
+                    list.innerHTML = '';
+                    t.steps.forEach(function (text) { addRow(text.split('|')); });
+                    if (block) block.value = t.repeat;
+                    template.value = '';
+                    writeHidden();
+                    writeSummary();
+                });
+                loadFromHidden();
+                sync(false);
+            });
+        })();
     </script>
 </th:block>
 </html>

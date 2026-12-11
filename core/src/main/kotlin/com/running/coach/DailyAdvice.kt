@@ -7,6 +7,7 @@ import com.running.load.ReadinessLevel
 import com.running.load.ReadinessType
 import com.running.load.SessionClass
 import com.running.load.TypeReadiness
+import com.running.plan.PlanDescription
 import com.running.plan.PlannedKind
 import com.running.plan.PlannedSession
 import com.running.race.RPart
@@ -989,8 +990,9 @@ object DailyAdvisor {
     }
 
     private fun plannedText(plan: PlannedSession): String {
-        val km = plan.distanceKm?.let { " (" + "%.1f".format(Locale.ROOT, it).replace('.', ',') + " km)" }.orEmpty()
-        return plan.kind.label.lowercase() + km
+        val km = plan.plannedDistanceKm?.let { " (" + "%.1f".format(Locale.ROOT, it).replace('.', ',') + " km)" }.orEmpty()
+        val details = PlanDescription.details(plan)?.let { " · $it" }.orEmpty()
+        return PlanDescription.label(plan) + details + km
     }
 
     private fun goalName(goal: CoachGoal): String {

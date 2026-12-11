@@ -129,11 +129,9 @@ class WeeklyController(
             planService.saveWeek(
                 weekStart,
                 listOf(
-                    PlanService.PlanRow(
+                    PlanService.PlanDayInput(
                         date = day,
-                        kind = PlannedKind.REST,
-                        distanceKm = null,
-                        rawDistance = "",
+                        kind = PlannedKind.REST.name,
                         note = WeeklyPlanner.UNAVAILABLE_NOTE,
                     ),
                 ),
@@ -141,7 +139,7 @@ class WeeklyController(
         } else {
             planService.saveWeek(
                 weekStart,
-                listOf(PlanService.PlanRow(day, null, null, "", null)),
+                listOf(PlanService.PlanDayInput(day, null)),
             )
         }
         if (result.errors.isNotEmpty()) {
@@ -179,24 +177,17 @@ class WeeklyController(
             ra.addFlashAttribute("flashType", "error")
             return redirect
         }
-        val rawKm = km?.trim().orEmpty()
-        val distance = parseKm(rawKm)
-        if (parsed != null && !parsed.isRest && rawKm.isNotBlank() && distance == null) {
-            ra.addFlashAttribute("flashMessage", "De afstand van die dag begrijp ik niet.")
-            ra.addFlashAttribute("flashType", "error")
-            return redirect
-        }
         val result = planService.saveWeek(
             day.with(DayOfWeek.MONDAY),
             listOf(
-                PlanService.PlanRow(
+                PlanService.PlanDayInput(
                     date = day,
-                    kind = parsed,
-                    distanceKm = if (parsed != null && !parsed.isRest) distance else null,
-                    rawDistance = rawKm,
-                    note = null,
+                    kind = kind,
+                    distance = km,
                 ),
             ),
+            // This form only posts a kind: an existing plan keeps its note, structure and tempo unless the kind changes.
+            keepUnspecified = true,
         )
         if (result.errors.isNotEmpty()) {
             ra.addFlashAttribute("flashMessage", result.errors.first())

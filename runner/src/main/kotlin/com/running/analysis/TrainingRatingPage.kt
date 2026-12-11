@@ -4,6 +4,7 @@ import com.running.garmin.recovery.DeviationBand
 import com.running.garmin.recovery.HrvBasis
 import com.running.load.MorningVerdict
 import com.running.load.ResponseMetric
+import com.running.plan.PlanDescription
 import com.running.plan.PlanTargetPace
 import com.running.plan.PlannedKind
 import com.running.strava.analysis.ActivityTime
@@ -82,6 +83,20 @@ data class PlanCompareView(
     val tiles: List<RatingPointView>,
     val lines: List<String>,
     val weekUrl: String,
+    /** The plan in one line ("korte intervallen · 6 × 800 m · 3:55–4:05/km"), null without a plan. */
+    val structure: String? = null,
+    /** One row per planned repetition next to the lap paired with it; empty without a planned structure. */
+    val repRows: List<PlanRepRowView> = emptyList(),
+)
+
+data class PlanRepRowView(
+    val number: Int,
+    val planned: String,
+    val plannedPace: String,
+    val actual: String,
+    val actualPace: String,
+    val verdict: String,
+    val tone: Tone,
 )
 
 /** The Garmin values of the morning after the training, next to the owner's own norm. */
@@ -546,9 +561,16 @@ object TrainingRatingPageBuilder {
                 "Uitvoering", "geen plan",
                 "Vul je weekplanning in om de uitvoering aan je doel te toetsen.", Tone.NONE,
             )
+            plan.paceVerdict != PlanPaceVerdict.NO_TARGET && plan.hasPaceBand &&
+                plan.paceVerdict == PlanPaceVerdict.ON_PLAN -> RatingPointView(
+                "Uitvoering", "binnen plan",
+                "plan ${planPace(plan)} · gelopen ${pace(plan.judgedPaceSecondsPerKm)}",
+                Tone.GOOD,
+            )
             plan.paceVerdict != PlanPaceVerdict.NO_TARGET && plan.paceDeltaPct != null -> RatingPointView(
-                "Uitvoering", signedPct(plan.paceDeltaPct!!),
-                "plan ${pace(plan.targetPaceSecondsPerKm)} · gelopen ${pace(plan.judgedPaceSecondsPerKm)}",
+                "Uitvoering",
+                if (abs(plan.paceDeltaPct!!) < 0.05) "precies op plan" else signedPct(plan.paceDeltaPct!!),
+                "plan ${planPace(plan)} · gelopen ${pace(plan.judgedPaceSecondsPerKm)}",
                 tone(plan.paceTone),
             )
             else -> RatingPointView(
@@ -674,27 +696,42 @@ object TrainingRatingPageBuilder {
                 tiles = emptyList(),
                 lines = listOf(
                     "De app kan je uitvoering alleen aan een plan toetsen als je op deze dag iets gepland hebt. " +
-                        "Een plan is een voornemen, geen opdracht; je mag er altijd van afwijken.",
+                        "Bij intervallen en tempo's kun je in de weekplanning ook de opbouw en het tempo per herhaling invullen; " +
+                        "die vergelijkt de app dan met je rondes.",
+                    "Een plan is een voornemen, geen opdracht; je mag er altijd van afwijken.",
                 ),
                 weekUrl = weekUrl,
             )
         }
         val plannedKm = plan.plannedDistanceKm?.let { km(it * 1000) } ?: "geen afstand"
         val actualKm = km(r.distanceMeters)
-        val target = plan.targetPaceSecondsPerKm
+        val target = planPace(plan)
         val judged = plan.judgedPaceSecondsPerKm
         val paceTile = if (target != null && judged != null) {
             RatingPointView(
-                "Tempo", "${pace(target)} → ${pace(judged)}",
-                "verschil ${signedPct(plan.paceDeltaPct ?: 0.0)}", tone(plan.paceTone),
+                "Tempo", "$target → ${pace(judged)}",
+                when {
+                    plan.paceVerdict == PlanPaceVerdict.ON_PLAN && plan.hasPaceBand -> "binnen de band die je plande"
+                    plan.paceDeltaSeconds != null && abs(plan.paceDeltaSeconds!!) < 1 -> "geen verschil"
+                    plan.paceDeltaPct == null -> "geen verschil"
+                    else -> "verschil ${signedPct(plan.paceDeltaPct!!)}"
+                },
+                tone(plan.paceTone),
             )
         } else {
-            RatingPointView("Tempo", "geen doeltempo", "vul een doeltempo in bij je weekplanning", Tone.NONE)
+            RatingPointView(
+                "Tempo", "geen doeltempo",
+                "vul een tempo in bij je weekplanning om de uitvoering aan het tempo te toetsen", Tone.NONE,
+            )
         }
         val distanceTile = RatingPointView(
             "Afstand", "$plannedKm → $actualKm",
-            plan.distanceDeltaPct?.let { if (abs(it) < 0.5) "geen verschil" else "verschil ${signedPct(it)}" }
-                ?: "geen afstand gepland",
+            when {
+                plan.distanceDeltaPct != null ->
+                    if (abs(plan.distanceDeltaPct!!) < 0.5) "geen verschil" else "verschil ${signedPct(plan.distanceDeltaPct!!)}"
+                plan.distanceFromReps -> "je plande alleen de herhalingen, niet de hele training"
+                else -> "geen afstand gepland"
+            },
             if (plan.distanceDeltaPct == null) Tone.NONE else if (abs(plan.distanceDeltaPct!!) <= 10) Tone.GOOD else Tone.UNCERTAIN,
         )
         val typeTile = RatingPointView(
@@ -710,6 +747,8 @@ object TrainingRatingPageBuilder {
                 null -> Tone.NONE
             },
         )
+        val repsTile = plan.reps?.let { repsView(it) }
+        val repRows = plan.reps?.rows.orEmpty().map { repRowView(it) }
         val severe = plan.paceVerdict == PlanPaceVerdict.OFF || plan.kindMatches == false
         val okay = plan.paceVerdict == PlanPaceVerdict.ON_PLAN && plan.kindMatches != false
         val headline = when {
@@ -733,13 +772,33 @@ object TrainingRatingPageBuilder {
                     "De herkenning komt uit je rondes, dus bij heuvels of korte reps kan ze fout zijn.")
             }
             val delta = plan.paceDeltaPct
-            if (delta != null && target != null && judged != null) {
+            if (delta != null && judged != null) {
+                val band = plan.hasPaceBand
                 add(
-                    "Je liep ${pace(judged)} tegenover een doeltempo van ${pace(target)}: " +
-                        if (delta > 0) "${pct(delta)} trager." else "${pct(abs(delta))} sneller.",
+                    when {
+                        band && plan.paceVerdict == PlanPaceVerdict.ON_PLAN ->
+                            "Je liep ${pace(judged)} en bleef daarmee binnen je band van ${planPace(plan)}."
+                        band ->
+                            "Je liep ${pace(judged)}, buiten je band van ${planPace(plan)}: " +
+                                (if (delta > 0) "${pct(delta)} trager dan de langzame kant." else "${pct(abs(delta))} sneller dan de snelle kant.")
+                        else ->
+                            "Je liep ${pace(judged)} tegenover een doeltempo van ${planPace(plan)}: " +
+                                if (delta > 0) "${pct(delta)} trager." else "${pct(abs(delta))} sneller."
+                    },
                 )
             } else if (target == null) {
-                add("Er stond geen doeltempo in je plan. Vul dat in bij je weekplanning om de uitvoering aan het tempo te toetsen.")
+                add("Er stond geen tempo in je plan. Vul dat in bij je weekplanning om de uitvoering aan het tempo te toetsen.")
+            }
+            val reps = plan.reps
+            if (reps != null && reps.actualReps != null && reps.repCountMatches == false) {
+                add("Je plande ${reps.plannedReps} herhalingen, de app herkent er ${reps.actualReps}. " +
+                    "Bij heuvels, korte reps of een andere indeling kan de herkenning afwijken.")
+            }
+            if (reps != null && reps.compared > 0) {
+                add("${reps.withinBand} van de ${reps.compared} herhalingen met een gepland tempo liep je binnen je band.")
+            }
+            if (reps != null && reps.recoveryDeltaSeconds != null && abs(reps.recoveryDeltaSeconds!!) >= 15) {
+                add("Je pauzes duurden gemiddeld ${seconds(reps.actualRecoverySeconds!!)}, gepland was ${seconds(reps.plannedRecoverySeconds!!)}.")
             }
             if (plan.intensity == IntensityVerdict.HEAVIER) {
                 add("De inspanning lag hoger dan gepland. " + intensitySub(plan) + ".")
@@ -763,10 +822,69 @@ object TrainingRatingPageBuilder {
             hasPlan = true,
             headline = headline,
             tone = tone,
-            tiles = listOf(typeTile, distanceTile, paceTile),
+            tiles = listOfNotNull(typeTile, distanceTile, paceTile, repsTile),
             lines = lines,
             weekUrl = weekUrl,
+            structure = plan.plannedStructure,
+            repRows = repRows,
         )
+    }
+
+    /** The planned repetitions next to what the lap analysis recognised, as one tile. */
+    private fun repsView(reps: TrainingAssessment.RepComparison): RatingPointView {
+        val planned = "${reps.plannedReps} herhalingen · ${km(reps.plannedTotalMeters)}"
+        val actual = reps.actualReps?.let { "$it herkend" + (reps.actualTotalMeters?.let { m -> " · ${km(m)}" } ?: "") }
+        val tone = when {
+            actual == null -> Tone.NONE
+            reps.repCountMatches == false -> Tone.UNCERTAIN
+            reps.totalDeltaPct != null && abs(reps.totalDeltaPct!!) > 10 -> Tone.UNCERTAIN
+            reps.compared > 0 && reps.withinBand < reps.compared -> Tone.UNCERTAIN
+            reps.repCountMatches == true -> Tone.GOOD
+            else -> Tone.NONE
+        }
+        val sub = when {
+            actual == null -> "geen herhalingen in de rondes herkend"
+            reps.compared > 0 -> "$actual · ${reps.withinBand} van ${reps.compared} binnen je tempo"
+            else -> actual
+        }
+        return RatingPointView("Opbouw", planned, sub, tone)
+    }
+
+    private fun repRowView(row: TrainingAssessment.RepRow): PlanRepRowView {
+        val planned = meters(row.plannedMeters)
+        val plannedPace = PlanDescription.paceRange(row.paceFastSecondsPerKm, row.paceSlowSecondsPerKm)?.let { "$it/km" } ?: "-"
+        val actual = row.actualMeters?.let { meters(it) } ?: "niet herkend"
+        val actualPace = row.actualPaceSecondsPerKm?.let { pace(it) } ?: "-"
+        val delta = row.deltaSeconds
+        val verdict = when {
+            row.actualMeters == null -> "niet gevonden in je rondes"
+            delta == null -> "geen tempo gepland"
+            delta == 0.0 -> "binnen je tempo"
+            delta < 0 -> "${abs(delta).roundToInt()} s/km te snel"
+            else -> "${delta.roundToInt()} s/km te traag"
+        }
+        val tone = when {
+            row.actualMeters == null -> Tone.UNCERTAIN
+            delta == null -> Tone.NONE
+            delta == 0.0 -> Tone.GOOD
+            abs(delta) <= TrainingAssessment.PLAN_PACE_ATTENTION_SECONDS -> Tone.NONE
+            else -> Tone.UNCERTAIN
+        }
+        return PlanRepRowView(row.number, planned, plannedPace, actual, actualPace, verdict, tone)
+    }
+
+    private fun seconds(value: Double): String = PlanDescription.duration(value.roundToInt())
+
+    /** "4:00–4:20/km" or "4:10/km", null when the plan had no pace. */
+    private fun planPace(plan: TrainingAssessment.PlanComparison): String? {
+        val fast = plan.paceFastSecondsPerKm
+        val slow = plan.paceSlowSecondsPerKm
+        return when {
+            fast == null && slow == null -> null
+            fast != null && slow != null && fast < slow ->
+                "${Format.paceFromSeconds(fast, unit = false)}–${pace(slow)}"
+            else -> pace(fast ?: slow)
+        }
     }
 
     private fun morningView(r: TrainingAssessment.Result): MorningView {

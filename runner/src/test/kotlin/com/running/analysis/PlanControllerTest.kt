@@ -1,6 +1,7 @@
 package com.running.analysis
 
 import com.running.plan.PlanRepository
+import com.running.plan.PlannedForm
 import com.running.plan.PlannedKind
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -90,6 +91,134 @@ class PlanControllerTest @Autowired constructor(
         ).andExpect(status().is3xxRedirection)
             .andExpect(flash().attribute("flashType", "error"))
             .andExpect(flash().attribute("flashMessage", "De afstand van 5 jan moet tussen 0,1 en 200 km liggen."))
+
+        assertTrue(plans.findBetween(monday, monday.plusDays(6)).isEmpty())
+    }
+
+    @Test
+    fun `an interval day stores its form, repetitions, pause and pace band`() {
+        mvc.perform(
+            post("/plan/save")
+                .param("week", monday.toString())
+                .param("date", monday.toString())
+                .param("kind", "INTERVAL")
+                .param("km", "10")
+                .param("note", "")
+                .param("form", "INTERVAL_SHORT")
+                .param("steps", "6|800|3:50|4:10|90")
+                .param("blockRepeat", ""),
+        ).andExpect(status().is3xxRedirection)
+            .andExpect(flash().attribute("flashType", "success"))
+
+        val plan = plans.findBetween(monday, monday.plusDays(6)).single()
+        assertEquals(PlannedKind.INTERVAL, plan.kind)
+        assertEquals(PlannedForm.INTERVAL_SHORT, plan.form)
+        val step = plan.steps.single()
+        assertEquals(6, step.reps)
+        assertEquals(800.0, step.meters, 0.001)
+        assertEquals(90, step.recoverySeconds)
+        assertEquals(230.0, step.paceFast!!, 0.001)
+        assertEquals(250.0, step.paceSlow!!, 0.001)
+        assertTrue(plan.hasPaceBand)
+
+        val html = mvc.perform(get("/plan?week=$monday")).andExpect(status().isOk)
+            .andReturn().response.contentAsString
+        assertTrue(html.contains("korte intervallen · 6 × 800 m aan 3:50–4:10/km, pauze 90 s"))
+        assertTrue(html.contains("value=\"INTERVAL_SHORT\""))
+        assertTrue(html.contains("selected=\"selected\""))
+        assertTrue(html.contains("value=\"6|800|3:50|4:10|90\""))
+    }
+
+    @Test
+    fun `a pyramid and an alternating block are stored step by step and shown again`() {
+        mvc.perform(
+            post("/plan/save")
+                .param("week", monday.toString())
+                .param("date", monday.toString(), monday.plusDays(2).toString())
+                .param("kind", "INTERVAL", "INTERVAL")
+                .param("km", "", "")
+                .param("note", "", "")
+                .param("form", "INTERVAL_LADDER", "INTERVAL_MIXED")
+                .param("steps", "1|400|3:45|3:50|60;1|800|3:55|4:00|90;1|1200|4:05|4:10|;1|800|3:55|4:00|90;1|400|3:45|3:50|", "1|400|3:45|3:50|60;1|800|3:55|4:00|90")
+                .param("blockRepeat", "", "4")
+                .param("paceFast", "", "")
+                .param("paceSlow", ""),
+        ).andExpect(status().is3xxRedirection)
+            .andExpect(flash().attribute("flashType", "success"))
+
+        val saved = plans.findBetween(monday, monday.plusDays(6)).associateBy { it.date }
+        val pyramid = saved.getValue(monday)
+        assertEquals(5, pyramid.steps.size)
+        assertEquals(1200.0, pyramid.steps[2].meters, 0.001)
+        assertEquals(3.6, pyramid.plannedDistanceKm!!, 0.001)
+        val mixed = saved.getValue(monday.plusDays(2))
+        assertEquals(4, mixed.blockRepeat)
+        assertEquals(8, mixed.plannedReps.size)
+        assertEquals(4.8, mixed.plannedDistanceKm!!, 0.001)
+
+        val html = mvc.perform(get("/plan?week=$monday")).andExpect(status().isOk)
+            .andReturn().response.contentAsString
+        assertTrue(html.contains("4 × (400 m aan 3:45–3:50/km, pauze 60 s + 800 m aan 3:55–4:00/km, pauze 90 s)"))
+        assertTrue(html.contains("value=\"4\""))
+    }
+
+    @Test
+    fun `a step with an impossible distance is refused with the step number`() {
+        mvc.perform(
+            post("/plan/save")
+                .param("week", monday.toString())
+                .param("date", monday.toString())
+                .param("kind", "INTERVAL")
+                .param("km", "")
+                .param("note", "")
+                .param("steps", "6|400|3:50|3:55|90;1|5|||")
+                .param("blockRepeat", ""),
+        ).andExpect(status().is3xxRedirection)
+            .andExpect(flash().attribute("flashType", "error"))
+            .andExpect(flash().attribute("flashMessage", "Stap 2 van 5 jan: de afstand moet tussen 50 m en 20 km liggen."))
+        assertTrue(plans.findBetween(monday, monday.plusDays(6)).isEmpty())
+    }
+
+    @Test
+    fun `a single pace field is stored as one target, not as a band`() {
+        mvc.perform(
+            post("/plan/save")
+                .param("week", monday.toString())
+                .param("date", monday.toString())
+                .param("kind", "TEMPO")
+                .param("km", "8")
+                .param("note", "")
+                .param("form", "TEMPO_CONTINUOUS")
+                .param("steps", "")
+                .param("paceFast", "4:30")
+                .param("paceSlow", ""),
+        ).andExpect(status().is3xxRedirection)
+            .andExpect(flash().attribute("flashType", "success"))
+
+        val plan = plans.findBetween(monday, monday.plusDays(6)).single()
+        assertEquals(270.0, plan.targetPaceSecondsPerKm!!, 0.001)
+        assertEquals(false, plan.hasPaceBand)
+    }
+
+    @Test
+    fun `an impossible number of repetitions is refused and nothing is saved`() {
+        mvc.perform(
+            post("/plan/save")
+                .param("week", monday.toString())
+                .param("date", monday.toString())
+                .param("kind", "INTERVAL")
+                .param("form", "INTERVAL_SHORT")
+                .param("steps", "99|400|||")
+                .param("km", "10")
+                .param("note", ""),
+        ).andExpect(status().is3xxRedirection)
+            .andExpect(flash().attribute("flashType", "error"))
+            .andExpect(
+                flash().attribute(
+                    "flashMessage",
+                    "Stap 1 van 5 jan: het aantal herhalingen moet tussen 1 en 50 liggen.",
+                ),
+            )
 
         assertTrue(plans.findBetween(monday, monday.plusDays(6)).isEmpty())
     }

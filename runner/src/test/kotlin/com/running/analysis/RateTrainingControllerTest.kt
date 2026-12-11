@@ -1,7 +1,10 @@
 package com.running.analysis
 
 import com.running.plan.PlanRepository
+import com.running.plan.PlannedForm
 import com.running.plan.PlannedKind
+import com.running.plan.PlannedSession
+import com.running.plan.PlannedStep
 import com.running.strava.domain.Lap
 import com.running.strava.spi.ActivityRepository
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -59,8 +62,17 @@ class RateTrainingControllerTest @Autowired constructor(
         lap(8, 1000.0, 350, 150),
     )
 
-    private fun seededRun(id: Long): Long {
-        val laps = tempoLaps()
+    /** 2 km warm-up, 6 x 800 m @ 3:45 with a 90 s jog, 1 km cool-down. */
+    private fun intervalLaps(): List<Lap> {
+        var i = 0
+        return listOf(lap(++i, 1000.0, 345, 135), lap(++i, 1000.0, 345, 140)) +
+            (1..6).flatMap { listOf(lap(++i, 800.0, 225, 172), jog(++i)) } +
+            listOf(lap(++i, 1000.0, 355, 150))
+    }
+
+    private fun jog(index: Int) = lap(index, 200.0, 450, 150)
+
+    private fun seededRun(id: Long, laps: List<Lap> = tempoLaps()): Long {
         val seconds = laps.sumOf { it.movingTime }
         val metres = laps.sumOf { it.distance.toDouble() }
         activityRepository.save(Fixtures.run(id, start, metres, seconds, hr = 160.0, maxHr = 192.0))
@@ -88,6 +100,39 @@ class RateTrainingControllerTest @Autowired constructor(
         }
         // No Garmin rows were seeded, so the morning card is left out instead of showing invented numbers.
         assertFalse(html.contains("id=\"h-morning\""))
+        assertFalse(html.contains("\${"))
+    }
+
+    @Test
+    fun `a planned interval session shows its structure and the reps that were found`() {
+        val id = seededRun(703, intervalLaps())
+        plans.upsert(
+            PlannedSession(
+                id = 0, date = date, kind = PlannedKind.INTERVAL, distanceKm = null,
+                note = "6 x 800", form = PlannedForm.INTERVAL_SHORT,
+                steps = listOf(PlannedStep(4, 800.0, 215.0, 235.0, 90), PlannedStep(2, 800.0, 200.0, 210.0, 90)),
+            ),
+        )
+
+        val html = mvc.perform(get("/rate-training/$id")).andExpect(status().isOk).andReturn().response.contentAsString
+
+        assertTrue(html.contains("Je plan:"))
+        assertTrue(html.contains("korte intervallen · 4 × 800 m aan 3:35–3:55/km, pauze 90 s + 2 × 800 m aan 3:20–3:30/km, pauze 90 s"))
+        assertTrue(html.contains("Opbouw"))
+        assertTrue(html.contains("Per herhaling"))
+        assertTrue(html.contains("binnen je tempo"))
+        assertTrue(html.contains("te traag"), "the last two reps were planned faster than the 3:45 that was run")
+        assertFalse(html.contains("\${"))
+    }
+
+    @Test
+    fun `the performance analysis links to the training rating of the same run`() {
+        val id = seededRun(704)
+
+        val html = mvc.perform(get("/performance/run/$id")).andExpect(status().isOk).andReturn().response.contentAsString
+
+        assertTrue(html.contains("href=\"/rate-training/$id\""))
+        assertTrue(html.contains("Beoordeling van deze training"))
         assertFalse(html.contains("\${"))
     }
 

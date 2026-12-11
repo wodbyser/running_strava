@@ -2,6 +2,8 @@ package com.running.strava.analysis
 
 import com.running.load.MorningAfter
 import com.running.load.toSessionClass
+import com.running.plan.PlanDescription
+import com.running.plan.PlannedForm
 import com.running.plan.PlannedKind
 import com.running.plan.PlannedSession
 import com.running.strava.analysis.performance.TerrainClass
@@ -81,6 +83,9 @@ object TrainingAssessment {
 
     /** A heart-rate difference of this many bpm next to comparable runs makes the intensity "zwaarder" / "lichter". */
     const val PLAN_HR_DIFF_BPM = 5.0
+
+    /** A planned rep and an actual rep count as the same rep when their distances differ by at most this much. */
+    const val REP_MATCH_PCT = 15.0
 
     /** Pace difference from the target that counts as "zwaarder" when there is no comparable heart rate. */
     const val PLAN_PACE_INTENSITY_PCT = 2.0
@@ -234,13 +239,22 @@ object TrainingAssessment {
      */
     data class PlanComparison(
         val plannedKind: PlannedKind,
+        val plannedForm: PlannedForm? = null,
+        /** The plan in one line: "korte intervallen · 6 × 800 m · 3:55–4:05/km". */
+        val plannedStructure: String? = null,
         val plannedDistanceKm: Double?,
         val expectedType: SessionType?,
         val actualType: SessionType,
         val kindMatches: Boolean?,
         val distanceActualKm: Double,
         val distanceDeltaPct: Double?,
+        /** The middle of the pace band, or the single target the plan had. */
         val targetPaceSecondsPerKm: Double?,
+        val paceFastSecondsPerKm: Double? = null,
+        val paceSlowSecondsPerKm: Double? = null,
+        val hasPaceBand: Boolean = false,
+        /** True when the planned distance came from the repetitions instead of a filled-in total. */
+        val distanceFromReps: Boolean = false,
         /** The pace the plan is judged on: the rep pace for intervals, the tempo block pace for tempo, else the whole run. */
         val judgedPaceSecondsPerKm: Double?,
         val paceDeltaSeconds: Double?,
@@ -251,6 +265,38 @@ object TrainingAssessment {
         val comparableHr: Double?,
         val hrDeltaBpm: Double?,
         val comparableRuns: Int,
+        /** The planned repetitions next to what the laps show, when the owner filled a structure in. */
+        val reps: RepComparison? = null,
+    )
+
+    /** One planned repetition next to the lap the analysis paired with it. [deltaSeconds] is 0 inside the planned band. */
+    data class RepRow(
+        val number: Int,
+        val plannedMeters: Double,
+        val actualMeters: Double?,
+        val paceFastSecondsPerKm: Double?,
+        val paceSlowSecondsPerKm: Double?,
+        val actualPaceSecondsPerKm: Double?,
+        val deltaSeconds: Double?,
+        val within: Boolean?,
+    )
+
+    /** The planned steps of an interval or tempo session next to the reps the lap analysis recognised. */
+    data class RepComparison(
+        val plannedReps: Int,
+        val actualReps: Int?,
+        val repCountMatches: Boolean?,
+        val plannedTotalMeters: Double,
+        val actualTotalMeters: Double?,
+        val totalDeltaPct: Double?,
+        /** Per repetition; only filled for intervals, where the analysis keeps the reps in order. */
+        val rows: List<RepRow>,
+        /** Repetitions with a planned pace and a paired lap, and how many of them ran inside their band. */
+        val compared: Int,
+        val withinBand: Int,
+        val plannedRecoverySeconds: Double?,
+        val actualRecoverySeconds: Double?,
+        val recoveryDeltaSeconds: Double?,
     )
 
     /** Extra analysis that needs data outside the laps and summaries (plan, comparable EF, Garmin morning values). */
@@ -657,23 +703,53 @@ object TrainingAssessment {
         val distanceDelta = plan.distanceKm
             ?.takeIf { it > 0 }
             ?.let { (actualKm - it) / it * 100 }
-        val judgedPace = when (sessionType) {
-            SessionType.INTERVAL -> interval?.paceSecondsPerKm
-            SessionType.TEMPO -> tempo?.paceSecondsPerKm
+        val reps = repComparison(plan, sessionType, interval, tempo)
+        // With a pace per repetition the verdict is the average miss of the paired reps, not one number for the whole set.
+        val perRep = reps?.rows.orEmpty().filter { it.deltaSeconds != null && it.actualPaceSecondsPerKm != null }
+        val judgedPace = when {
+            perRep.isNotEmpty() -> perRep.map { it.actualPaceSecondsPerKm!! }.average()
+            sessionType == SessionType.INTERVAL -> interval?.paceSecondsPerKm
+            sessionType == SessionType.TEMPO -> tempo?.paceSecondsPerKm
             else -> activity.speedMs().takeIf { it > 0 }?.let { 1000.0 / it }
         }
-        val target = plan.targetPaceSecondsPerKm?.takeIf { it > 0 }
-        val paceDelta = if (target != null && judgedPace != null) judgedPace - target else null
-        val paceDeltaPct = if (target != null && paceDelta != null && target > 0) paceDelta / target * 100 else null
+        val band = if (plan.hasPaceBand) plan.paceFast!!..plan.paceSlow!! else null
+        val target = when {
+            perRep.isNotEmpty() -> perRep.map { ((it.paceFastSecondsPerKm ?: 0.0) + (it.paceSlowSecondsPerKm ?: 0.0)) / 2 }.average()
+            band != null -> (band.start + band.endInclusive) / 2
+            else -> plan.paceFast ?: plan.paceSlow
+        }
+        val paceDelta = when {
+            perRep.isNotEmpty() -> perRep.map { it.deltaSeconds!! }.average()
+            judgedPace == null -> null
+            band != null -> when {
+                judgedPace < band.start -> judgedPace - band.start
+                judgedPace > band.endInclusive -> judgedPace - band.endInclusive
+                else -> 0.0
+            }
+            target != null -> judgedPace - target
+            else -> null
+        }
+        val reference = when {
+            perRep.isNotEmpty() -> target
+            band != null && judgedPace != null && band.start > 0 && band.endInclusive > 0 ->
+                if (judgedPace < band.start) band.start else band.endInclusive
+            else -> target
+        }
+        val paceDeltaPct = if (reference != null && reference > 0 && paceDelta != null) paceDelta / reference * 100 else null
+        val verdictSeconds = if (perRep.isNotEmpty()) perRep.map { abs(it.deltaSeconds!!) }.average() else paceDelta?.let { abs(it) }
+        val verdictPct = if (reference != null && reference > 0 && verdictSeconds != null) verdictSeconds / reference * 100 else null
         val easy = plan.kind == PlannedKind.EASY || plan.kind == PlannedKind.LONG || plan.kind == PlannedKind.RECOVERY
         val goodSeconds = if (easy) PLAN_EASY_GOOD_SECONDS else PLAN_PACE_GOOD_SECONDS
         val goodPct = if (easy) PLAN_EASY_GOOD_PCT else PLAN_PACE_GOOD_PCT
         val attentionSeconds = if (easy) PLAN_EASY_ATTENTION_SECONDS else PLAN_PACE_ATTENTION_SECONDS
         val attentionPct = if (easy) PLAN_EASY_ATTENTION_PCT else PLAN_PACE_ATTENTION_PCT
+        // A band is already a tolerance of the owner's own: inside it, the app counts no difference. Just outside it,
+        // the same margins as a single target decide whether it still counts as "volgens plan".
         val paceVerdict = when {
-            target == null || paceDelta == null || paceDeltaPct == null -> PlanPaceVerdict.NO_TARGET
-            abs(paceDelta) <= goodSeconds || abs(paceDeltaPct) <= goodPct -> PlanPaceVerdict.ON_PLAN
-            abs(paceDelta) <= attentionSeconds || abs(paceDeltaPct) <= attentionPct -> PlanPaceVerdict.SLIGHTLY_OFF
+            target == null || paceDelta == null || paceDeltaPct == null || verdictSeconds == null || verdictPct == null ->
+                PlanPaceVerdict.NO_TARGET
+            verdictSeconds <= goodSeconds || verdictPct <= goodPct -> PlanPaceVerdict.ON_PLAN
+            verdictSeconds <= attentionSeconds || verdictPct <= attentionPct -> PlanPaceVerdict.SLIGHTLY_OFF
             else -> PlanPaceVerdict.OFF
         }
         val paceTone = when (paceVerdict) {
@@ -696,7 +772,9 @@ object TrainingAssessment {
         }
         return PlanComparison(
             plannedKind = plan.kind,
-            plannedDistanceKm = plan.distanceKm,
+            plannedForm = plan.form,
+            plannedStructure = PlanDescription.full(plan),
+            plannedDistanceKm = plan.plannedDistanceKm,
             expectedType = expected,
             actualType = sessionType,
             kindMatches = when {
@@ -708,6 +786,10 @@ object TrainingAssessment {
             distanceActualKm = actualKm,
             distanceDeltaPct = distanceDelta,
             targetPaceSecondsPerKm = target,
+            paceFastSecondsPerKm = plan.paceFast,
+            paceSlowSecondsPerKm = plan.paceSlow,
+            hasPaceBand = band != null || perRep.any { (it.paceFastSecondsPerKm ?: 0.0) < (it.paceSlowSecondsPerKm ?: 0.0) },
+            distanceFromReps = plan.distanceKm == null && plan.plannedDistanceKm != null,
             judgedPaceSecondsPerKm = judgedPace,
             paceDeltaSeconds = paceDelta,
             paceDeltaPct = paceDeltaPct,
@@ -717,6 +799,76 @@ object TrainingAssessment {
             comparableHr = efficiency?.hrMedian,
             hrDeltaBpm = hrDelta,
             comparableRuns = efficiency?.matches ?: 0,
+            reps = reps,
+        )
+    }
+
+    /** The planned repetitions next to the ones the lap analysis found. Null when the owner planned no structure. */
+    private fun repComparison(
+        plan: PlannedSession,
+        sessionType: SessionType,
+        interval: Interval?,
+        tempo: Tempo?,
+    ): RepComparison? {
+        val planned = plan.plannedReps
+        if (planned.isEmpty()) return null
+        val actual = if (sessionType == SessionType.INTERVAL) interval?.reps.orEmpty() else emptyList()
+
+        // Pair in running order: each planned rep takes the next actual rep of about the same length, so one skipped
+        // or extra rep does not shift every pair after it.
+        var next = 0
+        val rows = planned.map { p ->
+            var pick: Rep? = null
+            var i = next
+            while (i < actual.size) {
+                val a = actual[i]
+                if (abs(a.distanceMeters - p.meters) <= p.meters * REP_MATCH_PCT / 100) { pick = a; next = i + 1; break }
+                i++
+            }
+            val pace = pick?.paceSecondsPerKm
+            val fast = p.paceFast
+            val slow = p.paceSlow
+            // A single planned pace is a point; give it the same small margin the plan verdict uses.
+            val lo = if (fast != null && fast == slow) fast - PLAN_PACE_GOOD_SECONDS else fast
+            val hi = if (slow != null && fast == slow) slow + PLAN_PACE_GOOD_SECONDS else slow
+            val delta = if (pace != null && lo != null && hi != null) {
+                when {
+                    pace < lo -> pace - lo
+                    pace > hi -> pace - hi
+                    else -> 0.0
+                }
+            } else null
+            RepRow(p.number, p.meters, pick?.distanceMeters, fast, slow, pace, delta, delta?.let { it == 0.0 })
+        }
+        val actualReps = when (sessionType) {
+            SessionType.INTERVAL -> interval?.repCount
+            SessionType.TEMPO -> tempo?.blockCount
+            else -> null
+        }
+        val actualTotal = when (sessionType) {
+            SessionType.INTERVAL -> actual.sumOf { it.distanceMeters }.takeIf { it > 0 }
+            SessionType.TEMPO -> tempo?.meters?.takeIf { it > 0 }
+            else -> null
+        }
+        // For tempo a block is one planned step repetition: "3 x 2 km" is three blocks, "5 km" is one.
+        val plannedCount = if (sessionType == SessionType.TEMPO) plan.steps.sumOf { it.reps } * plan.blockRepeat.coerceAtLeast(1) else planned.size
+        val total = plan.repsMeters
+        val rec = planned.dropLast(1).mapNotNull { it.recoverySeconds?.takeIf { s -> s > 0 }?.toDouble() }.takeIf { it.isNotEmpty() }?.average()
+        val actualRecovery = if (sessionType == SessionType.INTERVAL) interval?.recoverySeconds else null
+        val compared = rows.count { it.deltaSeconds != null }
+        return RepComparison(
+            plannedReps = plannedCount,
+            actualReps = actualReps,
+            repCountMatches = actualReps?.let { it == plannedCount },
+            plannedTotalMeters = total,
+            actualTotalMeters = actualTotal,
+            totalDeltaPct = if (total > 0 && actualTotal != null) (actualTotal - total) / total * 100 else null,
+            rows = if (sessionType == SessionType.INTERVAL) rows else emptyList(),
+            compared = compared,
+            withinBand = rows.count { it.within == true },
+            plannedRecoverySeconds = rec,
+            actualRecoverySeconds = actualRecovery,
+            recoveryDeltaSeconds = if (rec != null && actualRecovery != null) actualRecovery - rec else null,
         )
     }
 

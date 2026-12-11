@@ -2,11 +2,13 @@ package com.running.analysis
 
 import com.running.load.LoadSession
 import com.running.plan.PlanDay
+import com.running.plan.PlanDescription
 import com.running.plan.PlanMath
 import com.running.plan.PlanStatus
 import com.running.plan.PlanTargetPace
 import com.running.plan.PlanWeekReport
 import com.running.plan.PlanWeekSummary
+import com.running.plan.PlannedForm
 import com.running.plan.PlannedKind
 import java.util.Locale
 import kotlin.math.abs
@@ -32,6 +34,9 @@ data class WeeklyPlanTile(
 
 data class WeeklyPlanRun(val id: Long, val name: String, val meta: String)
 
+/** One option in the "soort training" dropdown of the plan form. [kind] is the enum name of the planned kind it fits. */
+data class WeeklyPlanFormOption(val name: String, val label: String, val kind: String)
+
 data class WeeklyPlanDay(
     val iso: String,
     val dayName: String,
@@ -42,13 +47,18 @@ data class WeeklyPlanDay(
     val isRest: Boolean,
     val planName: String,
     val km: String,
-    val pace: String,
     val note: String,
     val estimate: String?,
     val status: PlanStatus,
     val statusCss: String,
     val actual: List<WeeklyPlanRun>,
     val doneText: String,
+    val form: String = "",
+    val steps: String = "",
+    val blockRepeat: String = "",
+    val paceFast: String = "",
+    val paceSlow: String = "",
+    val structure: String? = null,
 )
 
 data class WeeklyPlanRow(
@@ -75,6 +85,8 @@ data class WeeklyPlanView(
     val isFutureWeek: Boolean,
     val isPastWeek: Boolean,
     val kinds: List<Pair<String, String>>,
+    val intervalForms: List<WeeklyPlanFormOption>,
+    val tempoForms: List<WeeklyPlanFormOption>,
     val days: List<WeeklyPlanDay>,
     val tiles: List<WeeklyPlanTile>,
     val usualText: String?,
@@ -330,6 +342,8 @@ object PlanPageBuilder {
             isFutureWeek = futureWeek,
             isPastWeek = pastWeek,
             kinds = PlannedKind.entries.map { it.name to it.label },
+            intervalForms = formOptions(PlannedKind.INTERVAL),
+            tempoForms = formOptions(PlannedKind.TEMPO),
             days = days,
             tiles = tiles,
             usualText = usual?.let {
@@ -364,7 +378,6 @@ object PlanPageBuilder {
             isRest = plan?.kind?.isRest == true,
             planName = plan?.kind?.name ?: "",
             km = plan?.distanceKm?.let { f(it) } ?: "",
-            pace = PlanTargetPace.format(plan?.targetPaceSecondsPerKm) ?: "",
             note = plan?.note ?: "",
             estimate = when {
                 plan == null || plan.kind.isRest -> null
@@ -375,8 +388,25 @@ object PlanPageBuilder {
             statusCss = statusCss(day.status),
             actual = day.sessions.sortedBy { it.name }.map { runView(it) },
             doneText = doneText,
+            form = plan?.form?.name ?: "",
+            steps = plan?.steps.orEmpty().joinToString(";") { st ->
+                val fast = PlanTargetPace.format(st.paceFastSecondsPerKm ?: st.paceSlowSecondsPerKm).orEmpty()
+                val slow = if (st.paceFast != st.paceSlow) PlanTargetPace.format(st.paceSlow).orEmpty() else ""
+                "${st.reps}|${st.meters.roundToInt()}|$fast|$slow|${st.recoverySeconds ?: ""}"
+            },
+            blockRepeat = plan?.blockRepeat?.takeIf { it > 1 }?.toString() ?: "",
+            paceFast = PlanTargetPace.format(plan?.paceFastSecondsPerKm ?: plan?.targetPaceSecondsPerKm) ?: "",
+            // A single target (or an old row with only a target) fills the fast field; the slow field stays empty so
+            // the form does not suggest a band of two equal paces.
+            paceSlow = PlanTargetPace.format(plan?.paceSlowSecondsPerKm) ?: "",
+            structure = plan?.takeUnless { it.kind.isRest }?.let { p ->
+                if (p.form != null) PlanDescription.full(p) else PlanDescription.details(p)
+            },
         )
     }
+
+    private fun formOptions(kind: PlannedKind): List<WeeklyPlanFormOption> =
+        PlannedForm.of(kind).map { WeeklyPlanFormOption(it.name, it.label, kind.name) }
 
     private fun runView(s: LoadSession) = WeeklyPlanRun(
         id = s.id,

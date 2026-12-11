@@ -920,9 +920,21 @@ Dat is nuttiger dan alleen een algemene trainingsscore.
 
 - **Status (10 december 2026).** Ingebouwd op de trainingsbeoordeling
   (`/rate-training/{id}`), zonder cijfer of medisch oordeel.
-  - **Plan met doeltempo.** De weekplanning heeft naast type en afstand nu een optioneel doeltempo per dag
-    (`4:00`, `4.00` of `4,00` min/km; kolom `target_pace_seconds_per_km`, additief via `ddl-auto: update`).
-    Leeg laten mag; zonder doeltempo toetst de app alleen type en afstand en zegt ze dat.
+  - **Plan met tempo.** De weekplanning heeft naast type en afstand nu een tempo-band per dag: een snelste en een
+    rustigste tempo (`4:00`, `4.00` of `4,00` min/km; kolommen `pace_fast_seconds_per_km` en
+    `pace_slow_seconds_per_km`, additief via `ddl-auto: update`). Eén tempo invullen mag ook en telt als één doel;
+    een oude rij met alleen `target_pace_seconds_per_km` blijft werken. Leeg laten mag; zonder tempo toetst de app
+    alleen type en afstand en zegt ze dat. Binnen de band is er geen verschil; buiten de band meet de app vanaf de
+    dichtstbijzijnde grens.
+  - **Opbouw per interval of tempo.** Voor interval en tempo kiest de eigenaar een vorm (korte, middellange of lange
+    intervallen, heuveltraining, piramide, fartlek; duurtempo, tempoblokken, progressief tempo of wedstrijd-tempo),
+    het aantal herhalingen of blokken, de afstand of tijd per herhaling en de pauze (`form`, `reps`, `rep_meters`,
+    `rep_seconds`, `recovery_seconds`). De app vergelijkt dat met wat de ronde-analyse herkent: aantal reps, afstand
+    of tijd per rep en de gemiddelde pauze. Een plan met alleen "6 × 800 m" telt als 4,8 km voor de schatting van de
+    belasting; de warming-up en cooling-down zitten daar bewust niet in. De vorm is een label, geen voorschrift.
+  - **Knop naar de beoordeling.** De prestatie-analyse van een training (`/performance/run/{id}`) linkt naar
+    `/rate-training/{id}`, zodat je van de cijfers naar het plan- en uitvoeringsoordeel gaat zonder de training
+    opnieuw te zoeken.
   - **Zes vaste punten** in `Automatische analyse`: Uitvoering (gelopen tegenover gepland tempo), Intensiteit
     (gemiddelde HR tegenover vergelijkbare trainingen, anders het tempoverschil), Intervallen (consistentie),
     Vermoeidheid (verval of ontkoppeling), Efficiëntie (EF tegenover vergelijkbare trainingen) en Herstel.

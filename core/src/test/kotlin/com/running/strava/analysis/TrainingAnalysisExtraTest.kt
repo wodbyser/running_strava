@@ -3,6 +3,10 @@ package com.running.strava.analysis
 import com.running.load.MorningAfterAnalysis
 import com.running.load.MorningVerdict
 import com.running.load.RecoverySeries
+import com.running.plan.PlanDescription
+import com.running.plan.PlannedForm
+import com.running.plan.PlannedStep
+import com.running.plan.PlannedSteps
 import com.running.plan.PlannedKind
 import com.running.plan.PlannedSession
 import com.running.strava.analysis.TrainingAssessment.IntensityVerdict
@@ -146,6 +150,123 @@ class TrainingAnalysisExtraTest {
 
         val other = ref.copy(sessionType = SessionType.STEADY)
         assertNull(EfficiencyComparison.analyze(other, samples)?.medianEf)
+    }
+
+    @Test
+    fun `a planned pace band counts a run inside the band as on plan`() {
+        val plan = PlannedSession(
+            1, date, PlannedKind.TEMPO, 8.0, null,
+            paceFastSecondsPerKm = 265.0, paceSlowSecondsPerKm = 275.0,
+        )
+        val p = assessed(GoldenLaps.tempo, plan).plan!!
+        assertTrue(p.hasPaceBand)
+        assertEquals(270.0, p.targetPaceSecondsPerKm!!, 0.01)
+        assertEquals(0.0, p.paceDeltaSeconds!!, 0.01)
+        assertEquals(PlanPaceVerdict.ON_PLAN, p.paceVerdict)
+        assertEquals(RatingTone.GOOD, p.paceTone)
+        assertTrue(p.plannedStructure!!.contains("4:25–4:35/km"), "the plan is shown as the band the owner filled in")
+    }
+
+    @Test
+    fun `a pace outside the band is measured from the nearest bound`() {
+        val plan = PlannedSession(
+            1, date, PlannedKind.TEMPO, 8.0, null,
+            paceFastSecondsPerKm = 240.0, paceSlowSecondsPerKm = 255.0,
+        )
+        val p = assessed(GoldenLaps.tempo, plan).plan!!
+        // The tempo block ran 270 s/km, 15 s/km slower than the slow bound of the band.
+        assertEquals(15.0, p.paceDeltaSeconds!!, 0.5)
+        assertEquals(PlanPaceVerdict.OFF, p.paceVerdict)
+        assertEquals(RatingTone.BAD, p.paceTone)
+    }
+
+    @Test
+    fun `a planned interval step is compared rep by rep with its own pace band`() {
+        val plan = PlannedSession(
+            1, date, PlannedKind.INTERVAL, null, "6 x 800",
+            form = PlannedForm.INTERVAL_SHORT,
+            steps = listOf(PlannedStep(6, 800.0, 215.0, 235.0, 90)),
+        )
+        val p = assessed(GoldenLaps.sixBy800NoHr, plan, hr = null).plan!!
+        assertEquals(SessionType.INTERVAL, p.actualType)
+        assertEquals(4.8, p.plannedDistanceKm!!, 0.01)
+        assertTrue(p.distanceFromReps)
+        assertTrue(p.plannedStructure!!.startsWith("korte intervallen"))
+        assertTrue(p.plannedStructure!!.contains("6 × 800 m aan 3:35–3:55/km, pauze 90 s"), p.plannedStructure)
+        val reps = p.reps!!
+        assertEquals(6, reps.plannedReps)
+        assertEquals(6, reps.actualReps)
+        assertEquals(true, reps.repCountMatches)
+        assertEquals(6, reps.rows.size)
+        assertEquals(6, reps.compared)
+        assertEquals(6, reps.withinBand)
+        assertEquals(90.0, reps.actualRecoverySeconds!!, 2.0)
+        assertEquals(0.0, reps.recoveryDeltaSeconds!!, 2.0)
+        assertEquals(PlanPaceVerdict.ON_PLAN, p.paceVerdict)
+    }
+
+    @Test
+    fun `a pyramid is planned as steps and every rung is judged against its own band`() {
+        // GoldenLaps.pyramid runs 400 @ 3:45, 800 @ 3:55, 1200 @ 4:05, 800 @ 3:55, 400 @ 3:45.
+        val steps = listOf(
+            PlannedStep(1, 400.0, 220.0, 230.0), PlannedStep(1, 800.0, 230.0, 240.0), PlannedStep(1, 1200.0, 240.0, 250.0),
+            PlannedStep(1, 800.0, 230.0, 240.0), PlannedStep(1, 400.0, 220.0, 230.0),
+        )
+        val p = assessed(GoldenLaps.pyramid, PlannedSession(1, date, PlannedKind.INTERVAL, null, null, steps = steps)).plan!!
+        val reps = p.reps!!
+        assertEquals(5, reps.plannedReps)
+        assertEquals(5, reps.rows.size)
+        assertEquals(5, reps.rows.count { it.actualMeters != null })
+        assertEquals(5, reps.withinBand)
+        assertEquals(PlanPaceVerdict.ON_PLAN, p.paceVerdict)
+
+        // The same pyramid with a slower rung than planned: the 1200 m band is 20 s/km faster than what was run.
+        val tight = steps.mapIndexed { i, st -> if (i == 2) st.copy(paceFastSecondsPerKm = 215.0, paceSlowSecondsPerKm = 225.0) else st }
+        val off = assessed(GoldenLaps.pyramid, PlannedSession(1, date, PlannedKind.INTERVAL, null, null, steps = tight)).plan!!
+        val row = off.reps!!.rows[2]
+        assertEquals(false, row.within)
+        assertTrue(row.deltaSeconds!! > 15, "slower than the slow bound, so positive")
+        assertEquals(4, off.reps!!.withinBand)
+    }
+
+    @Test
+    fun `alternating 400 and 800 repeated four times unrolls into eight planned reps`() {
+        val plan = PlannedSession(
+            1, date, PlannedKind.INTERVAL, null, null, form = PlannedForm.INTERVAL_MIXED,
+            steps = listOf(PlannedStep(1, 400.0, 220.0, 230.0, 60), PlannedStep(1, 800.0, 230.0, 240.0, 90)),
+            blockRepeat = 4,
+        )
+        assertEquals(8, plan.plannedReps.size)
+        assertEquals(listOf(400.0, 800.0, 400.0, 800.0, 400.0, 800.0, 400.0, 800.0), plan.plannedReps.map { it.meters })
+        assertEquals(4.8, plan.plannedDistanceKm!!, 0.001)
+        assertEquals(
+            "afwisselende intervallen · 4 × (400 m aan 3:40–3:50/km, pauze 60 s + 800 m aan 3:50–4:00/km, pauze 90 s)",
+            PlanDescription.full(plan),
+        )
+        val rows = (1..4).flatMap { listOf(GoldenLaps.p(400.0, 225), GoldenLaps.L(200.0, 60), GoldenLaps.p(800.0, 235), GoldenLaps.L(200.0, 90)) }
+        val run = GoldenLaps.laps(GoldenLaps.p(1500.0, 345), *rows.toTypedArray(), GoldenLaps.p(1000.0, 355))
+        val p = assessed(run, plan, hr = null).plan!!
+        val reps = p.reps!!
+        assertEquals(8, reps.plannedReps)
+        assertEquals(8, reps.rows.size)
+        assertEquals(8, reps.actualReps)
+        assertEquals(8, reps.rows.count { it.actualMeters != null })
+        assertEquals(8, reps.withinBand)
+    }
+
+    @Test
+    fun `the steps survive being stored as text`() {
+        val steps = listOf(PlannedStep(6, 400.0, 230.0, 235.0, 90), PlannedStep(1, 1200.0, null, null, null))
+        assertEquals("6,400,230,235,90;1,1200,,,", PlannedSteps.encode(steps))
+        assertEquals(steps, PlannedSteps.decode(PlannedSteps.encode(steps)))
+        assertEquals(emptyList<PlannedStep>(), PlannedSteps.decode(null))
+    }
+
+    @Test
+    fun `without a planned structure the rep comparison stays empty`() {
+        val plan = PlannedSession(1, date, PlannedKind.INTERVAL, 8.0, "6 x 800 m")
+        val p = assessed(GoldenLaps.sixBy800NoHr, plan, hr = null).plan!!
+        assertNull(p.reps)
     }
 
     @Test

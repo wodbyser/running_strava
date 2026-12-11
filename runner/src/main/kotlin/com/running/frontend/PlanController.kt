@@ -1,12 +1,9 @@
 package com.running.frontend
 
-import com.running.analysis.PerfDates
 import com.running.analysis.PlanGlossary
 import com.running.analysis.PlanPageBuilder
 import com.running.analysis.PlanService
 import com.running.analysis.PlanText
-import com.running.plan.PlanTargetPace
-import com.running.plan.PlannedKind
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
 import org.springframework.web.bind.annotation.GetMapping
@@ -49,32 +46,27 @@ class PlanController(
         @RequestParam(name = "km", required = false) kms: List<String>?,
         @RequestParam(name = "pace", required = false) paces: List<String>?,
         @RequestParam(name = "note", required = false) notes: List<String>?,
+        @RequestParam(name = "form", required = false) forms: List<String>?,
+        @RequestParam(name = "steps", required = false) steps: List<String>?,
+        @RequestParam(name = "blockRepeat", required = false) blockRepeat: List<String>?,
+        @RequestParam(name = "paceFast", required = false) paceFast: List<String>?,
+        @RequestParam(name = "paceSlow", required = false) paceSlow: List<String>?,
         ra: RedirectAttributes,
     ): String {
         val start = parseDate(week)?.with(java.time.DayOfWeek.MONDAY) ?: service.weekStart(null)
         val redirect = "redirect:/plan?week=$start#dagen"
-        val unknownKind = (dates?.indices ?: IntRange.EMPTY).any { i ->
-            val raw = kinds?.getOrNull(i)?.trim()
-            !raw.isNullOrEmpty() && PlannedKind.parse(raw) == null
-        }
-        if (unknownKind) {
-            ra.addFlashAttribute("flashMessage", "Een van de gekozen trainingstypes begrijp ik niet. Kies een type uit de lijst.")
-            ra.addFlashAttribute("flashType", "error")
-            return redirect
-        }
-
         val rows = dates.orEmpty().mapIndexedNotNull { i, rawDate ->
             val date = parseDate(rawDate) ?: return@mapIndexedNotNull null
-            val rawKm = kms?.getOrNull(i)?.trim().orEmpty()
-            val rawPace = paces?.getOrNull(i)?.trim().orEmpty()
-            PlanService.PlanRow(
+            PlanService.PlanDayInput(
                 date = date,
-                kind = PlannedKind.parse(kinds?.getOrNull(i)),
-                distanceKm = rawKm.replace(',', '.').toDoubleOrNull(),
-                rawDistance = rawKm,
-                note = notes?.getOrNull(i)?.trim()?.takeIf { it.isNotEmpty() }?.take(200),
-                targetPaceSecondsPerKm = PlanTargetPace.parse(rawPace),
-                rawTargetPace = rawPace,
+                kind = kinds?.getOrNull(i),
+                distance = kms?.getOrNull(i),
+                note = notes?.getOrNull(i),
+                form = forms?.getOrNull(i),
+                steps = steps?.getOrNull(i),
+                blockRepeat = blockRepeat?.getOrNull(i),
+                paceFast = paceFast?.getOrNull(i),
+                paceSlow = paceSlow?.getOrNull(i),
             )
         }
 

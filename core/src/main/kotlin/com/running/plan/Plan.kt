@@ -4,6 +4,8 @@ import com.running.load.LoadSession
 import com.running.load.SessionClass
 import com.running.load.WeekLoad
 import java.time.LocalDate
+import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
  * What the owner plans to run on a day. The kind maps onto the same session classes the load analysis uses, so a
@@ -30,10 +32,103 @@ enum class PlannedKind(val label: String, val sessionClass: SessionClass?) {
 }
 
 /**
+ * The shape inside a kind of session: what the owner actually intends to run. Only interval and tempo have one; the
+ * other kinds are already unambiguous. The label is what the plan form offers and the pages show.
+ */
+enum class PlannedForm(val kind: PlannedKind, val label: String, val shortLabel: String) {
+    INTERVAL_SHORT(PlannedKind.INTERVAL, "Korte intervallen", "korte intervallen"),
+    INTERVAL_MEDIUM(PlannedKind.INTERVAL, "Middellange intervallen", "middellange intervallen"),
+    INTERVAL_LONG(PlannedKind.INTERVAL, "Lange intervallen", "lange intervallen"),
+    INTERVAL_HILLS(PlannedKind.INTERVAL, "Heuveltraining", "heuveltraining"),
+    INTERVAL_LADDER(PlannedKind.INTERVAL, "Piramide of ladder", "piramide"),
+    INTERVAL_MIXED(PlannedKind.INTERVAL, "Afwisselend (bv. 400 en 800)", "afwisselende intervallen"),
+    INTERVAL_FARTLEK(PlannedKind.INTERVAL, "Fartlek of wisselend", "fartlek"),
+    TEMPO_CONTINUOUS(PlannedKind.TEMPO, "Duurtempo, één blok", "duurtempo"),
+    TEMPO_BLOCKS(PlannedKind.TEMPO, "Tempoblokken met pauze", "tempoblokken"),
+    TEMPO_PROGRESSIVE(PlannedKind.TEMPO, "Progressief tempo", "progressief tempo"),
+    TEMPO_RACE(PlannedKind.TEMPO, "Wedstrijdtempo", "wedstrijdtempo"),
+    ;
+
+    companion object {
+        /** The forms of one kind, in the order the plan form offers them. */
+        fun of(kind: PlannedKind): List<PlannedForm> = entries.filter { it.kind == kind }
+
+        /** The form posts the enum name; blank, unknown or a form of another kind means "no form". */
+        fun parse(value: String?, kind: PlannedKind?): PlannedForm? =
+            value?.trim()?.takeIf { it.isNotEmpty() }?.let { v ->
+                entries.firstOrNull { it.name == v && it.kind == kind }
+            }
+    }
+}
+
+/**
+ * One line of an interval or tempo session: [reps] repetitions of [meters], each at a pace between [paceFastSecondsPerKm]
+ * and [paceSlowSecondsPerKm] (either may be empty), with [recoverySeconds] of recovery after every repetition.
+ * "6 × 400 m aan 3:50–3:55/km met 90 s pauze" is one step; a pyramid is several steps of one repetition each.
+ */
+data class PlannedStep(
+    val reps: Int,
+    val meters: Double,
+    val paceFastSecondsPerKm: Double? = null,
+    val paceSlowSecondsPerKm: Double? = null,
+    val recoverySeconds: Int? = null,
+) {
+    /** Fastest pace; a single bound counts as both. */
+    val paceFast: Double? get() = paceFastSecondsPerKm ?: paceSlowSecondsPerKm
+    val paceSlow: Double? get() = paceSlowSecondsPerKm ?: paceFastSecondsPerKm
+    val hasPace: Boolean get() = paceFast != null
+}
+
+/** One repetition after a block of steps is unrolled: the unit the laps of the run are compared with. */
+data class PlannedRep(
+    val number: Int,
+    val meters: Double,
+    val paceFast: Double?,
+    val paceSlow: Double?,
+    val recoverySeconds: Int?,
+)
+
+/**
+ * The steps are stored as one short text so the table needs one column: steps are separated by `;`, the fields of a
+ * step by `,` in the order reps, metres, fast pace, slow pace, recovery (paces and recovery in seconds, empty when
+ * unknown). `6,400,230,235,90;1,800,,,` is 6 × 400 m between 3:50 and 3:55 with 90 s rest, then one free 800 m.
+ */
+object PlannedSteps {
+    const val MAX_STEPS = 12
+    const val MAX_REPS = 50
+
+    fun encode(steps: List<PlannedStep>): String? =
+        steps.takeIf { it.isNotEmpty() }?.joinToString(";") { s ->
+            listOf(
+                s.reps.toString(), s.meters.roundToInt().toString(),
+                s.paceFastSecondsPerKm?.roundToInt()?.toString().orEmpty(),
+                s.paceSlowSecondsPerKm?.roundToInt()?.toString().orEmpty(),
+                s.recoverySeconds?.toString().orEmpty(),
+            ).joinToString(",")
+        }
+
+    fun decode(text: String?): List<PlannedStep> =
+        text?.split(';')?.mapNotNull { part ->
+            val f = part.split(',').map { it.trim() }
+            val reps = f.getOrNull(0)?.toIntOrNull() ?: return@mapNotNull null
+            val meters = f.getOrNull(1)?.toDoubleOrNull() ?: return@mapNotNull null
+            PlannedStep(
+                reps, meters,
+                f.getOrNull(2)?.toDoubleOrNull(), f.getOrNull(3)?.toDoubleOrNull(), f.getOrNull(4)?.toIntOrNull(),
+            )
+        }.orEmpty()
+}
+
+/**
  * One planned day. There is at most one plan per date; a rest day is an explicit plan.
  *
- * [targetPaceSecondsPerKm] is optional and only means something when the owner filled it in. It makes the comparison
- * after the run concrete ("gepland 4:00/km, gelopen 4:08/km") without pretending that the plan is a prescription.
+ * [targetPaceSecondsPerKm] is the single target pace the first version of the plan had; [paceFastSecondsPerKm] and
+ * [paceSlowSecondsPerKm] are the band that replaced it (fastest and slowest acceptable pace). An old row with only a
+ * single target still works: the band getters fall back to it.
+ *
+ * [steps] describe the structure of an interval or tempo session, each with its own pace band; [blockRepeat] repeats
+ * the whole list ("4 × (400 m + 800 m)"). They are optional and only mean something when the owner filled them in;
+ * the training assessment compares them with what the laps show. Nothing here is stored as a prescription.
  */
 data class PlannedSession(
     val id: Long,
@@ -42,19 +137,130 @@ data class PlannedSession(
     val distanceKm: Double?,
     val note: String?,
     val targetPaceSecondsPerKm: Double? = null,
-)
+    val form: PlannedForm? = null,
+    val paceFastSecondsPerKm: Double? = null,
+    val paceSlowSecondsPerKm: Double? = null,
+    val steps: List<PlannedStep> = emptyList(),
+    val blockRepeat: Int = 1,
+) {
+    /**
+     * Fastest acceptable pace of the whole session (lowest seconds per km). A plan-level band or an old single target
+     * wins; else it is the fastest bound of the steps.
+     */
+    val paceFast: Double?
+        get() = paceFastSecondsPerKm ?: targetPaceSecondsPerKm ?: steps.mapNotNull { it.paceFast }.minOrNull()
+
+    /** Slowest acceptable pace of the whole session. */
+    val paceSlow: Double?
+        get() = paceSlowSecondsPerKm ?: targetPaceSecondsPerKm ?: steps.mapNotNull { it.paceSlow }.maxOrNull()
+
+    /** True only for a real band: two different bounds. A single target is compared as a point, as before. */
+    val hasPaceBand: Boolean
+        get() = paceFast != null && paceSlow != null && paceFast!! < paceSlow!!
+
+    val hasPace: Boolean get() = paceFast != null || paceSlow != null
+
+    /** The steps unrolled: every repetition of every step, repeated [blockRepeat] times, in running order. */
+    val plannedReps: List<PlannedRep>
+        get() {
+            val out = mutableListOf<PlannedRep>()
+            repeat(blockRepeat.coerceAtLeast(1)) {
+                steps.forEach { s ->
+                    repeat(s.reps) { out += PlannedRep(out.size + 1, s.meters, s.paceFast, s.paceSlow, s.recoverySeconds) }
+                }
+            }
+            return out
+        }
+
+    /** Metres the repetitions cover; the recoveries and the warm-up are not in it. */
+    val repsMeters: Double get() = plannedReps.sumOf { it.meters }
+
+    /**
+     * Kilometres this plan counts for: the total the owner filled in, else what the repetitions cover. A plan with
+     * only "6 × 800 m" is 4,8 km, without pretending that the warm-up and cool-down are in it.
+     */
+    val plannedDistanceKm: Double?
+        get() = distanceKm ?: repsMeters.takeIf { it > 0 }?.div(1000.0)
+}
 
 /** Storage of the weekly plan. The adapter lives in the runner module (an additive table, `ddl-auto: update`). */
 interface PlanRepository {
     fun findBetween(from: LocalDate, to: LocalDate): List<PlannedSession>
+    fun upsert(plan: PlannedSession): PlannedSession
+    fun delete(date: LocalDate)
+
+    /** Convenience for callers that only write kind, distance and note. */
     fun upsert(
         date: LocalDate,
         kind: PlannedKind,
         distanceKm: Double?,
         note: String?,
         targetPaceSecondsPerKm: Double? = null,
-    ): PlannedSession
-    fun delete(date: LocalDate)
+    ): PlannedSession = upsert(PlannedSession(0, date, kind, distanceKm, note, targetPaceSecondsPerKm))
+}
+
+/**
+ * One place that turns the details of a planned session into the short Dutch line every page shows, so the plan page,
+ * the week forecast and the training assessment never describe the same plan differently.
+ */
+object PlanDescription {
+    /** "korte intervallen", "tempoblokken", or the kind itself when the owner chose no form. */
+    fun label(plan: PlannedSession): String = plan.form?.shortLabel ?: plan.kind.label.lowercase()
+
+    /** "6 × 400 m aan 3:50–3:55/km, pauze 90 s": one step. */
+    fun stepText(step: PlannedStep): String {
+        val head = if (step.reps > 1) "${step.reps} × ${meters(step.meters)}" else meters(step.meters)
+        val pace = paceRange(step.paceFast, step.paceSlow)?.let { " aan $it/km" }.orEmpty()
+        val rest = step.recoverySeconds?.takeIf { it > 0 }?.let { ", pauze ${duration(it)}" }.orEmpty()
+        return head + pace + rest
+    }
+
+    /** All steps: "4 × (400 m aan 3:50/km + 800 m aan 4:05/km)", null when no steps were planned. */
+    fun repsText(plan: PlannedSession): String? {
+        if (plan.steps.isEmpty()) return null
+        val body = plan.steps.joinToString(" + ") { stepText(it) }
+        return if (plan.blockRepeat > 1) "${plan.blockRepeat} × ($body)" else body
+    }
+
+    /** "3:55–4:05/km", "4:10/km" or null without a plan-level pace target. */
+    fun paceText(plan: PlannedSession): String? =
+        paceRange(plan.paceFast, plan.paceSlow)?.let { "$it/km" }
+
+    fun paceRange(fast: Double?, slow: Double?): String? = when {
+        fast == null && slow == null -> null
+        fast != null && slow != null && fast < slow -> "${PlanTargetPace.format(fast)}–${PlanTargetPace.format(slow)}"
+        else -> PlanTargetPace.format(fast ?: slow)
+    }
+
+    /** The structure only, for a day card. The plan-level pace is left out when the steps carry their own. */
+    fun details(plan: PlannedSession): String? {
+        val stepsHavePace = plan.steps.any { it.hasPace }
+        return listOfNotNull(repsText(plan), if (stepsHavePace) null else paceText(plan))
+            .takeIf { it.isNotEmpty() }?.joinToString(" · ")
+    }
+
+    /** Label plus structure: "korte intervallen · 6 × 800 m aan 3:55–4:05/km". */
+    fun full(plan: PlannedSession): String = listOfNotNull(label(plan), details(plan)).joinToString(" · ")
+
+    /** "800 m", "1 km", "1,6 km"; rounded to 10 m like the rest of the app. */
+    fun meters(meters: Double): String {
+        val rounded = (meters / 10).roundToInt() * 10
+        return when {
+            rounded < 1000 -> "$rounded m"
+            rounded % 1000 == 0 -> "${rounded / 1000} km"
+            else -> "%.1f".format(Locale.ROOT, rounded / 1000.0).replace('.', ',') + " km"
+        }
+    }
+
+    /** "90 s", "2 min", "1:30 min": short enough to sit in one line. */
+    fun duration(seconds: Int): String = when {
+        seconds < 120 -> "$seconds s"
+        seconds % 60 == 0 -> "${seconds / 60} min"
+        else -> "${clock(seconds)} min"
+    }
+
+    /** "10:00" from a number of seconds. */
+    fun clock(seconds: Int): String = "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
 }
 
 /** Parsing for the one target-pace input on the plan page. Accepts "4:00", "4.00" and "4,00" as min/km. */
@@ -176,7 +382,7 @@ object PlanMath {
     fun estimate(plan: PlannedSession, rate: EstimateRate?): Double? {
         if (plan.kind.isRest) return 0.0
         if (plan.kind.sessionClass == null) return null
-        val km = plan.distanceKm ?: return null
+        val km = plan.plannedDistanceKm ?: return null
         val perKm = rate?.trimpPerKm ?: return null
         return km * perKm
     }
@@ -209,7 +415,7 @@ object PlanMath {
             plannedCount = plans.size,
             plannedTrainingCount = plans.count { !it.kind.isRest },
             restCount = plans.count { it.kind.isRest },
-            plannedKm = plans.sumOf { it.distanceKm ?: 0.0 },
+            plannedKm = plans.sumOf { it.plannedDistanceKm ?: 0.0 },
             plannedLoad = estimates.takeIf { it.isNotEmpty() }?.sum(),
             plannedLoadCount = estimates.size,
             doneCount = done.size,

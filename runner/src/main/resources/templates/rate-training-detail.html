@@ -63,12 +63,40 @@
         <p class="lead" th:unless="${v.plan.hasPlan}">
             De app kan je uitvoering alleen aan een plan toetsen als je op deze dag iets gepland hebt.
         </p>
+        <p class="note" th:if="${v.plan.structure != null}">
+            Je plan: <strong th:text="${v.plan.structure}">korte intervallen · 6 × 800 m · 3:55–4:05/km</strong>
+        </p>
         <div class="stat-grid" th:if="${!#lists.isEmpty(v.plan.tiles)}">
             <div class="stat stat-text" th:each="t : ${v.plan.tiles}" th:classappend="${t.tone.css}">
                 <span class="label" th:text="${t.label}">Tempo</span>
                 <span class="value" th:text="${t.value}">4:00 → 4:08</span>
                 <span class="stat-sub" th:text="${t.sub}">verschil +3,3 %</span>
             </div>
+        </div>
+        <div class="table-wrap" th:if="${!#lists.isEmpty(v.plan.repRows)}">
+            <table class="rows table-stack">
+                <caption class="note-xs">Per herhaling: gepland tegenover wat je rondes laten zien</caption>
+                <thead>
+                <tr>
+                    <th scope="col">#</th>
+                    <th scope="col">Gepland</th>
+                    <th scope="col">Tempo gepland</th>
+                    <th scope="col">Gelopen</th>
+                    <th scope="col">Tempo gelopen</th>
+                    <th scope="col">Uitkomst</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="r : ${v.plan.repRows}">
+                    <td data-label="#" th:text="${r.number}">1</td>
+                    <td data-label="Gepland" th:text="${r.planned}">400 m</td>
+                    <td data-label="Tempo gepland" th:text="${r.plannedPace}">3:50–3:55/km</td>
+                    <td data-label="Gelopen" th:text="${r.actual}">400 m</td>
+                    <td data-label="Tempo gelopen" th:text="${r.actualPace}">3:52</td>
+                    <td data-label="Uitkomst"><span class="pill" th:classappend="${r.tone.css}" th:text="${r.verdict}">binnen je tempo</span></td>
+                </tr>
+                </tbody>
+            </table>
         </div>
         <p class="note mt-2" th:each="line : ${v.plan.lines}" th:text="${line}">-</p>
     </section>
