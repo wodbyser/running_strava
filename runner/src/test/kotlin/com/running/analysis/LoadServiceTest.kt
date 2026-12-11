@@ -75,11 +75,24 @@ class LoadServiceTest {
         garmin: GarminStub = GarminStub(zones, hrv(120), rhr(120)),
         props: GarminProperties = GarminProperties(),
         streams: Map<Long, ActivityStream>? = null,
+        overrides: PhysiologyOverrides? = null,
     ): Pair<LoadService, CountingRepo> {
         val repo = CountingRepo(FakeActivityRepository(activities, streams = streams ?: activities.filter { it.type == "Run" && it.averageHeartrate != null }.associate { it.id to stream(2400) }))
-        val perf = PerformanceService(repo, garmin, props, clock)
+        val perf = PerformanceService(repo, garmin, props, clock, overrides)
         val recovery = RecoveryService(garmin, tokens(), props, clock)
-        return LoadService(repo, garmin, perf, recovery, tokens(), props, clock) to repo
+        return LoadService(repo, garmin, perf, recovery, tokens(), props, clock, overrides) to repo
+    }
+
+    private class MemoryPhysiology : com.running.physiology.PhysiologyRepository {
+        private val values = mutableMapOf<com.running.physiology.PhysiologyParameter, com.running.physiology.ManualValue>()
+        private var method: com.running.physiology.ZoneMethod? = null
+        override fun findAll() = values.values.toList()
+        override fun find(parameter: com.running.physiology.PhysiologyParameter) = values[parameter]
+        override fun save(parameter: com.running.physiology.PhysiologyParameter, value: Double, updatedAt: Instant) =
+            com.running.physiology.ManualValue(parameter, value, updatedAt).also { values[parameter] = it }
+        override fun delete(parameter: com.running.physiology.PhysiologyParameter) { values.remove(parameter) }
+        override fun zoneMethod() = method
+        override fun saveZoneMethod(method: com.running.physiology.ZoneMethod?) { this.method = method }
     }
 
     /** A run every 2 days for 80 days, the last one yesterday. */
@@ -96,6 +109,19 @@ class LoadServiceTest {
         assertEquals(0.0, restDay.trimp)
         assertEquals(HrReference(190, 50, "").maxHr, o.reference!!.maxHr)
         assertTrue(o.reference!!.source.contains("Garmin"))
+    }
+
+    @Test
+    fun `a manual max HR and resting HR reach the load reference instead of Garmin`() {
+        val memory = MemoryPhysiology()
+        val overrides = PhysiologyOverrides(memory)
+        overrides.save(com.running.physiology.PhysiologyParameter.MAX_HR, 200.0)
+        overrides.save(com.running.physiology.PhysiologyParameter.RESTING_HR, 45.0)
+        val (s, _) = service(regular, overrides = overrides)
+        val ref = s.overview().reference!!
+        assertEquals(200, ref.maxHr)
+        assertEquals(45, ref.restHr)
+        assertTrue(ref.source.contains("handmatig"), ref.source)
     }
 
     @Test

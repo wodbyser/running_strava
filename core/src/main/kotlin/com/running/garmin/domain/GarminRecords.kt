@@ -199,6 +199,8 @@ data class GarminHeartRateZones(
     val zone5Floor: Int?,
     val maxHr: Int?,
     val source: GarminSource,
+    /** When the row was last written from Garmin; shown as "bijgewerkt" on the physiology page. */
+    val syncedAt: Instant? = null,
 ) {
     fun nullFieldCount() = countNulls(
         trainingMethod, restingHr, lactateThresholdHr, zone1Floor, zone2Floor, zone3Floor, zone4Floor, zone5Floor, maxHr,

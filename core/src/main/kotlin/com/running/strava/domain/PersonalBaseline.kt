@@ -23,13 +23,13 @@ data class PersonalBaseline(val typicalRunSpeedMs: Double?, val maxHr: Int?) {
 
         private const val RACE = 1
 
-        fun from(runs: List<Activity>, garminMaxHr: Int?, now: ZonedDateTime): PersonalBaseline? {
+        fun from(runs: List<Activity>, garminMaxHr: Int?, now: ZonedDateTime, manualMaxHr: Int? = null): PersonalBaseline? {
             val speeds = runs
                 .filter { it.workoutType != RACE && it.distance >= MIN_RUN_METERS && it.movingTime > 0 }
                 .map { it.distance.toDouble() / it.movingTime }
                 .sorted()
             val typical = if (speeds.size >= 5) speeds[speeds.size / 2] else null
-            val maxHr = HrZones.resolveMaxHr(runs, garminMaxHr, now)?.maxHr
+            val maxHr = HrZones.resolveMaxHr(runs, garminMaxHr, now, manualMaxHr)?.maxHr
             return PersonalBaseline(typical, maxHr).takeIf { it.usable }
         }
     }

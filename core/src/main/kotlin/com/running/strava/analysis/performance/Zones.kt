@@ -9,7 +9,8 @@ import java.time.YearMonth
 
 enum class ZoneSource(val text: String) {
     GARMIN("Garmin-instelling (laatst gesynchroniseerd)"),
-    APP("[app-schatting] % van geschatte max-HR"),
+    APP("[app-schatting] % van je max-HR"),
+    KARVONEN("[app-schatting] Karvonen met je rusthartslag"),
 }
 
 /**
@@ -35,6 +36,12 @@ data class HrZoneSet(val source: ZoneSource, val floors: List<Int>) {
         }
 
         fun app(maxHr: Int): HrZoneSet = HrZoneSet(ZoneSource.APP, HrZones.pctMax(maxHr).map { it.minBpm })
+
+        /** Karvonen / heart-rate reserve, when the owner has a rest HR. */
+        fun karvonen(maxHr: Int, restingHr: Int): HrZoneSet {
+            require(restingHr in 1 until maxHr) { "resting HR must be below max HR" }
+            return HrZoneSet(ZoneSource.KARVONEN, HrZones.karvonen(maxHr, restingHr).map { it.minBpm })
+        }
 
         private fun complete(r: GarminHeartRateZones) =
             r.zone1Floor != null && r.zone2Floor != null && r.zone3Floor != null && r.zone4Floor != null && r.zone5Floor != null

@@ -18,6 +18,7 @@ De eigenaar is altijd `BOTH` (alles volledig, geen enkele melding). Een account 
 | `/ai` | volledig | gedeeltelijk: prompt zegt expliciet dat rondes en hoogtemeters ontbreken | volledig |
 | `/next-training`, `/rate-training`, `/compare`, `/compare-runs`, `/coach` | volledig | gedeeltelijk (zelfde reden als hierboven) | volledig |
 | `/plan` | volledig | volledig | volledig |
+| `/physiology` | gedeeltelijk: zonder Garmin mist de lactaatdrempel en Garmin's eigen zones; de rest komt uit je trainingen en je eigen invoer | gedeeltelijk: de kritische snelheid en de tempozones hebben seconde-data nodig; max-HR, rusthartslag en Garmin's zones werken wel | volledig |
 | `/week` | gedeeltelijk: het advies van vandaag mist je herstelmetingen; de dagen erna zijn altijd een verwachting met de zekerheid erbij | volledig | volledig |
 
 Gedeeltelijke pagina's tonen bovenaan één gele regel (`capabilityNote`, layout). Niet-beschikbare pagina's sturen naar `/unavailable`

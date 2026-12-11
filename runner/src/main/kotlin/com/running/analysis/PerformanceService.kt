@@ -5,6 +5,7 @@ import com.running.config.GarminProperties
 import com.running.garmin.spi.GarminRepository
 import com.running.strava.analysis.EfVerdict
 import com.running.strava.analysis.HrZones
+import com.running.strava.analysis.MaxHrChoice
 import com.running.strava.analysis.isRun
 import com.running.strava.analysis.ActivityTime
 import com.running.strava.analysis.WeeklyVolume
@@ -164,6 +165,7 @@ class PerformanceService(
     private val garminRepository: GarminRepository,
     private val properties: GarminProperties,
     private val clock: Clock,
+    private val overrides: PhysiologyOverrides? = null,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val cache = ConcurrentHashMap<TenantKey<Triple<Long, Int?, String>>, RunAnalysis>()
@@ -185,8 +187,25 @@ class PerformanceService(
         val runs = eligibleRuns().sortedBy { it.startDate }
         if (runs.isEmpty()) return emptyList()
         val laps = activityRepository.findLapsForActivities(runs.map { it.id })
-        val maxHr = HrZones.resolveMaxHr(runs, garminRepository.findHeartRateZones(), ZonedDateTime.now(clock))?.maxHr
+        val maxHr = HrZones.resolveMaxHr(runs, garminRepository.findHeartRateZones(), ZonedDateTime.now(clock), overrides?.maxHr())?.maxHr
         return runs.map { analyze(it, laps[it.id].orEmpty(), maxHr) }
+    }
+
+    /**
+     * The validated critical-speed fit of the last 12 months, for the physiology page. Reuses the cached per-run
+     * analyses, so opening that page never computes the streams a second time.
+     */
+    fun criticalSpeedAssessment(): CriticalSpeed.Assessment {
+        val today = today()
+        val since = today.minusMonths(12)
+        val runs = eligibleRuns()
+            .filter { !ActivityTime.localDate(it).isBefore(since) }
+            .sortedBy { it.startDate }
+        if (runs.isEmpty()) return CriticalSpeed.assess(emptyList(), today)
+        val laps = activityRepository.findLapsForActivities(runs.map { it.id })
+        val maxHr = HrZones.resolveMaxHr(runs, garminRepository.findHeartRateZones(), ZonedDateTime.now(clock), overrides?.maxHr())?.maxHr
+        val efforts = runs.flatMap { analyze(it, laps[it.id].orEmpty(), maxHr).efforts }
+        return CriticalSpeed.assess(efforts, today)
     }
 
     /**
@@ -216,7 +235,7 @@ class PerformanceService(
         val cfg = config
         val stream = activityRepository.findStreams(a.id)
         val elevationPerKm = TerrainClass.elevationPerKm(a)
-        val baseline = PersonalBaselines.of(activityRepository, garminRepository)
+        val baseline = PersonalBaselines.of(activityRepository, garminRepository, overrides)
         val type = SessionClassifier.classify(laps, a.workoutType, elevationPerKm, a, baseline)
         val cleaned = stream?.let { CleanRun.clean(it, a.movingTime.toDouble()) }
         val date = ActivityTime.localDate(a)
@@ -257,13 +276,22 @@ class PerformanceService(
         )
     }
 
-    private fun zoneSet(pref: String?, maxHr: Int?): Pair<HrZoneSet?, String> {
-        val garmin = HrZoneSet.garmin(garminRepository.findHeartRateZones())
-        val app = maxHr?.let { HrZoneSet.app(it) }
+    private fun zoneSet(pref: String?, choice: MaxHrChoice?): Pair<HrZoneSet?, String> {
+        val rows = garminRepository.findHeartRateZones()
+        val garmin = HrZoneSet.garmin(rows)
+        val app = choice?.maxHr?.let { HrZoneSet.app(it) }
         val want = if (pref.equals("app", true)) "app" else if (pref.equals("garmin", true)) "garmin" else properties.performance.zoneSet
         val note = "Huidige zones toegepast op oude runs: de geschiedenis van je zone-instellingen is niet bekend. "
+        // A manual max HR or a chosen zone method on the physiology page wins over the page default, but not over an
+        // explicit "app"/"garmin" switch in the URL.
+        val preferred = if (pref.isNullOrBlank()) {
+            overrides?.hrZoneSet(rows, choice, overrides.restingHr() ?: HrZones.garminSetting(rows)?.restingHr)
+        } else {
+            null
+        }
         return when {
             want == "app" && app != null -> app to (note + ZoneSource.APP.text + ".")
+            preferred != null -> preferred to (note + preferred.source.text + ".")
             garmin != null && want != "app" -> garmin to (note + ZoneSource.GARMIN.text + ".")
             app != null -> app to (note + ZoneSource.APP.text + (if (want == "garmin") " (geen Garmin-zones beschikbaar)." else "."))
             else -> null to "Geen zones beschikbaar (geen Garmin-zones en geen hartslagdata voor een schatting van de max-HR)."
@@ -276,9 +304,10 @@ class PerformanceService(
         val today = today()
         val runs = eligibleRuns().sortedBy { it.startDate }
         val laps = activityRepository.findLapsForActivities(runs.map { it.id })
-        val maxHr = HrZones.resolveMaxHr(runs, garminRepository.findHeartRateZones(), ZonedDateTime.now(clock))?.maxHr
+        val maxHrChoice = HrZones.resolveMaxHr(runs, garminRepository.findHeartRateZones(), ZonedDateTime.now(clock), overrides?.maxHr())
+        val maxHr = maxHrChoice?.maxHr
         val all = runs.map { analyze(it, laps[it.id].orEmpty(), maxHr) }
-        val (set, zoneNote) = zoneSet(zonePref, maxHr)
+        val (set, zoneNote) = zoneSet(zonePref, maxHrChoice)
 
         fun inLast(d: LocalDate, days: Long) = d.isAfter(today.minusDays(days)) && !d.isAfter(today)
         fun inPrev(d: LocalDate, days: Long) = d.isAfter(today.minusDays(2 * days)) && !d.isAfter(today.minusDays(days))
@@ -316,7 +345,8 @@ class PerformanceService(
         val (hrCs, hrN) = (csAssessment.outcome as? CriticalSpeed.Outcome.Ok)?.let { CriticalSpeed.hrAtCs(it.fit) } ?: (null to 0)
         val garminRow = garminRepository.findHeartRateZones().firstOrNull { it.sport.equals("RUNNING", true) && it.lactateThresholdHr != null }
         val cs = CsView(
-            csAssessment.outcome, hrCs, hrN, csAssessment.validation, garminRow?.lactateThresholdHr, garminRow?.sport,
+            csAssessment.outcome, hrCs, hrN, csAssessment.validation,
+            overrides?.lactateThresholdHr() ?: garminRow?.lactateThresholdHr, garminRow?.sport,
             csAssessment.quality,
         )
 
@@ -449,8 +479,9 @@ class PerformanceService(
         val targets = ids.distinct().mapNotNull { id -> runs.firstOrNull { it.id == id } ?: activityRepository.findById(id)?.takeIf { it.isRun() } }
         if (targets.isEmpty()) return RunSet(emptyList(), null, "", emptyMap())
         val laps = activityRepository.findLapsForActivities(targets.map { it.id })
-        val maxHr = HrZones.resolveMaxHr(runs.ifEmpty { targets }, garminRepository.findHeartRateZones(), ZonedDateTime.now(clock))?.maxHr
-        val (set, note) = zoneSet(zonePref, maxHr)
+        val maxHrChoice = HrZones.resolveMaxHr(runs.ifEmpty { targets }, garminRepository.findHeartRateZones(), ZonedDateTime.now(clock), overrides?.maxHr())
+        val maxHr = maxHrChoice?.maxHr
+        val (set, note) = zoneSet(zonePref, maxHrChoice)
         val analyses = targets.map { analyze(it, laps[it.id].orEmpty(), maxHr) }
         val zones = if (set == null) emptyMap() else analyses.filter { it.histogram != null }.associate { it.id to ZoneDistribution.seconds(it.histogram!!, set) }
         return RunSet(analyses, set, note, zones)
@@ -460,8 +491,9 @@ class PerformanceService(
         val runs = eligibleRuns()
         val target = runs.firstOrNull { it.id == id } ?: activityRepository.findById(id)?.takeIf { it.isRun() } ?: return null
         val laps = activityRepository.findLapsForActivities((runs.map { it.id } + id).distinct())
-        val maxHr = HrZones.resolveMaxHr(runs.ifEmpty { listOf(target) }, garminRepository.findHeartRateZones(), ZonedDateTime.now(clock))?.maxHr
-        val (set, note) = zoneSet(zonePref, maxHr)
+        val maxHrChoice = HrZones.resolveMaxHr(runs.ifEmpty { listOf(target) }, garminRepository.findHeartRateZones(), ZonedDateTime.now(clock), overrides?.maxHr())
+        val maxHr = maxHrChoice?.maxHr
+        val (set, note) = zoneSet(zonePref, maxHrChoice)
         val analysis = analyze(target, laps[id].orEmpty(), maxHr)
         val zoneSeconds = if (set != null && analysis.histogram != null) ZoneDistribution.seconds(analysis.histogram, set) else null
         val profiles = (runs.filter { it.id != id } + target).distinctBy { it.id }.map { a -> profile(a, analyze(a, laps[a.id].orEmpty(), maxHr), set, ComparableRuns.eligible(a)) }

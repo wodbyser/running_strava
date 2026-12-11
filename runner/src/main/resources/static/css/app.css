@@ -1864,6 +1864,31 @@ html.theme-switching *::after {
     .footer { padding: var(--sp-4) var(--sp-4) var(--sp-6); }
 }
 
+/* Physiology page (improvement plan 2.4): one tile per parameter, with the value first and the source under it. */
+.param-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: var(--sp-4); }
+.param {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    padding: var(--sp-4);
+    background: var(--surface);
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-1);
+}
+.param.is-manual { border-color: var(--ok-line); box-shadow: inset 3px 0 0 var(--ok); }
+.param-head { display: flex; align-items: flex-start; gap: var(--sp-2); flex-wrap: wrap; margin-bottom: var(--sp-1); }
+.param-head h3 { font-size: var(--fs-sm); color: var(--muted); font-weight: 600; margin: 0; letter-spacing: 0.01em; }
+.param-head .badge { margin-left: auto; }
+.param-value { font-family: var(--font-display); font-size: clamp(1.7rem, 1.4rem + 0.8vw, 2.1rem); font-weight: 700; line-height: 1.1; color: var(--ink); }
+.param-value.is-empty { color: var(--muted); font-size: var(--fs-lg); }
+.param-source { font-size: var(--fs-sm); color: var(--ink-2); }
+.param .more { margin-top: var(--sp-2); }
+.param .inline-form input[type="text"] { width: 120px; }
+
+@media (max-width: 640px) {
+    .param-grid { grid-template-columns: 1fr; }
+}
+
 @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
     .spinner { animation-duration: 3s; }

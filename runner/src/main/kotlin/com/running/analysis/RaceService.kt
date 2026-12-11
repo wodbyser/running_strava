@@ -160,6 +160,7 @@ class RaceService(
     private val predictionLog: PredictionLogRepository,
     private val properties: GarminProperties,
     private val clock: Clock,
+    private val overrides: PhysiologyOverrides? = null,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val config: RaceConfig get() = properties.race.toConfig()
@@ -187,8 +188,8 @@ class RaceService(
         val today = today()
         val acts = activityRepository.findAll().filter { it.isRun() && !it.isFlagged && !it.isManual }.sortedBy { it.startDate }
         val laps = activityRepository.findLapsForActivities(acts.map { it.id })
-        val maxHr = HrZones.resolveMaxHr(acts, garminRepository.findHeartRateZones(), java.time.ZonedDateTime.now(clock))?.maxHr
-        val baseline = PersonalBaselines.of(activityRepository, garminRepository)
+        val maxHr = HrZones.resolveMaxHr(acts, garminRepository.findHeartRateZones(), java.time.ZonedDateTime.now(clock), overrides?.maxHr())?.maxHr
+        val baseline = PersonalBaselines.of(activityRepository, garminRepository, overrides)
         val runs = acts.map { a ->
             val elev = TerrainClass.elevationPerKm(a)
             RaceRun(
@@ -204,7 +205,8 @@ class RaceService(
     }
 
     private fun garminLtHr(): Int? =
-        garminRepository.findHeartRateZones().firstOrNull { it.sport.equals("RUNNING", true) && it.lactateThresholdHr != null }?.lactateThresholdHr
+        overrides?.lactateThresholdHr()
+            ?: garminRepository.findHeartRateZones().firstOrNull { it.sport.equals("RUNNING", true) && it.lactateThresholdHr != null }?.lactateThresholdHr
 
     fun goals(): List<RaceGoal> = goalRepository.findAll()
 

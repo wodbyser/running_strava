@@ -187,6 +187,7 @@ class LoadService(
     private val tokenRepository: StravaTokenRepositoryImpl,
     private val properties: GarminProperties,
     private val clock: Clock,
+    private val overrides: PhysiologyOverrides? = null,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val config: LoadConfig get() = properties.load.toConfig()
@@ -234,15 +235,18 @@ class LoadService(
 
     private fun reference(runs: List<Activity>, today: LocalDate, rows: List<GarminHeartRateZones>): HrReference? {
         val row = HrZones.garminSetting(rows)
-        // One policy, shared with every Prestaties page: Garmin's measured setting wins, otherwise the app estimate.
-        val choice = HrZones.resolveMaxHr(runs, row?.maxHr, ZonedDateTime.now(clock)) ?: return null
+        // One policy, shared with every Prestaties page: a manual value wins, then Garmin's setting, then the estimate.
+        val choice = HrZones.resolveMaxHr(runs, row?.maxHr, ZonedDateTime.now(clock), overrides?.maxHr()) ?: return null
+        val manualRest = overrides?.restingHr()
         val garminRest = row?.restingHr
             ?: LoadStats.median(garminRepository.findRestingHr(today.minusDays(28), today).mapNotNull { it.restingHr?.toDouble() })?.toInt()
-        val rest = garminRest ?: tokenRepository.getRestingHr()
+        val rest = manualRest ?: garminRest ?: tokenRepository.getRestingHr()
         if (rest == null || choice.maxHr <= rest) return null
         val source = when (choice.source) {
+            MaxHrSource.MANUAL_SETTING -> "handmatig ingesteld (fysiologie-pagina)"
             MaxHrSource.GARMIN_SETTING -> "Garmin-instelling (${if (row?.sport.equals("RUNNING", true)) "hardlopen" else "standaard"})"
-            MaxHrSource.APP_ESTIMATE -> "app-schatting (max-HR uit je runs, rusthartslag ${if (garminRest != null) "uit Garmin" else "handmatig"})"
+            MaxHrSource.APP_ESTIMATE -> "app-schatting (max-HR uit je runs, rusthartslag " +
+                (if (manualRest != null) "handmatig" else if (garminRest != null) "uit Garmin" else "handmatig") + ")"
         }
         return HrReference(choice.maxHr, rest, source)
     }
@@ -279,7 +283,7 @@ class LoadService(
     private fun sessionClass(a: Activity, laps: List<Lap>, medianMoving: Double?): SessionClass {
         if (!a.isRun()) return SessionClass.OTHER
         val elevPerKm = if (a.distance > 0) a.totalElevationGain / (a.distance / 1000.0) else 0.0
-        val type = SessionClassifier.classify(laps, a.workoutType, elevPerKm.toDouble(), a, PersonalBaselines.of(activityRepository, garminRepository))
+        val type = SessionClassifier.classify(laps, a.workoutType, elevPerKm.toDouble(), a, PersonalBaselines.of(activityRepository, garminRepository, overrides))
         val long = LongRun.isLongRun(a.workoutType, a.movingTime, medianMoving)
         return type.toSessionClass(long)
     }
@@ -294,8 +298,10 @@ class LoadService(
         val zoneRows = garminRepository.findHeartRateZones()
         val ref = reference(runs, today, zoneRows)
         val laps = activityRepository.findLapsForActivities(runs.map { it.id })
-        val set = HrZoneSet.garmin(zoneRows)
-            ?: HrZones.resolveMaxHr(runs, zoneRows, ZonedDateTime.now(clock))?.maxHr?.let { HrZoneSet.app(it) }
+        val maxChoice = HrZones.resolveMaxHr(runs, zoneRows, ZonedDateTime.now(clock), overrides?.maxHr())
+        val set = overrides?.hrZoneSet(zoneRows, maxChoice, ref?.restHr)
+            ?: HrZoneSet.garmin(zoneRows)
+            ?: maxChoice?.maxHr?.let { HrZoneSet.app(it) }
 
         val runDates = runs.map { ActivityTime.localDate(it) to it.movingTime.toDouble() }
         val sessions = if (ref == null) emptyList() else used.map { a ->

@@ -46,6 +46,7 @@ STRAVA_CLIENT_ID=xxx STRAVA_CLIENT_SECRET=xxx ./gradlew :runner:bootRun
 | `GET /patterns` | Detected training patterns: faster at the same heart rate, higher/lower HR at the same pace, faster interval recovery, long-run performance, volume without gain, better after rest. Comparability is checked first (HR or pace, distance, terrain, temperature); read-only, computed on demand |
 | `GET /race`, `/race/history` | Race prediction, goals, pacing plan, race readiness, and the look back at past races (read-only, computed on demand; `/race/data` is the JSON). Goals: `POST /race/goal`, `POST /race/goal/{id}/delete`; `POST /race/strava-recheck` re-reads every Strava summary once |
 | `GET /pain` | Pain journal (read-only, computed on demand): log where it hurts, 0 to 10 and the trend, next to the load and recovery of the 7 days before. `POST /pain/log`, `POST /pain/{id}/delete`; the load timeline shows the logs as markers |
+| `GET /physiology` | Physiological parameters with source, date, reliability and origin: max HR, resting HR, LTHR, critical speed, HR zones and pace zones. A manual value (`POST /physiology/override`, `POST /physiology/reset`) wins over Garmin and over the estimate on every page; `POST /physiology/zones` stores the HR-zone method (read-only otherwise, computed on demand) |
 | `GET /admin/users` | Owner only, only with `app.multi-user.enabled=true` (404 otherwise): users, counts, last sync, disable/enable, single-use invite codes |
 | `GET /blocks` | Two training blocks side by side (default 6 weeks; blocks end the day before a Strava-marked race or yesterday for "nu"; `fromA/tillA/fromB/tillB`, `weeks`, `w=true` applies a new length around the same end): volume, load, recovery, fitness. Read-only, computed on demand |
 | `GET /plan` | Weekly plan per day (`?week=YYYY-MM-DD`, Monday of that week), planned against done, estimated planned load against the usual build-up. `POST /plan/save` stores the seven days (a blank type clears a day) |
@@ -67,6 +68,8 @@ Scheduled sync: daily at 06:00 (`strava.sync.cron`), guarded by token presence.
 - A verdict about a run exists once, in `core`: `Evenness` (one formula and thresholds for "gelijkmatig"), `HrZones.resolveMaxHr`
   (Garmin's setting first, else the p95 estimate), `HrvClassifier` (Garmin's balanced range first, else the own median),
   `ComparableRuns`/`RunComparison` (one comparability filter and one set of noise margins) and `HardSession`/`toSessionClass`.
+  `Physiology`/`PhysiologyZones` (`com.running.physiology`) are the same for the parameters: which value wins (manual,
+  Garmin, estimate) and which HR-zone set every page uses (`hrSet`).
   Pages and services ask those; no page compares against its own thresholds or picks its own source.
 - `ktlint` dependency present in `buildSrc` but **not configured** in any module.
 

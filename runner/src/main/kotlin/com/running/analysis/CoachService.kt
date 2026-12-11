@@ -24,6 +24,7 @@ class CoachService(
     private val activityRepository: ActivityRepository,
     private val bestEffortService: BestEffortService,
     private val garminRepository: com.running.garmin.spi.GarminRepository? = null,
+    private val overrides: PhysiologyOverrides? = null,
 ) {
 
     data class HrZone(
@@ -96,11 +97,12 @@ class CoachService(
         val perRunMax = lastYear.mapNotNull { it.maxHeartrate?.toInt() }
         val garminRows = garminRepository?.findHeartRateZones().orEmpty()
         // One policy, shared with Belasting and every Prestaties page: Garmin's setting wins over the estimate.
-        val maxHrChoice = HrZones.resolveMaxHr(lastYear, garminRows, now)
+        val maxHrChoice = HrZones.resolveMaxHr(lastYear, garminRows, now, overrides?.maxHr())
         val maxHr = maxHrChoice?.maxHr
         val rawMax = perRunMax.maxOrNull()
         val maxHrSource = when {
             maxHrChoice == null -> "onbekend (geen hartslagdata)"
+            maxHrChoice.source == MaxHrSource.MANUAL_SETTING -> "handmatig ingesteld op de fysiologie-pagina"
             maxHrChoice.source == MaxHrSource.GARMIN_SETTING ->
                 "Garmin-instelling (${if (HrZones.garminSetting(garminRows)?.sport.equals("RUNNING", true) == true) "hardlopen" else "standaard"})"
             perRunMax.size < 5 -> "schatting: hoogste gemeten max-HR in ${perRunMax.size} run(s) van $window (te weinig data voor een robuuste schatting)"
@@ -183,7 +185,7 @@ class CoachService(
         val avgHr = agg.avgHr
         val avgCadence = agg.avgCadenceSpm
 
-        val baseline = PersonalBaselines.of(activityRepository, garminRepository)
+        val baseline = PersonalBaselines.of(activityRepository, garminRepository, overrides)
         val intervalSessions = recent.filter { SessionClassifier.classify(lapsByActivity[it.id].orEmpty(), it.workoutType, TerrainClass.elevationPerKm(it), it, baseline) == SessionType.INTERVAL }
         val intervalSessionsPerWeek = intervalSessions.size / recentWeeks.coerceAtLeast(1.0)
         // Contiguous rep laps (auto-lap) count as one rep.
@@ -273,7 +275,7 @@ class CoachService(
             runs.filter { a ->
                 a.workoutType != 1 && a.distance > 0 && a.movingTime > 0 &&
                     HrZones.isHardEffort(a.averageHeartrate, maxHr) &&
-                    SessionClassifier.classify(lapsByActivity[a.id].orEmpty(), a.workoutType, TerrainClass.elevationPerKm(a), a, PersonalBaselines.of(activityRepository, garminRepository)) == SessionType.STEADY
+                    SessionClassifier.classify(lapsByActivity[a.id].orEmpty(), a.workoutType, TerrainClass.elevationPerKm(a), a, PersonalBaselines.of(activityRepository, garminRepository, overrides)) == SessionType.STEADY
             }.forEach { a ->
                 result += RacePredictor.Anchor(a.distance.toDouble(), a.movingTime.toDouble(), "harde run ${formatDistance(a.distance)}, gem. HR ≥ 85% max (${date(a)})")
             }

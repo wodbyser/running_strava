@@ -290,7 +290,8 @@ object TrainingAssessment {
      * [activity] is the run to judge; [laps] its laps. [allRuns] is used only for the max-HR estimate and the
      * load context; [contextRuns] holds the runs of the last [LOAD_COMPARE_DAYS] + [LOAD_DAYS] days with their laps,
      * needed to recognise other hard sessions. [garminMaxHr] is Garmin's own setting when it stored one; it wins
-     * over the estimate, exactly as on every other page ([HrZones.resolveMaxHr]).
+     * over the estimate, exactly as on every other page ([HrZones.resolveMaxHr]). [manualMaxHr] is the owner's
+     * override and wins over both.
      */
     fun assess(
         activity: Activity,
@@ -299,15 +300,16 @@ object TrainingAssessment {
         contextRuns: List<ContextRun>,
         garminMaxHr: Int? = null,
         extra: ExtraContext = ExtraContext(),
+        manualMaxHr: Int? = null,
     ): Result {
         val elevationPerKm = TerrainClass.elevationPerKm(activity)
-        val baseline = PersonalBaseline.from(allRuns.filter { it.isRun() }, garminMaxHr, activity.startDate)
+        val baseline = PersonalBaseline.from(allRuns.filter { it.isRun() }, garminMaxHr, activity.startDate, manualMaxHr)
         val sessionType = if (laps.size > 1 || activity.workoutType == 1) {
             SessionClassifier.classify(laps, activity.workoutType, elevationPerKm, activity, baseline)
         } else {
             SessionType.STEADY
         }
-        val maxHrEstimate = HrZones.resolveMaxHr(allRuns.filter { it.isRun() }, garminMaxHr, activity.startDate)?.maxHr
+        val maxHrEstimate = HrZones.resolveMaxHr(allRuns.filter { it.isRun() }, garminMaxHr, activity.startDate, manualMaxHr)?.maxHr
         val avgHrPctMax = activity.averageHeartrate
             ?.takeIf { maxHrEstimate != null && maxHrEstimate!! > 0 }
             ?.let { it.toDouble() / maxHrEstimate!! * 100 }

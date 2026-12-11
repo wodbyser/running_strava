@@ -946,6 +946,51 @@ Dat is nuttiger dan alleen een algemene trainingsscore.
 
 ## 2.4. Persoonlijke trainingszones dynamisch aanpassen
 
+**Status: geïmplementeerd (11 december 2026).** Er is een aparte pagina `/physiology` (Coach-menu) met de vier
+parameters uit het voorstel plus de zones die eruit volgen. Per waarde staan waarde, bron, datum van laatste update,
+betrouwbaarheid en of ze automatisch of handmatig is; de voorbeeldrijen uit dit punt komen er letterlijk op terug
+("Voorlopige schatting", "Persoonlijke baseline", "Garmin-meting", "Modelschatting").
+
+- **Eén beleid in `core/.../physiology/Physiology.kt`:** *handmatig wint van gemeten, gemeten wint van geschat.*
+  `maxHr`, `restingHr`, `lactateThresholdHr` en `criticalSpeed` geven alle vier een `ParameterValue` met bron, status,
+  datum, betrouwbaarheid en `ParameterOrigin`. `HrZones.resolveMaxHr` kreeg dezelfde override-parameter, zodat elke
+  pagina die de max-HR vraagt dezelfde waarde krijgt. `PersonalBaseline`, `TrainingAssessment`, `LoadService`,
+  `PerformanceService`, `RaceService`, `CoachService`, `PeriodComparisonService`, `TrainingRatingService`,
+  `SessionKindService`, `AiAnalysisService` en `FrontendController` geven de override door; de LTHR-override gaat naar
+  de prestaties- en wedstrijdpagina, de rusthartslag-override naar de zones en de belastingpagina.
+- **Eén foute meting raakt de rest niet.** De max-HR-schatting blijft de p95 van de runmaxima; vanaf
+  `HrZones.SPIKE_PROOF_MIN_RUNS` (20) runs kan één uitschieter die niet meer zetten. Onder die grens zegt de pagina
+  eerlijk "Voorlopige schatting" met de uitleg dat één uitschieter nog meetrekt, en de hoogste genegeerde waarde staat
+  in de notitie. Een handmatige waarde buiten het toegestane bereik wordt geweigerd (120–230 bpm, 30–120 bpm,
+  100–220 bpm, 2:00–15:00/km) en nooit opgeslagen, dus een typefout kan de zones niet verpesten.
+- **Zones.** `PhysiologyZones.hrSet` is de enige plek die beslist welke hartslagzones de app gebruikt; zowel deze pagina
+  (`hr`, met bron en uitleg) als de analyses (`PhysiologyOverrides.hrZoneSet`) vragen het daar. Zo kan de pagina geen
+  andere zones tonen dan de rest van de app gebruikt. `PhysiologyZones` bouwt de vijf hartslagzones (Garmin, %max-HR of
+  Karvonen) en de zes tempozones uit de kritische snelheid. Een handmatige max-HR laat de automaat naar %max-HR
+  schakelen, anders zou de override alleen een getal op deze pagina veranderen. Een expliciete Garmin- of
+  Karvonen-keuze zonder bruikbare data valt terug op wat wél kan, met een regel die zegt waarom. De keuze
+  (`physiology_preference`) en de overrides (`physiology_override`) staan in twee nieuwe, additieve tabellen via
+  `ddl-auto: update`; geen Flyway.
+- **Opslag en caching.** `PhysiologyRepository` (interface in `core`) wordt in `runner` door JPA ingevuld.
+  `PhysiologyOverrides` is het enige lees- en schrijfpunt, met een cache van 60 seconden per tenant; een schrijfactie
+  wist die cache én de gecachte `PersonalBaseline`, zodat de nieuwe waarde meteen op elke pagina staat. De pagina zelf
+  hergebruikt de gecachte per-run-analyses van `PerformanceService` voor de kritische snelheid.
+- **Tests.** `core/src/test/.../PhysiologyTest.kt` (17 tests: volgorde handmatig/Garmin/schatting, uitschieter bij
+  genoeg en te weinig runs, rusthartslag-baseline en mediaan, LTHR, kritische snelheid, zones en Karvonen, dezelfde set
+  voor pagina en analyses, bereiken) en `LoadServiceTest` (een handmatige max- en rusthartslag komen door tot de
+  belastingsreferentie). `:core:test` en `:runner:test` slagen.
+- **In de browser nagekeken** (dev-profiel, H2, lokaal op 8091): de pagina rendert in donker en licht thema; max-HR
+  handmatig op 199 zetten verandert de zones meteen naar 100–118 bpm (50–60 % van 199) en de hero naar "Je zones rusten
+  op je eigen max-HR"; "Terug naar automatisch" herstelt de schatting; een waarde van 95 bpm geeft de foutmelding
+  "Vul voor maximale hartslag een waarde in tussen 120–230 bpm"; de kritische snelheid 4:00/km vult de tempozones
+  (drempel 4:00–4:33/km); Karvonen zonder rusthartslag en Garmin zonder Garmin-zones vallen terug met een uitleg. Ook op
+  390 px breed nagekeken: de parameterkaarten, de zonekolommen en het invulveld stapelen netjes; de begrippenlijst staat
+  daar in één kolom (net als op de andere pagina's) in plaats van in twee smalle.
+- **Bewust niet.** Geen medische claim: de pagina noemt zichzelf instellingen en schattingen en zegt dat pijn zwaarder
+  weegt dan elk getal. Geen geschiedenis per waarde (alleen de huidige waarde en haar datum), geen automatische
+  detectie van een "foute" meting, en geen overname van de kritische snelheid in de wedstrijdvoorspelling: die blijft
+  op de wedstrijdtijden en de bestaande fit rusten.
+
 Je max-HR en hartslagzones zijn fundamentele inputs voor veel andere
 berekeningen.
 

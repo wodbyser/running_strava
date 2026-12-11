@@ -57,6 +57,9 @@ object CapabilityMatrix {
         PageCapability("/blocks", "Blokken vergelijken", Level.FULL, Level.PARTIAL, garminNote = GARMIN_NO_STREAMS),
         PageCapability("/compare-runs", "Trainingen vergelijken", Level.FULL, Level.PARTIAL, garminNote = GARMIN_NO_STREAMS),
         PageCapability("/coach", "Profiel", Level.FULL, Level.PARTIAL, garminNote = GARMIN_NO_STREAMS),
+        PageCapability("/physiology", "Fysiologie", Level.PARTIAL, Level.PARTIAL,
+            stravaNote = "Gedeeltelijk beschikbaar: zonder Garmin mist de lactaatdrempel en Garmin's eigen zones; de rest komt uit je Strava-trainingen en je eigen invoer.",
+            garminNote = "Gedeeltelijk beschikbaar: de kritische snelheid en de tempozones hebben seconde-data per training nodig. Max-HR, rusthartslag en Garmin's zones werken wel."),
     )
 
     /** Longest matching entry; "/" only matches itself. JSON endpoints and POSTs are not part of the matrix. */

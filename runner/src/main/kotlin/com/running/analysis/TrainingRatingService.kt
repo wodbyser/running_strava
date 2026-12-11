@@ -33,6 +33,7 @@ class TrainingRatingService(
     private val garminRepository: GarminRepository? = null,
     private val planRepository: PlanRepository? = null,
     private val sessionKindService: SessionKindService? = null,
+    private val overrides: PhysiologyOverrides? = null,
 ) {
 
     data class Rated(val activity: Activity, val assessment: TrainingAssessment.Result)
@@ -55,7 +56,7 @@ class TrainingRatingService(
 
     /** The one max-HR policy, so the rating's HR percentages match every other page. */
     private fun maxHr(allRuns: List<Activity>): Int? =
-        HrZones.resolveMaxHr(allRuns, garminRepository?.findHeartRateZones().orEmpty(), ZonedDateTime.now())?.maxHr
+        HrZones.resolveMaxHr(allRuns, garminRepository?.findHeartRateZones().orEmpty(), ZonedDateTime.now(), overrides?.maxHr())?.maxHr
 
     private fun assess(activity: Activity, allRuns: List<Activity>, maxHr: Int?, deep: Boolean): Rated {
         val laps = activityRepository.findLaps(activity.id)

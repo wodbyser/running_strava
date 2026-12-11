@@ -38,6 +38,7 @@ import kotlin.math.abs
 class PeriodComparisonService(
     private val activityRepository: ActivityRepository,
     private val garminRepository: GarminRepository? = null,
+    private val overrides: PhysiologyOverrides? = null,
 ) {
 
     data class PeriodStats(
@@ -158,7 +159,7 @@ class PeriodComparisonService(
      * otherwise. Used only to keep hard efforts out of the "easy" EF population.
      */
     private fun estimateMaxHr(runs: List<Activity>): Int? =
-        HrZones.resolveMaxHr(runs, garminRepository?.findHeartRateZones().orEmpty(), ZonedDateTime.now())?.maxHr
+        HrZones.resolveMaxHr(runs, garminRepository?.findHeartRateZones().orEmpty(), ZonedDateTime.now(), overrides?.maxHr())?.maxHr
 
     private fun buildMonthlyTrend(runs: List<Activity>, lapsByActivity: Map<Long, List<Lap>>, maxHr: Int?): List<MonthlyPoint> =
         runs.groupBy { YearMonth.from(ActivityTime.localDate(it)) }.toSortedMap().map { (month, monthRuns) ->
@@ -176,7 +177,7 @@ class PeriodComparisonService(
         }
 
     private fun classify(runs: List<Activity>, lapsByActivity: Map<Long, List<Lap>>, range: DateRange, label: String, maxHr: Int?): Classified {
-        val baseline = PersonalBaselines.of(activityRepository, garminRepository)
+        val baseline = PersonalBaselines.of(activityRepository, garminRepository, overrides)
         val types = runs.associateWith { SessionClassifier.classify(lapsByActivity[it.id].orEmpty(), it.workoutType, TerrainClass.elevationPerKm(it), it, baseline) }
 
         val steady = runs.filter { types[it] == SessionType.STEADY }

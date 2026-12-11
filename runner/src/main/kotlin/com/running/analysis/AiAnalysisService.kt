@@ -52,6 +52,7 @@ class AiAnalysisService(
     private val caps: com.running.tenant.web.TenantCapabilities? = null,
     private val runComparisonService: RunComparisonService? = null,
     private val garminRepository: com.running.garmin.spi.GarminRepository? = null,
+    private val overrides: PhysiologyOverrides? = null,
 ) {
 
     companion object {
@@ -177,7 +178,7 @@ class AiAnalysisService(
                 if (activity.source == "GARMIN") appendLine("   Hoogtemeters: onbekend (niet beschikbaar uit Garmin)")
                 else appendLine("   Hoogtemeters: ${"%.0f".format(Locale.ROOT, activity.totalElevationGain)} m")
                 val laps = lapsByActivity[activity.id].orEmpty()
-                val structure = WorkoutStructure.describe(laps, activity.workoutType, TerrainClass.elevationPerKm(activity), PersonalBaselines.of(activityRepository, garminRepository))
+                val structure = WorkoutStructure.describe(laps, activity.workoutType, TerrainClass.elevationPerKm(activity), PersonalBaselines.of(activityRepository, garminRepository, overrides))
                 when {
                     structure != null -> appendLine("   Opbouw $TAG_ESTIMATE: $structure")
                     laps.size <= 1 -> appendLine("   Opbouw: geen laps, dus niet herkend")
@@ -222,8 +223,11 @@ class AiAnalysisService(
         val now = ZonedDateTime.now()
         val oneYearAgo = now.minusYears(1)
         val perRunMax = activities.filter { it.startDate.isAfter(oneYearAgo) }.mapNotNull { it.maxHeartrate?.toInt() }
-        val choice = HrZones.resolveMaxHr(activities, garminRepository?.findHeartRateZones().orEmpty(), now)
+        val choice = HrZones.resolveMaxHr(activities, garminRepository?.findHeartRateZones().orEmpty(), now, overrides?.maxHr())
             ?: return "Geschatte max. hartslag: onbekend (geen HR-data in de laatste 12 maanden)."
+        if (choice.source == MaxHrSource.MANUAL_SETTING) {
+            return "Max. hartslag: ${choice.maxHr} bpm (handmatig ingesteld door de gebruiker op de fysiologie-pagina)."
+        }
         if (choice.source == MaxHrSource.GARMIN_SETTING) {
             return "Max. hartslag: ${choice.maxHr} bpm (Garmin-instelling)."
         }
@@ -525,11 +529,11 @@ class AiAnalysisService(
 
     /** Workout structure (warm-up, sets per rep distance, recovery/floats, cool-down), or null if no intervals. */
     private fun formatIntervalSummary(laps: List<Lap>, workoutType: Int?, elevationPerKm: Double?): String? =
-        WorkoutStructure.describe(laps, workoutType, elevationPerKm, PersonalBaselines.of(activityRepository, garminRepository))
+        WorkoutStructure.describe(laps, workoutType, elevationPerKm, PersonalBaselines.of(activityRepository, garminRepository, overrides))
 
     /** Per-lap role label, consistent with the [WorkoutStructure] summary. */
     private fun lapLabels(laps: List<Lap>, workoutType: Int?, elevationPerKm: Double?): List<String> {
-        val baseline = PersonalBaselines.of(activityRepository, garminRepository)
+        val baseline = PersonalBaselines.of(activityRepository, garminRepository, overrides)
         val kinds = LapClassifier.classify(laps, workoutType, elevationPerKm, baseline)
         val structure = WorkoutStructure.analyze(laps, workoutType, elevationPerKm, baseline)
         val roles = mutableMapOf<Lap, String>()
@@ -839,7 +843,8 @@ class AiAnalysisService(
         if (total <= 0) return
         val source = when (zoneSet.source) {
             ZoneSource.GARMIN -> "Garmin-instelling"
-            ZoneSource.APP -> "app-schatting: procenten van je geschatte max-HR"
+            ZoneSource.APP -> "app-schatting: procenten van je max-HR"
+            ZoneSource.KARVONEN -> "app-schatting: Karvonen met je rusthartslag"
         }
         appendLine()
         appendLine("Tijd in hartslagzones $TAG_COMPUTED (zone-instelling: $source):")

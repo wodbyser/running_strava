@@ -17,6 +17,7 @@ import com.running.analysis.NextTrainingParams
 import com.running.analysis.PerfDates
 import com.running.analysis.PeriodComparisonService
 import com.running.analysis.PerformanceGlossary
+import com.running.analysis.PhysiologyOverrides
 import com.running.analysis.SessionKindService
 import com.running.analysis.TrainingRatingGlossary
 import com.running.analysis.TrainingRatingPageBuilder
@@ -82,6 +83,7 @@ class FrontendController(
     private val garminRepository: com.running.garmin.spi.GarminRepository,
     private val sessionKindService: SessionKindService,
     private val caps: com.running.tenant.web.TenantCapabilities,
+    private val physiologyOverrides: PhysiologyOverrides,
 ) {
     /** Server-side mode guard for the manual Strava routes (design §9.2): a GARMIN-only account never reaches the Strava use cases. */
     private fun withoutStrava(ra: RedirectAttributes): String? {
@@ -308,7 +310,7 @@ class FrontendController(
         val laps = activityRepository.findLaps(a.id)
         model.addAttribute("laps", buildLapRows(laps, a))
         model.addAttribute("hasLaps", laps.size > 1)
-        model.addAttribute("sessionType", if (laps.size > 1 || a.workoutType == 1) sessionLabel(SessionClassifier.classify(laps, a.workoutType, TerrainClass.elevationPerKm(a), a, PersonalBaselines.of(activityRepository, garminRepository))) else null)
+        model.addAttribute("sessionType", if (laps.size > 1 || a.workoutType == 1) sessionLabel(SessionClassifier.classify(laps, a.workoutType, TerrainClass.elevationPerKm(a), a, PersonalBaselines.of(activityRepository, garminRepository, physiologyOverrides))) else null)
 
         return "activity"
     }
@@ -375,7 +377,7 @@ class FrontendController(
     /** Automatic (heuristic) role per lap; "-" when there is only one lap. */
     private fun lapLabels(laps: List<Lap>, activity: Activity): List<String> {
         if (laps.size < 2) return laps.map { "-" }
-        val kinds = LapClassifier.classify(laps, activity.workoutType, TerrainClass.elevationPerKm(activity), PersonalBaselines.of(activityRepository, garminRepository))
+        val kinds = LapClassifier.classify(laps, activity.workoutType, TerrainClass.elevationPerKm(activity), PersonalBaselines.of(activityRepository, garminRepository, physiologyOverrides))
         val race = activity.workoutType == 1
         return kinds.map { kind ->
             when {
@@ -707,7 +709,7 @@ class FrontendController(
             .take(50)
         // The kind of session, recognised from the laps the same way as on the performance and comparison pages.
         val laps = activityRepository.findLapsForActivities(runs.map { it.id })
-        val baseline = PersonalBaselines.of(activityRepository, garminRepository)
+        val baseline = PersonalBaselines.of(activityRepository, garminRepository, physiologyOverrides)
         val kinds = runs.associate { a ->
             val type = SessionClassifier.classify(laps[a.id].orEmpty(), a.workoutType, TerrainClass.elevationPerKm(a), a, baseline)
             a.id to (RunComparisonPage.typeLabel(type) to when (type) {

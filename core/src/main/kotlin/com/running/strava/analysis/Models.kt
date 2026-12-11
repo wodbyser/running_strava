@@ -263,9 +263,10 @@ object HrZones {
 
     /**
      * App ESTIMATE of max HR: 95th percentile (nearest rank) of the per-run max HR values, to ignore strap
-     * spikes. From 20 runs on the top 5 % never sets the estimate, so one outlier cannot move the zones. Below that
-     * the app uses the plain maximum: with so few runs it cannot tell a spike from a real peak. It is a lower bound
-     * of the true max HR unless the runner regularly runs all-out.
+     * spikes. From [SPIKE_PROOF_MIN_RUNS] runs on the top 5 % never sets the estimate, so one outlier cannot move
+     * the zones; below that the p95 is computed over too few values and one spike can still pull it up (and under
+     * five runs the app has no choice but the plain maximum). It is a lower bound of the true max HR unless the
+     * runner regularly runs all-out.
      */
     fun estimateMaxHr(perRunMax: List<Int>): Int? {
         if (perRunMax.isEmpty()) return null
@@ -274,6 +275,9 @@ object HrZones {
         val rank = ceil(0.95 * s.size).toInt().coerceIn(1, s.size)
         return s[rank - 1]
     }
+
+    /** From this many runs the p95 is spike-proof; the physiology page uses it for its "voorlopig" wording. */
+    const val SPIKE_PROOF_MIN_RUNS = 20
 
     /**
      * The runs the max-HR estimate is based on: the 12 months before [now]; if there are none, all runs.
@@ -287,18 +291,29 @@ object HrZones {
         estimateMaxHr(maxHrWindow(runs, now).mapNotNull { it.maxHeartrate?.toInt() })
 
     /**
-     * The one max-HR policy. A usable Garmin setting wins, because it is a value the owner measured and entered;
-     * otherwise the app estimate. No page chooses a source on its own: the load page and every Prestaties page ask
-     * this. [garminMaxHr] is null when Garmin stored no usable setting.
+     * The one max-HR policy. A value the owner set by hand wins over everything, because that is the only way to
+     * correct a wrong measurement without it leaking into every analysis. Then a usable Garmin setting, because it is
+     * a value the owner measured and entered; otherwise the app estimate. No page chooses a source on its own.
+     * [garminMaxHr] is null when Garmin stored no usable setting; [manualMaxHr] is null when there is no override.
      */
-    fun resolveMaxHr(runs: List<Activity>, garminMaxHr: Int?, now: ZonedDateTime): MaxHrChoice? {
+    fun resolveMaxHr(
+        runs: List<Activity>,
+        garminMaxHr: Int?,
+        now: ZonedDateTime,
+        manualMaxHr: Int? = null,
+    ): MaxHrChoice? {
+        if (manualMaxHr != null && manualMaxHr > 0) return MaxHrChoice(manualMaxHr, MaxHrSource.MANUAL_SETTING)
         if (garminMaxHr != null && garminMaxHr > 0) return MaxHrChoice(garminMaxHr, MaxHrSource.GARMIN_SETTING)
         return estimateMaxHrForRuns(runs, now)?.let { MaxHrChoice(it, MaxHrSource.APP_ESTIMATE) }
     }
 
     /** Same policy, over Garmin's stored settings instead of one value. */
-    fun resolveMaxHr(runs: List<Activity>, garminRows: List<GarminHeartRateZones>, now: ZonedDateTime): MaxHrChoice? =
-        resolveMaxHr(runs, garminSetting(garminRows)?.maxHr, now)
+    fun resolveMaxHr(
+        runs: List<Activity>,
+        garminRows: List<GarminHeartRateZones>,
+        now: ZonedDateTime,
+        manualMaxHr: Int? = null,
+    ): MaxHrChoice? = resolveMaxHr(runs, garminSetting(garminRows)?.maxHr, now, manualMaxHr)
 
     /** Garmin's own max-HR setting: the running row wins over the default row. Null when Garmin stored none. */
     fun garminSetting(rows: List<GarminHeartRateZones>): GarminHeartRateZones? =
@@ -307,6 +322,7 @@ object HrZones {
 }
 
 enum class MaxHrSource(val text: String) {
+    MANUAL_SETTING("handmatig ingesteld"),
     GARMIN_SETTING("Garmin-instelling"),
     APP_ESTIMATE("app-schatting"),
 }

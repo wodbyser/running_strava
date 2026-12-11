@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service
 class SessionKindService(
     private val activityRepository: ActivityRepository,
     private val garminRepository: GarminRepository,
+    private val overrides: PhysiologyOverrides? = null,
 ) {
     /** One choice of a "Soort training" filter: the value in the URL, the Dutch label and how many activities it holds. */
     data class Option(val value: String, val label: String, val count: Int)
@@ -30,7 +31,7 @@ class SessionKindService(
         val runs = activities.filter { it.isRun() }
         if (runs.isEmpty()) return emptyMap()
         val laps = activityRepository.findLapsForActivities(runs.map { it.id })
-        val baseline = PersonalBaselines.of(activityRepository, garminRepository)
+        val baseline = PersonalBaselines.of(activityRepository, garminRepository, overrides)
         return runs.associate { a ->
             a.id to SessionClassifier.classify(laps[a.id].orEmpty(), a.workoutType, TerrainClass.elevationPerKm(a), a, baseline)
         }

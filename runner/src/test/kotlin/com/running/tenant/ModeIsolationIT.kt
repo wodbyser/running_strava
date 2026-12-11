@@ -85,6 +85,7 @@ class ModeIsolationIT @Autowired constructor(
     private val pages = listOf(
         "/", "/activities", "/pbs", "/recovery", "/performance", "/load", "/load/response", "/race", "/race/history", "/ai",
         "/next-training", "/rate-training", "/compare", "/compare-runs", "/blocks", "/coach", "/settings", "/plan", "/week",
+        "/physiology",
     )
 
     @Test
