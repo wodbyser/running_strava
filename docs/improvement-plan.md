@@ -1279,180 +1279,372 @@ conditietrend, de voorspelling van `/race`).
 
 ## 3.2. Maak een betere navigatiestructuur
 
-Nu heeft de navigatie drie uitklapmenu's met samen negentien links,
-plus Dashboard, Instellingen en Gebruikers. Dat is te veel om te
-onthouden, en een deel van de pagina's overlapt:
+**Hoge prioriteit --- Frontend**
 
--   `/coach` (Profiel) en `/physiology` (Fysiologie) tonen allebei
-    hartslagzones; `/coach` toont ook wedstrijdvoorspellingen, net als
-    `/race`.
--   `/week` (Weekadvies) en `/plan` (Weekplanning) bewaren allebei een
-    eigen weekplan; `/next-training` is het advies voor één dag van die
-    week.
--   `/race` en `/race/prep` tonen allebei het doel en de wedstrijdweek.
--   Eén training staat verspreid over vier pagina's: `/activity/{id}`,
-    `/performance/run/{id}`, `/rate-training/{id}` en de verklaring in
-    `/deviations`.
--   Drie vergelijkingspagina's: `/compare`, `/blocks`, `/compare-runs`.
+**Huidige stand (gecontroleerd op 12 december 2026).** De balk bevat
+Dashboard, drie uitklapmenu's (Trainingen 3, Analyse 9, Coach 9: samen
+21 links), Instellingen en Gebruikers, plus losse thema- en menuknoppen.
+Daarnaast bestaan pagina's die alleen via een andere pagina te vinden
+zijn: `/load/response` en `/race/history` (als `.seg` bovenaan Belasting
+en Wedstrijd), `/performance/run/{id}` en `/rate-training/{id}`. Er is
+geen afmeldlink in de layout (alleen op `/setup`). Het dashboard uit 3.1
+is gebouwd; de navigatie is nog de oude. `docs/ui-guidelines.md` §9
+schrijft de oude balk nog voor ("vier items, een nieuwe pagina in een
+dropdown") en moet in dezelfde wijziging mee.
 
-De regel: **vijf hoofdonderdelen, geen uitklapmenu's.** Elk onderdeel
-is één pagina met bovenaan tabbladen (een gesegmenteerde balk) voor de
-varianten. Op een telefoon worden de vijf onderdelen een vaste balk
-onderaan het scherm.
+Overlap die de navigatie nu zichtbaar maakt:
 
-  Onderdeel        Route              Tabbladen
-  ---------------- ------------------ ---------------------------------------------------------------
-  **Vandaag**      `/`                geen (dashboard, zie 3.1); de uitleg staat op `/today`
-  **Planning**     `/week`            Week · Planning bewerken · Vandaag in detail
-  **Trainingen**   `/activities`      Alle trainingen · Records · Vergelijken
-  **Analyse**      `/load`            Belasting · Herstel · Prestaties · Patronen · Klachten
-  **Wedstrijd**    `/race`            Voorbereiding · Voorspelling en pacing · Historiek
+-   **Profiel en Fysiologie.** `/coach` en `/physiology` tonen allebei
+    hartslagzones. `/coach` heeft bovendien een eigen formulier voor de
+    rusthartslag (`POST /coach/rhr`), naast de override op `/physiology`:
+    twee invoerplekken voor één parameter, terwijl `Physiology` de enige
+    beslisser hoort te zijn. `/coach` toont ook wedstrijdvoorspellingen
+    (die staan op `/race`) en een eigen syncknop (`/coach/sync`).
+-   **Week, Weekplanning, Volgende training, Vandaag.** `/week` en `/plan`
+    bewaren hetzelfde plan (`PlanService`), maar via twee editors: `/week`
+    zet per dag alleen soort en kilometers, `/plan` de volledige dag
+    (structuur, tempobanden, notitie). `/next-training` is het advies voor
+    één geplande training, `/today` de uitleg van het dagadvies. Vier
+    menu-items voor één vraag: "wat doe ik deze week?".
+-   **Wedstrijd.** `/race`, `/race/prep` en `/race/history` zijn al één
+    trio met een `.seg`, maar Voorbereiding staat daarnaast als eigen
+    menu-item, en beide pagina's tonen het doel in een eigen vorm
+    ("Doelen" tegenover "Doelwedstrijd").
+-   **Eén training op vier plekken**: `/activity/{id}` (met knoppen
+    "Beoordeling" en "Prestatie-analyse"), `/performance/run/{id}` (met
+    "Waarom deze training afweek"), `/rate-training/{id}` en de
+    samenvatting op `/deviations`. De lijst `/rate-training` is een tweede
+    trainingslijst (laatste 50) naast `/activities`, en de enige plek
+    buiten `/compare-runs` waar je runs aanvinkt om te vergelijken.
+-   **Drie vergelijkingspagina's**: `/compare-runs`, `/compare`, `/blocks`.
 
-Rechts in de balk staat één profielmenu (icoon): Profiel en zones,
-AI-analyse, Instellingen, en Gebruikers voor de eigenaar.
+### De regel: drie niveaus, elk met één vaste component
 
-Samenvoegingen die daarbij horen:
+1.  **Onderdeel** (de topbalk): vijf woorden, geen uitklapmenu's. Op een
+    telefoon een vaste balk onderaan met icoon en label.
+2.  **Tabblad** (een tabbalk direct onder de paginatitel): zusterpagina's
+    binnen een onderdeel, elk met een eigen URL. Eén fragment,
+    `fragments :: tabs(section, active)`, gevoed door één lijst in code
+    (geen links die per template worden overgetypt).
+3.  **Weergave** (de bestaande `.seg` in de paginakop of een kaartkop):
+    varianten binnen één onderwerp, zoals Dag · Week · Maand op Herstel of
+    de zonemethode op Prestaties. Een weergave mag een eigen URL houden.
 
--   **Planning.** `/week` wordt de enige weekpagina. Het bewerken van
-    het plan (`/plan`) is een tabblad ervan, en `/next-training` wordt
-    het detail van een dag in de week. De Daily Advisor blijft de enige
-    beslissingslaag; alleen de schermen worden samengevoegd.
--   **Eén pagina per training.** `/activity/{id}` krijgt tabbladen:
-    Overzicht · Analyse (nu `/performance/run/{id}`) · Beoordeling (nu
-    `/rate-training/{id}`). De verklaring uit `/deviations` staat in
-    Analyse. `/deviations` blijft als overzicht, onder Analyse → Patronen.
--   **Vergelijken.** Eén pagina met drie modi: Trainingen (nu
-    `/compare-runs`, te starten door runs aan te vinken in de lijst),
-    Periodes (nu `/compare`) en Blokken (nu `/blocks`).
+Nooit dieper dan drie niveaus, nooit tabbladen in tabbladen, en een
+niveau ziet er overal hetzelfde uit. Tabbladen zijn een onderstreepte
+rij (geen pillen), weergaven de `.seg`; zo ziet de gebruiker aan de vorm
+op welk niveau hij klikt.
+
+### Indeling: elke pagina heeft één plek
+
+  Onderdeel        Tabbladen (route)                                                     Weergaven en dieptepagina's
+  ---------------- --------------------------------------------------------------------- ---------------------------------------------------------------------------
+  **Vandaag**      geen (`/`, het dashboard uit 3.1)                                     `/today` ("Waarom deze training?", met terugpijl naar Vandaag)
+  **Planning**     Week (`/week`) · Plan bewerken (`/plan`)                              Een dag in de week opent `/next-training?date=…` als dagdetail
+  **Trainingen**   Alle trainingen (`/activities`) · Records (`/pbs`) · Vergelijken      Vergelijken: Trainingen (`/compare-runs`) · Periodes (`/compare`) · Blokken (`/blocks`); één training: zie hieronder
+  **Analyse**      Belasting (`/load`) · Herstel · Prestaties · Patronen · Klachten      Belasting: Belasting · Reactie op training (`/load/response`); Patronen: Patronen · Afwijkende trainingen (`/deviations`); Herstel: Dag · Week · Maand
+  **Wedstrijd**    Voorbereiding (`/race/prep`) · Voorspelling en pacing (`/race`) · Terugblik (`/race/history`)   ---
+
+Rechts in de balk staat één profielmenu (rondje met de initiaal):
+Profiel en zones (`/physiology`), AI-analyse (`/ai`), Instellingen
+(`/settings`, met het blok Gegevens en `/backfill`), Gebruikers (alleen
+eigenaar, alleen met multi-user), de themakeuze (licht · donker ·
+systeem, in plaats van de losse knop) en Afmelden (alleen als er een
+login is). De topbalk bevat daarmee: merk, vijf onderdelen, profielmenu.
+Niets anders.
+
+Pagina's buiten de navigatie blijven buiten de navigatie: `/login`,
+`/register`, `/setup`, `/unavailable`, de foutpagina en de JSON-routes
+(`/…/data`, `/garmin/matches/*`).
+
+### Samenvoegingen
+
+-   **Planning.** Er komt geen tweede opslag bij; die is al één. Wel één
+    bewerkplek: `/plan` is de editor. Het snelle formulier op `/week`
+    (`POST /week/plan`, soort en kilometers) blijft als "Snel aanpassen"
+    met een link "Volledig bewerken" naar de dag op `/plan`. Een klik op
+    een dag in `/week` opent `/next-training` met die datum ingevuld.
+    De Daily Advisor blijft de enige beslissingslaag; alleen schermen
+    worden samengevoegd. `/today` hoort bij Vandaag, niet bij Planning.
+-   **Eén pagina per training.** `/activity/{id}`, `/performance/run/{id}`
+    en `/rate-training/{id}` krijgen één gedeelde kop
+    (`fragments :: runHeader(a, active)`: naam, datum, kerncijfers, tabs
+    Overzicht · Analyse · Beoordeling). De drie controllers en URL's
+    blijven; voor de gebruiker is het één pagina. Analyse verschijnt alleen
+    als de run detailmetingen heeft (nu `stravaUsed`), Beoordeling alleen
+    bij een run; een fietstocht heeft alleen Overzicht. De verklaring
+    ("Waarom deze training afweek") staat in Analyse.
+-   **Eén trainingslijst.** `/activities` krijgt de bestaande
+    run-kiezer (`form[data-pick]` uit `layout.html`): aanvinken en
+    "Vergelijk" start Vergelijken. Daarmee is de lijst `/rate-training`
+    overbodig; die route verwijst door naar `/activities`.
+-   **Vergelijken.** Eén tabblad, drie weergaven met één gedeelde kop.
+    Standaard Trainingen; de drie bestaande pagina's en hun parameters
+    blijven werken.
+-   **Patronen en afwijkingen.** `/patterns` en `/deviations` gaan over
+    hetzelfde ("wat valt de app op in je runs") en worden twee weergaven
+    van het tabblad Patronen. Beide houden hun eigen periode en URL.
+-   **Belasting.** `/load/response` blijft een weergave van Belasting,
+    geen sectie op dezelfde pagina: Belasting is al de langste pagina, en
+    de `.seg` bestaat al.
 -   **Wedstrijd.** Met een doelwedstrijd opent Wedstrijd op
-    Voorbereiding (nu `/race/prep`); zonder doel op Voorspelling.
-    `/race` en `/race/prep` delen één doelkaart in plaats van twee.
--   **Profiel en zones.** `/coach` en `/physiology` worden één pagina:
-    de parameters en zones uit `/physiology` (met bron en override),
-    aangevuld met het loopprofiel en het weekvolume uit `/coach`. De
-    wedstrijdvoorspellingen verdwijnen van `/coach`; die staan op `/race`.
--   **Trainingseffecten** (`/load/response`) wordt een sectie van
-    Belasting, geen eigen menu-item.
--   **AI** is geen menu-item meer maar een knop op elke pagina (zie 3.5).
-    `/ai` voor de hele historiek blijft bereikbaar via het profielmenu.
+    Voorbereiding, zonder doel op Voorspelling en pacing. De doelkaart
+    wordt één fragment dat op beide pagina's staat. Het losse menu-item
+    "Wedstrijdvoorbereiding" verdwijnt.
+-   **Profiel en zones.** `/physiology` wordt de pagina; `/coach` verwijst
+    ernaar door. Het loopprofiel en het weekvolume van `/coach` krijgen
+    een sectie "Loopprofiel" onderaan `/physiology`. De zones van `/coach`
+    vervallen (die van `/physiology` volgen al `hrSet`), de
+    wedstrijdvoorspellingen ook (die staan op `/race`), net als
+    `/coach/sync` (sync staat in Instellingen). De rusthartslag die via
+    `/coach/rhr` is bewaard, wordt eenmalig een handmatige override in
+    `Physiology`, zodat er één invoerplek en één bron blijft; `PhysiologyService`
+    en `LoadService` lezen dan niet meer apart uit `StravaTokenRepositoryImpl`.
+-   **AI** is geen menu-item meer maar een knop in elke paginakop
+    (zie 3.5). `/ai` voor de hele historiek staat in het profielmenu.
 -   **Beheer** (`/backfill`, syncopties, export) staat in Instellingen.
 
-Alle oude routes blijven werken als doorverwijzing naar het juiste
-tabblad, zodat bladwijzers en links in AI-prompts niet breken.
+### Wat ervoor moet gebeuren
 
-Resultaat: vijf woorden in de navigatie in plaats van negentien links,
-en elke vraag heeft één plek.
+-   **Beschikbaarheid per gebruiker.** Tabbladen volgen
+    `@tenantCaps.available(path)` zoals het huidige menu: een tabblad dat
+    niet bestaat voor de bron van de gebruiker wordt niet getoond, en een
+    onderdeel zonder beschikbare tabbladen verdwijnt. Een tab leidt nooit
+    naar `/unavailable`.
+-   **Actief onderdeel.** Eén tabel in code koppelt elk pad aan onderdeel
+    en tabblad (ook `/activity/…`, `/performance/run/…`, `/today`,
+    `/next-training`), in plaats van de `data-match`-tekenreeksen in
+    `layout.html`. Dezelfde tabel levert de tabbalk en het label van de
+    actieve onderdeelknop.
+-   **Doorverwijzingen** voor wat verdwijnt: `/coach` → `/physiology`,
+    `/rate-training` → `/activities`. Querystrings gaan mee. Alle andere
+    routes blijven echte pagina's, zodat bladwijzers en links in
+    AI-prompts niet breken.
+-   **Opruimen**: de dropdown-code in `layout.html` (plaatsing van
+    panelen, één open tegelijk, Escape) en de `.nav-panel`-stijlen
+    verdwijnen; de links "Weekplanning", "Profiel" en "Naar Dashboard"
+    in templates wijzen naar de nieuwe namen.
+-   **Documentatie**: `docs/ui-guidelines.md` §9 herschrijven naar deze
+    drie niveaus; de tabel Key Endpoints in `AGENTS.md` bijwerken voor
+    `/coach` en `/rate-training`.
+
+### Hoe het eruitziet
+
+Premium betekent hier: rustig, vast en voorspelbaar (zie de visuele
+regels in 3.4).
+
+-   **Topbalk**: de bestaande donkere balk (`--topbar-bg`). De vijf
+    onderdelen in Barlow Condensed, 600, licht gespatieerd; het actieve
+    onderdeel wit met een accentstreep van 2 px onderaan, de andere
+    gedempt. Geen iconen in de balk op desktop.
+-   **Tabbalk**: één rij tekstlinks onder de titel op een haarlijn
+    (`--line`), het actieve tabblad met dezelfde accentstreep als de
+    topbalk. Zo is de taal van "waar ben ik" overal dezelfde. Op een
+    telefoon schuift de rij zijwaarts met een zachte vervaging aan de rand.
+-   **Kleverigheid**: alleen de topbalk en de `.toc` blijven staan; de
+    tabbalk scrollt mee. Nooit drie kleverige lagen.
+-   **Telefoon**: de vijf onderdelen als balk onderaan (icoon 24 px +
+    label 12 px, tikvlak 56 px, `env(safe-area-inset-bottom)`); bovenaan
+    alleen merk en profielmenu. Eén iconenset, lijndikte gelijk aan het
+    merkteken, als SVG-sprite in `/img/icons.svg`.
+-   **Overgangen**: geen animatie bij het wisselen van tabblad behalve de
+    accentstreep (150 ms, uit bij `prefers-reduced-motion`).
+
+Resultaat: vijf woorden in de navigatie in plaats van 21 links, en elke
+pagina heeft precies één plek. Klaar als elke pagina uit de tabel
+hierboven bereikbaar is in hoogstens twee klikken vanaf de topbalk, het
+actieve onderdeel en tabblad overal klopt (ook op dieptepagina's), en de
+balk op 375 px breed zonder afbreken past, in licht en donker.
 
 ## 3.3. Maak grafieken interactiever
 
-**Middel-hoge prioriteit**
+**Middel-hoge prioriteit --- Frontend**
 
-Je hebt veel statistieken. Ik zou de grafieken interactiever maken in
-plaats van nog meer grafieken toe te voegen. Belangrijk is dat **elke**
-grafiek zich hetzelfde gedraagt; daarom één gedeeld gedrag in
-`window.RC` (`layout.html`), niet per pagina.
+**Huidige stand.** Er staan ruim veertig grafieken in veertien templates,
+elk met een eigen inline `new Chart(...)`-script. `window.RC` in
+`layout.html` geeft al gedeelde stijl (thema, aslabels, `fullDate`) en
+klikbare punten (`RC.link`, `rangeUrl`, `idsUrl`), maar elke pagina
+beslist zelf over tooltips, gaten, markeringen en periode. Het resultaat
+is dat dezelfde handeling per pagina anders werkt.
+
+Ik zou de grafieken interactiever maken in plaats van er meer toe te
+voegen, en vooral: **elke tijdgrafiek gedraagt zich hetzelfde**. Daarom
+één bouwsteen, `RC.timeChart(canvas, spec)` in een eigen bestand
+`static/js/charts.js` (zie 3.7), die de pagina's een voor een overnemen.
 
 Het gedrag van elke tijdgrafiek:
 
--   **Hover**: één tooltip met de volledige Nederlandse datum, de
-    waarde met eenheid, en de naam van de run (`PerfDates`).
--   **Klik op een punt** opent de training (`/activity/{id}`); klik op
-    een dag zonder run opent de dag op Herstel.
--   **Periode**: dezelfde knoppen boven elke grafiek: 4 wk · 3 mnd ·
-    6 mnd · 1 jaar · alles · eigen periode.
+-   **Hover**: een verticale hulplijn en één tooltip met de volledige
+    Nederlandse datum, de waarde met eenheid en de naam van de run. Op
+    een telefoon: tikken in plaats van hover, de tooltip blijft staan
+    tot een tweede tik.
+-   **Klik op een punt** opent de training (`/activity/{id}`); een klik op
+    een dag zonder run opent die dag op Herstel (`/recovery?date=…`); een
+    klik op een week of maand opent de lijst van die periode
+    (`RC.rangeUrl`, bestaat al).
+-   **Periode**: de periode die je *bekijkt* is de gedeelde
+    `fragments :: rangeFilter` uit 3.1 (4 wk · 3 mnd · 6 mnd · 1 jaar ·
+    alles · eigen periode), bovenaan de pagina, één keer. De
+    *rekenvensters* (`windowForm`, bijvoorbeeld de 28 dagen van een norm)
+    blijven instelbaar, maar verhuizen naar een ingeklapte "Instellingen
+    voor deze berekening" bij de sectie. Twee soorten periodes die er nu
+    hetzelfde uitzien, krijgen zo elk hun eigen plek.
 -   **Vergelijk met vorige periode**: één schakelaar die de vorige
-    periode als grijze lijn achter de huidige legt.
--   **Gedeelde markeringen** op elke tijdas: wedstrijden (vlag),
-    pijnlogs (stip, klik opent de log) en dagen zonder data (gearceerd,
-    nooit als nul).
+    periode van dezelfde lengte als grijze lijn achter de huidige legt.
+-   **Gedeelde markeringen** op elke tijdas, uit één plugin: wedstrijden
+    (vlaggetje), pijnlogs (stip, klik opent de log; bestaat al op
+    Belasting) en dagen zonder data (gearceerd, nooit als nul, en nooit
+    een rechte lijn over een gat; zie 1.1).
 -   **Ruw en gemiddelde**: ruwe punten licht, het voortschrijdend
     gemiddelde als doorlopende lijn.
 -   **Onzekerheid** als band, alleen waar die statistisch zinvol is
-    (zie 1.3).
+    (zie 1.3). Gestippeld blijft "app-schatting", zoals in de rest van de app.
 
-Een bijzonder nuttige functie:
+**Klik op een afwijkend datapunt en zie waarom het afwijkt.** Afwijkende
+punten krijgen een ring. Een klik opent een paneel naast de grafiek (op
+een telefoon een paneel van onderaan) met de uitleg die
+`/performance/run/{id}` al toont onder "Waarom deze training afweek":
+hoogtemeters, temperatuur, hartslag, de vergelijking met vergelijkbare
+trainingen (`ComparableRuns`) en of de meting betrouwbaar genoeg is. Geen
+nieuwe analyse: die kaart wordt een Thymeleaf-fragment dat de pagina en
+een nieuwe route (`GET /performance/run/{id}/why`, alleen HTML van dat
+fragment) allebei gebruiken. Onderaan het paneel: "Open de training".
 
-**Klik op een afwijkend datapunt en ontdek waarom het afwijkend is.**
-
-Afwijkende punten krijgen een ring. Een klik toont een klein paneel
-naast de grafiek, met de uitleg die `/deviations` al berekent: welke
-training, hoogtemeters, temperatuur, gemiddelde hartslag, de
-vergelijking met vergelijkbare trainingen (`ComparableRuns`) en of de
-meting betrouwbaar genoeg is. Geen nieuwe analyse; dezelfde verklaring
-op de plek waar je de afwijking ziet.
-
-Dat maakt de grafieken daadwerkelijk bruikbaar.
+**Volgorde van invoeren**: Prestaties, Belasting, Herstel, Terugblik op
+wedstrijden, Vergelijken, de rest. Per pagina: overzetten, in een
+browser nakijken (licht, donker, 375 px), en pas dan de volgende.
 
 ## 3.4. Maak iedere pagina consistenter
 
-Ik zou één standaardstructuur voor vrijwel alle pagina's gebruiken:
+**Hoge prioriteit --- Frontend.** Dit is de sectie die bepaalt of de app
+professioneel en premium aanvoelt; dat is de belangrijkste eis voor alle
+frontendwerk in hoofdstuk 3.
 
-1.  **Paginakop**: titel, de periode rechts, en de knop "Vraag AI".
-2.  **Conclusie**: één kaart met het oordeel in één zin en waarom.
+### Eén opbouw voor elke pagina
+
+1.  **Paginakop**: titel, één regel context, rechts de periode en de
+    knop "Vraag AI" (zie 3.5). Daaronder de tabbalk (zie 3.2).
+2.  **Conclusie**: één kaart met het oordeel in één zin en waarom (de
+    hero-kaart die Vandaag, Week, Wedstrijd en Voorbereiding al hebben).
 3.  **Kerncijfers**: drie tot vijf tegels.
 4.  **Trend over tijd**: de grafiek(en), met het gedrag uit 3.3.
 5.  **Onderliggende analyses**: de secties, in de volgorde uit
     `docs/ui-guidelines.md`.
-6.  **Details en methodologie**: "Welke gegevens tellen mee?",
-    "Wat de app niet weet" en de Begrippen, altijd onderaan en
-    ingeklapt.
+6.  **Details en methodologie**: "Welke gegevens tellen mee?", "Wat de
+    app niet weet" en de Begrippen, altijd onderaan en in die volgorde.
 
-Bijvoorbeeld bij Herstel:
+Bij Herstel betekent dat: bovenaan de herstelstatus, daaronder HRV,
+rusthartslag, slaap en Body Battery, dan de trends, en onderaan de
+statistiek. Niet andersom. De gebruiker hoeft niet eerst tien grafieken
+te bekijken om te ontdekken wat de app ervan vindt.
 
--   Bovenaan: herstelstatus.
--   Daaronder: HRV, rusthartslag, slaap en Body Battery.
--   Vervolgens: historische trends.
--   Onderaan: gedetailleerde statistische analyses.
+### Eén set componenten
 
-Niet andersom.
+De kleine bouwstenen worden fragmenten in `fragments.html` en klassen in
+`app.css`, en elke pagina gebruikt ze in plaats van eigen varianten:
 
-De gebruiker hoeft niet eerst tien grafieken te bekijken om te ontdekken
-wat de applicatie ervan vindt.
+-   `pageHead(title, meta, actions)`: titel, context, periode, "Vraag AI".
+-   `tabs(section, active)` en `runHeader(a, active)` (zie 3.2).
+-   `conclusion(hero)`: de conclusiekaart. Nu bouwt elke pagina die zelf
+    (`.hero` op Vandaag, Week, Planning, Wedstrijd, Voorbereiding,
+    Beoordeling; `recoveryHero` op Herstel).
+-   `tile(label, value, word, spark, href)`: de tegel met sparkline van
+    het dashboard, ook voor de kerncijfers van andere pagina's.
+-   `limits(items)`: "Wat de app niet weet". Die sectie bestaat nu in zes
+    vormen: "Wat de app niet weet" op `/today` en `/week`, "Wat de app
+    niet belooft" op `/race/prep`, "Wat de app hier niet kon beoordelen"
+    op `/rate-training/{id}`, "Wat de app niet ziet" als alinea op
+    `/patterns`, en "Niet te beoordelen" op `/deviations`. Eén titel ("Wat de
+    app niet weet"), één vorm, altijd op dezelfde plek.
+-   `emptyState(title, text, action)`: elke lege toestand zegt wat er
+    ontbreekt en wat je kunt doen (nu staan er verschillende varianten,
+    met verwijzingen naar "het Dashboard" voor syncen, wat sinds 3.1 in
+    Instellingen staat).
 
-Twee onderdelen hebben nu het meeste werk nodig:
+### Visuele regels (premium)
 
--   **De trainingspagina** (`/activity/{id}`, zie 3.2): Overzicht
-    opent met het oordeel over de training, dan kaart en kerncijfers,
-    dan rondes en zones. Analyse en Beoordeling volgen dezelfde opbouw.
--   **"Wat de app niet weet"** staat nu op `/today` en `/week`, en als
-    "Wat de app niet belooft" op `/race/prep`, elk in een eigen vorm. Dat wordt één fragment in
-    `fragments.html`, altijd op dezelfde plek onderaan.
+Premium komt hier niet uit extra versiering, maar uit precisie en
+terughoudendheid. De identiteit blijft die van nu (Barlow en Barlow
+Condensed, donkere topbalk, het groenblauwe accent `--accent`); ze wordt
+strakker toegepast.
 
-Ook de kleine bouwstenen worden één component: de conclusiekaart, de
-tegel met sparkline, de tabbladenbalk en de paginakop. Dezelfde
-component op elke pagina is wat een app professioneel laat aanvoelen,
-meer dan extra functies.
+-   **Typografische schaal, vast.** Paginatitel, kaarttitel, tegelwaarde,
+    lopende tekst, meta: vijf stappen, allemaal uit de tokens
+    (`--fs-*`). Grote getallen (tijden, tempo's, kilometers) in Barlow
+    Condensed met `font-variant-numeric: tabular-nums`, zodat kolommen en
+    tegels niet verspringen. Nergens een losse `font-size` in een
+    template of component.
+-   **Ritme.** Alle marges uit de `--sp-*`-schaal; vaste afstand tussen
+    kaarten, tussen kop en inhoud, tussen secties. Eén kaartstijl
+    (`--radius`, `--shadow`, haarlijn), niet drie.
+-   **Kleur met een functie.** Het accent alleen voor de ene primaire
+    actie en de actieve navigatie; statuskleuren alleen voor status (zie
+    3.6); de reeksen in grafieken uit de vaste `--s-*`-set.
+-   **Rust.** Eén primaire knop per scherm, maximaal één callout per
+    kaart, uitleg ingeklapt. Wat niet helpt bij de conclusie, gaat naar
+    "Details".
+-   **Afwerking.** Zichtbare focus, tikvlakken van 44 px op een telefoon,
+    licht en donker allebei volwaardig, geen verspringende lay-out tijdens
+    het laden (vaste hoogtes voor grafieken, zie 3.7), geen ISO-datums.
+
+### Volgorde en controle
+
+Eerst de componenten bouwen, dan pagina's overzetten in deze volgorde:
+de trainingspagina (`/activity/{id}` met Analyse en Beoordeling, de
+pagina met de meeste losse varianten), Herstel, Belasting, Prestaties,
+Wedstrijd, dan de rest. Elke omgezette pagina wordt in een browser
+bekeken op 1280 px en 375 px, licht en donker, met echte data
+(`docs/ui-guidelines.md` §7). Klaar als geen enkele template nog een
+eigen conclusiekaart, lege toestand of "wat de app niet weet"-blok heeft.
 
 ## 3.5. Maak de AI-pagina veel contextbewuster
 
-Je hebt al een AI-functie. Ik zou die niet vervangen, maar veel beter
+**Middel prioriteit --- Frontend**
+
+Je hebt al een AI-functie. Ik zou die niet vervangen, maar beter
 integreren.
 
-Nu bestaan er zes losse promptpagina's (`/today/prompt`,
+**Huidige stand.** Er zijn zes promptroutes (`/today/prompt`,
 `/week/prompt`, `/next-training/prompt`, `/rate-training/prompt`,
 `/compare/prompt`, `/compare-runs/prompt`), elk met een eigen
-downloadroute, plus `/ai` voor de hele historiek. Dat zijn zeven
-varianten van dezelfde handeling.
+downloadroute, plus `/ai` voor de hele historiek. Ze delen al één
+template (`ai.html`) en één antwoordroute (`POST /ai/answer` met
+modelkeuze en de beperkingen uit `docs/ai-integration.md`). Wat
+ontbreekt: je verlaat de pagina om een vraag te stellen, de knoppen
+heten overal anders ("Vraag uitleg aan AI", "AI-prompt", "AI-prompt voor
+deze vergelijking"), en Belasting, Herstel, Prestaties, Patronen,
+Wedstrijd en de trainingsanalyse hebben geen prompt.
 
 Mijn voorstel:
 
 -   **Eén knop "Vraag AI"** in de paginakop van elke pagina (zie 3.4).
-    Die opent een paneel aan de zijkant met de prompt voor precies die
-    pagina, de vraag van de gebruiker, en de knoppen Kopiëren,
-    Downloaden en (met `AI_API_KEY`) Beantwoorden.
+    Die opent een paneel aan de rechterkant (op een telefoon een
+    volledig scherm van onderaan) met de prompt voor precies die pagina,
+    een vraagveld, en de knoppen Kopiëren, Downloaden en (alleen met
+    `AI_API_KEY`) Beantwoorden. Het paneel laadt de prompt pas bij
+    openen; de pagina zelf wordt er niet trager van.
 -   **De context volgt de pagina.** Op een training gaat die training
-    mee, met de trainingen ervoor, de belasting van de weken ervoor,
-    het herstel rond die datum, de zones en vergelijkbare trainingen.
-    Op Belasting gaat de belasting mee, enzovoort. De bestaande
-    contextbouwers blijven; alleen het scherm wordt één.
--   `/ai` blijft de plek voor een vraag over de hele historiek.
--   De oude promptroutes worden doorverwijzingen.
+    mee, met de trainingen ervoor, de belasting van de weken ervoor, het
+    herstel rond die datum, de zones en vergelijkbare trainingen. Op
+    Belasting de belasting, enzovoort. De bestaande contextbouwers
+    blijven; er komen er bij voor de pagina's zonder prompt, en ze
+    krijgen één interface (`PromptContext` per pagina: titel,
+    tekst, downloadnaam), zodat één route (`GET /ai/prompt?page=…&…`)
+    het paneel voedt.
+-   **Dezelfde vangrails.** Het paneel gebruikt `POST /ai/answer`
+    ongewijzigd: gratis modellen, uurlimiet, één aanvraag tegelijk,
+    60.000 tekens, geen opgeslagen antwoorden. De sleutel blijft op de
+    server.
+-   `/ai` blijft de plek voor een vraag over de hele historiek, bereikbaar
+    via het profielmenu (zie 3.2).
+-   De oude promptroutes en hun downloadroutes blijven werken (links uit
+    eerdere chats en bladwijzers), maar geen enkele pagina linkt er nog
+    naar.
 
 Bijvoorbeeld: je vraagt op de pagina van een intervaltraining "Waarom
 liep die zo slecht?". De AI krijgt dan automatisch de training, de
-voorgaande trainingen, de belasting, het herstel rond die datum, je
-zones en vergelijkbare intervaltrainingen. Je hoeft niets zelf te
-verzamelen of uit te leggen.
+voorgaande trainingen, de belasting, het herstel rond die datum, je zones
+en vergelijkbare intervaltrainingen.
 
 Ook zou ik de AI expliciet laten onderscheiden tussen:
 
@@ -1461,43 +1653,337 @@ Ook zou ik de AI expliciet laten onderscheiden tussen:
 -   Mogelijke verklaringen.
 -   Speculatie.
 
-Dat sluit goed aan bij het bestaande principe van je applicatie: geen
-conclusies presenteren die de data niet ondersteunt.
+Dat komt als vaste instructie in elke prompt, en het paneel toont het
+antwoord met die vier koppen als de AI ze gebruikt. Het sluit aan bij
+het principe van de app: geen conclusies die de data niet ondersteunt.
 
-### 3.6. Kleine maar belangrijke UX-problemen oplossen
+**Premium in het paneel**: één typografie met de rest van de app (geen
+monospace-blok voor het antwoord, wel voor de prompt), een duidelijke
+toestand voor elke stap (prompt klaar · bezig, met verstreken tijd ·
+antwoord · fout met de reden en wat je kunt doen, bijvoorbeeld "limiet
+bereikt, kies een ander gratis model"), en Escape of een klik ernaast
+sluit het paneel zonder de vraag te verliezen.
 
-**Hoge prioriteit — Frontend**
+## 3.6. Kleine maar belangrijke UX-problemen oplossen
 
-Naast de grote dashboard- en navigatieverbeteringen moeten ook concrete gebruiksproblemen aangepakt worden.
+**Hoge prioriteit --- Frontend**
 
-Verbeteringen:
+Naast de grote dashboard- en navigatieverbeteringen moeten concrete
+gebruiksproblemen weg. Juist dit soort details bepaalt of een app
+afgewerkt aanvoelt. Per punt staat waar het zit:
 
-- Gebruik consistente datumformaten en volledige jaartallen in grafieken, bijvoorbeeld `okt 2026` in plaats van `okt 26`.
-- Zorg dat ontbrekende waarden visueel verschillen van nulwaarden.
-- Maak badgebetekenissen ook zonder hover duidelijk, zodat mobiele gebruikers dezelfde informatie krijgen.
-- Gebruik niet uitsluitend kleuren om positieve, neutrale en negatieve statussen aan te geven.
-- Uniformiseer terminologie, labels, statussen en badges over alle pagina's.
-- Verwijder dubbele informatie die op verschillende pagina's hetzelfde wordt weergegeven.
-- Zorg voor consistente laadindicatoren bij pagina's en berekeningen.
-- Maak foutmeldingen begrijpelijk en bruikbaar voor de eindgebruiker.
-- Gebruik één vaste naam per functie in de navigatie, de paginakoppen, de tabbladen en de AI-prompts (zie de tabel in 3.2), zodat bijvoorbeeld "Wedstrijd" en "Voorbereiding" overal hetzelfde betekenen.
+-   **Volledige jaartallen.** `RC.monthYear` in `layout.html` toont
+    `okt 26` (`year: '2-digit'`), en `race-history.html` heeft een eigen
+    kopie daarvan. Wordt `okt 2026`, via één functie; geen
+    `toLocaleDateString` meer in templates.
+-   **Ontbrekend is geen nul.** In grafieken een gat of arcering (zie
+    3.3), in tabellen en tegels "geen meting" met de reden (zie 1.1),
+    nooit `0` of `-`.
+-   **Badges zonder hover.** De betekenis van `gemeten`, `berekend` en
+    `app-schatting` staat nu in een `title`, wat op een telefoon niet
+    werkt. Een tik op een badge opent dezelfde `?`-popover als
+    `fragments :: help`.
+-   **Niet alleen kleur.** Elke status heeft een woord of icoon naast de
+    kleur (zoals de vorm-en-streepregel voor grafieken al doet).
+-   **Eén woordenlijst.** Eén naam per functie in navigatie, paginakop,
+    tabbladen, knoppen, flashberichten en AI-prompts, volgens de tabel in
+    3.2. Nu bestaan bijvoorbeeld "Wedstrijd", "Wedstrijdvoorbereiding" en
+    "Voorbereiding", "Pijn en klachten" naast "Klachten", "Beoordeling"
+    naast "Training beoordelen", "Prestatie-analyse" naast "Analyse".
+    De lijst komt in `docs/ui-guidelines.md` §4.
+-   **Geen dubbele informatie.** Wat op een andere pagina staat, wordt een
+    link of een gedeeld fragment (zoals `todayFit` nu al), geen tweede
+    versie.
+-   **Laden.** Eén laadtoestand: de bestaande spinner-overlay voor sync en
+    backfill, en voor alles wat binnen een pagina laadt (AI-paneel,
+    afwijkingspaneel, grafiekdata) een skelet in de vorm van de inhoud,
+    nooit een lege kaart.
+-   **Foutmeldingen** zeggen wat er gebeurde en wat je kunt doen, in de
+    stem van de app ("Strava geeft even geen data meer: limiet bereikt.
+    Probeer het na 15:15 opnieuw."), zonder stacktrace of technische term.
+    Ook `error.html` en `unavailable.html` krijgen de vorm van een lege
+    toestand met één actie.
+-   **Afmelden** is bereikbaar vanaf elke pagina (profielmenu, zie 3.2).
 
-### 3.7. Grafieken en frontendprestaties verbeteren
+## 3.7. Grafieken en frontendprestaties verbeteren
 
-**Middel prioriteit — Frontend**
+**Middel prioriteit --- Frontend**
 
-Naast interactie moeten grafieken betrouwbaar en efficiënt laden.
+Naast interactie moeten grafieken betrouwbaar en snel laden. Een
+grafiek die verspringt of leeg blijft, voelt goedkoop, hoe goed de
+analyse eronder ook is.
 
-Verbeteringen:
+-   **Geen externe afhankelijkheden bij het laden.** Chart.js
+    (`cdn.jsdelivr.net`) en de lettertypen (Google Fonts) komen nu van
+    externe servers. Beide worden meegeleverd in `static/` (vaste versie,
+    met `font-display: swap` en alleen de gebruikte gewichten). Dat is
+    betrouwbaarder dan een fallback, en er gaat geen verzoek meer naar
+    derden bij elk paginabezoek.
+-   **Gedeelde code in bestanden.** `window.RC` en het navigatie- en
+    tabelgedrag staan nu inline in `layout.html` en worden bij elke
+    pagina opnieuw verstuurd. Ze verhuizen naar `static/js/rc.js` en
+    `static/js/charts.js` (cachebaar, `defer`); de pagina-scripts geven
+    alleen nog data en een `spec` door aan `RC.timeChart`.
+-   **Geen volledige herlaadbeurt waar het niet hoeft.** `/backfill`
+    herlaadt nu elke 10 seconden de hele pagina; dat wordt een kleine
+    poll zoals `/garmin/progress`. Een andere periode kiezen op een
+    grafiekpagina met een JSON-route (`/load/data`, `/performance/data`,
+    `/recovery/data`, `/race/data`, `/week/data`) werkt de grafieken bij
+    zonder de pagina te herladen, en past de URL aan zodat delen en
+    terugknop blijven werken.
+-   **Geen verspringende lay-out.** Elke grafiek heeft een vaste hoogte
+    uit tokens (`--chart-h-sm/md/lg`) en een skelet tot de data er is.
+-   **Alleen tekenen wat zichtbaar is.** Grafieken in een ingeklapte
+    sectie of onder de vouw worden pas gemaakt als ze in beeld komen
+    (`IntersectionObserver`); Prestaties (tien grafieken) en Belasting
+    (negen) laden daardoor merkbaar sneller.
+-   **Kleine schermen.** Minder ticks (`RC.narrow()` bestaat al), korte
+    aslabels, legenda onder de grafiek, en geen grafiek die zijwaarts
+    scrollt.
+-   **Consistente assen**: dezelfde eenheid en schrijfwijze voor dezelfde
+    grootheid op elke pagina (tempo altijd min/km met omgekeerde as,
+    afstand in km, datums via de functies uit 3.6).
 
-- Voorzie grafiekbibliotheken indien mogelijk van een fallback wanneer externe CDN-resources niet beschikbaar zijn.
-- Voorkom onnodige volledige paginavernieuwingen bij acties zoals backfills.
-- Gebruik duidelijke laadstatussen bij het ophalen van historische gegevens.
-- Voorkom dat grafieken onnodig opnieuw berekend of gerenderd worden.
-- Maak grafieken bruikbaar op kleinere schermen.
-- Gebruik consistente assen, eenheden en datumformaten.
+Meetbaar doel: de grafiekpagina's tonen hun conclusie zonder te
+verspringen, en de grootste (Belasting, Prestaties) zijn op een
+middelmatige telefoon binnen twee seconden bruikbaar. De focus ligt op
+snelheid en betrouwbaarheid, niet op meer grafieken.
 
-De focus ligt op een snellere en betrouwbaardere gebruikerservaring, niet op het toevoegen van meer grafieken.
+
+### Na review:
+# Improvement 2.7 — Detectie van acute trainingsbelasting als verklaring voor afwijkende herstelwaarden
+
+## Context
+
+De huidige anomaly-detectie kan afwijkende herstelwaarden detecteren, maar slaagt er regelmatig niet in om daar een plausibele verklaring voor te vinden.
+
+Voorbeeld:
+
+**Kerstloop Brugge — 11 december 2026**
+- Afstand: 5,01 km
+- Bewegingstijd: 18:59
+- Gemiddeld tempo: 3:47/km
+- Gemiddelde hartslag: 182 bpm
+- Automatisch herkend als wedstrijd
+- Hartslagdekking: 97%
+
+De volgende ochtend wijken meerdere herstelwaarden af van mijn persoonlijke norm (onder andere HRV en Body Battery bij het opstaan).
+
+De app rapporteert vervolgens:
+
+- Afwijking: herstelwaarden wijken af.
+- Vastgesteld: geen factor die de app kan vaststellen.
+- Mogelijk: geen factor die kan meespelen.
+
+Dat is een gemiste verklaringsmogelijkheid.
+
+Een zware wedstrijd of intensieve training kan immers een tijdelijke fysiologische herstelreactie veroorzaken. Denk aan een lagere HRV, een hogere rusthartslag en een lagere Body Battery.
+
+Ik wil dat Running Coach deze relatie systematisch onderzoekt en meeneemt in de automatische verklaringen.
+
+## Doel
+
+Breid de bestaande anomaly-detectie uit zodat de app automatisch onderzoekt of afwijkende herstelwaarden mogelijk samenhangen met voorafgaande sportieve inspanningen.
+
+Voeg hiervoor een verklaringsfactor toe:
+
+**Acute trainingsbelasting / intensieve inspanning voorafgaand aan afwijkende herstelwaarden.**
+
+Dit moet werken voor:
+- Wedstrijden (5 km, 10 km, halve marathon, marathon, trailwedstrijden enz.).
+- Intensieve intervaltrainingen.
+- Tempotrainingen en thresholdtrainingen.
+- Lange duurlopen.
+- Andere trainingen met een aanzienlijke acute trainingsbelasting.
+
+## 1. Onderzoek eerst de bestaande implementatie
+
+Analyseer de volledige bestaande implementatie van improvement-plan §2.7.
+
+Onderzoek:
+- Hoe afwijkende herstelwaarden momenteel worden gedetecteerd.
+- Welke herstelmetingen worden gebruikt.
+- Hoe de persoonlijke baseline wordt berekend.
+- Hoe trainingen aan herstelmetingen van de volgende nacht/ochtend worden gekoppeld.
+- Welke verklaringsfactoren momenteel bestaan.
+- Hoe de categorieën 'Vastgesteld', 'Mogelijk' en 'Niet te bepalen' worden toegekend.
+- Waarom een zware wedstrijd momenteel niet als mogelijke verklaring verschijnt.
+- Of er al beschikbare trainingsbelasting, HR-zones, wedstrijdherkenning of andere relevante gegevens bestaan die hiervoor hergebruikt kunnen worden.
+
+Bepaal eerst of dit een ontbrekende verklaringsfactor is of dat er ook een fout in de bestaande detectie of koppeling zit.
+
+Vermijd dubbele berekeningen en hergebruik bestaande centrale definities en services waar mogelijk.
+
+## 2. Detecteer voorafgaande sportieve belasting
+
+Wanneer herstelwaarden afwijken, moet de app onderzoeken welke sportieve inspanningen voorafgingen aan de betreffende herstelmeting.
+
+Gebruik waar beschikbaar:
+
+- Type training en automatische wedstrijdherkenning.
+- Trainingsduur.
+- Afstand.
+- Gemiddeld tempo.
+- Hartslag en tijd in hartslagzones.
+- Intensiteit en relatieve inspanning.
+- Bestaande trainingsbelasting/loadberekeningen.
+- Relevante Garmin-herstelgegevens.
+
+Beoordeel de combinatie van duur en intensiteit.
+
+Een korte, zeer intensieve wedstrijd kan een relevante belasting vormen. Een lange duurloop kan dat eveneens, ook wanneer de intensiteit lager ligt.
+
+Maak dus geen eenvoudige regel waarbij alleen wedstrijden of een hoge gemiddelde hartslag als zware inspanning worden beschouwd.
+
+Gebruik bestaande loadmodellen indien die hiervoor geschikt zijn. Introduceer geen onnodige tweede trainingsbelastingberekening.
+
+## 3. Koppel trainingsbelasting aan herstelafwijkingen
+
+Onderzoek of de timing van een inspanning overeenkomt met de afwijkende herstelmetingen.
+
+Voorbeelden:
+
+- Intensieve wedstrijd op vrijdagavond → afwijkende HRV tijdens de daaropvolgende nacht.
+- Lange duurloop op zaterdag → lagere Body Battery op zondagmorgen.
+- Zware intervaltraining → afwijkende rusthartslag of HRV de volgende ochtend.
+- Meerdere zware trainingen kort na elkaar → mogelijk aanhoudende herstelafwijkingen.
+
+Houd rekening met de werkelijke tijdstippen van activiteiten en herstelmetingen.
+
+Gebruik geen vaste aanname dat iedere afwijking binnen exact één kalenderdag moet vallen.
+
+Onderzoek welke tijdvensters fysiologisch en technisch verantwoord zijn. Maak onderscheid tussen een mogelijke acute reactie en een langer aanhoudend effect.
+
+## 4. Classificeer de verklaring correct
+
+Behoud de bestaande drie categorieën.
+
+**Vastgesteld**
+Gebruik deze categorie alleen wanneer de relatie daadwerkelijk objectief vastgesteld kan worden. Het feit dat een zware training plaatsvond, bewijst op zichzelf niet dat deze de herstelafwijking veroorzaakt heeft.
+
+**Mogelijk**
+Gebruik deze categorie wanneer:
+- Een relevante intensieve of langdurige inspanning voorafging aan de afwijkende herstelwaarden.
+- De timing fysiologisch plausibel is.
+- De trainingsbelasting voldoende relevant is.
+- De afwijkende herstelwaarden overeenkomen met een mogelijke herstelreactie.
+
+Dit zal voor veel zware wedstrijden en intensieve trainingen de juiste categorie zijn.
+
+**Niet te bepalen**
+Gebruik deze categorie wanneer onvoldoende gegevens beschikbaar zijn om een betrouwbare uitspraak te doen.
+
+Voorkom dat een plausibele trainingsbelasting volledig ontbreekt uit de verklaringen omdat de exacte causaliteit niet bewezen kan worden.
+
+## 5. Maak de verklaringen concreet en persoonlijk
+
+Vervang generieke verklaringen door begrijpelijke, datagedreven uitleg.
+
+Voorbeelden:
+
+**Wedstrijd**
+"Mogelijke verklaring: de intensieve wedstrijd van vrijdag heeft bijgedragen aan de afwijkende herstelwaarden tijdens de daaropvolgende nacht. De hoge inspanningsintensiteit en de timing passen bij een mogelijke acute herstelreactie."
+
+**Lange duurloop**
+"Mogelijke verklaring: de lange duurloop van zaterdag kan hebben bijgedragen aan de lagere Body Battery op zondagochtend. De duur van de inspanning vormt een relevante fysiologische belasting."
+
+**Meerdere zware trainingen**
+"Mogelijke verklaring: de combinatie van meerdere intensieve trainingen in korte tijd kan de afwijkende herstelwaarden mee verklaren."
+
+Gebruik uitsluitend waarden die daadwerkelijk beschikbaar zijn. Vermeld geen veronderstelde trainingsbelasting, herstelwaarden of oorzaken.
+
+## 6. Gebruik historische gegevens om verklaringen te verbeteren
+
+Onderzoek of de persoonlijke historiek gebruikt kan worden om verklaringen sterker te onderbouwen.
+
+Bijvoorbeeld:
+- Hoe reageerde mijn HRV eerder na vergelijkbare wedstrijden?
+- Hoe veranderde mijn Body Battery na lange duurlopen?
+- Hoe lang duurde het doorgaans voordat herstelwaarden terugkeerden naar mijn persoonlijke norm?
+- Zijn bepaalde inspanningstypes bij mij vaker gekoppeld aan afwijkende herstelwaarden?
+
+Gebruik hiervoor uitsluitend voldoende betrouwbare historische gegevens.
+
+Maak expliciet onderscheid tussen:
+- Algemene fysiologische plausibiliteit.
+- Een verband dat ook in mijn eigen historische gegevens zichtbaar is.
+- Een daadwerkelijk bewezen causaal verband.
+
+Bij onvoldoende historische gegevens mag de app nog steeds een algemene mogelijke verklaring geven.
+
+De huidige beperking tot maximaal 180 dagen historiek mag niet onnodig verhinderen dat relevante trainings- en herstelgegevens gekoppeld worden.
+
+## 7. Controleer de bestaande detectie op volledigheid
+
+Controleer ook of de bestaande herstelanalyse alle beschikbare herstelmetingen correct verwerkt.
+
+Bijvoorbeeld:
+- HRV.
+- Body Battery bij het opstaan.
+- Rusthartslag.
+- Slaap- en herstelgerelateerde parameters, voor zover beschikbaar en betrouwbaar.
+
+Controleer of de gerapporteerde aantallen afwijkende herstelwaarden overeenkomen met de daadwerkelijk gebruikte metingen. De UI moet duidelijk aangeven welke metingen afwijken.
+
+Voorkom dat een herstelmeting die al onderdeel is van een samengestelde Garmin-score onterecht als volledig onafhankelijk bewijs wordt beschouwd.
+
+## 8. Tests
+
+Voeg uitgebreide tests toe voor minstens deze scenario's:
+
+1. Zeer intensieve 5 km-wedstrijd met afwijkende HRV de volgende ochtend.
+2. Zeer intensieve intervaltraining met afwijkende Body Battery.
+3. Lange rustige duurloop met afwijkende herstelwaarden.
+4. Korte rustige training zonder relevante herstelafwijkingen.
+5. Meerdere zware trainingen kort na elkaar.
+6. Afwijkende herstelwaarden zonder voorafgaande relevante training.
+7. Ontbrekende hartslaggegevens maar wel beschikbare duur- en afstandsgegevens.
+8. Onvoldoende historische gegevens.
+9. Meerdere mogelijke verklaringen tegelijkertijd.
+10. Herstelwaarden die pas meerdere dagen na de training afwijken.
+
+Controleer dat de nieuwe factor geen foutieve causale conclusies produceert en bestaande verklaringsfactoren niet overschrijft.
+
+## 9. UI
+
+Integreer de nieuwe verklaringsfactor in de bestaande UI:
+
+- Overzichtspagina met afwijkende trainingen (/deviations).
+- Detailpagina van een afwijkende training (/performance/run/{id}).
+
+Behoud de bestaande structuur:
+- Wat er afweek.
+- Vastgesteld.
+- Mogelijk.
+- Niet te bepalen.
+
+Zorg dat de uitleg voldoende concreet is en dat de gebruiker kan begrijpen welke eerdere training mogelijk verantwoordelijk was voor de afwijkende herstelwaarden.
+
+## 10. Kwaliteitsvereisten
+
+- Behoud de bestaande architectuur en centrale beslissingslogica.
+- Geen dubbele implementaties van trainingsbelasting of herstelberekeningen.
+- Geen hardcoded arbitraire fysiologische drempels zonder onderbouwing.
+- Gebruik persoonlijke baselines waar mogelijk.
+- Houd rekening met ontbrekende, onbetrouwbare en onvolledige data.
+- Maak onderscheid tussen correlatie en causaliteit.
+- Medische conclusies zijn uitdrukkelijk uitgesloten.
+- Verander geen bestaande classificaties zonder onderbouwde reden.
+
+## Verwacht resultaat
+
+Voer eerst een grondige analyse uit en implementeer daarna de verbetering.
+
+Rapporteer achteraf:
+1. Waarom de huidige implementatie deze verklaringsfactor miste.
+2. Welke nieuwe detectie- en verklaringslogica is toegevoegd.
+3. Hoe trainingsbelasting aan herstelafwijkingen wordt gekoppeld.
+4. Welke historische gegevens worden gebruikt.
+5. Welke tests zijn toegevoegd en of ze slagen.
+6. Hoe de Kerstloop Brugge van 11 december 2026 met deze nieuwe logica zou worden geclassificeerd, op basis van de daadwerkelijk beschikbare gegevens.
+
+Werk functioneel en inhoudelijk. Beperk de opdracht niet tot een audit of documentatie-update.
+
 
 # 4. Nog enkele concrete algoritmische verbeteringen
 
@@ -1571,7 +2057,7 @@ Dit is de volgorde die ik zelf zou gebruiken:
 ## Fase 1 --- Betrouwbaarheid
 
 -   [x] Max-HR-bron centraliseren: Garmin-instelling vóór de p95-schatting (2 december 2026, zie 1.2).
--   [ ] Eigen scherm voor fysiologische parameters (max HR, rusthartslag, zones), zie 2.4.
+-   [x] Eigen scherm voor fysiologische parameters (max HR, rusthartslag, zones) (11 december 2026, zie 2.4).
 -   [x] Ontbrekende dagen onderscheiden van rustdagen (2 december 2026, zie 1.1).
 -   [x] HRV-classificatie centraliseren (2 december 2026, zie 1.2).
 -   [ ] GAP-EF gebruiken voor relevante prestatievergelijkingen.
@@ -1588,7 +2074,7 @@ Dit is de volgorde die ik zelf zou gebruiken:
 
 ## Fase 3 --- Frontend
 
--   [ ] Dashboard herstructureren.
+-   [x] Dashboard herstructureren (12 december 2026, zie 3.1).
 -   [x] Dagelijkse aanbeveling bovenaan plaatsen (7 december 2026, zie 2.1).
 -   [ ] Navigatie vereenvoudigen.
 -   [ ] Vergelijkingspagina's samenvoegen.
@@ -1598,7 +2084,7 @@ Dit is de volgorde die ik zelf zou gebruiken:
 ## Fase 4 --- Nieuwe functionaliteiten
 
 -   [x] DailyRecommendationService (7 december 2026, zie 2.1).
--   [ ] Geplande versus uitgevoerde trainingen vergelijken.
+-   [x] Geplande versus uitgevoerde trainingen vergelijken (30 november 2026, zie 2.5).
 -   [ ] Automatische detectie van prestatieontwikkelingen.
 -   [ ] Dynamische trainingszones.
 -   [ ] Contextbewuste AI-assistent.
