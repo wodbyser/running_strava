@@ -1289,8 +1289,8 @@ zijn: `/load/response` en `/race/history` (als `.seg` bovenaan Belasting
 en Wedstrijd), `/performance/run/{id}` en `/rate-training/{id}`. Er is
 geen afmeldlink in de layout (alleen op `/setup`). Het dashboard uit 3.1
 is gebouwd; de navigatie is nog de oude. `docs/ui-guidelines.md` §9
-schrijft de oude balk nog voor ("vier items, een nieuwe pagina in een
-dropdown") en moet in dezelfde wijziging mee.
+beschrijft al de drie niveaus hieronder als doel, met een
+overgangsregel zolang de oude balk er nog staat.
 
 Overlap die de navigatie nu zichtbaar maakt:
 
@@ -1424,9 +1424,9 @@ Pagina's buiten de navigatie blijven buiten de navigatie: `/login`,
     panelen, één open tegelijk, Escape) en de `.nav-panel`-stijlen
     verdwijnen; de links "Weekplanning", "Profiel" en "Naar Dashboard"
     in templates wijzen naar de nieuwe namen.
--   **Documentatie**: `docs/ui-guidelines.md` §9 herschrijven naar deze
-    drie niveaus; de tabel Key Endpoints in `AGENTS.md` bijwerken voor
-    `/coach` en `/rate-training`.
+-   **Documentatie**: in `docs/ui-guidelines.md` §9 de overgangsregel
+    schrappen zodra de nieuwe balk staat; de tabel Key Endpoints in
+    `AGENTS.md` bijwerken voor `/coach` en `/rate-training`.
 
 ### Hoe het eruitziet
 
@@ -1690,7 +1690,7 @@ afgewerkt aanvoelt. Per punt staat waar het zit:
     3.2. Nu bestaan bijvoorbeeld "Wedstrijd", "Wedstrijdvoorbereiding" en
     "Voorbereiding", "Pijn en klachten" naast "Klachten", "Beoordeling"
     naast "Training beoordelen", "Prestatie-analyse" naast "Analyse".
-    De lijst komt in `docs/ui-guidelines.md` §4.
+    De lijst staat in `docs/ui-guidelines.md` §4 ("One name per thing").
 -   **Geen dubbele informatie.** Wat op een andere pagina staat, wordt een
     link of een gedeeld fragment (zoals `todayFit` nu al), geen tweede
     versie.
