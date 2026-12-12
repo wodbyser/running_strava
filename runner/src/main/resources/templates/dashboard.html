@@ -64,7 +64,7 @@
                 <span th:if="${d.hero.distance != null}"><strong>Afstand</strong>: <span th:text="${d.hero.distance}">8,2–9,1 km</span></span>
                 <span th:if="${d.hero.duration != null}"><strong>Duur</strong>: <span th:text="${d.hero.duration}">45–50 min</span></span>
             </div>
-            <p class="dash-why" th:text="${d.hero.why}">Rustig tempo, ontspannen inspanning.</p>
+            <p class="hero-sub" th:text="${d.hero.why}">Rustig tempo, ontspannen inspanning.</p>
             <p class="note-xs" th:if="${d.hero.alternative != null}"><strong>Alternatief bij vermoeidheid:</strong> <span th:text="${d.hero.alternative}">Korte, zeer rustige duurloop</span></p>
             <p class="dash-race" th:if="${d.hero.raceLine != null}"><span th:text="${d.hero.raceLine}">Kerstloop · nog 8 dagen</span></p>
             <div class="actions mt-2">

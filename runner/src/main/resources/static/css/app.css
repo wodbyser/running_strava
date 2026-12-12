@@ -1961,7 +1961,7 @@ html.theme-switching *::after {
 .dash-sync-icon { width: 16px; height: 16px; flex: none; }
 
 .dash-hero { margin-top: var(--sp-3); }
-.dash-why { font-size: var(--fs-lg); line-height: 1.45; color: var(--ink-2); margin: var(--sp-2) 0 var(--sp-2); max-width: 60ch; }
+.dash-hero .hero-sub { margin: var(--sp-2) 0; }
 .dash-race { margin: var(--sp-2) 0 0; font-weight: 600; color: var(--ink); }
 .dash-race::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
 
