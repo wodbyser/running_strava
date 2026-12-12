@@ -7,6 +7,8 @@ import com.running.analysis.PerformanceService
 import com.running.analysis.PerformanceText
 import com.running.analysis.PerformanceWindows
 import com.running.analysis.CmpSort
+import com.running.analysis.DeviationPageBuilder
+import com.running.analysis.DeviationService
 import com.running.analysis.RunPageBuilder
 import com.running.strava.analysis.performance.RunComparison
 import org.springframework.http.HttpStatus
@@ -21,7 +23,10 @@ import org.springframework.web.util.UriComponentsBuilder
 
 /** Read only pages. Everything is computed on demand from stored Strava data; nothing is written. */
 @Controller
-class PerformanceController(private val service: PerformanceService) {
+class PerformanceController(
+    private val service: PerformanceService,
+    private val deviations: DeviationService,
+) {
 
     @GetMapping("/performance")
     fun overview(model: Model, @RequestParam params: Map<String, String>): String {
@@ -68,6 +73,7 @@ class PerformanceController(private val service: PerformanceService) {
         model.addAttribute("association", PerformanceText.ASSOCIATION)
         model.addAttribute("a", r.run)
         model.addAttribute("v", RunPageBuilder.build(r, sort, service::sportOf))
+        model.addAttribute("why", deviations.explain(id)?.takeIf { it.deviating }?.let(DeviationPageBuilder::why))
         model.addAttribute("g", PerformanceGlossary.terms)
         model.addAttribute("cmp", r.comparable)
         model.addAttribute("maxRuns", RunComparison.MAX_RUNS)

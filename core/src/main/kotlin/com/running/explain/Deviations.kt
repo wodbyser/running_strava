@@ -1,0 +1,711 @@
+package com.running.explain
+
+import com.running.evidence.Evidence
+import com.running.garmin.recovery.DeviationBand
+import com.running.load.MorningAfter
+import com.running.load.MorningVerdict
+import com.running.strava.analysis.performance.TerrainClass
+import com.running.strava.domain.SessionType
+import java.time.LocalDate
+import java.util.Locale
+import kotlin.math.abs
+
+/**
+ * Automatic explanation of a training that deviates strongly from the usual performance (improvement plan 2.7).
+ *
+ * The app already measures everything this needs: the efficiency of the steady window, heart rate at a given pace,
+ * pace and GAP, interval consistency, the load of the days before, the Garmin recovery values and comparable runs from
+ * the own history. What was missing is the step from "this number is lower" to "here is what may have happened, and
+ * here is what the app cannot know".
+ *
+ * Honesty rules, the same ones the rest of the app follows:
+ * - A deviation is only reported when there are enough comparable runs and the difference is beyond the practical
+ *   band. One unusual training is an indication, never proof of a change in condition.
+ * - An explanation is [ExplanationClass.CONFIRMED] only when the app can measure the factor AND check it against the
+ *   deviation (for example: the difference disappears on grade-adjusted pace). Everything else stays a
+ *   [ExplanationClass.POSSIBLE] explanation or an honest [ExplanationClass.UNDETERMINED] "not to be determined".
+ * - No cause is invented. When nothing explains the deviation, the page says so and names what the app cannot see.
+ *
+ * Pure calculation, no Spring and no page layout. All thresholds are APP PROPOSALS (class D), not validated science.
+ */
+object DeviationAlgorithm {
+    const val VERSION = "deviation-v1"
+}
+
+enum class DeviationKind(val title: String) {
+    EFFICIENCY("Lagere efficiëntie dan normaal"),
+    HR_AT_PACE("Hogere hartslag bij hetzelfde tempo"),
+    PACE("Onverwacht trager tempo"),
+    INTERVAL_CONSISTENCY("Slechtere intervalconsistentie"),
+    RECOVERY("Afwijkende herstelwaarden na de training"),
+}
+
+/** The three buckets the improvement plan asks for. */
+enum class ExplanationClass(val title: String) {
+    CONFIRMED("Vastgesteld"),
+    POSSIBLE("Mogelijk"),
+    UNDETERMINED("Niet te bepalen"),
+}
+
+enum class Factor(val label: String) {
+    TERRAIN("Hoogtemeters en terrein"),
+    SURFACE("Ondergrond"),
+    TEMPERATURE("Temperatuur"),
+    DURATION("Duur"),
+    LOAD("Belasting vooraf"),
+    RECOVERY_BEFORE("Herstel vooraf"),
+    RECOVERY_AFTER("Herstel erna"),
+    INTERVAL_STRUCTURE("Intervalopbouw"),
+    COMPARABLES("Vergelijkbare trainingen"),
+    DATA("Gegevens"),
+}
+
+/**
+ * The ground a run was made on, from Strava's activity type. Deliberately coarse and never inferred from pace: a trail
+ * run and a road run at the same grade-adjusted pace are still not the same effort for the legs.
+ */
+enum class SurfaceClass(val text: String) {
+    ROAD("asfalt"),
+    TRAIL("trail"),
+    TREADMILL("loopband"),
+    OTHER("andere ondergrond"),
+    ;
+
+    companion object {
+        fun of(stravaType: String?, isTrainer: Boolean): SurfaceClass = when {
+            isTrainer || stravaType == "VirtualRun" -> TREADMILL
+            stravaType == "TrailRun" -> TRAIL
+            stravaType == "Run" -> ROAD
+            else -> OTHER
+        }
+    }
+}
+
+enum class DeviationUnit(val text: String) {
+    PERCENT("%"),
+    BPM("bpm"),
+    PERCENT_POINT("procentpunt"),
+    METRICS("waarden"),
+}
+
+/** One interval session as the explanation needs it. Values that do not exist stay null. */
+data class DeviationInterval(
+    /** "6 x 1000 m"; null for ladders and mixed rep sizes (never pooled). */
+    val signature: String?,
+    val repCount: Int,
+    val comparableReps: Int,
+    /** Coefficient of variation of the comparable rep paces in %; null below three reps. */
+    val repPaceCvPct: Double?,
+    /** Trend over all comparable reps in % (positive = slower later); null below three reps. */
+    val fadePct: Double?,
+    /** Median heart-rate drop 60 s after the reps, when at least one rep had a usable measurement. */
+    val hrr60: Double?,
+    val hrrProtocol: String?,
+)
+
+/**
+ * One run as the deviation analysis needs it. This is the same population and the same units as the Prestaties page:
+ * [steadyEf] in metres per heartbeat, [steadySpeed] and [gapSpeed] in m/s. A value the run does not have stays null,
+ * because "not measured" is never "normal".
+ */
+data class DeviationRun(
+    val activityId: Long,
+    val date: LocalDate,
+    val name: String,
+    val sessionType: SessionType,
+    val surface: SurfaceClass,
+    val distanceMeters: Double,
+    val movingSeconds: Int,
+    val elevationPerKm: Double,
+    val terrain: TerrainClass,
+    val avgHr: Double?,
+    val tempC: Double?,
+    val hasStream: Boolean,
+    val hasHr: Boolean,
+    /** Usable grade stream: without it, terrain can never be confirmed as the explanation. */
+    val hasGrade: Boolean,
+    /** EF of the steady window, metres per heartbeat (the unit of the Prestaties page). */
+    val steadyEf: Double?,
+    /** The same EF on grade-adjusted speed, when the grade stream is plausible. */
+    val steadyEfGap: Double?,
+    val steadyHr: Double?,
+    val steadySpeed: Double?,
+    val steadySeconds: Double?,
+    /** Grade-adjusted speed of the whole run. */
+    val gapSpeed: Double?,
+    val evennessPct: Double?,
+    val interval: DeviationInterval? = null,
+    val eligible: Boolean = true,
+) {
+    val speed: Double get() = if (movingSeconds > 0) distanceMeters / movingSeconds else 0.0
+}
+
+/**
+ * Context outside the run itself. Load and recovery are optional: without Garmin the app simply says so.
+ */
+data class DeviationContext(
+    /** Days between the nearest earlier hard training and this run; null when there was none in the lookback window. */
+    val hardDaysBefore: Int? = null,
+    val hardName: String? = null,
+    /** Weekly load of the seven days before the run, and the owner's usual weekly load before that. */
+    val acuteWeeklyLoad: Double? = null,
+    val usualWeeklyLoad: Double? = null,
+    val loadKnown: Boolean = true,
+    val recoveryKnown: Boolean = true,
+    /** The morning of the run (the night before), judged against the norm that ended before it. */
+    val morningBefore: MorningAfter? = null,
+    /** The morning after the run. */
+    val morningAfter: MorningAfter? = null,
+)
+
+/** All thresholds are PROPOSALS (class D), centralised so page, report and tests use the same numbers. */
+data class ExplainConfig(
+    /** How far back the comparison looks. Only runs before the target date are used: no future data. */
+    val baselineDays: Int = 180,
+    /** Default window of the overview (GET /deviations). */
+    val windowDays: Int = 90,
+    val minComparables: Int = 5,
+    val minIntervalComparables: Int = 3,
+    /** Same bands as the Prestaties and Patronen pages: below this a difference is not meaningful. */
+    val efMeaningfulPct: Double = 3.0,
+    val hrMeaningfulBpm: Double = 2.0,
+    val paceMeaningfulPct: Double = 3.0,
+    val intervalCvMeaningfulPct: Double = 2.0,
+    /** Runs count as "the same heart rate" / "the same pace" within these margins (the comparable-run rules). */
+    val maxHrGapBpm: Double = 5.0,
+    val maxSpeedGapPct: Double = 3.0,
+    /** From this temperature difference the heat is named as a possible explanation. */
+    val tempDifferenceC: Double = 5.0,
+    /** From this elevation difference the terrain is named as a factor. */
+    val elevationDifferenceMPerKm: Double = 5.0,
+    /** A week load above this percentage of the usual load is named as a possible explanation. */
+    val usualLoadExcessPct: Double = 15.0,
+    /** A hard training this many days before the run may still play a role. */
+    val hardDaysLookback: Int = 2,
+)
+
+/** One measured deviation, with the numbers the page shows next to it. */
+data class DeviationMeasurement(
+    val kind: DeviationKind,
+    val unit: DeviationUnit,
+    /** Value of this run (EF, bpm, speed, CV, number of deviating recovery values). */
+    val value: Double,
+    /** The owner's usual value for the same kind of run. */
+    val reference: Double,
+    /** Relative change in % (negative = lower than usual); null when the unit is not relative. */
+    val changePct: Double?,
+    /** Plain-Dutch sentence with the numbers, ready for the page. */
+    val text: String,
+    val comparables: Int,
+    val comparableIds: List<Long> = emptyList(),
+    /** INDICATION = measured and beyond the band; never STRONG for a single training. */
+    val evidence: Evidence = Evidence.INDICATION,
+)
+
+/** One explanation: what the app found, in which bucket, and why. */
+data class Explanation(
+    val kind: ExplanationClass,
+    val factor: Factor,
+    val text: String,
+    /** Runs this explanation rests on, when that helps the reader open them. */
+    val runs: List<Long> = emptyList(),
+)
+
+data class RunExplanation(
+    val version: String,
+    val activityId: Long,
+    val date: LocalDate,
+    val name: String,
+    /** True when at least one deviation was measured. */
+    val deviating: Boolean,
+    /** True when at least one dimension could be judged at all. */
+    val judged: Boolean,
+    /** One-line conclusion for the run page. */
+    val headline: String,
+    /** What was compared, in plain Dutch. */
+    val scope: String,
+    val deviations: List<DeviationMeasurement>,
+    val confirmed: List<Explanation>,
+    val possible: List<Explanation>,
+    val undetermined: List<Explanation>,
+    val baselineFrom: LocalDate?,
+    val baselineTill: LocalDate?,
+    val comparableRuns: Int,
+) {
+    /** The app has something to say about why, not only that it deviated. */
+    val explained: Boolean get() = confirmed.isNotEmpty() || possible.isNotEmpty()
+
+    /** The deviation the page leads with; null when the run does not deviate. */
+    val primary: DeviationMeasurement? get() = deviations.firstOrNull()
+}
+
+data class DeviationReport(
+    val version: String,
+    val today: LocalDate,
+    val windowDays: Int,
+    val runsInWindow: Int,
+    val deviatingRuns: Int,
+    val withConfirmed: Int,
+    val possibleOnly: Int,
+    val unexplained: Int,
+    /** Newest first; only runs that deviate. */
+    val runs: List<RunExplanation>,
+    /** Runs the app could not judge, grouped by the plain-Dutch reason. */
+    val notJudged: Map<String, Int>,
+    /** Runs without a deviation, for the "how many were normal" line. */
+    val normalRuns: Int,
+)
+
+object DeviationDetector {
+    private val ROOT = Locale.ROOT
+
+    /**
+     * Explains one run against the owner's earlier runs. [history] may contain every run the app knows; only eligible
+     * runs before [DeviationRun.date] and inside [ExplainConfig.baselineDays] are used.
+     */
+    fun explain(
+        target: DeviationRun,
+        history: List<DeviationRun>,
+        context: DeviationContext = DeviationContext(),
+        config: ExplainConfig = ExplainConfig(),
+    ): RunExplanation {
+        val from = target.date.minusDays(config.baselineDays.toLong())
+        val baseline = history.filter {
+            it.eligible && it.activityId != target.activityId && it.date.isBefore(target.date) && !it.date.isBefore(from)
+        }
+        val confirmed = ArrayList<Explanation>()
+        val possible = ArrayList<Explanation>()
+        val unknown = ArrayList<Explanation>()
+        val deviations = ArrayList<DeviationMeasurement>()
+
+        // ------------------------------------------------ measurable symptoms of this run
+        val steady = target.steadyEf != null && target.steadyHr != null && target.steadySpeed != null
+        val efPool = if (steady) {
+            baseline.filter {
+                it.steadyEf != null && it.steadyHr != null && abs(it.steadyHr!! - target.steadyHr!!) <= config.maxHrGapBpm
+            }
+        } else emptyList()
+        val efMedian = median(efPool.map { it.steadyEf!! })
+        val efDelta = if (efMedian != null && efMedian > 0) {
+            (target.steadyEf!! - efMedian) / efMedian * 100.0
+        } else null
+
+        val hrPool = if (steady) {
+            baseline.filter {
+                it.steadyHr != null && it.steadySpeed != null && speedClose(it.steadySpeed!!, target.steadySpeed!!, config.maxSpeedGapPct)
+            }
+        } else emptyList()
+        val hrMedian = median(hrPool.map { it.steadyHr!! })
+        val hrDelta = if (hrMedian != null) target.steadyHr!! - hrMedian else null
+
+        // Interval sessions are not compared on whole-run pace: the rep structure is part of the session.
+        val pacePool = if (target.sessionType != SessionType.INTERVAL && target.movingSeconds >= 600) {
+            baseline.filter { b ->
+                b.eligible && b.sessionType == target.sessionType && comparableDistance(b, target) && b.movingSeconds >= 600
+            }
+        } else emptyList()
+        val targetSpeed = target.gapSpeed ?: target.speed
+        val paceMedian = median(pacePool.map { it.gapSpeed ?: it.speed })
+        val paceDelta = if (paceMedian != null && paceMedian > 0) (targetSpeed - paceMedian) / paceMedian * 100.0 else null
+
+        val intervalPool = if (target.interval != null && target.interval.signature != null) {
+            baseline.filter {
+                it.interval != null && it.interval.signature == target.interval.signature &&
+                    it.interval.comparableReps >= 3 && it.interval.repPaceCvPct != null
+            }
+        } else emptyList()
+        val intervalMedian = median(intervalPool.map { it.interval!!.repPaceCvPct!! })
+        val intervalDelta = if (intervalMedian != null && target.interval?.repPaceCvPct != null) {
+            target.interval.repPaceCvPct - intervalMedian
+        } else null
+
+        if (efPool.size >= config.minComparables && efDelta != null && efDelta <= -config.efMeaningfulPct) {
+            deviations += DeviationMeasurement(
+                kind = DeviationKind.EFFICIENCY,
+                unit = DeviationUnit.PERCENT,
+                value = target.steadyEf!!,
+                reference = efMedian!!,
+                changePct = efDelta,
+                text = "%s minder meter per hartslag dan je mediaan bij dezelfde hartslag (%s tegenover %s, n = %d).".format(
+                    ROOT, pct(-efDelta), efNum(target.steadyEf), efNum(efMedian), efPool.size,
+                ),
+                comparables = efPool.size,
+                comparableIds = efPool.map { it.activityId },
+            )
+        }
+        if (hrPool.size >= config.minComparables && hrDelta != null && hrDelta >= config.hrMeaningfulBpm) {
+            deviations += DeviationMeasurement(
+                kind = DeviationKind.HR_AT_PACE,
+                unit = DeviationUnit.BPM,
+                value = target.steadyHr!!,
+                reference = hrMedian!!,
+                changePct = null,
+                text = "%s bpm hogere hartslag bij hetzelfde tempo dan je mediaan (%s tegenover %s bpm, n = %d).".format(
+                    ROOT, bpm(hrDelta), bpm(target.steadyHr), bpm(hrMedian), hrPool.size,
+                ),
+                comparables = hrPool.size,
+                comparableIds = hrPool.map { it.activityId },
+            )
+        }
+        if (pacePool.size >= config.minComparables && paceDelta != null && paceDelta <= -config.paceMeaningfulPct) {
+            deviations += DeviationMeasurement(
+                kind = DeviationKind.PACE,
+                unit = DeviationUnit.PERCENT,
+                value = targetSpeed,
+                reference = paceMedian!!,
+                changePct = paceDelta,
+                text = "%s trager dan je gebruikelijke tempo voor deze training (%s tegenover %s per km, n = %d).".format(
+                    ROOT, pct(-paceDelta), pace(targetSpeed), pace(paceMedian), pacePool.size,
+                ),
+                comparables = pacePool.size,
+                comparableIds = pacePool.map { it.activityId },
+            )
+        }
+        if (intervalPool.size >= config.minIntervalComparables && intervalDelta != null && intervalDelta >= config.intervalCvMeaningfulPct) {
+            deviations += DeviationMeasurement(
+                kind = DeviationKind.INTERVAL_CONSISTENCY,
+                unit = DeviationUnit.PERCENT_POINT,
+                value = target.interval!!.repPaceCvPct!!,
+                reference = intervalMedian!!,
+                changePct = null,
+                text = "De tempo's van je reps spreken %s meer dan in vergelijkbare trainingen (%s tegenover %s %%, n = %d).".format(
+                    ROOT, pp(intervalDelta), pp(target.interval.repPaceCvPct!!), pp(intervalMedian), intervalPool.size,
+                ),
+                comparables = intervalPool.size,
+                comparableIds = intervalPool.map { it.activityId },
+            )
+        }
+        val after = context.morningAfter
+        if (after != null && (after.verdict == MorningVerdict.MULTIPLE || (after.verdict == MorningVerdict.SINGLE && after.strong))) {
+            val names = after.metrics.filter { it.band == DeviationBand.DEVIATING || it.band == DeviationBand.STRONG }.map { it.metric.label }
+            deviations += DeviationMeasurement(
+                kind = DeviationKind.RECOVERY,
+                unit = DeviationUnit.METRICS,
+                value = after.deviating.toDouble(),
+                reference = after.judged.toDouble(),
+                changePct = null,
+                text = "%s %s de ochtend erna af van je eigen norm%s.".format(
+                    ROOT, recoverySubject(after.deviating, after.judged), recoveryVerb(after.deviating),
+                    if (names.isEmpty()) "" else " (" + names.joinToString(", ") + ")",
+                ),
+                comparables = after.judged,
+            )
+        }
+
+        // ------------------------------------------------ explanations, only when something deviates
+        val hasEf = deviations.any { it.kind == DeviationKind.EFFICIENCY }
+        val hasHr = deviations.any { it.kind == DeviationKind.HR_AT_PACE }
+        val hasPace = deviations.any { it.kind == DeviationKind.PACE }
+        val hasInterval = deviations.any { it.kind == DeviationKind.INTERVAL_CONSISTENCY }
+        val performanceDeviation = hasEf || hasHr || hasPace || hasInterval
+
+        if (performanceDeviation) {
+            val paceEfPool = if (efPool.size >= config.minComparables) efPool else pacePool
+            val usualTerrain = median(paceEfPool.map { it.elevationPerKm })
+            val terrainDiffers = usualTerrain != null && abs(target.elevationPerKm - usualTerrain) > config.elevationDifferenceMPerKm
+            val terrainClassDiffers = paceEfPool.isNotEmpty() && dominant(paceEfPool.map { it.terrain }) != target.terrain
+            val usualSurface = dominant(paceEfPool.map { it.surface })
+            val surfaceDiffers = usualSurface != null && usualSurface != target.surface
+
+            if (surfaceDiffers) {
+                possible += Explanation(
+                    ExplanationClass.POSSIBLE, Factor.SURFACE,
+                    "Deze training was op %s; je vergelijkbare trainingen zijn op %s. Ondergrond beïnvloedt tempo en hartslag, dus de cijfers zijn niet één-op-één vergelijkbaar.".format(
+                        ROOT, target.surface.text, usualSurface!!.text,
+                    ),
+                )
+            }
+
+            if (terrainDiffers || terrainClassDiffers) {
+                val usual = usualTerrain ?: 0.0
+                val sentence = "Deze training had %s hoogtemeters per km tegenover %s in je vergelijkbare trainingen.".format(
+                    ROOT, m(target.elevationPerKm), m(usual),
+                )
+                val gapEfNormal = hasEf && gapEfNormal(target, efPool, config)
+                val gapPaceNormal = hasPace && gapPaceNormal(target, pacePool, config)
+                when {
+                    !target.hasGrade -> possible += Explanation(
+                        ExplanationClass.POSSIBLE, Factor.TERRAIN,
+                        "$sentence Zonder bruikbare hellingsdata kan de app niet controleren of het hoogteverschil de afwijking helemaal verklaart.",
+                    )
+                    // The deviation disappears once the hills are corrected: that is a confirmed explanation.
+                    (hasEf && gapEfNormal) || (hasPace && gapPaceNormal) -> confirmed += Explanation(
+                        ExplanationClass.CONFIRMED, Factor.TERRAIN,
+                        "$sentence Op hellingsgecorrigeerd tempo was je prestatie wel normaal: het hoogteverschil verklaart de afwijking.",
+                    )
+                    else -> possible += Explanation(
+                        ExplanationClass.POSSIBLE, Factor.TERRAIN,
+                        "$sentence De afwijking blijft ook op hellingsgecorrigeerd tempo bestaan, dus het terrein verklaart niet alles.",
+                    )
+                }
+            }
+
+            // Heat is the one direction that can explain a worse performance; a cold day is not turned into a cause.
+            val usualTemp = median(paceEfPool.mapNotNull { it.tempC })
+            val tempDiff = if (target.tempC != null && usualTemp != null) target.tempC - usualTemp else null
+            if (tempDiff != null && tempDiff >= config.tempDifferenceC) {
+                possible += Explanation(
+                    ExplanationClass.POSSIBLE, Factor.TEMPERATURE,
+                    "Het was %s °C warmer dan in je vergelijkbare trainingen (%s tegenover %s °C). Warmte verhoogt je hartslag bij hetzelfde tempo.".format(
+                        ROOT, t(tempDiff), t(target.tempC!!), t(usualTemp!!),
+                    ),
+                )
+            }
+
+            // A much longer or shorter training changes the efficiency; say so instead of blaming the condition.
+            val usualSeconds = median(paceEfPool.map { it.movingSeconds.toDouble() })
+            if (usualSeconds != null && usualSeconds > 0) {
+                val ratio = target.movingSeconds / usualSeconds
+                if (ratio > 1.25 || ratio < 0.8) {
+                    possible += Explanation(
+                        ExplanationClass.POSSIBLE, Factor.DURATION,
+                        "Deze training duurde %s minuten, je vergelijkbare trainingen %s. Op een andere duur hoort een ander tempo en een andere efficiëntie.".format(
+                            ROOT, mins(target.movingSeconds / 60.0), mins(usualSeconds / 60.0),
+                        ),
+                    )
+                }
+            }
+
+            if (context.hardDaysBefore != null && context.hardDaysBefore <= config.hardDaysLookback) {
+                val days = context.hardDaysBefore
+                possible += Explanation(
+                    ExplanationClass.POSSIBLE, Factor.LOAD,
+                    "Je deed %s eerder een zware training%s. Vermoeidheid daarvan kan je hartslag opdrijven en je tempo drukken.".format(
+                        ROOT, if (days == 0) "diezelfde dag" else if (days == 1) "1 dag" else "$days dagen",
+                        context.hardName?.let { " ($it)" } ?: "",
+                    ),
+                )
+            }
+            if (context.acuteWeeklyLoad != null && context.usualWeeklyLoad != null && context.usualWeeklyLoad > 0) {
+                val excess = (context.acuteWeeklyLoad / context.usualWeeklyLoad - 1) * 100.0
+                if (excess >= config.usualLoadExcessPct) {
+                    possible += Explanation(
+                        ExplanationClass.POSSIBLE, Factor.LOAD,
+                        "Je belasting van de zeven dagen ervoor lag %s boven je gebruikelijke week. Een hoge belasting kan prestaties drukken.".format(
+                            ROOT, pct(excess),
+                        ),
+                    )
+                }
+            }
+
+            val before = context.morningBefore
+            if (before != null && (before.verdict == MorningVerdict.MULTIPLE || before.verdict == MorningVerdict.SINGLE)) {
+                val names = before.metrics.filter { it.band == DeviationBand.DEVIATING || it.band == DeviationBand.STRONG }.map { it.metric.label }
+                possible += Explanation(
+                    ExplanationClass.POSSIBLE, Factor.RECOVERY_BEFORE,
+                    "Op de ochtend van deze training %s %s af van je eigen norm%s. Onvolledig herstel kan meespelen.".format(
+                        ROOT, recoveryVerb(before.deviating), recoverySubject(before.deviating, before.judged),
+                        if (names.isEmpty()) "" else " (" + names.joinToString(", ") + ")",
+                    ),
+                )
+            }
+        }
+
+        // ------------------------------------------------ what the app cannot determine
+        if (!target.hasStream) {
+            unknown += Explanation(
+                ExplanationClass.UNDETERMINED, Factor.DATA,
+                "Deze training heeft geen seconde-data, dus efficiëntie, hartslag bij tempo en intervalconsistentie zijn niet te beoordelen.",
+            )
+        } else {
+            if (!target.hasHr) unknown += Explanation(
+                ExplanationClass.UNDETERMINED, Factor.DATA,
+                "Er is geen hartslag gemeten, dus efficiëntie en hartslag bij tempo zijn niet te beoordelen.",
+            )
+            if (target.steadyEf == null && target.sessionType != SessionType.INTERVAL) unknown += Explanation(
+                ExplanationClass.UNDETERMINED, Factor.DATA,
+                "Deze training heeft geen bruikbaar stabiel deel (te wisselend tempo, te kort of te heuvelachtig), dus efficiëntie is niet vergeleken.",
+            )
+            if (target.steadyEf != null && efPool.size < config.minComparables) unknown += Explanation(
+                ExplanationClass.UNDETERMINED, Factor.COMPARABLES,
+                "Te weinig stabiele runs met dezelfde hartslag om de efficiëntie te vergelijken (n = %d, minstens %d nodig).".format(
+                    ROOT, efPool.size, config.minComparables,
+                ),
+            )
+            if (steady && hrPool.size < config.minComparables) unknown += Explanation(
+                ExplanationClass.UNDETERMINED, Factor.COMPARABLES,
+                "Te weinig stabiele runs op hetzelfde tempo om de hartslag te vergelijken (n = %d, minstens %d nodig).".format(
+                    ROOT, hrPool.size, config.minComparables,
+                ),
+            )
+            if (target.sessionType != SessionType.INTERVAL && target.movingSeconds >= 600 && pacePool.size < config.minComparables) unknown += Explanation(
+                ExplanationClass.UNDETERMINED, Factor.COMPARABLES,
+                "Te weinig eerdere trainingen van hetzelfde type en ongeveer dezelfde afstand om het tempo te vergelijken (n = %d, minstens %d nodig).".format(
+                    ROOT, pacePool.size, config.minComparables,
+                ),
+            )
+        }
+        if (target.interval != null) {
+            if (target.interval.signature == null) {
+                unknown += Explanation(
+                    ExplanationClass.UNDETERMINED, Factor.INTERVAL_STRUCTURE,
+                    "De reps hadden geen herkenbare, gelijke opbouw, dus de app vergelijkt deze training niet met andere intervallen.",
+                )
+            } else if (intervalPool.size < config.minIntervalComparables) {
+                unknown += Explanation(
+                    ExplanationClass.UNDETERMINED, Factor.INTERVAL_STRUCTURE,
+                    "Te weinig eerdere trainingen met dezelfde intervalopbouw (n = %d, minstens %d nodig).".format(
+                        ROOT, intervalPool.size, config.minIntervalComparables,
+                    ),
+                )
+            }
+        }
+        if (target.tempC == null) unknown += Explanation(
+            ExplanationClass.UNDETERMINED, Factor.TEMPERATURE,
+            "Er is geen temperatuurmeting, dus warmte kan niet als verklaring uitgesloten worden.",
+        )
+        if (!context.recoveryKnown) unknown += Explanation(
+            ExplanationClass.UNDETERMINED, Factor.DATA,
+            "Er zijn geen herstelmetingen (HRV, rusthartslag, slaap of Body Battery), dus herstel voor en na de training zijn niet te beoordelen.",
+        ) else if (context.morningBefore == null && target.date.isBefore(LocalDate.now())) {
+            unknown += Explanation(
+                ExplanationClass.UNDETERMINED, Factor.RECOVERY_BEFORE,
+                "Er zijn geen herstelmetingen van de ochtend van deze training.",
+            )
+        }
+        if (!context.loadKnown) unknown += Explanation(
+            ExplanationClass.UNDETERMINED, Factor.DATA,
+            "Er zijn te weinig belastinggegevens van de dagen ervoor om vermoeidheid te beoordelen.",
+        )
+        if (performanceDeviation && confirmed.isEmpty() && possible.isEmpty()) {
+            unknown += Explanation(
+                ExplanationClass.UNDETERMINED, Factor.DATA,
+                "De app vindt geen verschil in terrein, ondergrond, temperatuur, belasting of herstel dat de afwijking verklaart.",
+            )
+        }
+        if (deviations.isNotEmpty()) {
+            unknown += Explanation(
+                ExplanationClass.UNDETERMINED, Factor.DATA,
+                "Slaapkwaliteit, stress, voeding, een opkomende verkoudheid of een blessure ziet de app niet in deze cijfers.",
+            )
+        }
+
+        // The app may only say "nothing to report" when it actually compared something.
+        val judged = efPool.size >= config.minComparables || hrPool.size >= config.minComparables ||
+            pacePool.size >= config.minComparables || intervalPool.size >= config.minIntervalComparables ||
+            after?.hasData == true
+        val comparable = maxOf(efPool.size, hrPool.size, pacePool.size)
+        val headline = when {
+            deviations.isNotEmpty() -> "Deze training wijkt af: " + deviations.joinToString(", ") { it.kind.title.replaceFirstChar { c -> c.lowercase() } } + "."
+            !judged -> "Deze training is niet te beoordelen: er zijn te weinig gegevens om hem met je gewoonte te vergelijken."
+            else -> "Geen sterke afwijking van je gebruikelijke trainingen."
+        }
+        val scope = when {
+            !judged -> "Te weinig vergelijkbare trainingen of metingen om iets te zeggen."
+            deviations.isNotEmpty() -> "Vergeleken met %d eerdere trainingen uit je eigen historiek (maximaal %d dagen terug).".format(ROOT, comparable, config.baselineDays)
+            else -> "Vergeleken met %d eerdere trainingen uit je eigen historiek (maximaal %d dagen terug).".format(ROOT, comparable, config.baselineDays)
+        }
+        return RunExplanation(
+            version = DeviationAlgorithm.VERSION,
+            activityId = target.activityId,
+            date = target.date,
+            name = target.name,
+            deviating = deviations.isNotEmpty(),
+            judged = judged,
+            headline = headline,
+            scope = scope,
+            deviations = deviations.sortedBy { it.kind.ordinal },
+            confirmed = confirmed,
+            possible = possible,
+            undetermined = unknown,
+            baselineFrom = baseline.minOfOrNull { it.date },
+            baselineTill = baseline.maxOfOrNull { it.date },
+            comparableRuns = comparable,
+        )
+    }
+
+    /**
+     * Explains every eligible run in the last [windowDays] days. Newest first. Runs the app cannot judge are counted
+     * with their reason instead of being turned into "normal".
+     */
+    fun report(
+        runs: List<DeviationRun>,
+        contexts: Map<Long, DeviationContext> = emptyMap(),
+        today: LocalDate,
+        windowDays: Int = ExplainConfig().windowDays,
+        config: ExplainConfig = ExplainConfig(),
+    ): DeviationReport {
+        val from = today.minusDays(windowDays - 1L)
+        val inWindow = runs.filter { it.eligible && !it.date.isBefore(from) && !it.date.isAfter(today) }
+        val explained = inWindow.map { explain(it, runs, contexts[it.activityId] ?: DeviationContext(), config) }
+        val deviating = explained.filter { it.deviating }.sortedByDescending { it.date }
+        val notJudged = explained.filter { !it.judged }.groupingBy { it.undetermined.firstOrNull()?.text ?: "onbekend" }.eachCount()
+        return DeviationReport(
+            version = DeviationAlgorithm.VERSION,
+            today = today,
+            windowDays = windowDays,
+            runsInWindow = inWindow.size,
+            deviatingRuns = deviating.size,
+            withConfirmed = deviating.count { it.confirmed.isNotEmpty() },
+            possibleOnly = deviating.count { it.confirmed.isEmpty() && it.possible.isNotEmpty() },
+            unexplained = deviating.count { it.confirmed.isEmpty() && it.possible.isEmpty() },
+            runs = deviating,
+            notJudged = notJudged,
+            normalRuns = explained.count { it.judged && !it.deviating },
+        )
+    }
+
+    // ------------------------------------------------------------------ terrain checks
+
+    /** True when the EF deviation disappears once the hills are corrected (and there are enough GAP values). */
+    private fun gapEfNormal(target: DeviationRun, efPool: List<DeviationRun>, c: ExplainConfig): Boolean {
+        val own = target.steadyEfGap ?: return false
+        val ref = median(efPool.mapNotNull { it.steadyEfGap }) ?: return false
+        if (efPool.count { it.steadyEfGap != null } < 3 || ref <= 0) return false
+        return abs((own - ref) / ref * 100.0) < c.efMeaningfulPct
+    }
+
+    /** True when the pace deviation disappears once the hills are corrected. */
+    private fun gapPaceNormal(target: DeviationRun, pacePool: List<DeviationRun>, c: ExplainConfig): Boolean {
+        val own = target.gapSpeed ?: return false
+        val ref = median(pacePool.mapNotNull { it.gapSpeed }) ?: return false
+        if (pacePool.count { it.gapSpeed != null } < 3 || ref <= 0) return false
+        return abs((own - ref) / ref * 100.0) < c.paceMeaningfulPct
+    }
+
+    private fun comparableDistance(b: DeviationRun, target: DeviationRun): Boolean {
+        if (b.distanceMeters <= 0 || target.distanceMeters <= 0) return false
+        val ratio = b.distanceMeters / target.distanceMeters
+        return ratio in 0.8..1.25
+    }
+
+    private fun speedClose(a: Double?, b: Double?, maxGapPct: Double): Boolean {
+        if (a == null || b == null || b <= 0) return false
+        return abs(a - b) / b * 100.0 <= maxGapPct
+    }
+
+    // ------------------------------------------------------------------ small helpers
+
+    private fun <T> dominant(values: List<T>): T? =
+        values.groupingBy { it }.eachCount().entries
+            .sortedWith(compareByDescending<Map.Entry<T, Int>> { it.value }.thenBy { it.key.toString() })
+            .firstOrNull()?.key
+
+    private fun median(values: List<Double>): Double? {
+        if (values.isEmpty()) return null
+        val s = values.sorted()
+        val n = s.size
+        return if (n % 2 == 1) s[n / 2] else (s[n / 2 - 1] + s[n / 2]) / 2.0
+    }
+
+    private fun pct(value: Double): String = "%.1f %%".format(ROOT, value)
+    private fun pp(value: Double): String = "%.1f".format(ROOT, value)
+    private fun bpm(value: Double): String = "%.1f".format(ROOT, value)
+    private fun m(value: Double): String = "%.0f".format(ROOT, value)
+    private fun t(value: Double): String = "%.0f".format(ROOT, value)
+    private fun mins(value: Double): String = "%.0f".format(ROOT, value)
+
+    /** "1 van de 4 herstelwaarden" / "2 van de 4 herstelwaarden", with the matching verb, so one value reads as Dutch. */
+    private fun recoverySubject(deviating: Int, judged: Int): String = "$deviating van de $judged herstelwaarden"
+
+    private fun recoveryVerb(deviating: Int): String = if (deviating == 1) "wijkt" else "wijken"
+
+    /** EF in metres per heartbeat, the unit the Prestaties page shows. */
+    private fun efNum(value: Double): String = "%.2f m".format(ROOT, value * 60.0)
+
+    private fun pace(speed: Double): String {
+        if (speed <= 0) return "-"
+        val seconds = (1000.0 / speed).toInt()
+        return "%d:%02d".format(ROOT, seconds / 60, seconds % 60)
+    }
+}

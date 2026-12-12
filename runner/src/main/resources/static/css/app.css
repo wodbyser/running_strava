@@ -1017,6 +1017,9 @@ details.more[open] > summary { margin-bottom: var(--sp-2); }
 
 /* Period comparison: earlier -> recent. */
 .cmp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: var(--sp-4); }
+.why-list { list-style: none; margin: var(--sp-2) 0 0; padding: 0; display: grid; gap: var(--sp-2); }
+.why-list li { font-size: var(--fs-sm); color: var(--ink-2); }
+.why-list strong { color: var(--ink); }
 .cmp-card { min-width: 0; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: var(--sp-4); border-left: 4px solid var(--tone-line); background: var(--surface); }
 .cmp-card.tone-none, .cmp-card.tone-uncertain { border-left-style: dashed; }
 .cmp-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-2); flex-wrap: wrap; margin-bottom: var(--sp-3); }

@@ -1101,6 +1101,9 @@ Bijvoorbeeld:
 - Onverwacht tempoverval.
 - Slechtere intervalconsistentie.
 - Afwijkende herstelwaarden na de training.
+- Trailtraining in plaats van asfalt.
+- Verhoogde vermoeidheid door een eerdere intensieve training.
+- Hoogtemeters of terrein dat afwijkt van de gebruikelijke trainingen.
 
 Combineer daarvoor relevante gegevens zoals:
 
@@ -1115,6 +1118,24 @@ Combineer daarvoor relevante gegevens zoals:
 Maak onderscheid tussen vastgestelde oorzaken, mogelijke verklaringen en factoren die niet te bepalen zijn.
 
 Het doel is niet om iedere afwijking een oorzaak toe te kennen, maar om de gebruiker sneller inzicht te geven in wat er mogelijk gebeurd is.
+
+**Status: geïmplementeerd (12 december 2026).** De zuivere analyse staat in `core/.../explain/Deviations.kt`; de
+runner vult ze met de bestaande per-run analyses (`PerformanceService.allAnalyses`) en de bestaande
+belasting/herstelcontext (`LoadService.snapshot`). Er zijn twee plekken: de pagina `/deviations` (menu
+"Verklaringen") somt de afwijkende trainingen van de laatste 90 dagen op met hun verklaring, en elke afwijkende
+training op `/performance/run/{id}` heeft een blok "Waarom deze training afweek". De app meet vijf soorten afwijkingen
+(efficiëntie, hartslag bij hetzelfde tempo, tempo, intervalconsistentie en herstel de ochtend erna) en zet de
+verklaringen in de drie gevraagde bakken: **vastgesteld** (de app kan de factor meten én controleren, bijvoorbeeld
+omdat het verschil op hellingsgecorrigeerd tempo verdwijnt), **mogelijk** (terrein, ondergrond, temperatuur, duur,
+belasting, herstel vooraf) en **niet te bepalen** (ontbrekende seconde-data, te weinig vergelijkbare trainingen, geen
+temperatuur- of herstelmeting, en wat de app principieel niet ziet: slaapkwaliteit, stress, voeding, een opkomende
+verkoudheid of een blessure). Een afwijking telt pas boven dezelfde praktische drempels als de Prestaties- en
+Patronen-pagina's (3 % efficiëntie en tempo, 2 bpm hartslag, 2 procentpunt intervalconsistentie) en pas met minstens
+vijf vergelijkbare eerdere trainingen (drie met dezelfde intervalopbouw). De vergelijking gebruikt alleen trainingen
+vóór de doeldag, nooit de toekomst. Alle drempels zijn voorstellen van de app (klasse D), geen gevalideerde
+wetenschap; de pagina's zeggen dat er expliciet bij. Er zijn core-tests voor de drie bakken, de
+vergelijkbaarheidsdrempels, intervallen, herstel en de rapporttellingen, en runner-tests voor de service op een
+nep-repository. Productie is niet aangeraakt.
 
 
 ## 2.8. Feature: Weekly Planner & Training Forecast
