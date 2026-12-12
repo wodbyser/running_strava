@@ -1,9 +1,13 @@
 package com.running.tenant
 
+import com.running.config.StartupSync
+import com.running.config.StravaProperties
 import com.running.strava.adapter.BackfillGate
 import com.running.strava.adapter.StravaRateBudget
 import com.running.strava.domain.StravaToken
+import com.running.strava.domain.SyncStatus
 import com.running.strava.scheduler.StravaSyncScheduler
+import com.running.strava.spi.ActivityRepository
 import com.running.strava.spi.StravaTokenRepository
 import com.running.strava.usecase.backfill.BackfillLapsData
 import com.running.strava.usecase.backfill.BackfillStreamsData
@@ -15,7 +19,10 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.support.DefaultListableBeanFactory
 import java.time.Duration
+import java.time.ZonedDateTime
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
+import java.util.concurrent.TimeUnit
 
 class StravaSchedulerGuardTest {
     private val registry = TenantRegistry {
@@ -29,8 +36,12 @@ class StravaSchedulerGuardTest {
     }
     private val synced = mutableListOf<String>()
     private val queued = mutableListOf<Runnable>()
+    private var latch: CountDownLatch? = null
     private val sync = object : SyncStravaData {
-        override fun execute() = SyncStravaData.SyncResult(0, 0, 0, emptyList()).also { synced += TenantContext.current()!! }
+        override fun execute() = SyncStravaData.SyncResult(0, 0, 0, emptyList()).also {
+            synced += TenantContext.current()!!
+            latch?.countDown()
+        }
         override fun executeFull() = execute()
     }
     private val token = object : StravaTokenRepository {
@@ -46,12 +57,22 @@ class StravaSchedulerGuardTest {
         FakeActivityRepository(emptyList()), settings, modes, Executor { queued += it },
     )
 
-    private fun scheduler(): StravaSyncScheduler {
+    private fun scheduler(
+        startup: StartupSync = StartupSync(enabled = false),
+        lastSync: ZonedDateTime? = null,
+    ): StravaSyncScheduler {
         val beans = DefaultListableBeanFactory()
         beans.registerSingleton("runner", TenantJobRunner(registry, Duration.ZERO))
         beans.registerSingleton("guard", DataModeGuard(modes))
         beans.registerSingleton("backfill", backfill)
-        return StravaSyncScheduler(sync, token, beans.getBeanProvider(TenantJobRunner::class.java), beans.getBeanProvider(DataModeGuard::class.java), beans.getBeanProvider(TenantBackfill::class.java))
+        val repository = object : ActivityRepository by FakeActivityRepository(emptyList()) {
+            override fun getSyncStatus() = SyncStatus(lastSync, null, 0, false)
+        }
+        return StravaSyncScheduler(
+            sync, token, repository, StravaProperties(sync = StravaProperties.Sync(startup = startup)),
+            beans.getBeanProvider(TenantJobRunner::class.java), beans.getBeanProvider(DataModeGuard::class.java),
+            beans.getBeanProvider(TenantBackfill::class.java),
+        )
     }
 
     @Test
@@ -62,5 +83,28 @@ class StravaSchedulerGuardTest {
         assertEquals(listOf("wout", "both"), synced, "owner first; unset and garmin-only tenants make no Strava call; the pending one is not synced unpaced")
         assertEquals(1, queued.size, "the pending first fetch is queued instead")
         assertTrue(modes.mode("fresh").usesStrava)
+    }
+
+    @Test
+    fun `a start-up syncs the Strava tenants in the background`() {
+        latch = CountDownLatch(3)
+        scheduler(startup = StartupSync(delay = Duration.ZERO)).syncAtStartup()
+        assertTrue(latch!!.await(5, TimeUnit.SECONDS), "the start-up sync did not finish")
+        assertEquals(listOf("wout", "both", "fresh"), synced, "owner first, only tenants that use Strava, without pressing a button")
+    }
+
+    @Test
+    fun `a start-up right after a sync does no second call`() {
+        scheduler(startup = StartupSync(delay = Duration.ZERO, minInterval = Duration.ofMinutes(10)), lastSync = ZonedDateTime.now())
+            .syncAtStartup()
+        Thread.sleep(300)
+        assertTrue(synced.isEmpty(), "a restart shortly after a sync must not spend Strava calls")
+    }
+
+    @Test
+    fun `start-up sync off means no call`() {
+        scheduler(startup = StartupSync(enabled = false, delay = Duration.ZERO)).syncAtStartup()
+        Thread.sleep(300)
+        assertTrue(synced.isEmpty())
     }
 }

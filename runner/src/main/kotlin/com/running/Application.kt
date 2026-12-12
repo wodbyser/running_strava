@@ -19,8 +19,16 @@ fun main(args: Array<String>) {
         kotlin.system.exitProcess(2)
     }
     runApplication<Application>(*args) {
-        // The CLI creates a tenant and exits: no fixed port (a running instance keeps its own) and no warm-ups.
-        if (provisioning) setDefaultProperties(mapOf("server.port" to "0", "garmin.load.warm-up" to "false", "garmin.race.warm-up" to "false"))
+        // The CLI creates a tenant and exits: no fixed port and no warm-ups or start-up syncs.
+        if (provisioning) setDefaultProperties(
+            mapOf(
+                "server.port" to "0",
+                "garmin.load.warm-up" to "false",
+                "garmin.race.warm-up" to "false",
+                "strava.sync.startup.enabled" to "false",
+                "garmin.sync.startup.enabled" to "false",
+            ),
+        )
     }
 }
 

@@ -26,7 +26,11 @@ data class GarminProperties(
         require(retry.maxAttempts >= 1 && retry.delays.isNotEmpty()) { "garmin.retry needs max-attempts >= 1 and at least one delay" }
     }
 
-    data class Sync(val cron: String = "0 30 6 * * *", val overlapDays: Int = 3)
+    data class Sync(
+        val cron: String = "0 30 6 * * *",
+        val overlapDays: Int = 3,
+        val startup: StartupSync = StartupSync(),
+    )
 
     data class Backfill(
         val defaultDays: Int = 730,

@@ -360,7 +360,10 @@ link dood.
 ### De dagelijkse sync
 
 De app synchroniseert zelf: Strava om 06:00 en Garmin om 06:30 (`Europe/Brussels`, via `TZ` in de
-compose-file). Handmatig syncen kan altijd met de knoppen op het dashboard.
+compose-file). Bij elke start of deploy synchroniseert de app ook één keer vanzelf, ongeveer 10 seconden na het
+opstarten (Strava en Garmin, in de achtergrond), zodat je na een restart niet handmatig hoeft te syncen. Een herstart
+binnen 10 minuten na een geslaagde sync slaat die start-sync over (`strava.sync.startup.*` en
+`garmin.sync.startup.*`). Handmatig syncen kan altijd met de knoppen op het dashboard.
 
 ---
 

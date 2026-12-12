@@ -169,6 +169,8 @@ class GarminControllerTest {
     @Configuration
     class SchedulerTestConfig {
         @Bean fun coordinator(): GarminSyncCoordinator = mock(GarminSyncCoordinator::class.java)
+        @Bean fun status(): GarminSyncStatusRepository = mock(GarminSyncStatusRepository::class.java)
+        @Bean fun properties(): GarminProperties = GarminProperties()
     }
 
     @Test

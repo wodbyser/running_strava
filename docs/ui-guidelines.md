@@ -167,7 +167,7 @@ There are two kinds of period. Keep them apart.
   375 px, in light **and** dark. Headless Chrome works:
   `google-chrome --headless=new --window-size=1280,6000 --virtual-time-budget=4000 --screenshot=out.png <url>`.
 - Run a second instance on another port so the owner's app keeps running:
-  `./gradlew :runner:bootRun --args='--server.port=8091 --strava.sync.cron=- --garmin.sync.cron=-'`.
+  `./gradlew :runner:bootRun --args='--server.port=8091 --strava.sync.cron=- --garmin.sync.cron=- --strava.sync.startup.enabled=false --garmin.sync.startup.enabled=false'`.
   Never stop the owner's app on 8080. Stop your instance with a pattern that cannot match your own shell command
   (for example `pkill -f "server.port=809[1]"` in a command that does not itself contain `8091`).
 - Check the data behind a chart before trusting its shape (Phase 3: big gaps in the EF chart were missing stream

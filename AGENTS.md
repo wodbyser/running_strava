@@ -57,7 +57,9 @@ STRAVA_CLIENT_ID=xxx STRAVA_CLIENT_SECRET=xxx ./gradlew :runner:bootRun
 | `GET /auth/strava` | Strava OAuth initiation |
 | `GET /h2-console` | H2 console (dev only) |
 
-Scheduled sync: daily at 06:00 (`strava.sync.cron`), guarded by token presence.
+Scheduled sync: daily at 06:00 Strava and 06:30 Garmin (`strava.sync.cron`, `garmin.sync.cron`), guarded by token/key
+presence. A start-up or deploy also syncs once, in the background ~10 s after the app is ready
+(`strava.sync.startup.*`, `garmin.sync.startup.*`; a restart within `min-interval` of a successful sync is skipped).
 
 ## Testing & Linting
 

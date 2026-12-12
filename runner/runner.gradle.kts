@@ -25,6 +25,12 @@ dependencies {
     testImplementation("org.testcontainers:testcontainers-postgresql:2.0.5")
 }
 
+// Tests never fire the start-up sync: it would call Strava/Garmin in the background of a long test run.
+tasks.test {
+    systemProperty("strava.sync.startup.enabled", "false")
+    systemProperty("garmin.sync.startup.enabled", "false")
+}
+
 // LangChain4j imports Jackson 2.23.0; Spring Boot 3.4.4 is built and tested against 2.18.3. Keep the
 // Boot-managed Jackson instead of silently upgrading it through a transitive dependency.
 configurations.configureEach {

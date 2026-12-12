@@ -149,6 +149,8 @@ cheap option: every repository keeps working unchanged, it just talks to a diffe
 | Race prediction log | `RaceService` (`@Scheduled`) | `garmin.race.log-cron`, default `0 0 7 * * *` |
 | Load warm-up | `LoadService.warmUpInBackground` (`ApplicationReadyEvent`) | once at boot |
 | Race warm-up | `RaceService.warmUpInBackground` (`ApplicationReadyEvent`) | once at boot |
+| Strava start-up sync | `StravaSyncScheduler.syncAtStartup` (`ApplicationReadyEvent`) | once at boot, `strava.sync.startup.*` |
+| Garmin start-up sync | `GarminSyncScheduler.syncAtStartup` (`ApplicationReadyEvent`) | once at boot, `garmin.sync.startup.*` |
 
 ### 2.6 In-memory state that is shared across the JVM (the landmines)
 
@@ -819,6 +821,7 @@ Rules:
 | `RaceService.recordToday` (`@Scheduled`) | `TenantJobRunner.runAll("race-log")` |
 | `StravaSyncScheduler` | `TenantJobRunner.runAll("strava-sync")`; inside the block keep the existing "no token → skip" check |
 | `GarminSyncScheduler` | same for Garmin |
+| Their start-up sync (`syncAtStartup`) | `TenantJobRunner.runAll("strava-startup-sync" / "garmin-startup-sync")` on one daemon thread per source; the "synced recently" check reads per-tenant status, so it must stay inside the block |
 | `FrontendController` `garminSyncRunning` | per tenant |
 
 ### 10.3 Cache keys

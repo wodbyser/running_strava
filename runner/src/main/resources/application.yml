@@ -69,6 +69,11 @@ strava:
   redirect-uri: ${STRAVA_REDIRECT_URI:http://localhost:8080/callback}
   sync:
     cron: 0 0 6 * * *
+    # One sync in the background shortly after a start-up or deploy (a restart within min-interval is skipped).
+    startup:
+      enabled: true
+      delay: 10s
+      min-interval: 10m
 
 garmin:
   enabled: true
@@ -80,6 +85,11 @@ garmin:
   sync:
     cron: 0 30 6 * * *
     overlap-days: 3
+    # One sync in the background shortly after a start-up or deploy (a restart within min-interval is skipped).
+    startup:
+      enabled: true
+      delay: 10s
+      min-interval: 10m
   backfill:
     default-days: 730
     chunk-days: 7
