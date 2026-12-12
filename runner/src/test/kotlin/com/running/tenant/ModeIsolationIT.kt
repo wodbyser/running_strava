@@ -146,6 +146,6 @@ class ModeIsolationIT @Autowired constructor(
     fun `the owner keeps every page and every Strava route`() {
         val result = mvc.perform(post("/login").param("username", "wout").param("password", "owner-test-pw")).andReturn()
         val owner = result.request.getSession(false) as MockHttpSession
-        for (url in pages - "/settings") assertEquals(200, mvc.perform(get(url).session(owner)).andReturn().response.status, url)
+        for (url in pages) assertEquals(200, mvc.perform(get(url).session(owner)).andReturn().response.status, url)
     }
 }

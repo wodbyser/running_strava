@@ -29,411 +29,121 @@
     </div>
 
     <div th:if="${hasData}">
-        <div class="page-head">
-            <div>
-                <h1>Dashboard</h1>
-                <p class="page-meta" th:if="${stravaUsed}">Laatste Strava-sync: <strong th:text="${stats.lastSync}">nooit</strong></p>
+        <!--/* One narrow line, only when something needs doing (improvement plan 3.1). */-->
+        <p class="dash-signal" th:if="${d != null and d.signal != null}">
+            <span th:text="${d.signal.text}">Je klacht wordt erger.</span>
+            <a th:href="@{${d.signal.href}}" th:text="${d.signal.cta}">Klacht noteren</a>
+        </p>
+
+        <!--/* 1. Kop: greeting, one period choice, one small sync line. No button row. */-->
+        <div class="page-head dash-head">
+            <div class="dash-title">
+                <h1 th:text="${d != null ? d.greeting : 'Vandaag'}">Goedemorgen · zaterdag 12 december</h1>
             </div>
-            <div class="sync-bar">
-                <div class="actions">
-                    <form method="post" action="/recovery/garmin-update" data-loading="Garmin-synchronisatie starten..."><input type="hidden" name="back" value="dashboard"><button type="submit" class="btn btn-secondary btn-sm" th:disabled="${!garminSyncPossible}">Garmin synchroniseren</button></form>
-                    <th:block th:if="${hasToken}">
-                    <form method="post" action="/sync" data-loading="Nieuwe trainingen syncen..."><button type="submit" class="btn btn-primary btn-sm">Nieuwe trainingen syncen</button></form>
-                    <details class="sync-more">
-                        <summary class="btn btn-secondary btn-sm">Meer opties</summary>
-                        <div class="sync-more-panel">
-                            <form method="post" action="/fetch-remaining" data-loading="Ontbrekende data ophalen...">
-                                <button type="submit" class="menu-item">
-                                    <span class="menu-item-title">Ontbrekende data ophalen</span>
-                                    <span class="menu-item-desc">Alleen activiteiten die nog niet in de database staan. Handig na een "too many requests"-fout.</span>
-                                </button>
-                            </form>
-                            <form method="post" action="/backfill-streams" data-loading="Detaildata aanvullen...">
-                                <button type="submit" class="menu-item">
-                                    <span class="menu-item-title">Detaildata aanvullen</span>
-                                    <span class="menu-item-desc">Haalt de detailmetingen (tijd, afstand, hartslag en hoogte per seconde) op voor runs die ze nog missen. Nodig voor de Prestaties-pagina. Stopt bij de Strava-limiet; klik later opnieuw om verder te gaan.</span>
-                                </button>
-                            </form>
-                            <form method="post" action="/backfill-laps" data-loading="Rondes ophalen voor bestaande trainingen...">
-                                <button type="submit" class="menu-item">
-                                    <span class="menu-item-title">Intervallen ophalen voor bestaande trainingen</span>
-                                    <span class="menu-item-desc">Haalt ronde/lap-data op voor trainingen die dit nog missen. Al verwerkte trainingen worden overgeslagen.</span>
-                                </button>
-                            </form>
-                            <hr>
-                            <form method="post" action="/fetch-all" data-loading="Alle data opnieuw ophalen...">
-                                <button type="submit" class="menu-item">
-                                    <span class="menu-item-title">Alle data opnieuw ophalen</span>
-                                    <span class="menu-item-desc">Haalt de volledige historiek opnieuw op. Duurt enkele minuten en telt zwaar mee in de Strava-limiet.</span>
-                                </button>
-                            </form>
-                            <hr>
-                            <a href="/export" class="menu-item">
-                                <span class="menu-item-title">Exporteer alle trainingen</span>
-                                <span class="menu-item-desc">Eén JSON-bestand met al je trainingen.</span>
-                            </a>
-                        </div>
-                    </details>
-                    </th:block>
-                </div>
-                <p class="note" th:text="${garminSyncLine}">-</p>
+            <div class="dash-tools">
+                <form method="get" id="mainFilter" class="filter-row" aria-label="Periode voor de status en de totalen">
+                    <th:block th:replace="~{fragments :: rangeFilter(${periodValue}, ${periodFrom}, ${periodTill}, true)}"/>
+                </form>
+                <a class="dash-updated" href="/settings#gegevens" title="Laatst bijgewerkt. Open Instellingen om te synchroniseren.">
+                    <svg class="dash-sync-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <path d="M20 11a8 8 0 0 0-14.6-4.4M4 13a8 8 0 0 0 14.6 4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                        <path d="M20 4v5h-5M4 20v-5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    <span th:text="${d != null ? d.updated : 'nog niet bijgewerkt'}">laatst bijgewerkt om 06:00</span>
+                </a>
             </div>
         </div>
 
-        <th:block th:if="${todayPage != null}">
-            <section class="card hero" th:classappend="${todayPage.css}" aria-labelledby="h-vandaag-advies">
-                <div class="hero-top">
-                    <h2 id="h-vandaag-advies" class="hero-label">Vandaag: <span th:text="${todayPage.kind}">Rustige duurloop</span></h2>
-                    <span class="badge badge-calc" title="Berekend uit je belasting, herstel, planning en doel. Geen meting en geen advies van een AI-model.">berekend</span>
-                </div>
-                <p class="hero-sub" th:text="${todayPage.lead}">Rustig tempo, ontspannen inspanning.</p>
-                <div class="hero-facts">
-                    <span th:if="${todayPage.distance != null}"><strong>Afstand</strong>: <span th:text="${todayPage.distance}">8,2–9,1 km</span></span>
-                    <span th:if="${todayPage.duration != null}"><strong>Duur</strong>: <span th:text="${todayPage.duration}">45–50 min</span></span>
-                    <span th:if="${todayPage.goal != null}"><strong>Doel</strong>: <span th:text="${todayPage.goal}">halve marathon</span> <span th:if="${todayPage.goalDays != null}" th:text="'(' + ${todayPage.goalDays} + ')'">(over 30 dagen)</span></span>
-                </div>
-                <p class="note" th:text="${todayPage.ruleText}">Je volgt je eigen weekplanning.</p>
-                <p class="note-xs" th:if="${todayPage.alternative != null}"><strong>Alternatief bij vermoeidheid:</strong> <span th:text="${todayPage.alternativeShort}">Korte, zeer rustige duurloop · 25–35 min</span></p>
-                <div class="actions mt-2">
-                    <a class="btn btn-primary btn-sm" href="/today">Waarom deze training?</a>
-                </div>
-            </section>
-        </th:block>
-
-        <section class="card" th:if="${weekPage != null}" aria-labelledby="h-week">
-            <div class="card-head">
-                <h2 id="h-week">Deze week</h2>
-                <a class="btn btn-secondary btn-sm" th:href="@{${weekLink}}">Bekijk de week</a>
+        <!--/* 2. Vandaag: the hero, the most space. */-->
+        <section class="card hero dash-hero" th:if="${d != null and d.hero != null}" th:classappend="${d.hero.css}" aria-labelledby="h-vandaag">
+            <div class="hero-top">
+                <h2 id="h-vandaag" class="hero-label" th:text="${d.hero.kind}">Rustige duurloop</h2>
+                <span class="badge badge-calc" title="Berekend uit je belasting, herstel, planning en doel. Geen meting en geen advies van een AI-model.">berekend</span>
             </div>
-            <p class="lead" th:text="${weekPage.heroTitle} + '. ' + ${weekPage.heroSub}">Deze week 4 trainingen en 2 rustdagen.</p>
-            <div class="week-strip">
-                <a class="week-chip" th:each="d : ${weekPage.days}" th:href="@{${weekLink}}"
-                   th:classappend="${d.isToday} ? ' is-today'">
-                    <span class="week-chip-day" th:text="${d.dayName.substring(0, 2)}">ma</span>
-                    <span class="week-chip-kind" th:text="${d.kind}">Rustige duurloop</span>
+            <div class="hero-facts">
+                <span th:if="${d.hero.distance != null}"><strong>Afstand</strong>: <span th:text="${d.hero.distance}">8,2–9,1 km</span></span>
+                <span th:if="${d.hero.duration != null}"><strong>Duur</strong>: <span th:text="${d.hero.duration}">45–50 min</span></span>
+            </div>
+            <p class="dash-why" th:text="${d.hero.why}">Rustig tempo, ontspannen inspanning.</p>
+            <p class="note-xs" th:if="${d.hero.alternative != null}"><strong>Alternatief bij vermoeidheid:</strong> <span th:text="${d.hero.alternative}">Korte, zeer rustige duurloop</span></p>
+            <p class="dash-race" th:if="${d.hero.raceLine != null}"><span th:text="${d.hero.raceLine}">Kerstloop · nog 8 dagen</span></p>
+            <div class="actions mt-2">
+                <a class="btn btn-primary" href="/today">Waarom deze training?</a>
+                <a class="btn btn-ghost" href="/pain#log">Klacht noteren</a>
+            </div>
+        </section>
+
+        <!--/* 3. Status in the chosen period: one word, a sparkline and the totals line. */-->
+        <section class="dash-status" aria-label="Status in de gekozen periode">
+            <div class="dash-tiles" th:if="${d != null and !d.tiles.isEmpty()}" th:classappend="${d.tiles.size() == 3} ? ' is-three'">
+                <a class="dash-tile" th:each="t : ${d.tiles}" th:href="@{${t.href}}" th:classappend="${t.tone}">
+                    <span class="dash-tile-head">
+                        <span class="dash-tile-label" th:text="${t.label}">Herstel</span>
+                        <span class="dash-tile-arrow" aria-hidden="true">&rarr;</span>
+                    </span>
+                    <span class="dash-tile-word" th:text="${t.word}">in balans</span>
+                    <svg class="dash-spark" th:if="${t.spark != null and t.spark.hasData}" viewBox="0 0 100 28" preserveAspectRatio="none"
+                         role="img" th:attr="aria-label=${t.spark.label}">
+                        <polyline th:each="s : ${t.spark.segments}" th:points="${s.points}"
+                                  th:classappend="${s.css} + (${s.dotted} ? ' is-dotted' : '')"
+                                  fill="none" vector-effect="non-scaling-stroke"/>
+                    </svg>
+                    <span class="dash-tile-sub" th:text="${t.sub}">HRV vannacht 62 ms</span>
                 </a>
             </div>
+            <p class="dash-totals" th:if="${d != null}" th:text="${d.totals}">142 km · 16 runs · 13 u 20 · 1.840 hm</p>
         </section>
 
-        <section class="card" aria-labelledby="h-totals">
-            <div class="card-head">
-                <h2 id="h-totals">Totaaloverzicht</h2>
-                <form method="get" id="mainFilter" class="filter-row" aria-label="Periode voor totaaloverzicht en laatste trainingen">
-                    <th:block th:replace="~{fragments :: periodFilter('Periode', ${filterPeriod}, ${filterFrom}, ${filterTill}, true)}"/>
-                </form>
-            </div>
-            <p th:if="${stats.totalRuns == 0}" class="note mb-2">Geen runs in deze periode. Kies een andere periode of <a href="?">wis de filters</a>.</p>
-            <div class="stat-grid">
-                <div class="stat">
-                    <div class="value" th:text="${stats.totalRuns}">0</div>
-                    <div class="label">Trainingen</div>
-                </div>
-                <div class="stat">
-                    <div class="value" th:text="${stats.totalDistance}">0</div>
-                    <div class="label">Km totaal</div>
-                </div>
-                <div class="stat">
-                    <div class="value" th:text="${stats.totalTime}">0</div>
-                    <div class="label">Uren</div>
-                </div>
-                <div class="stat">
-                    <div class="value" th:text="${stats.avgPace}">-</div>
-                    <div class="label">Gem. tempo</div>
-                    <div class="stat-sub">totale afstand / totale tijd</div>
-                </div>
-                <div class="stat">
-                    <div class="value" th:text="${stats.avgHeartrate}">-</div>
-                    <div class="label">Gem. HR (bpm)</div>
-                    <div class="stat-sub">tijdgewogen · <span th:text="${stats.hrCoverage}">-</span></div>
-                </div>
-                <div class="stat">
-                    <div class="value" th:text="${stats.avgCadence}">-</div>
-                    <div class="label">Cadans (spm)</div>
-                    <div class="stat-sub">beide voeten · <span th:text="${stats.cadenceCoverage}">-</span></div>
-                </div>
-            </div>
-        </section>
-
-        <section class="card" aria-labelledby="h-weekly">
-            <div class="card-head">
+        <!--/* 4. Week: seven days, planned (hollow) and done (filled), with the week arrows. */-->
+        <section class="card dash-week" th:if="${d != null and d.week != null}" aria-labelledby="h-week">
+            <div class="dash-week-head">
                 <div>
-                    <h2 id="h-weekly">Wekelijks volume</h2>
-                    <p class="note">Kilometers per week (maandag t/m zondag). Klik op een staaf om die week te openen.</p>
+                    <h2 id="h-week" th:text="${d.week.title}">Week van 8 december</h2>
+                    <p class="note" th:text="${d.week.subtitle}">8 t/m 14 december</p>
                 </div>
-                <div class="filter-row">
-                    <th:block th:replace="~{fragments :: chartRange('weekly', ${filterWeekly}, ${filterWeeklyFrom}, ${filterWeeklyTill})}"/>
+                <div class="dash-week-nav">
+                    <a th:if="${d.week.prevUrl != null}" th:href="@{${d.week.prevUrl}}" aria-label="Vorige week" title="Vorige week">&lsaquo;</a>
+                    <span class="dash-week-km" th:text="${d.week.kmLine}">18 van 32 km</span>
+                    <a th:if="${d.week.nextUrl != null}" th:href="@{${d.week.nextUrl}}" aria-label="Volgende week" title="Volgende week">&rsaquo;</a>
                 </div>
             </div>
-            <label class="check mb-2" for="weeklyScroll">
-                <input type="checkbox" id="weeklyScroll"> Scrollbare grafiek (bredere staven)
-            </label>
-            <div class="chart-scroll" id="weeklyScrollWrap">
-            <div class="chart-box" id="weeklyBox">
-                <canvas id="weeklyChart" role="img" aria-label="Staafgrafiek: aantal kilometer per week."></canvas>
+            <div class="dash-days">
+                <a th:each="day : ${d.week.days}" class="dash-day" th:href="@{${day.href}}" th:title="${day.title}"
+                   th:classappend="${day.isToday} ? ' is-today' : (${day.isPast} ? ' is-past' : '')">
+                    <span class="dash-day-name" th:text="${day.dayName}">ma</span>
+                    <span class="dash-day-number" th:text="${day.dayNumber}">8</span>
+                    <span class="dash-dot" aria-hidden="true"
+                          th:classappend="${day.done} ? ${day.doneIntensity} : (${day.planned} ? ${day.plannedIntensity} + ' is-planned' : 'intensity-none is-empty')"></span>
+                </a>
             </div>
-            </div>
+            <p class="dash-week-open"><a th:href="@{${d.week.openUrl}}">Open de week &rarr;</a></p>
         </section>
 
-        <section class="card" aria-labelledby="h-evolution">
+        <!--/* 5. Laatste training: name, distance, pace and the verdict of the training analysis. */-->
+        <section class="card dash-last" th:if="${d != null and d.lastRun != null}" aria-labelledby="h-last">
             <div class="card-head">
-                <div>
-                    <h2 id="h-evolution">Evolutie loopniveau <span class="badge badge-est" title="Efficiëntiefactor op automatisch herkende trainingstypes: een trend-indicator, geen meting.">indicatie</span></h2>
-                    <p class="note">Efficiëntiefactor per maand: hoger = sneller bij dezelfde hartslag. Klik op een punt of staaf om de trainingen van die maand te zien.</p>
+                <h2 id="h-last">Laatste training</h2>
+                <a class="btn btn-ghost btn-sm" th:href="@{${d.lastRun.href}}">Open training &rarr;</a>
+            </div>
+            <a class="dash-run" th:href="@{${d.lastRun.href}}">
+                <div class="dash-run-main">
+                    <p class="dash-run-name" th:text="${d.lastRun.name}">Ochtendduurloop</p>
+                    <p class="dash-run-meta">
+                        <span th:text="${d.lastRun.date}">8 december</span>
+                        <span th:text="${d.lastRun.distance}">10,2 km</span>
+                        <span th:text="${d.lastRun.pace}">5:12 /km</span>
+                        <span th:text="${d.lastRun.duration}">53 min</span>
+                        <span th:if="${d.lastRun.hr != '-'}" th:text="${d.lastRun.hr}">142 bpm</span>
+                    </p>
+                    <p class="dash-run-verdict" th:classappend="${d.lastRun.tone}" th:text="${d.lastRun.verdict}">Je liep gelijkmatig.</p>
                 </div>
-                <div class="filter-row">
-                    <th:block th:replace="~{fragments :: chartRange('evolution', ${filterEvolution}, ${filterEvolutionFrom}, ${filterEvolutionTill})}"/>
+                <div class="dash-zones" th:if="${!d.lastRun.zones.isEmpty()}" role="img" aria-label="Tijd in hartslagzones">
+                    <span th:each="z : ${d.lastRun.zones}" th:classappend="'zone-' + ${z.label}"
+                          th:style="'height: ' + ${z.pct} + '%'"
+                          th:title="${z.label} + ': ' + ${z.minutes} + ' (' + ${z.range} + ')'"></span>
                 </div>
-            </div>
-            <div class="chart-box chart-box--tall">
-                <canvas id="evolutionChart" role="img" aria-label="Lijngrafiek: efficiëntiefactor per maand voor rustige lopen en intervallen, met staven voor het aantal lopen en reps per maand."></canvas>
-            </div>
-            <div class="legend">
-                <span>● rustige lopen (doorlopende lijn) · ▲ intervallen (stippellijn)</span>
-                <span>Open punt = weinig data die maand (&lt; 3 rustige lopen of &lt; 2 intervalsessies)</span>
-                <span>De EF-as begint niet bij 0: kleine verschillen lijken groter.</span>
-            </div>
-            <details class="explain">
-                <summary>Hoe lees ik deze grafiek?</summary>
-                <div>
-                    <p>Efficiëntiefactor (EF) = snelheid in m/s gedeeld door hartslag in bpm. Een stijgende lijn betekent
-                    sneller lopen bij dezelfde hartslag. Het is een trend-indicator, geen conditiemeting: terrein, warmte,
-                    vermoeidheid en HR-meetfouten spelen mee.</p>
-                    <p>Rustig = automatisch herkende gelijkmatige weglopen met HR; intervallen = automatisch herkende reps
-                    van 30 s of langer. Maanden met weinig lopen zijn onbetrouwbaar.</p>
-                </div>
-            </details>
-        </section>
-
-        <section class="card" aria-labelledby="h-recent">
-            <div class="card-head">
-                <h2 id="h-recent">Laatste trainingen</h2>
-                <a href="/activities" class="btn btn-ghost btn-sm">Alle trainingen &rarr;</a>
-            </div>
-            <div class="table-wrap table-stack">
-                <table>
-                    <thead>
-                        <tr>
-                            <th scope="col">Datum</th>
-                            <th scope="col">Naam</th>
-                            <th scope="col">Type</th>
-                            <th scope="col" class="num">Afstand</th>
-                            <th scope="col" class="num">Tempo</th>
-                            <th scope="col" class="num">HR</th>
-                            <th scope="col" class="num">Duur</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr th:each="a : ${recent}" class="row-click" th:attr="data-href=@{'/activity/' + ${a.id}}">
-                            <td class="nowrap stack-meta" th:text="${a.date}">-</td>
-                            <td class="stack-title"><a class="row-link" th:href="@{'/activity/' + ${a.id}}" th:text="${a.name}">-</a></td>
-                            <td class="stack-meta"><span class="badge" th:classappend="'badge-' + ${a.typeClass}" th:text="${a.type}">-</span></td>
-                            <td class="num" data-label="Afstand" th:text="${a.distance}">-</td>
-                            <td class="num" data-label="Tempo" th:text="${a.pace}">-</td>
-                            <td class="num" data-label="HR" th:text="${a.avgHr}">-</td>
-                            <td class="num" data-label="Duur" th:text="${a.duration}">-</td>
-                        </tr>
-                        <tr th:if="${#lists.isEmpty(recent)}" class="table-empty"><td colspan="7">Geen trainingen in deze periode.</td></tr>
-                    </tbody>
-                </table>
-            </div>
-        </section>
-
-        <section class="card" aria-labelledby="h-pbs">
-            <div class="card-head">
-                <h2 id="h-pbs">Persoonlijke records <span class="badge badge-calc" title="Berekend uit GPS-streams: snelste stuk over de exacte afstand binnen een run.">uit GPS-stream</span></h2>
-                <a href="/pbs" class="btn btn-ghost btn-sm">Alle records &rarr;</a>
-            </div>
-            <div class="stat-grid">
-                <th:block th:each="pb : ${pbs}">
-                    <a th:if="${pb.activityId != null}" class="stat" th:href="@{'/activity/' + ${pb.activityId}}">
-                        <div class="label" th:text="${pb.label}">-</div>
-                        <div class="value" th:text="${pb.time}">-</div>
-                        <div class="stat-sub" th:text="${pb.date}">-</div>
-                    </a>
-                    <div th:if="${pb.activityId == null}" class="stat stat-empty">
-                        <div class="label" th:text="${pb.label}">-</div>
-                        <div class="value" th:text="${pb.time}">-</div>
-                        <div class="stat-sub" th:text="${pb.date}">-</div>
-                    </div>
-                </th:block>
-            </div>
+            </a>
         </section>
     </div>
-
-    <script th:if="${hasData}" th:inline="javascript">
-        const evolutionMonths = /*[[${evolutionMonths}]]*/ [];
-        const evolutionEasyEf = /*[[${evolutionEasyEf}]]*/ [];
-        const evolutionIntervalEf = /*[[${evolutionIntervalEf}]]*/ [];
-        const evolutionEasyRunCount = /*[[${evolutionEasyRunCount}]]*/ [];
-        const evolutionIntervalRepCount = /*[[${evolutionIntervalRepCount}]]*/ [];
-        const evolutionIntervalSessionCount = /*[[${evolutionIntervalSessionCount}]]*/ [];
-        const evolutionEasyIds = /*[[${evolutionEasyIds}]]*/ [];
-        const evolutionIntervalIds = /*[[${evolutionIntervalIds}]]*/ [];
-        const evoCanvas = document.getElementById('evolutionChart');
-        if (evolutionMonths.length > 0) {
-            // Low-data months get a hollow point (shape + fill, not colour alone).
-            const lowEasy = (i) => (evolutionEasyRunCount[i] ?? 0) < 3;
-            const lowInt = (i) => (evolutionIntervalSessionCount[i] ?? 0) < 2;
-            new Chart(evoCanvas, {
-                data: {
-                    labels: evolutionMonths,
-                    datasets: [
-                        {
-                            type: 'line', label: 'Rustige lopen (EF)', data: evolutionEasyEf,
-                            borderColor: RC.s1, borderWidth: 2, spanGaps: true, tension: 0,
-                            pointStyle: 'circle', pointRadius: 4, pointHoverRadius: 6,
-                            pointBackgroundColor: (c) => lowEasy(c.dataIndex) ? RC.css('--surface', '#fff') : RC.s1,
-                            pointBorderColor: RC.s1,
-                            yAxisID: 'y', order: 1,
-                        },
-                        {
-                            type: 'line', label: 'Intervallen (EF)', data: evolutionIntervalEf,
-                            borderColor: RC.s2, borderWidth: 2, borderDash: [6, 4], spanGaps: true, tension: 0,
-                            pointStyle: 'triangle', pointRadius: 5, pointHoverRadius: 7,
-                            pointBackgroundColor: (c) => lowInt(c.dataIndex) ? RC.css('--surface', '#fff') : RC.s2,
-                            pointBorderColor: RC.s2,
-                            yAxisID: 'y', order: 1,
-                        },
-                        {
-                            type: 'bar', label: 'Aantal rustige lopen', data: evolutionEasyRunCount,
-                            backgroundColor: 'rgba(21,32,43,0.22)', yAxisID: 'yCount', order: 3, barPercentage: 0.5,
-                            pointStyle: 'rect',
-                        },
-                        {
-                            type: 'bar', label: 'Aantal interval-reps', data: evolutionIntervalRepCount,
-                            backgroundColor: 'rgba(194,65,12,0.22)', borderColor: 'rgba(194,65,12,0.6)', borderWidth: { top: 1 },
-                            yAxisID: 'yCount', order: 3, barPercentage: 0.5, pointStyle: 'rect',
-                        },
-                    ]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    interaction: { mode: 'index', intersect: false },
-                    ...RC.link(function (i, ds) {
-                        const month = RC.monthYear(evolutionMonths[i] + '-01');
-                        // Datasets 0 and 2 are the easy runs (line, bars); 1 and 3 the interval sessions.
-                        return ds % 2 === 0
-                            ? RC.idsUrl(evolutionEasyIds[i], 'rustige lopen ' + month)
-                            : RC.idsUrl(evolutionIntervalIds[i], 'intervaltrainingen ' + month);
-                    }, { intersect: true }),
-                    plugins: {
-                        legend: { display: true, position: RC.narrow() ? 'bottom' : 'top' },
-                        tooltip: {
-                            callbacks: {
-                                title: (items) => items.length ? RC.monthLong(evolutionMonths[items[0].dataIndex] + '-01') : '',
-                                label: function (item) {
-                                    if (item.raw == null) return null;
-                                    return item.dataset.yAxisID === 'y'
-                                        ? `${item.dataset.label}: ${Number(item.raw).toPrecision(3)} m/s per bpm`
-                                        : `${item.dataset.label}: ${item.raw}`;
-                                },
-                                afterBody: function (items) {
-                                    if (!items.length) return [];
-                                    const idx = items[0].dataIndex;
-                                    const easyN = evolutionEasyRunCount[idx] ?? 0;
-                                    const intN = evolutionIntervalRepCount[idx] ?? 0;
-                                    const sessN = (evolutionIntervalSessionCount[idx] ?? 0);
-                                    return [
-                                        '',
-                                        `Gebaseerd op: ${easyN} rustige loop(en), ${intN} rep(s) uit ${sessN} intervalsessie(s)`,
-                                        (easyN < 3 || sessN < 2) ? 'Let op: weinig data deze maand, neem met een korrel zout' : '',
-                                    ].filter(l => l !== '');
-                                }
-                            }
-                        }
-                    },
-                    scales: {
-                        y: {
-                            position: 'left',
-                            title: RC.axisTitle('Efficiëntiefactor (m/s per bpm) · as begint niet bij 0', 'EF'),
-                            grid: { color: RC.line },
-                        },
-                        yCount: {
-                            position: 'right',
-                            title: RC.axisTitle('Aantal lopen / reps', 'aantal'),
-                            grid: { display: false },
-                            beginAtZero: true,
-                        },
-                        x: { title: RC.axisTitle('Maand'), grid: { display: false }, ticks: { autoSkip: true, maxTicksLimit: RC.narrow() ? 6 : 14, maxRotation: 0, callback: function (v) { return RC.monthYear(evolutionMonths[v] + '-01'); } } },
-                    }
-                }
-            });
-        } else {
-            evoCanvas.parentElement.outerHTML = '<div class="chart-empty">Geen lopen met hartslag in deze periode.</div>';
-        }
-
-        const labels = /*[[${weeklyLabels}]]*/ [];
-        const data = /*[[${weeklyDistances}]]*/ [];
-        const weekStarts = /*[[${weeklyWeekStarts}]]*/ [];
-        const weeklyCanvas = document.getElementById('weeklyChart');
-        if (labels.length > 0) {
-            const n = labels.length;
-            const weeklyChart = new Chart(weeklyCanvas, {
-                type: 'bar',
-                data: {
-                    labels: labels,
-                    datasets: [{ label: 'Km per week', data: data, backgroundColor: RC.accent, hoverBackgroundColor: RC.ink, borderRadius: 2 }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: { display: false },
-                        tooltip: {
-                            callbacks: {
-                                title: (items) => items.length ? 'Week van ' + RC.fullDate(weekStarts[items[0].dataIndex]) : '',
-                                label: (item) => `${Number(item.raw).toFixed(1)} km`,
-                            }
-                        }
-                    },
-                    onHover: function (e) {
-                        const bars = this.getElementsAtEventForMode(e, 'index', { intersect: true });
-                        e.native.target.style.cursor = bars.length > 0 ? 'pointer' : 'default';
-                    },
-                    onClick: function (e) {
-                        const bars = this.getElementsAtEventForMode(e, 'index', { intersect: true });
-                        if (bars.length > 0) {
-                            const idx = bars[0].index;
-                            const from = weekStarts[idx];
-                            const d = new Date(from);
-                            d.setDate(d.getDate() + 6);
-                            const till = d.toISOString().split('T')[0];
-                            window.location.href = '/activities?from=' + from + '&till=' + till + '&type=all&period=custom';
-                        }
-                    },
-                    scales: {
-                        y: { beginAtZero: true, grid: { color: RC.line }, title: RC.axisTitle('Kilometer per week', 'km') },
-                        x: {
-                            title: RC.axisTitle('Week (start maandag)'),
-                            ticks: { maxTicksLimit: RC.narrow() ? 5 : 12, autoSkip: true, maxRotation: 0, callback: function (v, i) { return weekStarts[v] ? (n > 30 ? RC.monthYear(weekStarts[v]) : RC.fullDate(weekStarts[v])) : this.getLabelForValue(v); } },
-                            grid: { display: false }
-                        }
-                    }
-                }
-            });
-
-            // Optional horizontal scrolling: ~22px per week, newest weeks visible first. Choice is remembered.
-            const scrollToggle = document.getElementById('weeklyScroll');
-            const scrollWrap = document.getElementById('weeklyScrollWrap');
-            const weeklyBox = document.getElementById('weeklyBox');
-            const applyScroll = function () {
-                const on = scrollToggle.checked;
-                const width = Math.max(scrollWrap.clientWidth, Math.min(n * 22, 8000));
-                weeklyBox.style.width = on ? width + 'px' : '';
-                weeklyChart.options.scales.x.ticks.maxTicksLimit = on ? Math.max(8, Math.min(36, Math.floor(n / 4))) : (RC.narrow() ? 5 : 12);
-                weeklyChart.resize();
-                weeklyChart.update('none');
-                if (on) scrollWrap.scrollLeft = scrollWrap.scrollWidth;
-                try { localStorage.setItem('weeklyScroll', on ? '1' : '0'); } catch (e) {}
-            };
-            try { scrollToggle.checked = localStorage.getItem('weeklyScroll') === '1'; } catch (e) {}
-            scrollToggle.addEventListener('change', applyScroll);
-            if (scrollToggle.checked) applyScroll();
-        } else {
-            document.getElementById('weeklyScroll').parentElement.remove();
-            weeklyCanvas.parentElement.outerHTML = '<div class="chart-empty">Geen lopen in deze periode.</div>';
-        }
-    </script>
 </th:block>
 </html>

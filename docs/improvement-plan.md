@@ -1200,6 +1200,13 @@ De opbouw, van boven naar onder, met maximaal vijf blokken:
     `/race`). Zonder doelwedstrijd valt de vierde tegel weg; de rij
     wordt dan drie tegels breed. Onder de tegels één regel met de totalen
     van de periode: "142 km · 16 runs · 13 u 20 · 1.840 hm".
+
+    De tegel **Conditie** toont twee kleine lijnen in plaats van één: de
+    efficiëntie van rustige lopen (doorlopend) en van intervallen
+    (stippellijn), per maand, zoals de huidige grafiek "Evolutie
+    loopniveau". Zo blijft zichtbaar als het ene stijgt en het andere
+    niet. Het woord op de tegel blijft het totaaloordeel van de
+    conditietrend. Een klik opent de volledige grafiek op Prestaties.
 4.  **Week**: de zeven dagen als één strook, per dag gepland en
     gedaan samen (bolletje leeg = gepland, vol = gedaan, kleur =
     zwaarte), met de kilometers "18 van 32 km" rechts. Pijltjes ‹ › gaan
@@ -1223,9 +1230,19 @@ Wat van het dashboard verdwijnt, en waar het naartoe gaat:
   ---------------------------------- --------------------------------------------
   Totaaloverzicht met periodefilter  Eén regel onder de statustegels, zelfde periodekeuze
   Wekelijks volume                   Belasting, "Opbouw per week"
-  Evolutie loopniveau                Prestaties, "Conditietrend"
+  Evolutie loopniveau                Twee lijnen in de tegel Conditie; de volledige grafiek naar Prestaties
   Persoonlijke records               Records (`/pbs`)
   Syncknoppen en "Meer opties"       Instellingen, blok "Gegevens"
+
+De volledige grafiek "Evolutie loopniveau" krijgt op Prestaties een
+eigen sectie, **Rustig en intervallen per maand**, direct onder
+Conditietrend. Die sectie bestaat daar nog niet: Conditietrend meet
+alleen het stabiele deel van stabiele runs, deze grafiek zet rustige
+lopen en intervallen naast elkaar. De grafiek verhuist ongewijzigd: de
+staven met het aantal lopen en reps, de open punten bij weinig data,
+de klik op een maand en de uitleg "Hoe lees ik deze grafiek?". Ze volgt
+de periode van Prestaties; bij een klik vanaf de tegel is dat de
+periode van het dashboard.
 
 **Periodekeuze.** Het dashboard heeft één periodekeuze voor de hele
 pagina, rechts in de kop, niet een filter per blok: 4 wk (standaard) ·

@@ -6,11 +6,15 @@ import com.running.analysis.PerformanceReport
 import com.running.analysis.PerformanceService
 import com.running.analysis.PerformanceText
 import com.running.analysis.PerformanceWindows
+import com.running.analysis.PeriodComparisonService
 import com.running.analysis.CmpSort
 import com.running.analysis.DeviationPageBuilder
 import com.running.analysis.DeviationService
 import com.running.analysis.RunPageBuilder
+import com.running.strava.analysis.DateRange
+import com.running.strava.analysis.isRun
 import com.running.strava.analysis.performance.RunComparison
+import com.running.strava.spi.ActivityRepository
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
@@ -26,12 +30,23 @@ import org.springframework.web.util.UriComponentsBuilder
 class PerformanceController(
     private val service: PerformanceService,
     private val deviations: DeviationService,
+    private val comparison: PeriodComparisonService,
+    private val activityRepository: ActivityRepository,
 ) {
 
     @GetMapping("/performance")
     fun overview(model: Model, @RequestParam params: Map<String, String>): String {
         val zones = params["zones"]?.takeIf { it.isNotBlank() }
-        val w = PerformanceWindows.from(params)
+        // A click on the Conditie tile on the dashboard carries its period along. Then the evolution chart shows
+        // exactly that window, instead of its own one-year default (improvement plan 3.1).
+        val periodFromDashboard = params["period"]?.takeIf { it.isNotBlank() && !params.containsKey("evo") }
+        val evoRange = periodFromDashboard?.let { PeriodChoice.range(it, params["from"], params["till"]) }
+        val evoDays = evoRange?.let {
+            val from = it.from ?: java.time.LocalDate.now().minusYears(3)
+            val till = it.till ?: java.time.LocalDate.now()
+            (java.time.temporal.ChronoUnit.DAYS.between(from, till) + 1).toInt().coerceIn(7, 1095)
+        }
+        val w = PerformanceWindows.from(params).let { if (evoDays != null) it.copy(evolutionDays = evoDays) else it }
         val r = service.report(zones, w)
         model.addAttribute("title", "Prestaties")
         model.addAttribute("intro", PerformanceText.INTRO)
@@ -52,6 +67,21 @@ class PerformanceController(
         model.addAttribute("zoneUrls", listOf("" to "Standaard", "garmin" to "Garmin", "app" to "App-schatting").map { (k, label) ->
             Triple(k, label, url(w.changed.mapValues { it.value.toString() } + if (k.isEmpty()) emptyMap() else mapOf("zones" to k)))
         })
+        // "Rustig en intervallen per maand" (improvement plan 3.1): the evolution chart that used to live on the
+        // dashboard. It follows this page's own window, or the dashboard period when the user came from a tile.
+        val today = java.time.LocalDate.now()
+        val evoWindow = evoRange ?: DateRange(today.minusDays(w.evolutionDays.toLong()), today)
+        val evo = comparison.buildMonthlyTrend(activityRepository.findAll().filter { it.isRun() && evoWindow.contains(it) })
+        model.addAttribute("evoFromDashboard", periodFromDashboard != null)
+        model.addAttribute("evoPeriodText", periodFromDashboard?.let { PeriodChoice.describe(it, params["from"], params["till"]) })
+        model.addAttribute("evoMonths", evo.map { it.month })
+        model.addAttribute("evoEasyEf", evo.map { it.easyEf })
+        model.addAttribute("evoIntervalEf", evo.map { it.intervalEf })
+        model.addAttribute("evoEasyRunCount", evo.map { it.easyRunCount })
+        model.addAttribute("evoIntervalRepCount", evo.map { it.intervalRepCount })
+        model.addAttribute("evoIntervalSessionCount", evo.map { it.intervalSessionCount })
+        model.addAttribute("evoEasyIds", evo.map { it.easyRunIds })
+        model.addAttribute("evoIntervalIds", evo.map { it.intervalSessionIds })
         model.addAttribute("version", r.algorithmVersion)
         return "performance"
     }

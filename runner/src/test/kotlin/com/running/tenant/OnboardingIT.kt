@@ -94,13 +94,19 @@ class OnboardingIT @Autowired constructor(
     }
 
     @Test
-    fun `the owner never sees the wizard, settings or a reset`() {
+    fun `the owner never sees the wizard or a reset, and Instellingen only shows his data block`() {
         val result = mvc.perform(post("/login").param("username", "wout").param("password", "owner-test-pw")).andReturn()
         val owner = result.request.getSession(false) as MockHttpSession
         assertEquals(200, status(owner, "/").status)
         assertEquals(404, status(owner, "/setup").status)
-        assertEquals(404, status(owner, "/settings").status)
         assertEquals(404, status(owner, "/backfill").status)
+        // The dashboard's sync buttons live on Instellingen, block "Gegevens" (improvement plan 3.1). The owner page
+        // has that block, but no tenant key form and no reset: those stay behind the tenant wizard.
+        val settingsPage = mvc.perform(get("/settings").session(owner)).andReturn().response.contentAsString
+        assertEquals(200, status(owner, "/settings").status)
+        assertTrue(settingsPage.contains("Gegevens"))
+        assertFalse(settingsPage.contains("action=\"/settings/garmin\""))
+        assertFalse(settingsPage.contains("/settings/reset"))
         assertEquals(403, mvc.perform(post("/settings/reset").session(owner).param("confirm", "wout")).andReturn().response.status)
         assertEquals(403, mvc.perform(post("/settings/reset").session(owner).param("confirm", "wout")).andReturn().response.status)
         assertEquals(DataMode.BOTH, modes.mode("wout"))

@@ -21,7 +21,7 @@
                 <label for="q">Zoeken</label>
                 <input type="search" id="q" name="q" placeholder="Naam of datum" autocomplete="off" th:value="${filterQuery}" data-autosubmit="true" aria-label="Zoek op naam of datum">
             </span>
-            <th:block th:replace="~{fragments :: periodFilter('Periode', ${filterPeriod}, ${filterFrom}, ${filterTill}, true)}"/>
+            <th:block th:replace="~{fragments :: rangeFilter(${filterPeriod}, ${filterFrom}, ${filterTill}, true)}"/>
             <span class="filter-group">
                 <label for="type">Sport</label>
                 <select name="type" id="type" data-autosubmit="true">

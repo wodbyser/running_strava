@@ -17,6 +17,7 @@
 
     <nav class="toc" aria-label="Onderdelen van deze pagina">
         <a href="#fitness">Conditietrend</a>
+        <a href="#evolution">Rustig en intervallen per maand</a>
         <a href="#ef">Efficiëntie</a>
         <a href="#cs">Kritische snelheid</a>
         <a href="#intervals">Intervallen</a>
@@ -66,6 +67,43 @@
                 <p>Elke indicator vergelijkt de laatste <span th:text="${w.trendDays}">90</span> dagen met de <span th:text="${w.trendDays}">90</span> dagen daarvoor (aan te passen hierboven). De pijl toont de richting (hoger, lager, stabiel); de kleur toont of die richting gunstig is: groen = gunstig, rood = ongunstig, grijs = geen duidelijk verschil, oranje gestreept = onzeker.</p>
                 <p>De 4 indicatoren worden niet opgeteld tot één score. Snelle factoren (slaap, herstel, vermoeidheid van gisteren) horen er bewust niet bij: die vind je op de pagina Herstel. Een gunstige trend zegt iets over je basisconditie, niet over je wedstrijdvorm op één dag.</p>
                 <p th:text="${association}">-</p>
+            </div>
+        </details>
+    </section>
+
+    <!--/* Rustig en intervallen per maand: the evolution chart, moved from the dashboard (improvement plan 3.1) */-->
+    <section class="card perf-section" id="evolution" aria-labelledby="h-evolution">
+        <div class="card-head">
+            <div>
+                <h2 id="h-evolution">Rustig en intervallen per maand <span class="badge badge-est" title="Efficiëntiefactor op automatisch herkende trainingstypes: een trend-indicator, geen meting.">indicatie</span></h2>
+                <p class="note">Efficiëntiefactor per maand: hoger = sneller bij dezelfde hartslag. Klik op een punt of staaf om de trainingen van die maand te zien.</p>
+            </div>
+        </div>
+        <th:block th:if="${!evoFromDashboard}">
+            <th:block th:replace="~{fragments :: windowForm(${ {'evo'} }, 'evolution')}"/>
+        </th:block>
+        <p class="note" th:if="${evoFromDashboard}">
+            Periode: <span th:text="${evoPeriodText}">4 weken</span>, dezelfde als op het dashboard.
+            <a th:href="@{/performance#evolution}">Eigen venster kiezen</a>
+        </p>
+        <div class="chart-box chart-box--tall">
+            <canvas id="evolutionChart" role="img" aria-label="Lijngrafiek: efficiëntiefactor per maand voor rustige lopen en intervallen, met staven voor het aantal lopen en reps per maand."></canvas>
+        </div>
+        <div class="legend">
+            <span>● rustige lopen (doorlopende lijn) · ▲ intervallen (stippellijn)</span>
+            <span>Open punt = weinig data die maand (&lt; 3 rustige lopen of &lt; 2 intervalsessies)</span>
+            <span>De EF-as begint niet bij 0: kleine verschillen lijken groter.</span>
+        </div>
+        <details class="explain">
+            <summary>Hoe lees ik deze grafiek?</summary>
+            <div>
+                <p>Efficiëntiefactor (EF) = snelheid in m/s gedeeld door hartslag in bpm. Een stijgende lijn betekent
+                sneller lopen bij dezelfde hartslag. Het is een trend-indicator, geen conditiemeting: terrein, warmte,
+                vermoeidheid en HR-meetfouten spelen mee.</p>
+                <p>Rustig = automatisch herkende gelijkmatige weglopen met HR; intervallen = automatisch herkende reps
+                van 30 s of langer. Maanden met weinig lopen zijn onbetrouwbaar.</p>
+                <p>Deze grafiek zet rustige lopen en intervallen naast elkaar. De Conditietrend hierboven meet alleen
+                het stabiele deel van stabiele runs en is dus een andere vraag.</p>
             </div>
         </details>
     </section>
@@ -589,6 +627,111 @@
                     options: Object.assign({ maintainAspectRatio: false, scales: { x: { stacked: true }, y: { stacked: true, title: RC.axisTitle('Aantal trainingen', 'aantal'), ticks: { precision: 0 } } },
                         plugins: { tooltip: { callbacks: titles(C.mixTitles) } } },
                         RC.link(function (i) { return RC.rangeUrl(C.mixStarts[i], RC.addDays(C.mixStarts[i], 27), 'run'); })) });
+            }
+
+
+            var evoCanvas = document.getElementById('evolutionChart');
+            if (evoCanvas) {
+                var evoMonths = /*[[${evoMonths}]]*/ [];
+                var evoEasyEf = /*[[${evoEasyEf}]]*/ [];
+                var evoIntervalEf = /*[[${evoIntervalEf}]]*/ [];
+                var evoEasyRunCount = /*[[${evoEasyRunCount}]]*/ [];
+                var evoIntervalRepCount = /*[[${evoIntervalRepCount}]]*/ [];
+                var evoIntervalSessionCount = /*[[${evoIntervalSessionCount}]]*/ [];
+                var evoEasyIds = /*[[${evoEasyIds}]]*/ [];
+                var evoIntervalIds = /*[[${evoIntervalIds}]]*/ [];
+                if (evoMonths.length > 0) {
+                    // Low-data months get a hollow point (shape + fill, not colour alone).
+                    var lowEasy = function (i) { return (evoEasyRunCount[i] || 0) < 3; };
+                    var lowInt = function (i) { return (evoIntervalSessionCount[i] || 0) < 2; };
+                    new Chart(evoCanvas, {
+                        data: {
+                            labels: evoMonths,
+                            datasets: [
+                                {
+                                    type: 'line', label: 'Rustige lopen (EF)', data: evoEasyEf,
+                                    borderColor: RC.s1, borderWidth: 2, spanGaps: true, tension: 0,
+                                    pointStyle: 'circle', pointRadius: 4, pointHoverRadius: 6,
+                                    pointBackgroundColor: function (c) { return lowEasy(c.dataIndex) ? RC.css('--surface', '#fff') : RC.s1; },
+                                    pointBorderColor: RC.s1,
+                                    yAxisID: 'y', order: 1,
+                                },
+                                {
+                                    type: 'line', label: 'Intervallen (EF)', data: evoIntervalEf,
+                                    borderColor: RC.s2, borderWidth: 2, borderDash: [6, 4], spanGaps: true, tension: 0,
+                                    pointStyle: 'triangle', pointRadius: 5, pointHoverRadius: 7,
+                                    pointBackgroundColor: function (c) { return lowInt(c.dataIndex) ? RC.css('--surface', '#fff') : RC.s2; },
+                                    pointBorderColor: RC.s2,
+                                    yAxisID: 'y', order: 1,
+                                },
+                                {
+                                    type: 'bar', label: 'Aantal rustige lopen', data: evoEasyRunCount,
+                                    backgroundColor: 'rgba(21,32,43,0.22)', yAxisID: 'yCount', order: 3, barPercentage: 0.5,
+                                    pointStyle: 'rect',
+                                },
+                                {
+                                    type: 'bar', label: 'Aantal interval-reps', data: evoIntervalRepCount,
+                                    backgroundColor: 'rgba(194,65,12,0.22)', borderColor: 'rgba(194,65,12,0.6)', borderWidth: { top: 1 },
+                                    yAxisID: 'yCount', order: 3, barPercentage: 0.5, pointStyle: 'rect',
+                                },
+                            ]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            interaction: { mode: 'index', intersect: false },
+                            ...RC.link(function (i, ds) {
+                                var month = RC.monthYear(evoMonths[i] + '-01');
+                                // Datasets 0 and 2 are the easy runs (line, bars); 1 and 3 the interval sessions.
+                                return ds % 2 === 0
+                                    ? RC.idsUrl(evoEasyIds[i], 'rustige lopen ' + month)
+                                    : RC.idsUrl(evoIntervalIds[i], 'intervaltrainingen ' + month);
+                            }, { intersect: true }),
+                            plugins: {
+                                legend: { display: true, position: RC.narrow() ? 'bottom' : 'top' },
+                                tooltip: {
+                                    callbacks: {
+                                        title: function (items) { return items.length ? RC.monthLong(evoMonths[items[0].dataIndex] + '-01') : ''; },
+                                        label: function (item) {
+                                            if (item.raw == null) return null;
+                                            return item.dataset.yAxisID === 'y'
+                                                ? item.dataset.label + ': ' + Number(item.raw).toPrecision(3) + ' m/s per bpm'
+                                                : item.dataset.label + ': ' + item.raw;
+                                        },
+                                        afterBody: function (items) {
+                                            if (!items.length) return [];
+                                            var idx = items[0].dataIndex;
+                                            var easyN = evoEasyRunCount[idx] || 0;
+                                            var intN = evoIntervalRepCount[idx] || 0;
+                                            var sessN = evoIntervalSessionCount[idx] || 0;
+                                            return [
+                                                '',
+                                                'Gebaseerd op: ' + easyN + ' rustige loop(en), ' + intN + ' rep(s) uit ' + sessN + ' intervalsessie(s)',
+                                                (easyN < 3 || sessN < 2) ? 'Let op: weinig data deze maand, neem met een korrel zout' : '',
+                                            ].filter(function (l) { return l !== ''; });
+                                        }
+                                    }
+                                }
+                            },
+                            scales: {
+                                y: {
+                                    position: 'left',
+                                    title: RC.axisTitle('Efficiëntiefactor (m/s per bpm) · as begint niet bij 0', 'EF'),
+                                    grid: { color: RC.line },
+                                },
+                                yCount: {
+                                    position: 'right',
+                                    title: RC.axisTitle('Aantal lopen / reps', 'aantal'),
+                                    grid: { display: false },
+                                    beginAtZero: true,
+                                },
+                                x: { title: RC.axisTitle('Maand'), grid: { display: false }, ticks: { autoSkip: true, maxTicksLimit: RC.narrow() ? 6 : 14, maxRotation: 0, callback: function (v) { return RC.monthYear(evoMonths[v] + '-01'); } } },
+                            }
+                        }
+                    });
+                } else {
+                    evoCanvas.parentElement.outerHTML = '<div class="chart-empty">Geen lopen met hartslag in deze periode.</div>';
+                }
             }
 
             var wk = document.getElementById('weekChart');

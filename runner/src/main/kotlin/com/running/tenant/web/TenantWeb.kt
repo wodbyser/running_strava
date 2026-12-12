@@ -60,11 +60,8 @@ class LoginAttemptFilter(private val limiter: AttemptLimiter) : OncePerRequestFi
 /** Tiny answers for the shared layout. Always a bean (like the key banner) and false without a database read when the flag is off. */
 @Component("tenantUi")
 class TenantUi(private val modes: org.springframework.beans.factory.ObjectProvider<TenantModes>) {
-    fun showSettings(): Boolean {
-        val known = modes.ifAvailable ?: return false
-        val tenant = com.running.tenant.TenantContext.current() ?: return false
-        return !known.isOwner(tenant)
-    }
+    /** Everyone has Instellingen now: a tenant's own page, or the owner's page with the data block ("Gegevens"). */
+    fun showSettings(): Boolean = true
 
     /** The owner's link to `/admin/users`: only with the flag on and only for the OWNER role. */
     fun showAdmin(): Boolean {

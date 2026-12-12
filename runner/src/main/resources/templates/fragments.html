@@ -89,19 +89,19 @@
     </section>
 </th:block>
 
-<!--/* Period select + custom date range used by Dashboard, Trainingen and Records.
-       auto = submit on change (true) or wait for the form's submit button (false). */-->
-<th:block th:fragment="periodFilter(label, value, from, till, auto)">
+<!--/* The one period choice above the dashboard and the charts (improvement plan 3.1): 4 weken (standaard),
+       3 maanden, 6 maanden, 1 jaar, alles of een eigen periode. The same options everywhere; the controller maps the
+       old values (last-month, ...) onto these. auto = submit on change (true) or wait for the form's submit button. */-->
+<th:block th:fragment="rangeFilter(value, from, till, auto)">
     <span class="filter-group">
-        <label for="period" th:text="${label}">Periode</label>
+        <label for="period">Periode</label>
         <select name="period" id="period" data-custom-target="customDates" th:attr="data-autosubmit=${auto} ? 'true' : null">
-            <option value="all" th:selected="${value == 'all' or value == null or value == ''}">Alle periodes</option>
-            <option value="last-month" th:selected="${value == 'last-month'}">Laatste maand</option>
-            <option value="last-year" th:selected="${value == 'last-year'}">Laatste jaar</option>
-            <option value="ytd" th:selected="${value == 'ytd'}">Dit jaar (YTD)</option>
-            <option value="last-2-years" th:selected="${value == 'last-2-years'}">Laatste 2 jaar</option>
-            <option value="last-3-years" th:selected="${value == 'last-3-years'}">Laatste 3 jaar</option>
-            <option value="custom" th:selected="${value == 'custom'}">Aangepast</option>
+            <option value="4w" th:selected="${value == '4w'}">4 weken</option>
+            <option value="3m" th:selected="${value == '3m'}">3 maanden</option>
+            <option value="6m" th:selected="${value == '6m'}">6 maanden</option>
+            <option value="1y" th:selected="${value == '1y'}">1 jaar</option>
+            <option value="all" th:selected="${value == 'all' or value == null or value == ''}">Alles</option>
+            <option value="custom" th:selected="${value == 'custom'}">Eigen periode</option>
         </select>
     </span>
     <div class="custom-dates" id="customDates" th:classappend="${value != 'custom'} ? 'is-hidden'">
@@ -110,25 +110,57 @@
     </div>
 </th:block>
 
-<!--/* Chart range select (Dashboard charts). prefix = request param name, e.g. 'evolution'. */-->
-<th:block th:fragment="chartRange(prefix, value, from, till)">
-    <span class="filter-group">
-        <label th:for="${prefix}">Bereik grafiek</label>
-        <select th:id="${prefix}" th:name="${prefix}" form="mainFilter" data-autosubmit="true" th:attr="data-custom-target=${prefix} + 'Dates'">
-            <option value="3m" th:selected="${value == '3m'}">Laatste 3 maanden</option>
-            <option value="6m" th:selected="${value == '6m'}">Laatste 6 maanden</option>
-            <option value="ytd" th:selected="${value == 'ytd'}">Dit jaar (YTD)</option>
-            <option value="1y" th:selected="${value == '1y'}">Laatste jaar</option>
-            <option value="2y" th:selected="${value == '2y'}">Laatste 2 jaar</option>
-            <option value="3y" th:selected="${value == '3y'}">Laatste 3 jaar</option>
-            <option value="custom" th:selected="${value == 'custom'}">Aangepast</option>
-            <option value="all" th:selected="${value == 'all'}">Altijd</option>
-        </select>
-    </span>
-    <div class="custom-dates" th:id="${prefix} + 'Dates'" th:classappend="${value != 'custom'} ? 'is-hidden'">
-        <span class="filter-group"><label th:for="${prefix} + 'From'">Van</label><input type="date" th:id="${prefix} + 'From'" th:name="${prefix} + 'From'" th:value="${from}" form="mainFilter" data-autosubmit="true"></span>
-        <span class="filter-group"><label th:for="${prefix} + 'Till'">Tot en met</label><input type="date" th:id="${prefix} + 'Till'" th:name="${prefix} + 'Till'" th:value="${till}" form="mainFilter" data-autosubmit="true"></span>
-    </div>
+<!--/* The data block of Instellingen (improvement plan 3.1): the sync buttons and "Meer opties" that used to sit on
+       the dashboard. Every form is a POST; the dashboard only links here. */-->
+<th:block th:fragment="dataBlock">
+    <section class="card" id="gegevens" aria-labelledby="h-gegevens">
+        <h2 id="h-gegevens">Gegevens</h2>
+        <p class="lead">Haal nieuwe of ontbrekende gegevens op. De app synchroniseert ook elke ochtend automatisch.</p>
+        <div class="data-actions">
+            <div class="data-action" th:if="${usesGarmin}">
+                <form method="post" action="/recovery/garmin-update" data-loading="Garmin-synchronisatie starten...">
+                    <input type="hidden" name="back" value="settings">
+                    <button type="submit" class="btn btn-secondary" th:disabled="${!garminSyncPossible}">Garmin synchroniseren</button>
+                </form>
+                <p class="note-xs">Haalt je herstel, slaap en activiteiten van Garmin op.</p>
+            </div>
+            <div class="data-action" th:if="${hasToken}">
+                <form method="post" action="/sync" data-loading="Nieuwe trainingen syncen...">
+                    <button type="submit" class="btn btn-primary">Nieuwe trainingen syncen</button>
+                </form>
+                <p class="note-xs">Alleen trainingen die je sinds de vorige sync hebt gelopen.</p>
+            </div>
+            <div class="data-action" th:if="${hasToken}">
+                <form method="post" action="/fetch-remaining" data-loading="Ontbrekende data ophalen...">
+                    <button type="submit" class="btn btn-secondary">Ontbrekende data ophalen</button>
+                </form>
+                <p class="note-xs">Alleen activiteiten die nog niet in de database staan. Handig na een "too many requests"-fout.</p>
+            </div>
+            <div class="data-action" th:if="${hasToken}">
+                <form method="post" action="/backfill-streams" data-loading="Detaildata aanvullen...">
+                    <button type="submit" class="btn btn-secondary">Detaildata aanvullen</button>
+                </form>
+                <p class="note-xs">Haalt de detailmetingen (tijd, afstand, hartslag en hoogte per seconde) op voor runs die ze nog missen. Nodig voor de Prestaties-pagina. Stopt bij de Strava-limiet; klik later opnieuw om verder te gaan.</p>
+            </div>
+            <div class="data-action" th:if="${hasToken}">
+                <form method="post" action="/backfill-laps" data-loading="Rondes ophalen voor bestaande trainingen...">
+                    <button type="submit" class="btn btn-secondary">Intervallen ophalen voor bestaande trainingen</button>
+                </form>
+                <p class="note-xs">Haalt ronde/lap-data op voor trainingen die dit nog missen. Al verwerkte trainingen worden overgeslagen.</p>
+            </div>
+            <div class="data-action" th:if="${hasToken}">
+                <form method="post" action="/fetch-all" data-loading="Alle data opnieuw ophalen...">
+                    <button type="submit" class="btn btn-secondary">Alle data opnieuw ophalen</button>
+                </form>
+                <p class="note-xs">Haalt de volledige historiek opnieuw op. Duurt enkele minuten en telt zwaar mee in de Strava-limiet.</p>
+            </div>
+            <div class="data-action" th:if="${hasToken}">
+                <a href="/export" class="btn btn-secondary">Exporteer alle trainingen</a>
+                <p class="note-xs">Eén JSON-bestand met al je trainingen.</p>
+            </div>
+        </div>
+        <p class="note-xs" th:if="${usesGarmin}" th:text="${garminSyncLine}">-</p>
+    </section>
 </th:block>
 
 </body>

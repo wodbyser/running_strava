@@ -115,6 +115,11 @@ class RecoveryController(
         }
         ra.addFlashAttribute("flashMessage", msg)
         ra.addFlashAttribute("flashType", type)
-        return if (back == "dashboard") "redirect:/" else "redirect:/recovery"
+        return when (back) {
+            "dashboard" -> "redirect:/"
+            // The sync buttons moved from the dashboard to Instellingen, block "Gegevens" (improvement plan 3.1).
+            "settings" -> "redirect:/settings"
+            else -> "redirect:/recovery"
+        }
     }
 }

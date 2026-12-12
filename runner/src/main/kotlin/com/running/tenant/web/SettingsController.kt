@@ -1,6 +1,7 @@
 package com.running.tenant.web
 
 import com.running.garmin.adapter.GarminTokenProvider
+import com.running.garmin.web.GarminSyncView
 import com.running.strava.spi.StravaTokenRepository
 import com.running.tenant.AppSettings
 import com.running.tenant.SecretCipher
@@ -35,9 +36,25 @@ class SettingsController(
     private val reset: TenantReset,
     private val backfill: TenantBackfill,
     private val users: AppUserRepository,
+    private val garminSync: GarminSyncView,
 ) {
     @GetMapping("/settings")
     fun settings(model: Model): String {
+        val principal = currentPrincipal()
+        // The owner has no tenant settings, but does have the data block ("Gegevens") where the sync buttons now
+        // live (improvement plan 3.1). Everyone else keeps the tenant page.
+        if (principal.role == "OWNER" || modes.isOwner(principal.tenantId)) {
+            val mode = modes.mode(principal.tenantId)
+            model.addAttribute("title", "Instellingen")
+            model.addAttribute("username", "eigenaar")
+            model.addAttribute("modeLabel", mode.label())
+            model.addAttribute("usesStrava", mode.usesStrava)
+            model.addAttribute("usesGarmin", mode.usesGarmin)
+            model.addAttribute("stravaLinked", mode.usesStrava && tokens.get() != null)
+            model.addAttribute("garminLast4", null)
+            addDataAttributes(model, mode)
+            return "settings-owner"
+        }
         val user = tenantUser(modes)
         val mode = modes.mode(user.tenantId)
         model.addAttribute("modeLabel", mode.label())
@@ -46,8 +63,19 @@ class SettingsController(
         model.addAttribute("stravaLinked", mode.usesStrava && tokens.get() != null)
         model.addAttribute("garminLast4", if (mode.usesGarmin) settings.get(GARMIN_LAST4) else null)
         model.addAttribute("username", user.username)
+        addDataAttributes(model, mode)
         if (mode.usesStrava) model.addAttribute("backfillPhase", backfill.phase().name)
         return "settings"
+    }
+
+    /** The data block ("Gegevens"): the sync buttons that used to sit on the dashboard (improvement plan 3.1). */
+    private fun addDataAttributes(model: Model, mode: com.running.tenant.DataMode) {
+        val hasToken = mode.usesStrava && tokens.get() != null
+        model.addAttribute("hasToken", hasToken)
+        model.addAttribute("stravaUsed", mode.usesStrava)
+        model.addAttribute("garminSyncLine", garminSync.line())
+        model.addAttribute("garminSyncPossible", garminSync.possible)
+        model.addAttribute("garminSyncRunning", garminSync.running)
     }
 
     @PostMapping("/settings/garmin")

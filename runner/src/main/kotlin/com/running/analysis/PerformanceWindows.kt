@@ -25,6 +25,8 @@ data class PerformanceWindows(
     val hrrDays: Int = 90,
     /** Power: last N days against the N days before. */
     val powerDays: Int = 90,
+    /** Rustig en intervallen per maand: which months the chart shows. */
+    val evolutionDays: Int = 365,
 ) {
     fun value(key: String): Int = when (key) {
         "trend" -> trendDays
@@ -41,6 +43,7 @@ data class PerformanceWindows(
         "lr" -> longRunDays
         "hrr" -> hrrDays
         "power" -> powerDays
+        "evo" -> evolutionDays
         else -> throw IllegalArgumentException("unknown window $key")
     }
 
@@ -68,6 +71,7 @@ data class PerformanceWindows(
             WindowSpec("lr", "Samenvatting over de laatste", "dagen", 28, 730, 90),
             WindowSpec("hrr", "Metingen van de laatste", "dagen", 14, 730, 90),
             WindowSpec("power", "Vergelijk de laatste", "dagen", 28, 365, 90),
+            WindowSpec("evo", "Rustig en intervallen: laatste", "dagen", 7, 1095, 365),
         )
         val SPEC_BY_KEY: Map<String, WindowSpec> = SPECS.associateBy { it.key }
 
@@ -83,7 +87,7 @@ data class PerformanceWindows(
                 trendDays = v("trend"), efShortDays = efS, efLongDays = efL, zoneWeeks = v("zoneWeeks"), driftDays = v("drift"),
                 csDays = v("cs"), intensityMonths = v("months"), mixWeeks = v("mixWeeks"),
                 consistencyShortWeeks = cS, consistencyLongWeeks = cL, durabilityDays = v("dur"), longRunDays = v("lr"),
-                hrrDays = v("hrr"), powerDays = v("power"),
+                hrrDays = v("hrr"), powerDays = v("power"), evolutionDays = v("evo"),
             )
         }
     }

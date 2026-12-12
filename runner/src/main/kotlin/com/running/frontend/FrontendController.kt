@@ -4,6 +4,11 @@ import com.running.analysis.RunComparisonPage
 import com.running.strava.analysis.performance.RunComparison
 import com.running.strava.analysis.performance.TerrainClass
 import com.running.analysis.AiAnalysisService
+import com.running.analysis.DashboardInput
+import com.running.analysis.DashboardPageBuilder
+import com.running.analysis.DashZone
+import com.running.analysis.PainService
+import com.running.analysis.PerformanceService
 import java.util.Locale
 import com.running.analysis.BestEffortService
 import com.running.analysis.CompareGlossary
@@ -21,7 +26,6 @@ import com.running.analysis.PhysiologyOverrides
 import com.running.analysis.SessionKindService
 import com.running.analysis.TrainingRatingGlossary
 import com.running.analysis.TrainingRatingPageBuilder
-import com.running.analysis.WeeklyPageBuilder
 import com.running.analysis.WeeklyPlanningService
 import com.running.analysis.TrainingRatingService
 import com.running.coach.WeeklyMode
@@ -37,10 +41,11 @@ import com.running.strava.analysis.ActivityTime
 import com.running.strava.analysis.Cadence
 import com.running.strava.analysis.DateRange
 import com.running.strava.analysis.Format
+import com.running.strava.analysis.HrZones
 import com.running.strava.analysis.isRun
 import com.running.strava.analysis.speedMs
-import com.running.strava.analysis.RunAggregates
-import com.running.strava.analysis.WeeklyVolume
+import com.running.race.PredictionLogRepository
+import com.running.race.RaceGoalRepository
 import com.running.strava.spi.ActivityRepository
 import com.running.strava.spi.StravaTokenRepository
 import com.running.strava.usecase.backfill.BackfillLapsData
@@ -58,10 +63,10 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.servlet.mvc.support.RedirectAttributes
+import jakarta.servlet.http.HttpSession
+import kotlin.math.roundToInt
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
 
 @Controller
 class FrontendController(
@@ -82,6 +87,10 @@ class FrontendController(
     private val garminSync: com.running.garmin.web.GarminSyncView,
     private val garminRepository: com.running.garmin.spi.GarminRepository,
     private val sessionKindService: SessionKindService,
+    private val performanceService: PerformanceService,
+    private val painService: PainService,
+    private val raceGoals: RaceGoalRepository,
+    private val predictionLog: PredictionLogRepository,
     private val caps: com.running.tenant.web.TenantCapabilities,
     private val physiologyOverrides: PhysiologyOverrides,
 ) {
@@ -100,60 +109,32 @@ class FrontendController(
         @RequestParam period: String? = null,
         @RequestParam from: String? = null,
         @RequestParam till: String? = null,
-        @RequestParam(name = "weekly") weeklyPeriod: String? = null,
-        @RequestParam(name = "weeklyFrom") weeklyFrom: String? = null,
-        @RequestParam(name = "weeklyTill") weeklyTill: String? = null,
-        @RequestParam(name = "evolution") evolutionPeriod: String? = null,
-        @RequestParam(name = "evolutionFrom") evolutionFrom: String? = null,
-        @RequestParam(name = "evolutionTill") evolutionTill: String? = null,
         @RequestParam(name = "garminSync", required = false) garminSyncState: String? = null,
+        @RequestParam week: String? = null,
+        session: HttpSession,
     ): String {
         val allActivities = activityRepository.findAll()
-        val filtered = filterActivities(allActivities, period, from, till, null)
-        val runs = filtered.filter { it.type in runTypes }
-        val sorted = runs.sortedByDescending { it.startDate }
+        val allRuns = allActivities.filter { it.type in runTypes }
         val hasToken = caps.stravaUsed() && tokenRepository.get() != null
         val syncStatus = activityRepository.getSyncStatus()
 
-        // Weighted aggregates: pace = total distance / total moving time; HR and cadence time-weighted over
-        // the runs that have that sensor (null -> "-" instead of NaN).
-        val agg = RunAggregates.of(runs)
-        val recentActivities = sorted.take(10).map { toActivityRow(it) }
-        val pbs = bestEffortService.personalRecords(runs)
-        val lastSync = syncStatus.lastSyncAt?.withZoneSameInstant(ZoneId.systemDefault())
-            ?.let { PerfDates.dayTime(it.toLocalDateTime()) } ?: "nooit"
-
+        // One period choice for the whole page (improvement plan 3.1). It survives a reload and a detour through
+        // another page: the last choice is kept in the session until the owner picks another one.
+        val hasParam = !period.isNullOrBlank()
+        val chosen = if (hasParam) PeriodChoice.normalize(period) else (session.getAttribute("period.value") as? String) ?: PeriodChoice.DEFAULT
+        val chosenFrom = if (hasParam) from else session.getAttribute("period.from") as? String
+        val chosenTill = if (hasParam) till else session.getAttribute("period.till") as? String
+        if (hasParam || session.getAttribute("period.value") == null) {
+            session.setAttribute("period.value", chosen)
+            session.setAttribute("period.from", chosenFrom)
+            session.setAttribute("period.till", chosenTill)
+        }
         val today = LocalDate.now()
-        val allRuns = allActivities.filter { it.type in runTypes }
-        val weeklyRange = presetRange(weeklyPeriod, weeklyFrom, weeklyTill)
-        val weeklyRuns = allRuns.filter { weeklyRange.contains(it) }
-        val firstRunDay = allRuns.minOfOrNull { ActivityTime.localDate(it) } ?: today
-        val weeklyVolume = WeeklyVolume.compute(
-            weeklyRuns,
-            weeklyRange.from ?: firstRunDay,
-            weeklyRange.till ?: today,
-        )
-        val sortedVolume = weeklyVolume.entries.toList()
-        val dateFormatter = DateTimeFormatter.ofPattern("dd/MM")
-        model.addAttribute("weeklyLabels", sortedVolume.map { it.key.format(dateFormatter) })
-        model.addAttribute("weeklyDistances", sortedVolume.map { Math.round(it.value * 10) / 10.0 })
-        model.addAttribute("weeklyWeekStarts", sortedVolume.map { it.key.toString() })
+        val range = PeriodChoice.range(chosen, chosenFrom, chosenTill, today)
+        val periodQuery = PeriodChoice.query(chosen, chosenFrom, chosenTill)
+        val runs = allRuns.filter { range.contains(it) }
 
-        val evolutionRange = presetRange(evolutionPeriod, evolutionFrom, evolutionTill)
-        val evolutionRuns = allRuns.filter { evolutionRange.contains(it) }
-        val monthlyTrend = periodComparisonService.buildMonthlyTrend(evolutionRuns)
-        model.addAttribute("evolutionMonths", monthlyTrend.map { it.month })
-        model.addAttribute("evolutionEasyEf", monthlyTrend.map { it.easyEf })
-        model.addAttribute("evolutionIntervalEf", monthlyTrend.map { it.intervalEf })
-        model.addAttribute("evolutionEasyRunCount", monthlyTrend.map { it.easyRunCount })
-        model.addAttribute("evolutionIntervalRepCount", monthlyTrend.map { it.intervalRepCount })
-        model.addAttribute("evolutionIntervalSessionCount", monthlyTrend.map { it.intervalSessionCount })
-        model.addAttribute("evolutionEasyIds", monthlyTrend.map { it.easyRunIds })
-        model.addAttribute("evolutionIntervalIds", monthlyTrend.map { it.intervalSessionIds })
-        model.addAttribute("filterEvolution", evolutionPeriod ?: "all")
-        model.addAttribute("filterEvolutionFrom", evolutionFrom ?: "")
-        model.addAttribute("filterEvolutionTill", evolutionTill ?: "")
-
+        model.addAttribute("title", "Dashboard")
         model.addAttribute("hasToken", hasToken)
         model.addAttribute("stravaUsed", caps.stravaUsed())
         model.addAttribute("garminSyncLine", garminSync.line())
@@ -164,38 +145,90 @@ class FrontendController(
             model.addAttribute("flashMessage", msg)
             model.addAttribute("flashType", type)
         }
-        // The daily recommendation is the conclusion of the app, so the dashboard opens with it (improvement plan 2.1).
-        if (allRuns.isNotEmpty()) {
-            // One snapshot for both the day and the week: the dashboard never runs the load analysis twice.
-            val snapshot = loadService.snapshot()
-            val advice = dailyRecommendationService.advice(snapshot)
-            model.addAttribute("todayAdvice", advice)
-            model.addAttribute("todayPage", DailyAdvicePageBuilder.build(advice))
-            val week = weeklyPlanningService.plan(snapshot, null, 7, WeeklyMode.OPTIMIZE_PLAN, null)
-            model.addAttribute("weekPage", WeeklyPageBuilder.build(week))
-            model.addAttribute("weekLink", "/week?week=${week.startDate}&days=7&mode=${WeeklyMode.OPTIMIZE_PLAN.name}")
-        }
-        model.addAttribute("hasData", runs.isNotEmpty())
-        model.addAttribute("stats", mapOf<String, Any>(
-            "totalRuns" to runs.size,
-            "totalDistance" to "%.1f".format(Locale.ROOT, agg.totalDistanceMeters / 1000),
-            "totalTime" to "%.1f".format(Locale.ROOT, agg.totalMovingTimeSeconds / 3600.0),
-            "avgPace" to Format.pace(agg.avgSpeedMs),
-            "avgHeartrate" to Format.hr(agg.avgHr, unit = false),
-            "hrCoverage" to "${agg.hrCount} van ${runs.size} runs met HR",
-            "avgCadence" to (agg.avgCadenceSpm?.let { "%.0f".format(Locale.ROOT, it) } ?: "-"),
-            "cadenceCoverage" to "${agg.cadenceCount} van ${runs.size} runs met cadans",
-            "lastSync" to lastSync,
-        ))
-        model.addAttribute("recent", recentActivities)
-        model.addAttribute("pbs", pbs.records)
-        model.addAttribute("title", "Dashboard")
-        model.addAttribute("filterWeekly", weeklyPeriod ?: "all")
-        model.addAttribute("filterWeeklyFrom", weeklyFrom ?: "")
-        model.addAttribute("filterWeeklyTill", weeklyTill ?: "")
-        addFilterAttributes(model, period, from, till, null)
+        model.addAttribute("hasData", allRuns.isNotEmpty())
+        model.addAttribute("periodValue", chosen)
+        model.addAttribute("periodFrom", chosenFrom ?: "")
+        model.addAttribute("periodTill", chosenTill ?: "")
 
+        if (allRuns.isEmpty()) return "dashboard"
+
+        // One snapshot for the day, the week and the status tiles: the dashboard never runs the load analysis twice.
+        val snapshot = loadService.snapshot()
+        val advice = dailyRecommendationService.advice(snapshot)
+        val todayPage = DailyAdvicePageBuilder.build(advice)
+        // The week strip has its own arrows: they move the strip, not the whole page (improvement plan 3.1).
+        val requestedWeek = week?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        val week = weeklyPlanningService.plan(snapshot, requestedWeek, 7, WeeklyMode.OPTIMIZE_PLAN, null)
+        val weekLink = "/week?week=${week.startDate}&days=7&mode=${WeeklyMode.OPTIMIZE_PLAN.name}"
+        val thisMonday = today.with(java.time.DayOfWeek.MONDAY)
+
+        val performance = performanceService.report()
+        val monthly = if (runs.isEmpty()) emptyList() else periodComparisonService.buildMonthlyTrend(runs)
+
+        // The last run judge by the same training analysis as its page. Shallow: the card needs only the verdict.
+        val lastActivity = allRuns.maxByOrNull { it.startDate }
+        val rated = lastActivity?.let { trainingRatingService.assessMany(listOf(it.id))[it.id] }
+
+        // Race: the next goal and the frozen predictions the race page logged for that distance.
+        val goal = raceGoals.findAll().filter { !it.date.isBefore(today) }.minByOrNull { it.date }
+        val predictions = if (goal == null) emptyList() else predictionLog.findAll().filter { kotlin.math.abs(it.distanceMeters - goal.distanceMeters) < 1.0 }
+
+        val garminUsed = caps.mode().usesGarmin
+        val hrvDays = snapshot.series.hrv.keys
+        val garminTodayMissing = garminUsed && hrvDays.isNotEmpty() && today !in hrvDays &&
+            hrvDays.max().isAfter(today.minusDays(7))
+
+        val page = DashboardPageBuilder.build(
+            DashboardInput(
+                today = today,
+                now = java.time.LocalTime.now(),
+                periodLabel = PeriodChoice.label(chosen),
+                periodDescription = PeriodChoice.describe(chosen, chosenFrom, chosenTill),
+                range = range,
+                runs = runs,
+                todayPage = todayPage,
+                advice = advice,
+                snapshot = snapshot,
+                week = week,
+                weekOpenUrl = weekLink,
+                weekPrevUrl = "/?week=${week.startDate.minusWeeks(1)}",
+                weekNextUrl = if (week.startDate.isBefore(thisMonday)) "/?week=${week.startDate.plusWeeks(1)}" else null,
+                fitness = performance.fitness,
+                trendDays = performance.windows.trendDays,
+                monthly = monthly,
+                lastRun = rated,
+                lastRunZones = lastActivity?.let { zoneShares(it.id) }.orEmpty(),
+                goal = goal,
+                predictions = predictions,
+                lastSync = syncStatus.lastSyncAt,
+                painRecent = painService.recent(today, 7),
+                garminTodayMissing = garminTodayMissing,
+                syncPossible = garminSync.possible,
+                periodQuery = periodQuery,
+            ),
+        )
+        model.addAttribute("d", page)
         return "dashboard"
+    }
+
+    /** The heart-rate zones of one run, as the shares of its measured seconds. Empty when there is no stream or no zone set. */
+    private fun zoneShares(activityId: Long): List<DashZone> {
+        val hr = activityRepository.findStreams(activityId)?.heartrate?.filter { it > 0 } ?: return emptyList()
+        if (hr.isEmpty()) return emptyList()
+        val garminRows = garminRepository.findHeartRateZones()
+        val choice = HrZones.resolveMaxHr(activityRepository.findAll().filter { it.type in runTypes }, garminRows, ZonedDateTime.now(), physiologyOverrides.maxHr())
+        val set = physiologyOverrides.hrZoneSet(garminRows, choice, physiologyOverrides.restingHr()) ?: return emptyList()
+        val counts = IntArray(5)
+        hr.forEach { counts[set.zoneOf(it) - 1]++ }
+        val total = counts.sum().toDouble()
+        return counts.mapIndexed { i, c ->
+            val range = when (i) {
+                0 -> "tot ${set.floors[1] - 1} bpm"
+                4 -> "vanaf ${set.floors[4]} bpm"
+                else -> "${set.floors[i]}–${set.floors[i + 1] - 1} bpm"
+            }
+            DashZone("Z${i + 1}", c / total * 100, "${(c / 60.0).roundToInt()} min", range)
+        }
     }
 
     @GetMapping("/activities")
@@ -970,7 +1003,9 @@ class FrontendController(
     }
 
     private fun addFilterAttributes(model: Model, period: String?, from: String?, till: String?, type: String?) {
-        model.addAttribute("filterPeriod", period ?: "")
+        // The one shared period choice (improvement plan 3.1); an empty value means everything, and old values are
+        // shown as the option they are mapped onto so the select never shows a different period than the data.
+        model.addAttribute("filterPeriod", period?.takeIf { it.isNotBlank() }?.let { PeriodChoice.normalize(it) } ?: "all")
         model.addAttribute("filterFrom", from ?: "")
         model.addAttribute("filterTill", till ?: "")
         model.addAttribute("filterType", type ?: "")
@@ -997,33 +1032,10 @@ class FrontendController(
         return result.filter { range.contains(it) }
     }
 
-    /** Main filter presets -> inclusive range of activity-local dates. */
+    /** The shared period choice -> inclusive range of activity-local dates; an empty value means everything. */
     private fun periodRange(period: String?, from: String?, till: String?): DateRange {
-        val today = LocalDate.now()
-        return when (period?.takeIf { it.isNotBlank() }) {
-            "last-month" -> DateRange(today.minusMonths(1), today)
-            "last-year" -> DateRange(today.minusYears(1), today)
-            "ytd" -> DateRange(today.withDayOfYear(1), today)
-            "last-2-years" -> DateRange(today.minusYears(2), today)
-            "last-3-years" -> DateRange(today.minusYears(3), today)
-            "custom" -> DateRange(parseDate(from), parseDate(till))
-            else -> DateRange.ALL
-        }
-    }
-
-    /** Chart presets (weekly volume / evolution) -> inclusive range of activity-local dates. */
-    private fun presetRange(preset: String?, from: String?, till: String?): DateRange {
-        val today = LocalDate.now()
-        return when (preset?.takeIf { it.isNotBlank() }) {
-            "3m" -> DateRange(today.minusMonths(3), today)
-            "6m" -> DateRange(today.minusMonths(6), today)
-            "ytd" -> DateRange(today.withDayOfYear(1), today)
-            "1y" -> DateRange(today.minusYears(1), today)
-            "2y" -> DateRange(today.minusYears(2), today)
-            "3y" -> DateRange(today.minusYears(3), today)
-            "custom" -> DateRange(parseDate(from), parseDate(till))
-            else -> DateRange.ALL
-        }
+        val v = period?.takeIf { it.isNotBlank() } ?: return DateRange.ALL
+        return PeriodChoice.range(v, from, till)
     }
 
     private fun parseDate(v: String?): LocalDate? =

@@ -10,7 +10,7 @@
 
     <form method="get" class="filter-bar" aria-label="Records filteren">
         <div class="filter-row">
-            <th:block th:replace="~{fragments :: periodFilter('Periode', ${filterPeriod}, ${filterFrom}, ${filterTill}, false)}"/>
+            <th:block th:replace="~{fragments :: rangeFilter(${filterPeriod}, ${filterFrom}, ${filterTill}, false)}"/>
             <span class="filter-group">
                 <label for="type">Sport</label>
                 <select name="type" id="type">

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
+<th:block th:fragment="content">
+    <div class="page-head">
+        <h1>Instellingen</h1>
+        <p class="page-meta">Ingelogd als <span th:text="${username}">eigenaar</span> · bron: <span th:text="${modeLabel}">Strava en Garmin</span></p>
+    </div>
+
+    <section class="card" aria-labelledby="h-strava" th:if="${usesStrava}">
+        <h2 id="h-strava">Strava</h2>
+        <p th:if="${stravaLinked}">Strava is gekoppeld.</p>
+        <p th:unless="${stravaLinked}">Strava is niet gekoppeld.</p>
+        <p class="note-xs">De app leest je activiteiten, rondes en GPS-streams uit Strava.</p>
+        <div class="card-foot"><a class="btn btn-secondary" href="/auth/strava">Strava opnieuw koppelen</a></div>
+    </section>
+
+    <section class="card" aria-labelledby="h-garmin" th:if="${usesGarmin}">
+        <h2 id="h-garmin">Garmin</h2>
+        <p>De Garmin-sleutel staat in de omgeving van de app. Verloopt of verandert de sleutel, dan werkt de app bij met de nieuwe sleutel na een herstart.</p>
+        <p class="note-xs">Een nieuwe sleutel maak je op de Garmin Connect-website onder Instellingen (persoonlijke API-sleutel).</p>
+    </section>
+
+    <th:block th:replace="~{fragments :: dataBlock}"/>
+
+    <section class="card" aria-labelledby="h-about">
+        <h2 id="h-about">Over de app</h2>
+        <p class="note">Alles wordt berekend uit je eigen trainingen en Garmin-metingen. Geen enkel oordeel is een medische beoordeling.</p>
+    </section>
+</th:block>
+</html>

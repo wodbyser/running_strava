@@ -55,7 +55,7 @@ class FlagOffContextTest @Autowired constructor(private val context: Application
     }
 
     @Test
-    fun `flag off has no signup, wizard, settings, state or login limiter, and the single-user Strava flow is still there`() {
+    fun `flag off has no signup, tenant wizard, state or login limiter, and the owner has Instellingen with the data block`() {
         for (type in listOf(
             com.running.tenant.web.RegisterController::class.java, com.running.tenant.web.SetupController::class.java,
             com.running.tenant.web.SettingsController::class.java, com.running.tenant.web.BackfillController::class.java,
@@ -66,7 +66,10 @@ class FlagOffContextTest @Autowired constructor(private val context: Application
             assertTrue(context.getBeansOfType(type).isEmpty(), type.simpleName)
         }
         assertEquals(1, context.getBeansOfType(com.running.strava.adapter.StravaOAuthController::class.java).size)
-        assertFalse(context.getBean(com.running.tenant.web.TenantUi::class.java).showSettings())
+        // The sync buttons moved from the dashboard to Instellingen, block "Gegevens" (improvement plan 3.1), so the
+        // single-user owner now has a settings page even with the flag off.
+        assertEquals(1, context.getBeansOfType(com.running.tenant.web.OwnerSettingsController::class.java).size)
+        assertTrue(context.getBean(com.running.tenant.web.TenantUi::class.java).showSettings())
         assertFalse(context.getBean(com.running.tenant.web.TenantUi::class.java).showAdmin())
     }
 

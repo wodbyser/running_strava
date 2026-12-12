@@ -48,6 +48,8 @@ object PerfDates {
     fun dayTime(dt: LocalDateTime) = "${day(dt.toLocalDate())} ${dt.toLocalTime().format(TIME)}"
     fun dayShort(d: LocalDate) = "${d.dayOfMonth} ${MONTHS[d.monthValue - 1]}"
     fun dayLong(d: LocalDate) = "${DAYS[d.dayOfWeek.value - 1]} ${d.dayOfMonth} ${LONG_MONTHS[d.monthValue - 1]} ${d.year}"
+    /** The long day without the year, for a header that already says today ("zaterdag 12 december"). */
+    fun dayLongNoYear(d: LocalDate) = "${DAYS[d.dayOfWeek.value - 1]} ${d.dayOfMonth} ${LONG_MONTHS[d.monthValue - 1]}"
     fun month(ym: YearMonth) = "${MONTHS[ym.monthValue - 1]} ${ym.year}"
     fun month(iso: String) = runCatching { month(YearMonth.parse(iso)) }.getOrDefault(iso)
     fun weekOf(iso: String) = runCatching { "week van " + day(LocalDate.parse(iso)) }.getOrDefault(iso)

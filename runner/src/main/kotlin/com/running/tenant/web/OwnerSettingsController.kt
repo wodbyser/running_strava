@@ -1,0 +1,42 @@
+package com.running.tenant.web
+
+import com.running.garmin.web.GarminSyncView
+import com.running.strava.spi.StravaTokenRepository
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
+import org.springframework.stereotype.Controller
+import org.springframework.ui.Model
+import org.springframework.web.bind.annotation.GetMapping
+
+/**
+ * Instellingen for the single-user app (multi-user flag off). There is no tenant settings page in that mode, but the
+ * sync buttons and "Meer opties" moved off the dashboard to Instellingen, block "Gegevens" (improvement plan 3.1).
+ * The Garmin key comes from the environment here, so this page has no key form; the layout banner explains an
+ * expired key.
+ */
+@Controller
+@ConditionalOnProperty(value = ["app.multi-user.enabled"], havingValue = "false", matchIfMissing = true)
+class OwnerSettingsController(
+    private val caps: TenantCapabilities,
+    private val tokens: StravaTokenRepository,
+    private val garminSync: GarminSyncView,
+) {
+
+    @GetMapping("/settings")
+    fun settings(model: Model): String {
+        val mode = caps.mode()
+        val hasToken = mode.usesStrava && tokens.get() != null
+        model.addAttribute("title", "Instellingen")
+        model.addAttribute("username", "eigenaar")
+        model.addAttribute("modeLabel", mode.label())
+        model.addAttribute("usesStrava", mode.usesStrava)
+        model.addAttribute("usesGarmin", mode.usesGarmin)
+        model.addAttribute("stravaLinked", hasToken)
+        model.addAttribute("hasToken", hasToken)
+        model.addAttribute("stravaUsed", mode.usesStrava)
+        model.addAttribute("garminLast4", null)
+        model.addAttribute("garminSyncLine", garminSync.line())
+        model.addAttribute("garminSyncPossible", garminSync.possible)
+        model.addAttribute("garminSyncRunning", garminSync.running)
+        return "settings-owner"
+    }
+}
