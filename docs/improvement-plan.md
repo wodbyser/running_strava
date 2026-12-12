@@ -1176,124 +1176,209 @@ om de juiste informatie op het juiste moment te tonen.
 
 Dit zou mijn eerste frontendwijziging zijn.
 
-Ik zou het Dashboard ongeveer zo opbouwen:
+Het dashboard beantwoordt één vraag: **wat doe ik vandaag, en sta ik
+er goed voor?** Al de rest staat op de pagina's erachter. Nu toont het
+dashboard zeven blokken (dagadvies, week, totaaloverzicht met
+periodefilter, wekelijks volume, evolutie loopniveau, laatste
+trainingen, records) plus een rij syncknoppen. Dat is een
+analysepagina, geen startscherm.
 
-**RUNNING COACH**
+De opbouw, van boven naar onder, met maximaal vijf blokken:
 
-Goedemorgen!\
-Woensdag 2 december · Jouw trainingsstatus
+1.  **Kop**: begroeting en datum ("Goedemorgen · zaterdag 12 december").
+    Rechts één periodekeuze en één klein sync-icoon met "laatst
+    bijgewerkt om 06:00". Geen rij knoppen.
+2.  **Vandaag** (het hero-blok, de meeste ruimte): het type training,
+    duur of afstand, één zin waarom, en één knop "Waarom deze training?"
+    naar `/today`. Valt de dag in een wedstrijdweek, dan staat het
+    aftellen hier als één regel ("Kerstloop · nog 8 dagen"), niet als
+    eigen kaart.
+3.  **Status in de gekozen periode**: vier tegels op één rij, elk met een
+    woord, een kleine sparkline over de periode en een link naar de
+    pagina erachter: Herstel (`/recovery`), Belasting (`/load`), Conditie
+    (`/performance`), Wedstrijd (voorspelde tijd voor het doel,
+    `/race`). Zonder doelwedstrijd valt de vierde tegel weg; de rij
+    wordt dan drie tegels breed. Onder de tegels één regel met de totalen
+    van de periode: "142 km · 16 runs · 13 u 20 · 1.840 hm".
+4.  **Week**: de zeven dagen als één strook, per dag gepland en
+    gedaan samen (bolletje leeg = gepland, vol = gedaan, kleur =
+    zwaarte), met de kilometers "18 van 32 km" rechts. Pijltjes ‹ › gaan
+    naar de vorige of volgende week. Klik op een dag om naar de week te
+    gaan. Dit vervangt de huidige weekstrook én de grafiek "Wekelijks
+    volume".
+5.  **Laatste training**: één kaart met de laatste run (naam, afstand,
+    tempo, kleine kaart of hartslagzones) en het oordeel uit de
+    trainingsanalyse in één zin. Klik opent de trainingspagina.
 
-### Jouw advies voor vandaag
+Signalen staan alleen op het dashboard **als er iets te doen is**, als
+één smalle regel boven de kop, maximaal één tegelijk: een pijnlog van
+de laatste 7 dagen met een stijgende trend, ontbrekende Garmin-data
+voor vandaag, of een dag zonder plan. Zonder signaal is er geen regel.
+De waarschuwing over een verlopen Garmin-sleutel staat al in de layout
+en blijft daar.
 
-**Rustige duurloop --- 45--50 min**
+Wat van het dashboard verdwijnt, en waar het naartoe gaat:
 
-Rustig tempo, ontspannen inspanning. Geen intensieve prikkel nodig
-vandaag.
+  Nu op het dashboard                Nieuwe plek
+  ---------------------------------- --------------------------------------------
+  Totaaloverzicht met periodefilter  Eén regel onder de statustegels, zelfde periodekeuze
+  Wekelijks volume                   Belasting, "Opbouw per week"
+  Evolutie loopniveau                Prestaties, "Conditietrend"
+  Persoonlijke records               Records (`/pbs`)
+  Syncknoppen en "Meer opties"       Instellingen, blok "Gegevens"
 
-Waarom? Herstelmetingen zijn normaal en je trainingsbelasting is
-beheersbaar.
+**Periodekeuze.** Het dashboard heeft één periodekeuze voor de hele
+pagina, rechts in de kop, niet een filter per blok: 4 wk (standaard) ·
+3 mnd · 6 mnd · 1 jaar · alles · eigen periode. Dezelfde knoppen als op
+de grafieken (zie 3.3). Nu bestaan er twee periodekeuzes met andere
+opties (`fragments :: periodFilter` met "Laatste maand", `chartRange`
+met "Laatste 3 maanden"); die worden één fragment, dat hier en op elke
+grafiek gebruikt wordt.
+De keuze geldt voor de statustegels en de totalen. Het advies van
+vandaag en de laatste training hangen niet van een periode af; de
+weekstrook heeft haar eigen pijltjes. Een klik op een tegel opent de
+pagina erachter met dezelfde periode, zodat de grafiek daar hetzelfde
+venster toont als de sparkline. De keuze blijft bewaard tot de gebruiker
+een andere kiest.
 
-### Overzicht
-
-  Onderdeel   Status
-  ----------- -------------------------------------
-  Herstel     Goed --- geen sterke signalen
-  Belasting   Normaal --- binnen je eigen bereik
-  Deze week   32,4 km --- totaal gelopen
-  Conditie    Stabiel --- laatst bevestigde trend
-
-### Volgende belangrijke training
-
-**Intervaltraining --- vrijdag · 5 × 1 km**
-
-*Conceptueel UI-voorbeeld, geen live gegevens.*
+Pijn loggen krijgt geen formulier op het dashboard. In het hero-blok
+staat naast "Waarom deze training?" een tweede, rustige link "Klacht
+noteren" die `/pain` opent met het formulier al open.
 
 De belangrijkste ontwerpkeuzes:
 
 1.  Eerst een conclusie, dan de onderliggende cijfers.
 2.  De dagelijkse aanbeveling krijgt de meeste ruimte.
-3.  Herstel en belasting zijn compact zichtbaar.
-4.  De volgende training staat onmiddellijk beschikbaar.
-5.  Detailinformatie blijft op de afzonderlijke pagina's.
+3.  Elke tegel is één woord plus een trend, geen tabel.
+4.  Niets op het dashboard dat ook op een detailpagina staat in een
+    andere vorm: het dashboard vat samen en linkt door.
+5.  Op een telefoon staan de blokken onder elkaar in dezelfde volgorde;
+    de statustegels worden een raster van 2 × 2.
 
-Je bestaande `todayFit`-fragment lijkt hiervoor al een goede basis te
-bieden. Je hoeft dus niet alles opnieuw te ontwikkelen.
+Je bestaande `todayPage` en `weekPage` zijn hiervoor al de basis. Er
+komt geen nieuwe beslissingslogica: elke tegel toont het oordeel dat de
+pagina erachter al geeft (`HrvClassifier`, de belastingconclusie, de
+conditietrend, de voorspelling van `/race`).
 
 ## 3.2. Maak een betere navigatiestructuur
 
-Momenteel heb je volgens de review te veel afzonderlijke navigatie-items
-en overlappende pagina's.
+Nu heeft de navigatie drie uitklapmenu's met samen negentien links,
+plus Dashboard, Instellingen en Gebruikers. Dat is te veel om te
+onthouden, en een deel van de pagina's overlapt:
 
-Ik zou deze structuur gebruiken:
+-   `/coach` (Profiel) en `/physiology` (Fysiologie) tonen allebei
+    hartslagzones; `/coach` toont ook wedstrijdvoorspellingen, net als
+    `/race`.
+-   `/week` (Weekadvies) en `/plan` (Weekplanning) bewaren allebei een
+    eigen weekplan; `/next-training` is het advies voor één dag van die
+    week.
+-   `/race` en `/race/prep` tonen allebei het doel en de wedstrijdweek.
+-   Eén training staat verspreid over vier pagina's: `/activity/{id}`,
+    `/performance/run/{id}`, `/rate-training/{id}` en de verklaring in
+    `/deviations`.
+-   Drie vergelijkingspagina's: `/compare`, `/blocks`, `/compare-runs`.
 
--   **Dashboard**
--   **Training**
-    -   Activiteiten
-    -   Prestaties
-    -   Training beoordelen
-    -   Vergelijken
--   **Herstel & belasting**
-    -   Belasting
-    -   Herstel
-    -   Trainingseffecten
--   **Wedstrijden**
-    -   Voorspellingen
-    -   Wedstrijdhistoriek
-    -   Wedstrijdplanning
--   **Coach & AI**
--   **Account & instellingen**
+De regel: **vijf hoofdonderdelen, geen uitklapmenu's.** Elk onderdeel
+is één pagina met bovenaan tabbladen (een gesegmenteerde balk) voor de
+varianten. Op een telefoon worden de vijf onderdelen een vaste balk
+onderaan het scherm.
 
-Ik zou vooral de drie vergelijkingspagina's samenbrengen in één pagina
-met verschillende vergelijkingsmodi.
+  Onderdeel        Route              Tabbladen
+  ---------------- ------------------ ---------------------------------------------------------------
+  **Vandaag**      `/`                geen (dashboard, zie 3.1); de uitleg staat op `/today`
+  **Planning**     `/week`            Week · Planning bewerken · Vandaag in detail
+  **Trainingen**   `/activities`      Alle trainingen · Records · Vergelijken
+  **Analyse**      `/load`            Belasting · Herstel · Prestaties · Patronen · Klachten
+  **Wedstrijd**    `/race`            Voorbereiding · Voorspelling en pacing · Historiek
 
-Hetzelfde geldt voor de verschillende AI-promptpagina's.
+Rechts in de balk staat één profielmenu (icoon): Profiel en zones,
+AI-analyse, Instellingen, en Gebruikers voor de eigenaar.
 
-Dat vermindert duplicatie en maakt de applicatie veel eenvoudiger te
-begrijpen.
+Samenvoegingen die daarbij horen:
+
+-   **Planning.** `/week` wordt de enige weekpagina. Het bewerken van
+    het plan (`/plan`) is een tabblad ervan, en `/next-training` wordt
+    het detail van een dag in de week. De Daily Advisor blijft de enige
+    beslissingslaag; alleen de schermen worden samengevoegd.
+-   **Eén pagina per training.** `/activity/{id}` krijgt tabbladen:
+    Overzicht · Analyse (nu `/performance/run/{id}`) · Beoordeling (nu
+    `/rate-training/{id}`). De verklaring uit `/deviations` staat in
+    Analyse. `/deviations` blijft als overzicht, onder Analyse → Patronen.
+-   **Vergelijken.** Eén pagina met drie modi: Trainingen (nu
+    `/compare-runs`, te starten door runs aan te vinken in de lijst),
+    Periodes (nu `/compare`) en Blokken (nu `/blocks`).
+-   **Wedstrijd.** Met een doelwedstrijd opent Wedstrijd op
+    Voorbereiding (nu `/race/prep`); zonder doel op Voorspelling.
+    `/race` en `/race/prep` delen één doelkaart in plaats van twee.
+-   **Profiel en zones.** `/coach` en `/physiology` worden één pagina:
+    de parameters en zones uit `/physiology` (met bron en override),
+    aangevuld met het loopprofiel en het weekvolume uit `/coach`. De
+    wedstrijdvoorspellingen verdwijnen van `/coach`; die staan op `/race`.
+-   **Trainingseffecten** (`/load/response`) wordt een sectie van
+    Belasting, geen eigen menu-item.
+-   **AI** is geen menu-item meer maar een knop op elke pagina (zie 3.5).
+    `/ai` voor de hele historiek blijft bereikbaar via het profielmenu.
+-   **Beheer** (`/backfill`, syncopties, export) staat in Instellingen.
+
+Alle oude routes blijven werken als doorverwijzing naar het juiste
+tabblad, zodat bladwijzers en links in AI-prompts niet breken.
+
+Resultaat: vijf woorden in de navigatie in plaats van negentien links,
+en elke vraag heeft één plek.
 
 ## 3.3. Maak grafieken interactiever
 
 **Middel-hoge prioriteit**
 
 Je hebt veel statistieken. Ik zou de grafieken interactiever maken in
-plaats van nog meer grafieken toe te voegen.
+plaats van nog meer grafieken toe te voegen. Belangrijk is dat **elke**
+grafiek zich hetzelfde gedraagt; daarom één gedeeld gedrag in
+`window.RC` (`layout.html`), niet per pagina.
 
-Concrete verbeteringen:
+Het gedrag van elke tijdgrafiek:
 
--   Klik op een datapunt om de bijbehorende training te openen.
--   Toon de exacte waarde, datum en meeteenheid bij hover.
--   Vergelijk huidige periode met vorige periode.
--   Laat de gebruiker zelf een referentieperiode kiezen.
--   Toon een voortschrijdend gemiddelde naast ruwe waarden.
--   Maak ontbrekende data visueel anders dan een waarde van nul.
--   Toon betrouwbaarheidsmarges waar die statistisch zinvol zijn.
+-   **Hover**: één tooltip met de volledige Nederlandse datum, de
+    waarde met eenheid, en de naam van de run (`PerfDates`).
+-   **Klik op een punt** opent de training (`/activity/{id}`); klik op
+    een dag zonder run opent de dag op Herstel.
+-   **Periode**: dezelfde knoppen boven elke grafiek: 4 wk · 3 mnd ·
+    6 mnd · 1 jaar · alles · eigen periode.
+-   **Vergelijk met vorige periode**: één schakelaar die de vorige
+    periode als grijze lijn achter de huidige legt.
+-   **Gedeelde markeringen** op elke tijdas: wedstrijden (vlag),
+    pijnlogs (stip, klik opent de log) en dagen zonder data (gearceerd,
+    nooit als nul).
+-   **Ruw en gemiddelde**: ruwe punten licht, het voortschrijdend
+    gemiddelde als doorlopende lijn.
+-   **Onzekerheid** als band, alleen waar die statistisch zinvol is
+    (zie 1.3).
 
 Een bijzonder nuttige functie:
 
 **Klik op een afwijkend datapunt en ontdek waarom het afwijkend is.**
 
-Bijvoorbeeld: je ziet dat je efficiëntie op een bepaalde dag sterk
-daalt. Je klikt erop en krijgt:
-
--   Welke training het betreft.
--   Hoeveel hoogtemeters er waren.
--   De temperatuur.
--   Gemiddelde hartslag.
--   Vergelijking met vergelijkbare trainingen.
--   Of de meting voldoende betrouwbaar is.
+Afwijkende punten krijgen een ring. Een klik toont een klein paneel
+naast de grafiek, met de uitleg die `/deviations` al berekent: welke
+training, hoogtemeters, temperatuur, gemiddelde hartslag, de
+vergelijking met vergelijkbare trainingen (`ComparableRuns`) en of de
+meting betrouwbaar genoeg is. Geen nieuwe analyse; dezelfde verklaring
+op de plek waar je de afwijking ziet.
 
 Dat maakt de grafieken daadwerkelijk bruikbaar.
 
-## 3.4. Maak iedere trainingspagina consistenter
+## 3.4. Maak iedere pagina consistenter
 
-Ik zou één standaardstructuur voor vrijwel alle detailpagina's
-gebruiken:
+Ik zou één standaardstructuur voor vrijwel alle pagina's gebruiken:
 
-1.  Korte conclusie.
-2.  Belangrijkste cijfers.
-3.  Trend over tijd.
-4.  Onderliggende analyses.
-5.  Details en methodologie.
+1.  **Paginakop**: titel, de periode rechts, en de knop "Vraag AI".
+2.  **Conclusie**: één kaart met het oordeel in één zin en waarom.
+3.  **Kerncijfers**: drie tot vijf tegels.
+4.  **Trend over tijd**: de grafiek(en), met het gedrag uit 3.3.
+5.  **Onderliggende analyses**: de secties, in de volgorde uit
+    `docs/ui-guidelines.md`.
+6.  **Details en methodologie**: "Welke gegevens tellen mee?",
+    "Wat de app niet weet" en de Begrippen, altijd onderaan en
+    ingeklapt.
 
 Bijvoorbeeld bij Herstel:
 
@@ -1307,34 +1392,50 @@ Niet andersom.
 De gebruiker hoeft niet eerst tien grafieken te bekijken om te ontdekken
 wat de applicatie ervan vindt.
 
+Twee onderdelen hebben nu het meeste werk nodig:
+
+-   **De trainingspagina** (`/activity/{id}`, zie 3.2): Overzicht
+    opent met het oordeel over de training, dan kaart en kerncijfers,
+    dan rondes en zones. Analyse en Beoordeling volgen dezelfde opbouw.
+-   **"Wat de app niet weet"** staat nu op `/today` en `/week`, en als
+    "Wat de app niet belooft" op `/race/prep`, elk in een eigen vorm. Dat wordt één fragment in
+    `fragments.html`, altijd op dezelfde plek onderaan.
+
+Ook de kleine bouwstenen worden één component: de conclusiekaart, de
+tegel met sparkline, de tabbladenbalk en de paginakop. Dezelfde
+component op elke pagina is wat een app professioneel laat aanvoelen,
+meer dan extra functies.
+
 ## 3.5. Maak de AI-pagina veel contextbewuster
 
 Je hebt al een AI-functie. Ik zou die niet vervangen, maar veel beter
 integreren.
 
-Momenteel zou ik vooral de context verbeteren.
+Nu bestaan er zes losse promptpagina's (`/today/prompt`,
+`/week/prompt`, `/next-training/prompt`, `/rate-training/prompt`,
+`/compare/prompt`, `/compare-runs/prompt`), elk met een eigen
+downloadroute, plus `/ai` voor de hele historiek. Dat zijn zeven
+varianten van dezelfde handeling.
 
-Bijvoorbeeld:
+Mijn voorstel:
 
-Wanneer je vraagt:
+-   **Eén knop "Vraag AI"** in de paginakop van elke pagina (zie 3.4).
+    Die opent een paneel aan de zijkant met de prompt voor precies die
+    pagina, de vraag van de gebruiker, en de knoppen Kopiëren,
+    Downloaden en (met `AI_API_KEY`) Beantwoorden.
+-   **De context volgt de pagina.** Op een training gaat die training
+    mee, met de trainingen ervoor, de belasting van de weken ervoor,
+    het herstel rond die datum, de zones en vergelijkbare trainingen.
+    Op Belasting gaat de belasting mee, enzovoort. De bestaande
+    contextbouwers blijven; alleen het scherm wordt één.
+-   `/ai` blijft de plek voor een vraag over de hele historiek.
+-   De oude promptroutes worden doorverwijzingen.
 
-"Waarom liep mijn intervaltraining vorige week zo slecht?"
-
-Moet de AI automatisch toegang krijgen tot:
-
--   De specifieke intervaltraining.
--   De voorgaande trainingen.
--   De trainingsbelasting van de afgelopen weken.
--   Herstelmetingen rond die datum.
--   Je persoonlijke zones.
--   Vergelijkbare intervaltrainingen.
-
-Daarnaast zou ik op iedere detailpagina een knop toevoegen:
-
-**Vraag AI over deze analyse**
-
-Zo hoef je niet telkens zelf informatie te verzamelen of uit te leggen
-waarover je een vraag stelt.
+Bijvoorbeeld: je vraagt op de pagina van een intervaltraining "Waarom
+liep die zo slecht?". De AI krijgt dan automatisch de training, de
+voorgaande trainingen, de belasting, het herstel rond die datum, je
+zones en vergelijkbare intervaltrainingen. Je hoeft niets zelf te
+verzamelen of uit te leggen.
 
 Ook zou ik de AI expliciet laten onderscheiden tussen:
 
@@ -1362,6 +1463,7 @@ Verbeteringen:
 - Verwijder dubbele informatie die op verschillende pagina's hetzelfde wordt weergegeven.
 - Zorg voor consistente laadindicatoren bij pagina's en berekeningen.
 - Maak foutmeldingen begrijpelijk en bruikbaar voor de eindgebruiker.
+- Gebruik één vaste naam per functie in de navigatie, de paginakoppen, de tabbladen en de AI-prompts (zie de tabel in 3.2), zodat bijvoorbeeld "Wedstrijd" en "Voorbereiding" overal hetzelfde betekenen.
 
 ### 3.7. Grafieken en frontendprestaties verbeteren
 
