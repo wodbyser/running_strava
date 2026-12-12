@@ -44,6 +44,13 @@ class RaceServiceTest {
         override fun findAll() = goals.sortedBy { it.date }
         override fun save(distanceMeters: Double, date: LocalDate, targetSeconds: Int?, name: String?): RaceGoal =
             RaceGoal(next++, distanceMeters, date, targetSeconds, name).also { goals += it }
+        override fun update(id: Long, distanceMeters: Double, date: LocalDate, targetSeconds: Int?, name: String?): RaceGoal? {
+            val i = goals.indexOfFirst { it.id == id }
+            if (i < 0) return null
+            val updated = goals[i].copy(distanceMeters = distanceMeters, date = date, targetSeconds = targetSeconds, name = name)
+            goals[i] = updated
+            return updated
+        }
         override fun delete(id: Long) { goals.removeIf { it.id == id } }
     }
 
@@ -200,6 +207,33 @@ class RaceServiceTest {
         val text = (listOf(page.hero.headline, page.hero.sub) + page.hero.lines + page.fitness.parts.map { it.detail + it.title } + page.planLines +
             (page.weekCheck?.lines.orEmpty())).joinToString(" ").lowercase()
         listOf("haalbaar", "veilig", "klaar voor", "je loopt ").forEach { assertFalse(text.contains(it), it) }
+    }
+
+    @Test
+    fun `the preparation page has no verdict word either`() {
+        val goals = MemoryGoals().also { it.save(5000.0, today.plusDays(3), 1150, null) }
+        val page = PrepPageBuilder.build(service(races, goals).overview())
+        val text = (listOf(page.hero.headline, page.hero.sub) + page.hero.lines + page.tiles.flatMap { listOf(it.label, it.value, it.sub) } +
+            page.evolution?.lines.orEmpty() + page.honesty + page.raceLead + page.recoveryNote).joinToString(" ").lowercase()
+        listOf("haalbaar", "veilig", "klaar voor", "je loopt ").forEach { assertFalse(text.contains(it), it) }
+    }
+
+    @Test
+    fun `the preparation page follows the chosen goal, including one that is not the nearest`() {
+        val goals = MemoryGoals()
+        goals.save(5000.0, today.plusDays(40), 1150, "Doel A")
+        goals.save(10000.0, today.plusDays(90), 2400, "Doel B")
+        val s = service(races, goals)
+        assertEquals(1L, s.overview().focus!!.goal.id)
+        val o = s.overview(focusGoalId = 2L)
+        assertEquals(2L, o.focus!!.goal.id)
+        assertNotNull(o.evolution)
+        assertEquals(10_000.0, o.evolution!!.distanceMeters, 1e-9)
+        val page = PrepPageBuilder.build(o)
+        assertEquals(2L, page.selectedId)
+        assertTrue(page.hasGoal)
+        assertNotNull(page.evolution)
+        assertTrue(page.goals.single { it.id == 2L }.selected)
     }
 
     @Test

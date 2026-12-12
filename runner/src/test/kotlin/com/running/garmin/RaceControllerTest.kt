@@ -93,8 +93,10 @@ class RaceControllerTest @Autowired constructor(private val mvc: MockMvc) {
     fun `state changing endpoints are POST only and the pages are GET only`() {
         mvc.perform(post("/race")).andExpect(status().isMethodNotAllowed)
         mvc.perform(post("/race/history")).andExpect(status().isMethodNotAllowed)
+        mvc.perform(post("/race/prep")).andExpect(status().isMethodNotAllowed)
         mvc.perform(post("/race/data")).andExpect(status().isMethodNotAllowed)
         mvc.perform(get("/race/goal")).andExpect(status().isMethodNotAllowed)
+        mvc.perform(get("/race/goal/1")).andExpect(status().isMethodNotAllowed)
         mvc.perform(get("/race/goal/1/delete")).andExpect(status().isMethodNotAllowed)
         mvc.perform(get("/race/strava-recheck")).andExpect(status().isMethodNotAllowed)
     }
@@ -106,10 +108,67 @@ class RaceControllerTest @Autowired constructor(private val mvc: MockMvc) {
     }
 
     @Test
-    fun `the navigation links to the race page and the coach page no longer has its own predictions`() {
+    fun `the navigation links to the race page, the preparation page and the coach page no longer has its own predictions`() {
         val nav = mvc.perform(get("/load")).andReturn().response.contentAsString
-        assertTrue(nav.contains("href=\"/race\" data-match=\"/race\""))
+        assertTrue(nav.contains("href=\"/race\" data-match=\"=/race /race/history\""))
+        assertTrue(nav.contains("href=\"/race/prep\""))
         val coach = mvc.perform(get("/coach")).andReturn().response.contentAsString
         assertFalse(coach.contains("Vormvoorspelling"))
+    }
+
+    @Test
+    fun `the preparation page renders without any data and never promises or judges`() {
+        val html = mvc.perform(get("/race/prep")).andExpect(status().isOk).andReturn().response.contentAsString
+        assertTrue(html.contains("Geen medische beoordeling."))
+        assertTrue(html.contains("Wedstrijdvoorbereiding"))
+        assertTrue(html.contains("Nog geen doelwedstrijd"))
+        assertTrue(html.contains(RaceAlgorithm.VERSION))
+        assertTrue(html.contains("De app geeft geen trainingsschema en belooft geen prestatieverbetering."))
+        listOf("klaar voor", "haalbaar", "veilig").forEach { assertFalse(html.contains(it), it) }
+    }
+
+    @Test
+    fun `a goal can be changed on the preparation page without losing the day it was entered`() {
+        val day = LocalDate.now().plusDays(50).toString()
+        mvc.perform(post("/race/goal").param("distance", "10000").param("date", day).param("target", "40:00").param("name", "Wijzig uniek"))
+            .andExpect(status().is3xxRedirection)
+        val json = mvc.perform(get("/race/data")).andExpect(status().isOk).andReturn().response.contentAsString
+        val id = Regex("\"goal\":\\{\"id\":(\\d+)").find(json)!!.groupValues[1]
+        mvc.perform(
+            post("/race/goal/$id").param("distance", "10000").param("date", day).param("target", "38:00").param("name", "Wijzig uniek"),
+        ).andExpect(status().is3xxRedirection).andExpect(redirectedUrl("/race/prep?goal=$id#doel")).andExpect(flash().attribute("flashType", "success"))
+        val html = mvc.perform(get("/race/prep?goal=$id")).andReturn().response.contentAsString
+        assertTrue(html.contains("38:00"))
+        assertFalse(html.contains("40:00"))
+        mvc.perform(post("/race/goal/$id/delete")).andExpect(status().is3xxRedirection)
+        assertFalse(mvc.perform(get("/race/prep")).andReturn().response.contentAsString.contains("Wijzig uniek"))
+    }
+
+    @Test
+    fun `a goal time and a goal pace that contradict each other are refused`() {
+        mvc.perform(
+            post("/race/goal").param("distance", "10000").param("date", LocalDate.now().plusDays(30).toString())
+                .param("target", "40:00").param("pace", "3:00").param("name", "Tegenstrijdig uniek"),
+        ).andExpect(flash().attribute("flashType", "error"))
+        assertFalse(mvc.perform(get("/race")).andReturn().response.contentAsString.contains("Tegenstrijdig uniek"))
+    }
+
+    @Test
+    fun `a goal pace alone becomes the goal time`() {
+        mvc.perform(
+            post("/race/goal").param("distance", "21097.5").param("date", LocalDate.now().plusDays(70).toString())
+                .param("pace", "4:15").param("name", "Tempo uniek"),
+        ).andExpect(status().is3xxRedirection).andExpect(flash().attribute("flashType", "success"))
+        val html = mvc.perform(get("/race")).andReturn().response.contentAsString
+        assertTrue(html.contains("Tempo uniek"))
+        // 21,0975 km at 4:15/km is 1:29:40.
+        assertTrue(html.contains("1:29:40"), html)
+    }
+
+    @Test
+    fun `editing a goal that does not exist says so and changes nothing`() {
+        mvc.perform(
+            post("/race/goal/999999").param("distance", "5000").param("date", LocalDate.now().plusDays(30).toString()).param("target", "20:00"),
+        ).andExpect(status().is3xxRedirection).andExpect(flash().attribute("flashType", "error"))
     }
 }

@@ -120,6 +120,10 @@ data class GarminProperties(
         val minBandErrors: Int = 3,
         val rangeWidenPctPerDoubling: Double = 1.0,
         val logMaxAgeDays: Int = 14,
+        /** Progress of the goal race (improvement plan 2.6): minimum frozen points, span and weekly points. */
+        val progressMinPoints: Int = 5,
+        val progressMinDays: Int = 14,
+        val progressMinWeeks: Int = 6,
         /** Daily freeze of the predictions (read by `@Scheduled`, "-" switches it off). */
         val logCron: String = "0 0 7 * * *",
         /** Fill the per-activity caches in the background right after the app started (same rule as the load pages). */
@@ -133,6 +137,7 @@ data class GarminProperties(
             exponentHalfLifeDays = exponentHalfLifeDays, exponentShrinkPairs = exponentShrinkPairs, personalGainPct = personalGainPct,
             exponentProfileDays = exponentProfileDays, rangeBandRatio = rangeBandRatio,
             minBandErrors = minBandErrors, rangeWidenPctPerDoubling = rangeWidenPctPerDoubling, logMaxAgeDays = logMaxAgeDays,
+            progressMinPoints = progressMinPoints, progressMinDays = progressMinDays, progressMinWeeks = progressMinWeeks,
         )
     }
 

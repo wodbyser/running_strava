@@ -119,6 +119,11 @@ data class RaceOverview(
     val fitness: ReadinessBlock,
     val recovery: TypeReadiness?,
     val specificSeconds: Double?,
+    /** Load of the last 7 days against the average week of the 28 days before (improvement plan 2.6). */
+    val loadPct: Double?,
+    val daysSinceHard: Int?,
+    /** How the prediction for the focus goal distance evolved, and whether it really got faster. */
+    val evolution: GoalEvolution?,
     val raceWeek: RaceWeekView?,
     val raceWeekHiddenDays: Long?,
     val candidates: List<Candidate>,
@@ -227,7 +232,7 @@ class RaceService(
 
     // ------------------------------------------------------------------ overview
 
-    fun overview(w: RaceWindows = RaceWindows.DEFAULT): RaceOverview {
+    fun overview(w: RaceWindows = RaceWindows.DEFAULT, focusGoalId: Long? = null): RaceOverview {
         val started = System.nanoTime()
         val b = base()
         val cfg = config
@@ -242,15 +247,18 @@ class RaceService(
         val choice = RaceModelFitter.choose(b.runs, today.plusDays(1), w.anchorDays, b.maxHr, cfg)
         val model = choice.model
 
-        val focusGoal = goals.filter { !it.date.isBefore(today) }.minByOrNull { it.date }
-        val distances = distances(goals, today)
+        // A goal picked on the preparation page wins, also when it is already past (to compare it with the race).
+        val focusGoal = focusGoalId?.let { id -> goals.firstOrNull { it.id == id } }
+            ?: goals.filter { !it.date.isBefore(today) }.minByOrNull { it.date }
+        val distances = distances(goals, today, focusGoal?.distanceMeters)
         val forecasts = distances.map { forecast(it, anchors, outcomes, perf.cs.usableOutcome, model, cfg) }
         if (w == RaceWindows.DEFAULT) record(today, forecasts)
         val violations = Prediction.paceViolations(forecasts.mapNotNull { it.prediction }.filter { it.targetMeters in Prediction.STANDARD })
 
-        val horizonWeeks = maxOf(w.chartWeeks, 52)
+        val horizonWeeks = maxOf(w.chartWeeks, 52, (w.progressDays + 6) / 7)
         val firstMonday = WeeklyVolume.weekStart(today).minusWeeks(horizonWeeks.toLong())
         val weekly = Prediction.weekly(b.runs, firstMonday, WeeklyVolume.weekStart(today), distances, w.anchorDays, b.maxHr, cfg)
+        val logged = logged(b, cfg)
 
         val goalViews = goals.map { g ->
             val past = g.date.isBefore(today)
@@ -305,12 +313,16 @@ class RaceService(
 
         val raceWeek = focus?.let { raceWeek(it, w, snapshot) }
         val hiddenDays = if (focus != null && raceWeek == null) focus.daysToGo else null
-        val logged = logged(b, cfg)
+        val evolution = focus?.let {
+            RaceProgress.build(it.goal, logged.rows, weekly, today, today.minusDays(w.progressDays.toLong()), cfg)
+        }
+        val daily = DailyLoad.trimpMap(snapshot.days.filter { it.date != today })
 
         val overview = RaceOverview(
             RaceAlgorithm.VERSION, today, w, b.runs.size, outcomes.size, b.maxHr, anchors, forecasts, choice, model, violations, outcomes, accuracy, weekly,
-            goalViews, focus, plan, pacing, fitness, recovery, specificSeconds, raceWeek, hiddenDays, Candidates.find(b.runs),
-            logged.first, logged.second,
+            goalViews, focus, plan, pacing, fitness, recovery, specificSeconds, RaceWeek.loadPct(daily, today),
+            snapshot.overview.readiness?.daysSinceHard, evolution, raceWeek, hiddenDays, Candidates.find(b.runs),
+            logged.outcomes, logged.summary,
         )
         log.info(
             "Race overview {}: runs={} races={} anchors={} goals={} predictions={} ms={}", RaceAlgorithm.VERSION, b.runs.size, outcomes.size,
@@ -321,8 +333,8 @@ class RaceService(
 
     // ------------------------------------------------------------------ forecasts and the prediction log
 
-    private fun distances(goals: List<RaceGoal>, today: LocalDate): List<Double> =
-        (Prediction.STANDARD + goals.filter { !it.date.isBefore(today) }.map { it.distanceMeters }).distinct().sorted()
+    private fun distances(goals: List<RaceGoal>, today: LocalDate, focusMeters: Double? = null): List<Double> =
+        (Prediction.STANDARD + goals.filter { !it.date.isBefore(today) }.map { it.distanceMeters } + listOfNotNull(focusMeters)).distinct().sorted()
 
     private fun forecast(
         distance: Double,
@@ -355,10 +367,12 @@ class RaceService(
         }
     }
 
-    private fun logged(b: Base, cfg: RaceConfig): Pair<List<LoggedOutcome>, LoggedSummary> {
+    private data class LoggedData(val outcomes: List<LoggedOutcome>, val summary: LoggedSummary, val rows: List<LoggedPrediction>)
+
+    private fun logged(b: Base, cfg: RaceConfig): LoggedData {
         val rows = try { predictionLog.findAll() } catch (e: Exception) { log.warn("Race prediction log not read: {}", e.javaClass.simpleName); emptyList() }
         val outcomes = PredictionLog.outcomes(b.runs, rows, cfg)
-        return outcomes to PredictionLog.summary(outcomes, rows)
+        return LoggedData(outcomes, PredictionLog.summary(outcomes, rows), rows)
     }
 
     /** Daily freeze, also when nobody opens the page. Same numbers as `/race` with the default periods. Returns the number of rows written. */
@@ -467,7 +481,7 @@ class RaceService(
         )
         val logged = logged(b, cfg)
         log.info("Race history {}: races={} predicted={} ms={}", RaceAlgorithm.VERSION, outcomes.size, outcomes.count { it.errorPct != null }, (System.nanoTime() - started) / 1_000_000)
-        return RaceHistoryReport(RaceAlgorithm.VERSION, b.today, w, outcomes, accuracy, post, taper, taperSummary, prep, Retrospective.groups(prep, cfg), pacing, logged.first, logged.second)
+        return RaceHistoryReport(RaceAlgorithm.VERSION, b.today, w, outcomes, accuracy, post, taper, taperSummary, prep, Retrospective.groups(prep, cfg), pacing, logged.outcomes, logged.summary)
     }
 
     /** Fills the per-activity caches right after start-up (best efforts, halves) so the first request is fast. Never fails the app. */

@@ -52,6 +52,11 @@ data class RaceConfig(
     val rangeWidenPctPerDoubling: Double = 1.0,
     /** A logged prediction counts for a race only when it was logged at most this many days before the race. */
     val logMaxAgeDays: Int = 14,
+    /** Progress of the goal race (improvement plan 2.6): minimum frozen points, span and weekly points before
+     * [GoalEvolution] says anything about the direction. */
+    val progressMinPoints: Int = 5,
+    val progressMinDays: Int = 14,
+    val progressMinWeeks: Int = 6,
     val resamples: Int = 2000,
     val seed: Long = 42,
 ) {
@@ -70,6 +75,8 @@ data class RaceWindows(
     val taperShortDays: Int = 7,
     val taperLongDays: Int = 14,
     val retroWeeks: Int = 8,
+    /** How far back the evolution towards the goal race looks (improvement plan 2.6). */
+    val progressDays: Int = 90,
 ) {
     companion object {
         val DEFAULT = RaceWindows()
@@ -97,7 +104,19 @@ data class RaceRun(
 )
 
 /** A race goal as entered on the page. */
-data class RaceGoal(val id: Long, val distanceMeters: Double, val date: LocalDate, val targetSeconds: Int?, val name: String?)
+data class RaceGoal(
+    val id: Long,
+    val distanceMeters: Double,
+    val date: LocalDate,
+    val targetSeconds: Int?,
+    val name: String?,
+    /** The day the goal was entered; null for rows from before the field existed. */
+    val createdAt: LocalDate? = null,
+) {
+    /** The goal time as a pace, which is the same number entered differently (improvement plan 2.6). */
+    val targetPaceSecondsPerKm: Double?
+        get() = targetSeconds?.takeIf { distanceMeters > 0 }?.let { it / (distanceMeters / 1000) }
+}
 
 object Races {
     const val RACE = 1

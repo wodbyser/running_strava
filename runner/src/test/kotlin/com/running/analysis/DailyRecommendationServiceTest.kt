@@ -92,6 +92,13 @@ class DailyRecommendationServiceTest {
         override fun findAll() = goals.sortedBy { it.date }
         override fun save(distanceMeters: Double, date: LocalDate, targetSeconds: Int?, name: String?): RaceGoal =
             RaceGoal(next++, distanceMeters, date, targetSeconds, name).also { goals += it }
+        override fun update(id: Long, distanceMeters: Double, date: LocalDate, targetSeconds: Int?, name: String?): RaceGoal? {
+            val i = goals.indexOfFirst { it.id == id }
+            if (i < 0) return null
+            val updated = goals[i].copy(distanceMeters = distanceMeters, date = date, targetSeconds = targetSeconds, name = name)
+            goals[i] = updated
+            return updated
+        }
         override fun delete(id: Long) { goals.removeIf { it.id == id } }
     }
 

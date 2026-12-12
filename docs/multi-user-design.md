@@ -179,7 +179,7 @@ token provider.
 - `layout.html` sets `data-garmin-sync` from a model attribute; `FrontendController` reads
   `GarminSyncCoordinator.isRunning` globally.
 - Pages: `/`, `/activities`, `/activity/{id}`, `/recovery`, `/performance`, `/load`, `/load/response`, `/race`,
-  `/race/history`, `/ai`.
+  `/race/prep`, `/race/history`, `/ai`.
 - UI rules are binding: `docs/ui-guidelines.md` (conclusion first, charts over tables, plain Dutch, every period
   adjustable, check in a browser before reporting).
 
@@ -771,7 +771,7 @@ starting points (verify each during Phase 5, do not assume):
 | `/recovery` | not available (no Garmin) | full |
 | `/performance` | full | partial: steady/drift/durability/EF need streams → not available |
 | `/load`, `/load/response` | partial (TRIMP from Strava HR) | full (Garmin TE + training load) |
-| `/race`, `/race/history` | full | partial: prediction works from race times; pacing/specificity need streams |
+| `/race`, `/race/prep`, `/race/history` | full | partial: prediction works from race times; pacing/specificity need streams |
 | `/ai` | full | partial (context string reflects available data) |
 
 UI rule: a `NOT AVAILABLE` page shows one consistent panel — "Deze analyse heeft Strava-data nodig (seconde-data

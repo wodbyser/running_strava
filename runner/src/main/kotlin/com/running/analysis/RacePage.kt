@@ -51,6 +51,19 @@ object RaceFmt {
             else -> n[0] * 3600 + n[1] * 60 + n[2]
         }.takeIf { it in 60..(12 * 3600) }
     }
+
+    /**
+     * Parses a race pace per km ("4:30") into seconds per km. Only minutes and seconds, and only between 2:00 and
+     * 15:00 per km, so a typo cannot become a goal (improvement plan 2.6).
+     */
+    fun parsePaceKm(text: String?): Double? {
+        val t = text?.trim().orEmpty()
+        if (t.isEmpty()) return null
+        val parts = t.split(':')
+        if (parts.size != 2 || parts.any { it.isEmpty() || !it.all(Char::isDigit) }) return null
+        val seconds = parts[0].toInt() * 60 + parts[1].toInt()
+        return if (seconds in 120..900) seconds.toDouble() else null
+    }
 }
 
 data class RaceHeroView(val css: String, val headline: String, val sub: String, val lines: List<String>)
@@ -318,6 +331,17 @@ object RacePageBuilder {
         val lines = ArrayList<String>()
         val feas = focus.feasibility
         val targetSeconds = g.targetSeconds
+        lines += feasibilityLines(feas, targetSeconds)
+        lines += RaceText.PREDICTION_NOTE
+        return RaceHeroView(if (feas?.band == GoalBand.INSIDE) "tone-neutral" else if (feas == null) "tone-none" else "tone-uncertain", head, sub, lines)
+    }
+
+    /**
+     * The goal against the prediction, in words. Shared by the race page and the preparation page so both give the same
+     * verdict (improvement plan 2.6). The race day and the history comparison are part of [Feasibility], not of the page.
+     */
+    fun feasibilityLines(feas: Feasibility?, targetSeconds: Int?): List<String> {
+        val lines = ArrayList<String>()
         if (targetSeconds != null && feas != null) {
             lines += "Je doel ${RaceFmt.time(targetSeconds.toDouble())} ligt ${feas.band.text}" +
                 (feas.gapPct?.let { " (${RaceFmt.pct(it)}, ${RaceFmt.d1(abs(feas.gapSecondsPerKm ?: 0.0))} seconden per km ${if (feas.band == GoalBand.FASTER) "sneller" else "trager"} dan de rand)" } ?: "") + "."
@@ -328,8 +352,7 @@ object RacePageBuilder {
         } else if (targetSeconds == null) {
             lines += "Geen doeltijd ingevuld: vul er een in om je doel met je voorspelling te vergelijken."
         } else lines += "Zonder voorspelling kan het doel nergens mee vergeleken worden."
-        lines += RaceText.PREDICTION_NOTE
-        return RaceHeroView(if (feas?.band == GoalBand.INSIDE) "tone-neutral" else if (feas == null) "tone-none" else "tone-uncertain", head, sub, lines)
+        return lines
     }
 
     private fun weekCheck(w: RaceWeekView): WeekCheckView {

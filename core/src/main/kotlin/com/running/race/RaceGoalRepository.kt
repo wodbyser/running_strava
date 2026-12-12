@@ -6,5 +6,8 @@ import java.time.LocalDate
 interface RaceGoalRepository {
     fun findAll(): List<RaceGoal>
     fun save(distanceMeters: Double, date: LocalDate, targetSeconds: Int?, name: String?): RaceGoal
+
+    /** Changes a goal in place and keeps the day it was entered. Null when the id does not exist. */
+    fun update(id: Long, distanceMeters: Double, date: LocalDate, targetSeconds: Int?, name: String?): RaceGoal?
     fun delete(id: Long)
 }

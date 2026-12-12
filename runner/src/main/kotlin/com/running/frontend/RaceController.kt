@@ -3,6 +3,8 @@ package com.running.frontend
 import com.running.analysis.HistoryPage
 import com.running.analysis.HistoryPageBuilder
 import com.running.analysis.PerfDates
+import com.running.analysis.PrepPage
+import com.running.analysis.PrepPageBuilder
 import com.running.analysis.RaceFmt
 import com.running.analysis.RaceGlossary
 import com.running.analysis.RaceHistoryReport
@@ -59,9 +61,37 @@ class RaceController(
         model.addAttribute("today", o.today.toString())
         model.addAttribute("todayText", PerfDates.dayLong(o.today))
         windowModel(model, w, "/race")
+        model.addAttribute("prepPage", url("/race/prep", w))
         model.addAttribute("otherPage", url("/race/history", w))
         model.addAttribute("version", o.algorithmVersion)
         return "race"
+    }
+
+    /**
+     * The preparation page (improvement plan 2.6). One goal race in the middle; `goal` picks another one, including a
+     * past goal, so the owner can compare it with the race that was run.
+     */
+    @GetMapping("/race/prep")
+    fun prep(model: Model, @RequestParam params: Map<String, String>): String {
+        val w = RaceWindowSettings.from(params)
+        val goalId = params["goal"]?.trim()?.toLongOrNull()
+        val o = service.overview(w, goalId)
+        val page: PrepPage = PrepPageBuilder.build(o)
+        model.addAttribute("stravaUsed", caps.stravaUsed())
+        model.addAttribute("title", "Wedstrijdvoorbereiding")
+        model.addAttribute("intro", RaceText.PREP_INTRO)
+        model.addAttribute("safety", RaceText.SAFETY)
+        model.addAttribute("p", page)
+        model.addAttribute("g", RaceGlossary.terms)
+        model.addAttribute("glossary", RaceGlossary.forPage("/race/prep"))
+        model.addAttribute("today", o.today.toString())
+        model.addAttribute("todayText", PerfDates.dayLong(o.today))
+        windowModel(model, w, "/race/prep", o.focus?.goal?.id?.let { mapOf("goal" to it.toString()) }.orEmpty())
+        model.addAttribute("planPage", url("/race", w))
+        model.addAttribute("historyPage", url("/race/history", w))
+        model.addAttribute("otherPage", url("/race/history", w))
+        model.addAttribute("version", o.algorithmVersion)
+        return "race-prep"
     }
 
     @GetMapping("/race/history")
@@ -77,6 +107,8 @@ class RaceController(
         model.addAttribute("g", RaceGlossary.terms)
         model.addAttribute("glossary", RaceGlossary.forPage("/race/history"))
         windowModel(model, w, "/race/history")
+        model.addAttribute("planPage", url("/race", w))
+        model.addAttribute("prepPage", url("/race/prep", w))
         model.addAttribute("otherPage", url("/race", w))
         model.addAttribute("version", r.algorithmVersion)
         return "race-history"
@@ -95,28 +127,86 @@ class RaceController(
         @RequestParam(required = false) custom: String?,
         @RequestParam date: String,
         @RequestParam(required = false) target: String?,
+        @RequestParam(required = false) pace: String?,
+        @RequestParam(required = false) name: String?,
+        @RequestParam(required = false) back: String?,
+        ra: RedirectAttributes,
+    ): String {
+        val parsed = readGoal(distance, custom, date, target, pace, name)
+        val error = parsed.second ?: if (goals.findAll().size >= MAX_GOALS) "Er staan al $MAX_GOALS doelen. Verwijder er eerst een." else null
+        if (error != null || parsed.first == null) {
+            ra.addFlashAttribute("flashMessage", error ?: "Het doel begrijp ik niet.")
+            ra.addFlashAttribute("flashType", "error")
+            return "redirect:" + backOrPlan(back)
+        }
+        val saved = goals.save(parsed.first!!.meters, parsed.first!!.day, parsed.first!!.seconds, parsed.first!!.name)
+        ra.addFlashAttribute("flashMessage", "Doel opgeslagen.")
+        ra.addFlashAttribute("flashType", "success")
+        return "redirect:" + backOrPlan(back, saved.id)
+    }
+
+    /** Changes an existing goal (improvement plan 2.6: set, change and remove). */
+    @PostMapping("/race/goal/{id}")
+    fun editGoal(
+        @PathVariable id: Long,
+        @RequestParam distance: String,
+        @RequestParam(required = false) custom: String?,
+        @RequestParam date: String,
+        @RequestParam(required = false) target: String?,
+        @RequestParam(required = false) pace: String?,
         @RequestParam(required = false) name: String?,
         ra: RedirectAttributes,
     ): String {
+        val parsed = readGoal(distance, custom, date, target, pace, name)
+        if (parsed.second != null || parsed.first == null) {
+            ra.addFlashAttribute("flashMessage", parsed.second ?: "Het doel begrijp ik niet.")
+            ra.addFlashAttribute("flashType", "error")
+            return "redirect:/race/prep?goal=$id#doel"
+        }
+        val updated = goals.update(id, parsed.first!!.meters, parsed.first!!.day, parsed.first!!.seconds, parsed.first!!.name)
+        if (updated == null) {
+            ra.addFlashAttribute("flashMessage", "Dat doel bestaat niet meer. Ververs de pagina.")
+            ra.addFlashAttribute("flashType", "error")
+            return "redirect:/race/prep#doel"
+        }
+        ra.addFlashAttribute("flashMessage", "Doel aangepast.")
+        ra.addFlashAttribute("flashType", "success")
+        return "redirect:/race/prep?goal=$id#doel"
+    }
+
+    private data class GoalRequest(val meters: Double, val day: LocalDate, val seconds: Int?, val name: String?)
+
+    /**
+     * Reads and checks the goal form. The finishtime and the race pace are two ways to say the same thing; when both are
+     * filled in they have to agree, otherwise the app would silently pick one (improvement plan 2.6).
+     */
+    private fun readGoal(distance: String, custom: String?, date: String, target: String?, pace: String?, name: String?): Pair<GoalRequest?, String?> {
         val meters = if (distance == "custom") custom?.trim()?.replace(',', '.')?.toDoubleOrNull()?.times(1000) else distance.toDoubleOrNull()
         val day = try { LocalDate.parse(date.trim()) } catch (e: DateTimeParseException) { null }
-        val seconds = RaceFmt.parseTime(target)
+        val timeSeconds = RaceFmt.parseTime(target)
+        val paceSeconds = RaceFmt.parsePaceKm(pace)
         val error = when {
             meters == null || meters < 1000 || meters > 100_000 -> "Kies een afstand tussen 1 en 100 km."
             day == null -> "Vul een geldige datum in."
-            !target.isNullOrBlank() && seconds == null -> "De doeltijd begrijp ik niet. Typ bijvoorbeeld 19:00 of 1:45:00."
-            goals.findAll().size >= MAX_GOALS -> "Er staan al $MAX_GOALS doelen. Verwijder er eerst een."
+            !target.isNullOrBlank() && (timeSeconds == null || timeSeconds < 60) -> "De doeltijd begrijp ik niet. Typ bijvoorbeeld 19:00 of 1:45:00."
+            !pace.isNullOrBlank() && paceSeconds == null -> "Het doeltempo begrijp ik niet. Typ minuten:seconden per km, bijvoorbeeld 4:30."
             else -> null
         }
-        if (error != null) {
-            ra.addFlashAttribute("flashMessage", error)
-            ra.addFlashAttribute("flashType", "error")
-        } else {
-            goals.save(meters!!, day!!, seconds, name)
-            ra.addFlashAttribute("flashMessage", "Doel opgeslagen.")
-            ra.addFlashAttribute("flashType", "success")
+        if (error != null || meters == null || day == null) return null to error
+        val fromPace = paceSeconds?.let { Math.round(meters / 1000 * it).toInt() }
+        if (timeSeconds != null && fromPace != null && Math.abs(timeSeconds - fromPace) > maxOf(5, (timeSeconds * 0.01).toInt())) {
+            val km = meters / 1000
+            return null to "De doeltijd en het doeltempo spreken elkaar tegen: ${RaceFmt.time(timeSeconds.toDouble())} op ${RaceFmt.distanceLabel(meters)} " +
+                "is ${RaceFmt.pace(timeSeconds / km)} per km, geen ${RaceFmt.pace(fromPace / km)}. Vul er één van de twee in."
         }
-        return "redirect:/race#doelen"
+        return GoalRequest(meters, day, timeSeconds ?: fromPace, name) to null
+    }
+
+    /** The page that posted the form, so the preparation page keeps its own flow. Only the two known pages are accepted. */
+    private fun backOrPlan(back: String?, goalId: Long? = null): String {
+        val base = if (back?.trim() == "/race/prep") "/race/prep" else "/race"
+        val query = if (base == "/race/prep" && goalId != null) "?goal=$goalId" else ""
+        return base + query + if (base == "/race/prep") "#doel" else "#doelen"
     }
 
     @PostMapping("/race/goal/{id}/delete")
@@ -146,11 +236,11 @@ class RaceController(
         return "redirect:/race#kandidaten"
     }
 
-    private fun windowModel(model: Model, w: RaceWindows, path: String) {
+    private fun windowModel(model: Model, w: RaceWindows, path: String, extra: Map<String, String> = emptyMap()) {
         val changed = RaceWindowSettings.changed(w)
         model.addAttribute("spec", RaceWindowSettings.SPEC_BY_KEY)
         model.addAttribute("wv", RaceWindowSettings.values(w))
-        model.addAttribute("keep", changed.mapValues { it.value.toString() })
+        model.addAttribute("keep", changed.mapValues { it.value.toString() } + extra)
         model.addAttribute("windowsChanged", changed.isNotEmpty())
         model.addAttribute("resetUrl", path)
         model.addAttribute("formAction", path)

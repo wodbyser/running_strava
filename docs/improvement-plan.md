@@ -1043,6 +1043,29 @@ beïnvloedt.
 
 **Middel-hoge prioriteit — Functionaliteit**
 
+**Status: geïmplementeerd (12 december 2026).** Er is een aparte pagina `/race/prep` (menu "Wedstrijdvoorbereiding")
+met één doelwedstrijd in het midden: datum, afstand, gewenste eindtijd en gewenst tempo. Tijd en tempo zijn hetzelfde
+getal, anders ingevuld; als je beide invult en ze spreken elkaar tegen, weigert de app het doel in plaats van stil één
+waarde te kiezen. Een doel instellen, wijzigen en verwijderen kan met POST op `/race/goal`, `/race/goal/{id}` en
+`/race/goal/{id}/delete`; de dag waarop je het doel instelde blijft bij het wijzigen bewaard.
+
+De pagina zet naast elkaar: de huidige voorspelling met bandbreedte, het doel en het verschil, de evolutie van de
+voorspelling voor die afstand, je eerdere wedstrijden op ongeveer die afstand (elk met de voorspelling van vóór die
+dag), de fitheid en training, de belasting van de laatste 7 dagen tegenover je gemiddelde week, en het herstel voor
+wedstrijdtempo. De evolutie komt uit `core/.../race/RaceProgress.kt`: eerst de dagelijks bevroren voorspellingen
+(PredictionLog, nooit herberekend) als die er genoeg zijn, anders de wekelijkse walk-forwardreeks met alleen de
+gegevens van dat moment. Een richting ("sneller", "nagenoeg gelijk", "trager") volgt pas boven de
+`TREND_LIMIT_PCT` van het fitheidsblok en pas na vijf bevroren dagen over veertien dagen of zes weken; daaronder zegt
+de pagina "nog te kort om iets te zeggen". Dat de voorspelling sneller werd, is nooit een belofte voor de
+wedstrijddag: de pagina noemt ook de gemiddelde fout bij je eerdere wedstrijden en zegt uitdrukkelijk dat de app geen
+trainingsschema geeft en geen prestatieverbetering belooft. De drempels (`progressMinPoints`, `progressMinDays`,
+`progressMinWeeks`, `progressDays`) zijn voorstellen van de app, geen extern gevalideerde waarden.
+
+Getest in `core/.../race/GoalEvolutionTest.kt`, `runner/.../analysis/RaceServiceTest.kt` en
+`runner/.../garmin/RaceControllerTest.kt` (instellen, wijzigen, verwijderen, tegenstrijdige tijd en tempo, GET/POST,
+geen oordeelwoorden in de tekst). Core- en runner-tests zijn groen. Nog te doen volgens `ui-guidelines.md` §7: de
+pagina op echte data in een browser bekijken; dat kan alleen op de machine met de echte database.
+
 Maak het mogelijk om een doelwedstrijd centraal op te volgen.
 
 De gebruiker moet een wedstrijd kunnen selecteren met:
@@ -1061,7 +1084,7 @@ De applicatie combineert vervolgens:
 - Herstelstatus.
 - Ontwikkeling van de conditie richting de wedstrijd.
 
-Toon de evolutie richting het wedstrijddoel en maak duidelijk of de voorspelling daadwerkelijk verbetert.
+Toon de evolutie richting het wedstrijddoel en maak duidelijk of de voorspelling daadwerkelijk verbetert. Je moet ook het wedstrijddoel kunnen instellen, verwijderen of wijzigen.
 
 Laat de applicatie geen trainingsschema of prestatieverbetering beloven die niet door de beschikbare gegevens wordt ondersteund.
 

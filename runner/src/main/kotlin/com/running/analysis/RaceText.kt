@@ -7,6 +7,10 @@ object RaceText {
         "de ankers en een bandbreedte erbij. Klik op een ? voor uitleg bij een begrip."
     const val INTRO_HISTORY = "Wat gebeurde er bij je vorige wedstrijden? Wat voorspelde de app, wat liep je echt, en welke gegevens liggen ernaast? " +
         "Dit zijn er maar enkele, dus de pagina somt ze op en trekt pas conclusies vanaf een minimum aantal wedstrijden."
+    const val PREP_INTRO = "Volg één doelwedstrijd van vandaag tot de start. Je ziet je huidige voorspelling, je doel en of de voorspelling echt " +
+        "sneller wordt, naast je eerdere wedstrijden, je training, je belasting en je herstel."
+    const val PREP_PROMISE = "De app geeft geen trainingsschema en belooft geen prestatieverbetering. Ze laat zien wat je gegevens op dit moment " +
+        "zeggen en wat er in je eigen geschiedenis gebeurde; wat je daarmee doet, beslis je zelf."
     val SAFETY = RecoveryText.SAFETY
     const val PREDICTION_NOTE = com.running.race.Prediction.NOTE
     const val ASSOCIATION = "Verband, geen oorzaak."
@@ -37,6 +41,7 @@ object RaceWindowSettings {
         WindowSpec("taper7", "Taper, korte periode", "dagen", 3, 14, 7),
         WindowSpec("taper14", "Taper, lange periode", "dagen", 7, 28, 14),
         WindowSpec("retro", "Voorbereiding: laatste", "weken voor de wedstrijd", 4, 26, 8),
+        WindowSpec("progress", "Evolutie naar je doel: laatste", "dagen", 14, 350, 90),
     )
     val SPEC_BY_KEY: Map<String, WindowSpec> = SPECS.associateBy { it.key }
 
@@ -49,6 +54,7 @@ object RaceWindowSettings {
         "taper7" -> w.taperShortDays
         "taper14" -> w.taperLongDays
         "retro" -> w.retroWeeks
+        "progress" -> w.progressDays
         else -> throw IllegalArgumentException("unknown window $key")
     }
 
@@ -63,7 +69,7 @@ object RaceWindowSettings {
         }
         return RaceWindows(
             anchorDays = v("anchor"), chartWeeks = v("chart"), trendWeeks = v("trend"), specificWeeks = v("specific"), weekCheckDays = v("weekcheck"),
-            taperShortDays = v("taper7"), taperLongDays = maxOf(v("taper14"), v("taper7")), retroWeeks = v("retro"),
+            taperShortDays = v("taper7"), taperLongDays = maxOf(v("taper14"), v("taper7")), retroWeeks = v("retro"), progressDays = v("progress"),
         )
     }
 }
@@ -128,5 +134,9 @@ object RaceGlossary {
     )
 
     val terms: Map<String, Term> = list.associateBy { it.key }
-    fun forPage(page: String): List<Term> = list.filter { it.page == page || it.key == "eigen-norm" && page == H }.sortedBy { it.title.lowercase() }
+    fun forPage(page: String): List<Term> {
+        // The preparation page explains the same terms as the prediction page.
+        val p = if (page == "/race/prep") P else page
+        return list.filter { it.page == p || it.key == "eigen-norm" && p == H }.sortedBy { it.title.lowercase() }
+    }
 }

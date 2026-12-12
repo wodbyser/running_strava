@@ -14,7 +14,7 @@ De eigenaar is altijd `BOTH` (alles volledig, geen enkele melding). Een account 
 | `/load`, `/load/response` | gedeeltelijk: belasting uit hartslag, zonder Garmin-trainingseffect | volledig | volledig |
 | `/pain` | volledig | volledig (de week ervoor mist alleen Garmin-herstelwaarden) | volledig |
 | `/today` | gedeeltelijk: het advies mist je herstelmetingen en leunt op belasting, planning en pijnjournaal | volledig | volledig |
-| `/race`, `/race/history` | volledig | gedeeltelijk: voorspelling uit wedstrijdtijden, tempoplan en specificiteit missen seconde-data | volledig |
+| `/race`, `/race/prep`, `/race/history` | volledig | gedeeltelijk: voorspelling uit wedstrijdtijden, tempoplan en specificiteit missen seconde-data | volledig |
 | `/ai` | volledig | gedeeltelijk: prompt zegt expliciet dat rondes en hoogtemeters ontbreken | volledig |
 | `/next-training`, `/rate-training`, `/compare`, `/compare-runs`, `/coach` | volledig | gedeeltelijk (zelfde reden als hierboven) | volledig |
 | `/plan` | volledig | volledig | volledig |

@@ -12,6 +12,7 @@ import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.stereotype.Repository
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 
 /** Additive table, created by `ddl-auto: update`. Holds the race goals typed in on the race page (design P5-5). */
 @Entity
@@ -34,9 +35,19 @@ class RaceGoalRepositoryImpl(private val jpa: RaceGoalJpaRepository) : RaceGoalR
     override fun save(distanceMeters: Double, date: LocalDate, targetSeconds: Int?, name: String?): RaceGoal =
         jpa.save(RaceGoalEntity(null, distanceMeters, date, targetSeconds, name?.trim()?.takeIf { it.isNotEmpty() }?.take(120), Instant.now())).toGoal()
 
+    override fun update(id: Long, distanceMeters: Double, date: LocalDate, targetSeconds: Int?, name: String?): RaceGoal? {
+        val row = jpa.findById(id).orElse(null) ?: return null
+        row.distanceMeters = distanceMeters
+        row.raceDate = date
+        row.targetSeconds = targetSeconds
+        row.name = name?.trim()?.takeIf { it.isNotEmpty() }?.take(120)
+        return jpa.save(row).toGoal()
+    }
+
     override fun delete(id: Long) {
         if (jpa.existsById(id)) jpa.deleteById(id)
     }
 
-    private fun RaceGoalEntity.toGoal() = RaceGoal(id!!, distanceMeters, raceDate, targetSeconds, name)
+    private fun RaceGoalEntity.toGoal() =
+        RaceGoal(id!!, distanceMeters, raceDate, targetSeconds, name, createdAt.atZone(ZoneId.of("Europe/Brussels")).toLocalDate())
 }

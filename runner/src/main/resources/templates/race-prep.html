@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
+<th:block th:fragment="content">
+    <div class="page-head">
+        <div>
+            <h1>Wedstrijdvoorbereiding</h1>
+            <p th:text="${intro}">-</p>
+        </div>
+        <nav class="seg" aria-label="Pagina kiezen">
+            <a th:href="${planPage}">Voorspelling en plan</a>
+            <a href="/race/prep" aria-current="page">Voorbereiding</a>
+            <a th:href="${historyPage}">Terugblik op wedstrijden</a>
+        </nav>
+    </div>
+
+    <nav class="toc" aria-label="Onderdelen van deze pagina">
+        <a href="#conclusie">Conclusie</a>
+        <a href="#doel">Doelwedstrijd</a>
+        <a href="#evolutie">Evolutie</a>
+        <a href="#cijfers">Wat je cijfers zeggen</a>
+        <a href="#wedstrijden">Eerdere wedstrijden</a>
+        <a href="#eerlijk">Wat de app niet belooft</a>
+        <a href="#data">Welke gegevens tellen mee?</a>
+        <a href="#begrippen">Begrippen</a>
+    </nav>
+
+    <p class="disclaimer" th:text="${safety}">Geen medische beoordeling.</p>
+    <p class="note mb-2" th:if="${windowsChanged}">Je bekijkt aangepaste periodes. <a th:href="${resetUrl}">Alle periodes terug naar standaard</a></p>
+
+    <!--/* 1. Conclusion */-->
+    <section class="card hero" th:classappend="${p.hero.css}" id="conclusie" aria-labelledby="h-conclusie">
+        <div class="hero-top">
+            <h2 id="h-conclusie" class="hero-label" th:text="${p.hero.headline}">Kerstloop op 20 dec 2026, nog 23 dagen</h2>
+            <span class="badge badge-est" title="Schatting van de app uit je eigen eerdere inspanningen, geen belofte.">app-schatting</span>
+        </div>
+        <p class="hero-sub" th:text="${p.hero.sub}">-</p>
+        <div class="hero-facts" th:unless="${p.hero.facts.isEmpty()}">
+            <span th:each="fact : ${p.hero.facts}"><strong th:text="${fact.first}">Afstand</strong>: <span th:text="${fact.second}">10 km</span></span>
+        </div>
+        <div class="hero-conclusion" th:unless="${p.hero.lines.isEmpty()}">
+            <p th:each="line : ${p.hero.lines}" th:text="${line}">-</p>
+        </div>
+    </section>
+
+    <!--/* 2. The goal race: pick, set, change, remove */-->
+    <section class="card perf-section" id="doel" aria-labelledby="h-doel">
+        <div class="card-head"><h2 id="h-doel">Doelwedstrijd</h2></div>
+        <p class="lead">Eén wedstrijd staat centraal; de rest van deze pagina gaat over die wedstrijd. Je kunt de datum, de afstand, de gewenste eindtijd en het gewenste tempo wijzigen of het doel verwijderen.</p>
+
+        <form method="get" action="/race/prep" class="inline-form inset" th:unless="${p.goals.isEmpty()}" aria-label="Doelwedstrijd kiezen">
+            <span class="filter-group">
+                <label for="goal-pick">Bekijk</label>
+                <select id="goal-pick" name="goal">
+                    <option th:each="s : ${p.selection}" th:value="${s.first}" th:selected="${p.selectedId != null and s.first == p.selectedId}"
+                            th:text="${s.second}">Kerstloop</option>
+                </select>
+            </span>
+            <span class="filter-group" th:each="e : ${wv}">
+                <input type="hidden" th:name="${e.key}" th:value="${e.value}">
+            </span>
+            <button type="submit" class="btn btn-secondary btn-sm">Bekijken</button>
+        </form>
+
+        <div class="table-wrap mt-2" th:unless="${p.goals.isEmpty()}">
+            <table>
+                <thead>
+                <tr><th>Wedstrijd</th><th>Datum</th><th class="num">Doeltijd</th><th class="num">Doeltempo</th><th>Stand</th><th></th></tr>
+                </thead>
+                <tbody>
+                <tr th:each="g : ${p.goals}">
+                    <td>
+                        <strong th:text="${g.title}">Kerstloop</strong>
+                        <span class="badge badge-calc" th:if="${g.selected}">gevolgd</span>
+                        <div class="note-xs" th:text="${g.distanceLabel}">10 km</div>
+                        <div class="note-xs" th:if="${g.matchText != null}" th:text="${g.matchText}">-</div>
+                    </td>
+                    <td class="nowrap"><span th:text="${g.dateText}">-</span><div class="note-xs" th:text="${g.daysText}">-</div></td>
+                    <td class="num" th:text="${g.targetText}">19:00</td>
+                    <td class="num" th:text="${g.paceText}">3:48</td>
+                    <td th:text="${g.status}">-</td>
+                    <td>
+                        <details class="more">
+                            <summary>Wijzigen</summary>
+                            <form method="post" th:action="'/race/goal/' + ${g.id}" class="inline-form inset mt-2" aria-label="Doel wijzigen">
+                                <span class="filter-group">
+                                    <label th:for="'e-distance-' + ${g.id}">Afstand</label>
+                                    <select th:id="'e-distance-' + ${g.id}" name="distance">
+                                        <option value="5000" th:selected="${g.standardDistance == '5000'}">5 km</option>
+                                        <option value="10000" th:selected="${g.standardDistance == '10000'}">10 km</option>
+                                        <option value="21097.5" th:selected="${g.standardDistance == '21097.5'}">Halve marathon</option>
+                                        <option value="42195" th:selected="${g.standardDistance == '42195'}">Marathon</option>
+                                        <option value="custom" th:selected="${g.standardDistance == 'custom'}">Andere afstand</option>
+                                    </select>
+                                </span>
+                                <span class="filter-group">
+                                    <label th:for="'e-custom-' + ${g.id}">Andere afstand (km)</label>
+                                    <input type="text" th:id="'e-custom-' + ${g.id}" name="custom" inputmode="decimal" th:value="${g.standardDistance == 'custom' ? g.customKm : ''}" placeholder="bv. 15">
+                                </span>
+                                <span class="filter-group">
+                                    <label th:for="'e-date-' + ${g.id}">Datum</label>
+                                    <input type="date" th:id="'e-date-' + ${g.id}" name="date" required th:value="${g.dateIso}">
+                                </span>
+                                <span class="filter-group">
+                                    <label th:for="'e-target-' + ${g.id}">Doeltijd (optioneel)</label>
+                                    <input type="text" th:id="'e-target-' + ${g.id}" name="target" inputmode="numeric" th:value="${g.targetInput}" placeholder="19:00">
+                                </span>
+                                <span class="filter-group">
+                                    <label th:for="'e-pace-' + ${g.id}">of doeltempo per km</label>
+                                    <input type="text" th:id="'e-pace-' + ${g.id}" name="pace" inputmode="numeric" placeholder="4:30">
+                                </span>
+                                <span class="filter-group">
+                                    <label th:for="'e-name-' + ${g.id}">Naam (optioneel)</label>
+                                    <input type="text" th:id="'e-name-' + ${g.id}" name="name" maxlength="120" th:value="${g.name}" placeholder="bv. Kerstloop">
+                                </span>
+                                <button type="submit" class="btn btn-primary btn-sm">Opslaan</button>
+                            </form>
+                            <form method="post" th:action="'/race/goal/' + ${g.id} + '/delete'" class="mt-1">
+                                <button type="submit" class="btn btn-ghost btn-sm">Dit doel verwijderen</button>
+                            </form>
+                        </details>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <p class="note" th:if="${p.goals.isEmpty()}">Je hebt nog geen doel toegevoegd.</p>
+
+        <form method="post" action="/race/goal" class="inline-form inset mt-2" aria-label="Doel toevoegen">
+            <input type="hidden" name="back" value="/race/prep">
+            <span class="filter-group">
+                <label for="g-distance">Afstand</label>
+                <select id="g-distance" name="distance">
+                    <option value="5000" selected>5 km</option>
+                    <option value="10000">10 km</option>
+                    <option value="21097.5">Halve marathon</option>
+                    <option value="42195">Marathon</option>
+                    <option value="custom">Andere afstand</option>
+                </select>
+            </span>
+            <span class="filter-group">
+                <label for="g-custom">Andere afstand (km)</label>
+                <input type="text" id="g-custom" name="custom" inputmode="decimal" placeholder="bv. 15">
+            </span>
+            <span class="filter-group">
+                <label for="g-date">Datum</label>
+                <input type="date" id="g-date" name="date" required th:min="${today}">
+            </span>
+            <span class="filter-group">
+                <label for="g-target">Gewenste eindtijd (optioneel)</label>
+                <input type="text" id="g-target" name="target" inputmode="numeric" placeholder="19:00" aria-describedby="g-target-hint">
+            </span>
+            <span class="filter-group">
+                <label for="g-pace">of gewenst tempo per km</label>
+                <input type="text" id="g-pace" name="pace" inputmode="numeric" placeholder="4:30" aria-describedby="g-target-hint">
+            </span>
+            <span class="filter-group">
+                <label for="g-name">Naam (optioneel)</label>
+                <input type="text" id="g-name" name="name" maxlength="120" placeholder="bv. Kerstloop">
+            </span>
+            <button type="submit" class="btn btn-primary btn-sm">Doel toevoegen</button>
+            <span class="field-hint" id="g-target-hint">De eindtijd en het tempo zijn hetzelfde getal, anders ingevuld: typ er één van de twee. Tijd als minuten:seconden (19:00) of uren:minuten:seconden (1:45:00); tempo als minuten:seconden per km (4:30).</span>
+        </form>
+    </section>
+
+    <!--/* 3. Evolution towards the goal */-->
+    <section class="card perf-section" id="evolutie" aria-labelledby="h-evolutie" th:if="${p.hasGoal}">
+        <div class="card-head">
+            <h2 id="h-evolutie">Evolutie naar je doel <span class="badge badge-est" title="De lijn is een schatting uit je ankers; de stippen zijn wat de app op die dag vastlegde.">app-schatting</span></h2>
+        </div>
+        <p class="lead">Wordt je voorspelling voor deze afstand echt sneller? De lijn rekent elke week opnieuw met alleen de gegevens van dat moment. De stippen zijn de voorspellingen die de app dagelijks vastlegde. Omhoog is sneller; de horizontale lijn is je doeltempo.</p>
+        <th:block th:replace="~{fragments :: windowForm(${ {'progress'} }, 'evolutie')}"/>
+        <th:block th:if="${p.evolution != null}">
+            <div class="callout mt-2">
+                <div class="card-head"><h3 th:text="${p.evolution.headline}">Je voorspelling werd sneller</h3></div>
+                <p class="hero-sub" th:if="${p.evolution.changeText != null}" th:text="${p.evolution.changeText}">Van 43:10 naar 42:30</p>
+                <p th:each="l : ${p.evolution.lines}" th:text="${l}">-</p>
+            </div>
+            <div class="chart-box chart-box--tall mt-2" th:if="${p.evolution.hasChart}">
+                <canvas id="cEvolution" role="img" aria-label="Voorspeld tempo voor de doelafstand door de tijd, met je doel als horizontale lijn en de dagelijks vastgelegde voorspellingen als stippen"></canvas>
+            </div>
+            <p class="legend" th:if="${p.evolution.hasChart}"><span>Lijn: wekelijkse voorspelling</span><span>Stippen: dagelijks vastgelegd</span><span>Streepjeslijn: je doeltempo</span></p>
+            <p class="note-xs mt-2" th:if="${p.evolution.sourceText != null}" th:text="${p.evolution.sourceText}">-</p>
+            <p class="note-xs" th:if="${p.evolution.goalSetText != null}" th:text="${p.evolution.goalSetText}">-</p>
+        </th:block>
+        <p class="note mt-2" th:if="${p.evolution == null}">Kies of voeg eerst een doel toe om de evolutie te zien.</p>
+    </section>
+
+    <!--/* 4. What the numbers say */-->
+    <section class="card perf-section" id="cijfers" aria-labelledby="h-cijfers" th:if="${p.hasGoal}">
+        <div class="card-head">
+            <h2 id="h-cijfers">Wat je cijfers zeggen <span class="badge badge-est" title="Samengevat uit je voorspelling, je training, je belasting en je herstel.">app-schatting</span></h2>
+        </div>
+        <p class="lead">Dezelfde gegevens die de rest van de app gebruikt, naast elkaar gezet voor deze wedstrijd. Er is geen score en geen 'klaar of niet klaar'.</p>
+        <div class="stat-grid">
+            <div class="stat stat-text" th:each="t : ${p.tiles}" th:classappend="${t.css + (t.empty ? ' stat-empty' : '')}">
+                <span class="label" th:text="${t.label}">Voorspelling nu</span>
+                <span class="value" th:text="${t.value}">43:02</span>
+                <span class="stat-sub" th:text="${t.sub}">-</span>
+            </div>
+        </div>
+        <div class="type-list mt-2">
+            <div class="type-row" th:classappend="${p.fitnessCss}">
+                <div class="type-head"><strong>Fitheid en training</strong></div>
+                <ul class="type-parts">
+                    <li th:each="part : ${p.parts}" th:classappend="${part.css}"><span class="part-mark" th:text="${part.stance}">-</span><span><strong th:text="${part.title}">-</strong>: <span th:text="${part.detail}">-</span></span></li>
+                </ul>
+            </div>
+            <div class="type-row" th:if="${p.recovery != null}" th:classappend="${p.recovery.css}">
+                <div class="type-head"><strong th:text="${p.recovery.title}">Herstel</strong><span class="pill" th:text="${p.recovery.level}">-</span></div>
+                <ul class="type-parts">
+                    <li th:each="part : ${p.recovery.parts}" th:classappend="${part.css}"><span class="part-mark" th:text="${part.stance}">-</span><span><strong th:text="${part.title}">-</strong>: <span th:text="${part.detail}">-</span></span></li>
+                </ul>
+            </div>
+        </div>
+        <p class="note" th:if="${p.recovery == null}">Het herstelblok vraagt Garmin-herstelgegevens en een hartslagreferentie. Die ontbreken nu.</p>
+        <p class="note-xs mt-2" th:text="${p.recoveryNote}">-</p>
+    </section>
+
+    <!--/* 5. Earlier races at about this distance */-->
+    <section class="card perf-section" id="wedstrijden" aria-labelledby="h-wedstrijden" th:if="${p.hasGoal}">
+        <div class="card-head"><h2 id="h-wedstrijden">Eerdere wedstrijden op deze afstand</h2></div>
+        <p class="lead" th:text="${p.raceLead}">-</p>
+        <details class="more" th:if="${!p.raceRows.isEmpty()}">
+            <summary th:text="'Toon de wedstrijden (' + ${p.raceRows.size()} + ')'">Toon de wedstrijden</summary>
+            <div class="table-wrap"><table>
+                <thead><tr><th>Datum</th><th>Wedstrijd</th><th class="num">Afstand</th><th class="num">Voorspeld</th><th class="num">Gelopen</th><th class="num">Verschil</th></tr></thead>
+                <tbody>
+                <tr th:each="r : ${p.raceRows}">
+                    <td class="nowrap" th:text="${r.date}">-</td>
+                    <td><a th:href="'/activity/' + ${r.id}" th:text="${r.name}">-</a><div class="note-xs" th:if="${r.note != null}" th:text="${r.note}">-</div></td>
+                    <td class="num" th:text="${r.distance}">-</td>
+                    <td class="num" th:text="${r.predicted}">-</td>
+                    <td class="num" th:text="${r.actual}">-</td>
+                    <td class="num"><span class="pill" th:classappend="${r.css}" th:text="${r.error}">-</span></td>
+                </tr>
+                </tbody>
+            </table></div>
+        </details>
+        <p class="note mt-2">Ook bij je andere afstanden vind je de volledige vergelijking in <a th:href="${historyPage}">Terugblik op wedstrijden</a>.</p>
+    </section>
+
+    <!--/* 6. Honesty */-->
+    <section class="card perf-section" id="eerlijk" aria-labelledby="h-eerlijk">
+        <div class="card-head"><h2 id="h-eerlijk">Wat de app niet belooft</h2></div>
+        <p th:each="l : ${p.accuracyLines}" th:text="${l}">-</p>
+        <ul class="plain mt-2">
+            <li th:each="l : ${p.honesty}" th:text="${l}">-</li>
+        </ul>
+        <details class="explain">
+            <summary>Hoe de evolutie berekend wordt</summary>
+            <div>
+                <p>De app bewaart elke dag de voorspelling voor je afstanden, zonder ze later te herberekenen. Pas als er minstens vijf zulke dagen over minstens veertien dagen zijn, of zes weken met een wekelijkse herberekening, geeft ze een richting.</p>
+                <p>Ze vergelijkt de mediaan van de eerste punten met de mediaan van de laatste punten. Een verschil onder de 1 % noemt ze geen verandering: dat is dezelfde grens die het fitheidsblok gebruikt, en zo wordt dagelijkse ruis geen 'verbetering'.</p>
+                <p>De grens is een voorstel van de app, geen extern gevalideerde waarde. Ze zegt alleen dat de cijfers in je eigen geschiedenis bewogen; niet dat je op de wedstrijddag sneller loopt.</p>
+            </div>
+        </details>
+    </section>
+
+    <section class="card perf-section" id="data" aria-labelledby="h-data">
+        <div class="card-head"><h2 id="h-data">Welke gegevens tellen mee?</h2></div>
+        <p class="note-xs"><strong>Wordt dit bijgewerkt?</strong> Alles wordt opnieuw berekend elke keer je de pagina opent of herlaadt, met de data van dat moment. Nieuwe runs komen binnen via de dagelijkse synchronisatie (06:00) of je eigen synchronisatie.</p>
+        <ul class="plain"><li th:each="c : ${p.coverage}" th:text="${c}">-</li></ul>
+        <p class="note-xs">Algoritmeversie <span th:text="${version}">race-v4</span>. Alle drempels zijn voorstellen van de app (geen externe validatie).</p>
+    </section>
+
+    <section class="card perf-section" id="begrippen" aria-labelledby="h-begrippen">
+        <h2 id="h-begrippen">Begrippen</h2>
+        <dl class="glossary">
+            <div th:each="t : ${glossary}" th:id="'term-' + ${t.key}"><dt th:text="${t.title}">-</dt><dd th:text="${t.text}">-</dd></div>
+        </dl>
+    </section>
+
+    <script th:inline="javascript">
+        (function () {
+            if (!window.Chart) return;
+            var C = /*[[${p.charts}]]*/ {};
+            if (!C.labels || !C.labels.length) return;
+            var canvas = document.getElementById('cEvolution');
+            if (!canvas) return;
+            var MONTHS = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+            function shortDate(iso) { var d = new Date(iso + 'T00:00:00'); return d.getDate() + ' ' + MONTHS[d.getMonth()]; }
+            function mmss(s) { s = Math.round(s); var m = Math.floor(s / 60), r = s % 60; return m + ':' + (r < 10 ? '0' : '') + r; }
+            var datasets = [
+                { type: 'line', label: 'Wekelijkse voorspelling', data: C.predicted, borderColor: '#2f6db0', backgroundColor: '#2f6db0', borderWidth: 2, pointRadius: 0, tension: 0, spanGaps: false },
+                { type: 'line', label: 'Dagelijks vastgelegd', data: C.frozen, showLine: false, borderColor: '#0e6655', backgroundColor: '#0e6655', pointRadius: 3, pointHoverRadius: 5 }
+            ];
+            if (C.goal != null) {
+                datasets.push({ type: 'line', label: 'Je doeltempo', data: C.labels.map(function () { return C.goal; }), borderColor: '#c2410c', backgroundColor: '#c2410c', borderWidth: 2, borderDash: [6, 4], pointRadius: 0, tension: 0 });
+            }
+            new Chart(canvas, {
+                data: { labels: C.labels, datasets: datasets },
+                options: {
+                    maintainAspectRatio: false, interaction: { mode: 'nearest', intersect: false },
+                    scales: {
+                        x: { ticks: { autoSkip: true, maxTicksLimit: 12, callback: function (v) { var iso = C.labels[v]; return iso ? shortDate(iso) : ''; } } },
+                        y: { reverse: true, min: C.min, max: C.max, title: RC.axisTitle('Tempo per km (omhoog = sneller)', 'tempo'), ticks: { callback: function (v) { return mmss(v); } } }
+                    },
+                    plugins: { tooltip: { callbacks: {
+                        title: function (items) { return items.length ? RC.fullDate(C.labels[items[0].dataIndex]) : ''; },
+                        label: function (c) { return c.raw == null ? null : c.dataset.label + ': ' + mmss(c.raw) + ' per km'; }
+                    } } }
+                }
+            });
+        })();
+    </script>
+</th:block>
+</html>

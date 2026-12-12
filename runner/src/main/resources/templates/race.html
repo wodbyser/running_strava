@@ -8,6 +8,7 @@
         </div>
         <nav class="seg" aria-label="Pagina kiezen">
             <a href="/race" aria-current="page">Voorspelling en plan</a>
+            <a th:href="${prepPage}">Voorbereiding</a>
             <a th:href="${otherPage}">Terugblik op wedstrijden</a>
         </nav>
     </div>
@@ -81,11 +82,15 @@
                 <input type="text" id="g-target" name="target" inputmode="numeric" placeholder="19:00" aria-describedby="g-target-hint">
             </span>
             <span class="filter-group">
+                <label for="g-pace">of doeltempo per km</label>
+                <input type="text" id="g-pace" name="pace" inputmode="numeric" placeholder="4:30" aria-describedby="g-target-hint">
+            </span>
+            <span class="filter-group">
                 <label for="g-name">Naam (optioneel)</label>
                 <input type="text" id="g-name" name="name" maxlength="120" placeholder="bv. Kerstloop">
             </span>
             <button type="submit" class="btn btn-primary btn-sm">Doel toevoegen</button>
-            <span class="field-hint" id="g-target-hint">Typ minuten:seconden (19:00) of uren:minuten:seconden (1:45:00).</span>
+            <span class="field-hint" id="g-target-hint">Tijd en tempo zijn hetzelfde getal, anders ingevuld: typ er één van de twee. Tijd als minuten:seconden (19:00) of uren:minuten:seconden (1:45:00), tempo als minuten:seconden per km (4:30). Volg je doel daarna op de pagina <a th:href="${prepPage}">Wedstrijdvoorbereiding</a>.</span>
         </form>
     </section>
 
