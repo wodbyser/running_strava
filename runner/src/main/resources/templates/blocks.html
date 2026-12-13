@@ -506,7 +506,7 @@
                 var legendPos = RC.narrow() ? 'bottom' : 'top';
 
                 function tooltip(unit, digits) {
-                    return { callbacks: { label: function (x) { return x.raw == null ? x.dataset.label + ': geen data' : x.dataset.label + ': ' + Number(x.raw).toFixed(digits) + (unit ? ' ' + unit : ''); } } };
+                    return { callbacks: { label: function (x) { return x.raw == null ? x.dataset.label + ': geen data' : x.dataset.label + ': ' + RC.numFixed(x.raw, digits) + (unit ? ' ' + unit : ''); } } };
                 }
 
                 function bars(id, a, b, unit, digits) {

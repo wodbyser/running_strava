@@ -30,6 +30,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes
 import org.springframework.web.util.UriComponentsBuilder
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
+import java.time.temporal.ChronoUnit
 
 /**
  * Race pages. The pages and the JSON are read only; goals are saved and deleted, and the Strava re-read is started, with POST only.
@@ -40,6 +41,7 @@ class RaceController(
     private val goals: RaceGoalRepository,
     private val syncStravaData: SyncStravaData,
     private val caps: com.running.tenant.web.TenantCapabilities,
+    private val markers: ChartMarkers,
 ) {
     data class RaceData(val overview: RaceOverview, val history: RaceHistoryReport)
 
@@ -53,7 +55,14 @@ class RaceController(
 
     @GetMapping("/race")
     fun overview(model: Model, @RequestParam params: Map<String, String>): String {
-        val w = RaceWindowSettings.from(params)
+        // The period you look at (improvement plan 3.3) sets how many weeks the pace chart shows. A "chart" window typed in
+        // by hand under "Instellingen voor deze berekening" keeps winning.
+        val explicit = RaceWindowSettings.from(params)
+        val period = PeriodChoice.normalize(params["period"]?.takeIf { it.isNotBlank() } ?: DEFAULT_PERIOD)
+        val chartSpec = RaceWindowSettings.SPEC_BY_KEY.getValue("chart")
+        val periodFrom = PeriodChoice.range(period, params["from"], params["till"]).from
+        val periodWeeks = periodFrom?.let { (ChronoUnit.DAYS.between(it, LocalDate.now()) / 7 + 1).toInt() } ?: chartSpec.max
+        val w = if (params["chart"].isNullOrBlank()) explicit.copy(chartWeeks = periodWeeks.coerceIn(chartSpec.min, chartSpec.max)) else explicit
         val o = service.overview(w)
         val page: RacePage = RacePageBuilder.build(o)
         model.addAttribute("stravaUsed", caps.stravaUsed())
@@ -71,6 +80,19 @@ class RaceController(
         model.addAttribute("today", o.today.toString())
         model.addAttribute("todayText", PerfDates.dayLong(o.today))
         windowModel(model, w, "/race")
+        val typed = RaceWindowSettings.changed(explicit).filterKeys { it != "chart" || !params["chart"].isNullOrBlank() }.mapValues { it.value.toString() }
+        val keep = typed + listOfNotNull(
+            params["period"]?.takeIf { it.isNotBlank() }?.let { "period" to period },
+            params["from"]?.takeIf { it.isNotBlank() }?.let { "from" to it },
+            params["till"]?.takeIf { it.isNotBlank() }?.let { "till" to it },
+        )
+        model.addAttribute("keep", keep)
+        model.addAttribute("periodKeep", typed)
+        model.addAttribute("windowsChanged", typed.isNotEmpty())
+        model.addAttribute("periodValue", period)
+        model.addAttribute("periodFrom", params["from"]?.takeIf { it.isNotBlank() })
+        model.addAttribute("periodTill", params["till"]?.takeIf { it.isNotBlank() })
+        model.addAttribute("painMarkers", markers.pain())
         model.addAttribute("prepPage", url("/race/prep", w))
         model.addAttribute("otherPage", url("/race/history", w))
         model.addAttribute("version", o.algorithmVersion)
@@ -266,6 +288,7 @@ class RaceController(
 
     companion object {
         const val MAX_GOALS = 20
+        const val DEFAULT_PERIOD = "1y"
         val VERSION = RaceAlgorithm.VERSION
     }
 }

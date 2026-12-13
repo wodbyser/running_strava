@@ -10,6 +10,16 @@
 
     <th:block th:replace="~{fragments :: tabs('wedstrijd', 'race')}"/>
 
+    <!--/* One period for the pace chart (improvement plan 3.3): how many weeks it shows. */-->
+    <form method="get" action="/race" class="filter-bar" aria-label="Periode van de grafiek">
+        <div class="filter-row">
+            <th:block th:each="e : ${periodKeep}"><input type="hidden" th:name="${e.key}" th:value="${e.value}"></th:block>
+            <th:block th:replace="~{fragments :: rangeFilter(${periodValue}, ${periodFrom}, ${periodTill}, true)}"/>
+            <button type="submit" class="btn btn-secondary btn-sm">Toepassen</button>
+            <span class="field-hint">Deze periode bepaalt hoeveel weken de grafiek "Hoe de voorspelling evolueerde" toont (minstens 12). Een rekenvenster pas je aan onder "Instellingen voor deze berekening".</span>
+        </div>
+    </form>
+
     <nav class="toc" aria-label="Onderdelen van deze pagina">
         <a href="#doel">Doelwedstrijd</a>
         <a href="#tijden">Voorspelde tijden</a>
@@ -45,7 +55,10 @@
             <h2 id="h-tijden">Voorspelde tijden <span class="badge badge-est" title="Een model van de app, met onzekerheid.">app-schatting</span><th:block th:replace="~{fragments :: help(${g['riegel']})}"/></h2>
         </div>
         <div class="lead">Wat je nu zou kunnen lopen op een rechte, vlakke wedstrijd, uit je eigen <strong>ankers</strong><th:block th:replace="~{fragments :: help(${g['anker']})}"/>. Onder elke tijd staat de <strong>bandbreedte</strong><th:block th:replace="~{fragments :: help(${g['bandbreedte']})}"/> en waarop die steunt. Is er een recente wedstrijd op die afstand of langer, dan werkt die als <strong>plafond</strong><th:block th:replace="~{fragments :: help(${g['plafond']})}"/>: de tijd wordt nooit trager dan die wedstrijd laat zien.</div>
-        <th:block th:replace="~{fragments :: windowForm(${ {'anchor','chart'} }, 'tijden')}"/>
+        <details class="calc-settings">
+            <summary>Instellingen voor deze berekening</summary>
+            <th:block th:replace="~{fragments :: windowForm(${ {'anchor','chart'} }, 'tijden')}"/>
+        </details>
         <p class="note mt-2" th:if="${p.violationNote != null}" th:text="${p.violationNote}">-</p>
         <p class="note mt-2" th:if="${!p.hasData}">Er zijn nog geen runs in de app.</p>
         <div class="stat-grid mt-2">
@@ -142,7 +155,10 @@
             <h2 id="h-vorm">Wedstrijdvorm <span class="badge badge-est" title="Tegensignalen die de app uit je eigen gegevens haalt. Geen advies.">app-schatting</span></h2>
         </div>
         <p class="lead">Wat pleit <strong>ervoor</strong> en wat <strong>ertegen</strong> dat je goed voorbereid bent? Fitheid en herstel staan apart: het eerste verandert in weken, het tweede in dagen. Er is geen score en geen 'klaar of niet klaar'.</p>
-        <th:block th:replace="~{fragments :: windowForm(${ {'trend','specific'} }, 'vorm')}"/>
+        <details class="calc-settings">
+            <summary>Instellingen voor deze berekening</summary>
+            <th:block th:replace="~{fragments :: windowForm(${ {'trend','specific'} }, 'vorm')}"/>
+        </details>
         <div class="type-list mt-2">
             <div class="type-row" th:classappend="${p.fitness.css}">
                 <div class="type-head"><strong th:text="${p.fitness.title}">Fitheid</strong><span class="pill" th:text="${p.fitness.level}">-</span></div>
@@ -168,7 +184,10 @@
         <p class="note" th:if="${p.weekCheck == null && p.weekHidden == null}">De wedstrijdweek verschijnt in de week voor je wedstrijd (standaard 7 dagen ervoor). Voeg eerst een doel toe.</p>
         <th:block th:if="${p.weekCheck != null}">
             <p class="lead">Elke herstelwaarde tegenover je eigen norm, met de belasting van de laatste dagen. Kleur zegt hoe ver je van je eigen norm zit, niet of het goed of slecht is; bij rusthartslag telt alleen een waarde boven je norm.</p>
-            <th:block th:replace="~{fragments :: windowForm(${ {'weekcheck'} }, 'wedstrijdweek')}"/>
+            <details class="calc-settings">
+                <summary>Instellingen voor deze berekening</summary>
+                <th:block th:replace="~{fragments :: windowForm(${ {'weekcheck'} }, 'wedstrijdweek')}"/>
+            </details>
             <p th:each="l : ${p.weekCheck.lines}" th:text="${l}">-</p>
             <ul class="type-parts mt-2">
                 <li th:each="c : ${p.weekCheck.components}" th:classappend="${c.css}"><span class="part-mark" th:text="${c.stance}">-</span><span><strong th:text="${c.title}">-</strong>: <span th:text="${c.detail}">-</span></span></li>
@@ -223,33 +242,26 @@
         (function () {
             if (!window.Chart) return;
             var C = /*[[${p.charts}]]*/ {};
-            var MONTHS = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
-            function shortDate(iso) { var d = new Date(iso + 'T00:00:00'); return d.getDate() + ' ' + MONTHS[d.getMonth()]; }
-            function tickLabel(labels) { return function (v) { var iso = labels[v]; return iso ? shortDate(iso) : ''; }; }
             function mmss(s) { s = Math.round(s); var m = Math.floor(s / 60), r = s % 60; return m + ':' + (r < 10 ? '0' : '') + r; }
             var COLORS = ['#2f6db0', '#0e6655', '#8a5cc2', '#c2410c'];
 
-            var c1 = document.getElementById('cWeekly');
-            if (c1 && C.labels && C.labels.length) {
-                var ds = C.lines.map(function (l, i) {
-                    return { type: 'line', label: l.label, data: l.pace, borderColor: COLORS[i % COLORS.length], backgroundColor: COLORS[i % COLORS.length], borderWidth: 2, pointRadius: 0, tension: 0, spanGaps: false };
-                });
+            var PAIN = /*[[${painMarkers}]]*/ [];
+            var shared = PAIN.length ? { pain: PAIN } : null;
+            function pace(v) { return mmss(v) + ' per km'; }
+
+            /* The races are their own series (hollow dots), so the shared race flags would only repeat them. */
+            if (document.getElementById('cWeekly') && C.labels && C.labels.length) {
                 var raceData = C.labels.map(function () { return null; });
-                C.races.forEach(function (r) { raceData[r.index] = r.pace; });
-                ds.push({ type: 'line', label: 'Wedstrijden', data: raceData, showLine: false, borderColor: RC.ink, backgroundColor: '#fff', borderWidth: 2, pointRadius: 6, pointHoverRadius: 8 });
-                var raceAt = {};
-                C.races.forEach(function (r) { raceAt[r.index] = r; });
-                new Chart(c1, { data: { labels: C.labels, datasets: ds }, options: { maintainAspectRatio: false, interaction: { mode: 'nearest', intersect: false },
-                    onClick: function (e, els) { if (els.length && els[0].datasetIndex === ds.length - 1) { var r = raceAt[els[0].index]; if (r) window.location = '/activity/' + r.id; } },
-                    scales: { x: { ticks: { autoSkip: true, maxTicksLimit: 12, callback: tickLabel(C.labels) } },
-                        y: { reverse: true, title: RC.axisTitle('Tempo per km (omhoog = sneller)', 'tempo'), ticks: { callback: function (v) { return mmss(v); } } } },
-                    plugins: { tooltip: { callbacks: {
-                        title: function (items) { return items.length ? 'Week van ' + RC.fullDate(C.labels[items[0].dataIndex]) : ''; },
-                        label: function (c) {
-                            if (c.raw == null) return null;
-                            if (c.dataset.label === 'Wedstrijden') { var r = raceAt[c.dataIndex]; return r ? r.name + ' (' + r.km.toFixed(1) + ' km, ' + RC.fullDate(r.date) + '): ' + mmss(c.raw) + ' per km' : null; }
-                            return c.dataset.label + ': ' + mmss(c.raw) + ' per km';
-                        } } } } } });
+                var raceAt = {}, raceIds = C.labels.map(function () { return null; });
+                C.races.forEach(function (r) { raceData[r.index] = r.pace; raceAt[r.index] = r; raceIds[r.index] = r.id; });
+                var series = C.lines.map(function (l, i) { return { label: l.label, values: l.pace, color: COLORS[i % COLORS.length], width: 2, radius: 0, format: pace }; });
+                series.push({ label: 'Wedstrijden', values: raceData, color: 'ink', hollow: true, showLine: false, radius: 6, ids: raceIds,
+                    format: function (v, raw, i) { var r = raceAt[i]; return r ? r.name + ' (' + RC.numFixed(r.km, 1) + ' km, ' + RC.dateFull(r.date) + '): ' + pace(v) : pace(v); } });
+                RC.timeChart('cWeekly', {
+                    grain: 'week', labels: C.labels, dates: C.labels, yReverse: true, yBeginAtZero: false, yTick: mmss, markers: shared, series: series,
+                    yTitle: 'Tempo per km (omhoog = sneller)', yShort: 'tempo', maxTicks: 12,
+                    urlFor: function (i) { return raceIds[i] != null ? '/activity/' + raceIds[i] : null; }
+                });
             }
 
             var P = C.plan, c2 = document.getElementById('cPlan');
@@ -261,11 +273,13 @@
                         plugins: { tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + mmss(c.raw) + ' per km'; } } } } } });
             }
 
-            var c3 = document.getElementById('cWeek');
-            if (c3 && C.week && C.week.length) {
-                new Chart(c3, { type: 'bar', data: { labels: C.week.map(function (d) { return d.date; }), datasets: [{ label: 'Herstelwaarden buiten je norm', data: C.week.map(function (d) { return d.withData ? d.deviating : null; }), backgroundColor: '#8aa6a0' }] },
-                    options: { maintainAspectRatio: false, scales: { x: { ticks: { callback: tickLabel(C.week.map(function (d) { return d.date; })) } }, y: { beginAtZero: true, max: 4, ticks: { stepSize: 1 }, title: RC.axisTitle('Waarden buiten je norm (van 4)', 'van 4') } },
-                        plugins: { legend: { display: false }, tooltip: { callbacks: { title: function (items) { return items.length ? RC.fullDate(C.week[items[0].dataIndex].date) : ''; } } } } } });
+            var days = C.week && C.week.length ? C.week.map(function (d) { return d.date; }) : null;
+            if (days && document.getElementById('cWeek')) {
+                RC.timeChart('cWeek', {
+                    grain: 'day', labels: days, dates: days, legend: false, yMax: 4, yStep: 1, markers: shared, hatchGaps: false,
+                    yTitle: 'Waarden buiten je norm (van 4)', yShort: 'van 4', unit: 'van 4', digits: 0,
+                    series: [{ label: 'Herstelwaarden buiten je norm', values: C.week.map(function (d) { return d.withData ? d.deviating : null; }), color: '#8aa6a0', bar: true }]
+                });
             }
         })();
     </script>
