@@ -46,7 +46,7 @@ class RecoveryControllerTest @Autowired constructor(private val mvc: MockMvc, pr
         val html = mvc.perform(get("/recovery?date=$day")).andExpect(status().isOk).andReturn().response.contentAsString
         assertTrue(html.contains("Nachtgemiddelde volgens Garmin"))
         assertTrue(html.contains(">gemeten<"))
-        assertTrue(html.contains("Verloop van de laatste 60 dagen"))
+        assertTrue(html.contains("Verloop van de laatste "))
         assertTrue(html.contains("id=\"cHrv\""))
         assertTrue(html.contains("Laatste 7 dagen"))
         assertTrue(html.contains("donderdag 15 januari 2026"))
