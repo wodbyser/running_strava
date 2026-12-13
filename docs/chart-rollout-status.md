@@ -20,7 +20,7 @@ checked in a browser (light, dark, 375 px), then committed.
 | Herstel | `recovery.html` | Done. Day view: shared period filter (default 3 mnd, sets `chartDays`; a typed `chart` window wins), all windows folded; week/month views keep their 7/30 days and show no period filter. Dot colours via `pointColors`/`radii` series keys; no previous-period toggle (the own norm band is the comparison) |
 | Terugblik op wedstrijden | `race-history.html` (3 charts) | Done: the 6 "Voorbereiding" bars (one per race, date axis) are `RC.timeChart` with run ids (click opens the training, `nullText` for "niet te berekenen"). The two scatters (predicted vs run pace, taper vs result) have no time axis and stay; windows folded; no period filter (every race is listed) |
 | Vergelijken | `compare.html` (5), `compare-runs.html` (1) | Done: only `cTrend` (efficiency per month) is a time chart and is `RC.timeChart` (`monthDates` ISO list added to the view). The four A-vs-B bar charts and the `compare-runs` curves (x = km or rep) have no time axis and stay |
-| Rest | `load-response.html` (3), `blocks.html` (3), `race.html` (3), `pain.html` (1), `patterns.html` (1), `plan.html` (1), `race-prep.html` (1) | Todo |
+| Rest | `load-response.html` (3, done: x axes are "n-th morning", workout kind, run length or frequency group, no calendar axis, so charts stay; windows folded, Dutch number notation), `blocks.html` (3), `race.html` (3), `pain.html` (1), `patterns.html` (1), `plan.html` (1), `race-prep.html` (1) | Todo |
 
 Counts are the number of `new Chart(` calls (`grep -c "new Chart" runner/src/main/resources/templates/*.html`).
 `recovery.html` has one `draw(...)` function (around lines 184 to 241) that draws several charts.

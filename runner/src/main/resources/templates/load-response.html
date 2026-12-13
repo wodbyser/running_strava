@@ -52,7 +52,10 @@
             <th:block th:replace="~{fragments :: help(${g['losstaand']})}"/>
         </div>
         <p class="lead" th:text="${p.reaction.lead}">-</p>
-        <th:block th:replace="~{fragments :: windowForm(${ {'follow','isolate','norm'} }, 'reactie')}"/>
+        <details class="calc-settings">
+            <summary>Instellingen voor deze berekening</summary>
+            <th:block th:replace="~{fragments :: windowForm(${ {'follow','isolate','norm'} }, 'reactie')}"/>
+        </details>
         <div class="chart-grid mt-2" id="respGrid"></div>
         <p class="legend"><span>Elke lijn is een soort training; punten zijn de mediaan van je afwijking in SD (0 = precies je eigen norm)</span><span>Gestippeld: dagen zonder run, als referentie</span><span>Lichte lijnen: te weinig trainingen voor een oordeel</span></p>
         <details class="more">
@@ -73,7 +76,10 @@
             <th:block th:replace="~{fragments :: help(${g['hersteltijd']})}"/>
         </div>
         <p class="lead" th:text="${p.recoveryTime.lead}">-</p>
-        <th:block th:replace="~{fragments :: windowForm(${ {'horizon'} }, 'hersteltijd')}"/>
+        <details class="calc-settings">
+            <summary>Instellingen voor deze berekening</summary>
+            <th:block th:replace="~{fragments :: windowForm(${ {'horizon'} }, 'hersteltijd')}"/>
+        </details>
         <div class="table-wrap mt-2"><table>
             <thead><tr><th th:each="h : ${p.recoveryTime.table.head}" th:text="${h}">-</th></tr></thead>
             <tbody><tr th:each="r : ${p.recoveryTime.table.rows}"><td th:each="c : ${r.cells}" th:text="${c}">-</td></tr></tbody>
@@ -112,7 +118,10 @@
             <th:block th:replace="~{fragments :: help(${g['rustweek']})}"/>
         </div>
         <p class="lead" th:text="${p.deload.lead}">-</p>
-        <th:block th:replace="~{fragments :: windowForm(${ {'deload'} }, 'rustweken')}"/>
+        <details class="calc-settings">
+            <summary>Instellingen voor deze berekening</summary>
+            <th:block th:replace="~{fragments :: windowForm(${ {'deload'} }, 'rustweken')}"/>
+        </details>
         <p th:each="l : ${p.deload.lines}" class="mt-2" th:text="${l}">-</p>
         <div class="table-wrap mt-2" th:if="${!p.deload.table.rows.isEmpty()}"><table>
             <thead><tr><th th:each="h : ${p.deload.table.head}" th:text="${h}">-</th></tr></thead>
@@ -199,7 +208,10 @@
             <th:block th:replace="~{fragments :: help(${g['onderbreking']})}"/>
         </div>
         <p class="lead" th:text="${p.detraining.lead}">-</p>
-        <th:block th:replace="~{fragments :: windowForm(${ {'detrain'} }, 'pauze')}"/>
+        <details class="calc-settings">
+            <summary>Instellingen voor deze berekening</summary>
+            <th:block th:replace="~{fragments :: windowForm(${ {'detrain'} }, 'pauze')}"/>
+        </details>
         <p th:each="l : ${p.detraining.lines}" class="mt-2" th:text="${l}">-</p>
         <div class="table-wrap mt-2" th:if="${!p.detraining.table.rows.isEmpty()}"><table>
             <thead><tr><th th:each="h : ${p.detraining.table.head}" th:text="${h}">-</th></tr></thead>
@@ -221,7 +233,7 @@
             if (!window.Chart) return;
             var C = /*[[${p.charts}]]*/ {};
             var palette = ['#2f6db0', '#0e6655', '#8a6500', '#c2410c', '#5b2f86', '#15202b'];
-            function fmt(v, d) { return v === null || v === undefined ? '-' : v.toFixed(d === undefined ? 1 : d); }
+            function fmt(v, d) { return v === null || v === undefined ? '-' : RC.numFixed(v, d === undefined ? 1 : d); }
 
             var grid = document.getElementById('respGrid');
             if (grid && C.response) {
@@ -237,7 +249,7 @@
                         return { label: s.label, data: s.z, borderColor: s.enough || s.dashed ? col : col + '55', backgroundColor: col, borderDash: s.dashed ? [5, 4] : [], borderWidth: s.dashed ? 1.5 : 2, pointRadius: 3, tension: 0, spanGaps: false, _s: s };
                     });
                     new Chart(cv, { type: 'line', data: { labels: labels, datasets: ds }, options: { maintainAspectRatio: false,
-                        scales: { y: { title: RC.axisTitle('Afwijking van je norm (SD)', 'SD'), grid: { color: function (c) { return c && c.tick && c.tick.value === 0 ? RC.css('--muted', '#5b6875') : RC.css('--line', '#e1e6ea'); } } } },
+                        scales: { y: { ticks: { callback: function (v) { return RC.num(v); } }, title: RC.axisTitle('Afwijking van je norm (SD)', 'SD'), grid: { color: function (c) { return c && c.tick && c.tick.value === 0 ? RC.css('--muted', '#5b6875') : RC.css('--line', '#e1e6ea'); } } } },
                         plugins: { legend: { display: i === 0, labels: { boxWidth: 10 } }, tooltip: { callbacks: { label: function (c) {
                             var s = c.dataset._s, k = c.dataIndex;
                             if (s.z[k] === null) return s.label + ': geen data';
