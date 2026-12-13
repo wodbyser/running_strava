@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.ResponseBody
 import org.springframework.web.servlet.mvc.support.RedirectAttributes
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 
 /** Read only views, plus one POST that starts a Garmin sync (same coordinator and lock as `POST /garmin/sync`). */
 @Controller
@@ -32,6 +33,7 @@ class RecoveryController(
     private val properties: GarminProperties,
     private val coordinator: GarminSyncCoordinator,
     private val garminSync: GarminSyncView,
+    private val markers: ChartMarkers,
 ) {
 
     @GetMapping("/recovery")
@@ -47,10 +49,25 @@ class RecoveryController(
             model.addAttribute("flashMessage", msg)
             model.addAttribute("flashType", type)
         }
-        val w = RecoveryWindowSettings.from(params)
-        val changed = RecoveryWindowSettings.changed(w).mapValues { it.value.toString() }
+        // The period you look at (improvement plan 3.3) sets how many days the day charts show. A "chart" window typed in
+        // by hand under "Instellingen voor deze berekening" keeps winning, so one choice never silently undoes the other.
+        val explicit = RecoveryWindowSettings.from(params)
+        val period = PeriodChoice.normalize(params["period"]?.takeIf { it.isNotBlank() } ?: DEFAULT_PERIOD)
         val (defaultDay, fellBack) = recoveryService.defaultDate()
-        val day = date ?: defaultDay
+        val periodTill = params["till"]?.takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        val day = date ?: periodTill?.takeIf { period == "custom" && !it.isAfter(recoveryService.today()) } ?: defaultDay
+        val chartSpec = RecoveryWindowSettings.SPEC_BY_KEY.getValue("chart")
+        val periodFrom = PeriodChoice.range(period, params["from"], params["till"], day).from
+        val periodDays = periodFrom?.let { (ChronoUnit.DAYS.between(it, day) + 1).toInt() } ?: chartSpec.max
+        val w = if (params["chart"].isNullOrBlank()) explicit.copy(chartDays = periodDays.coerceIn(chartSpec.min, chartSpec.max)) else explicit
+        val periodParams = listOfNotNull(
+            params["period"]?.takeIf { it.isNotBlank() }?.let { "period" to period },
+            params["from"]?.takeIf { it.isNotBlank() }?.let { "from" to it },
+            params["till"]?.takeIf { it.isNotBlank() }?.let { "till" to it },
+        ).toMap()
+        val typed = RecoveryWindowSettings.changed(explicit).filterKeys { it != "chart" || !params["chart"].isNullOrBlank() }
+            .mapValues { it.value.toString() }
+        val changed = typed + periodParams
         val kind = when (view) { "week" -> PeriodKind.WEEK; "month" -> PeriodKind.MONTH; else -> null }
         model.addAttribute("title", "Herstel")
         val viewMode = view.takeIf { it == "week" || it == "month" } ?: "day"
@@ -68,7 +85,13 @@ class RecoveryController(
         model.addAttribute("spec", RecoveryWindowSettings.SPEC_BY_KEY)
         model.addAttribute("keep", changed + mapOf("view" to viewMode, "date" to day.toString()))
         model.addAttribute("windowKeep", changed)
-        model.addAttribute("windowsChanged", changed.isNotEmpty())
+        model.addAttribute("periodKeep", typed + mapOf("view" to viewMode, "date" to day.toString()))
+        model.addAttribute("windowsChanged", typed.isNotEmpty())
+        model.addAttribute("periodValue", period)
+        model.addAttribute("periodFrom", params["from"]?.takeIf { it.isNotBlank() })
+        model.addAttribute("periodTill", params["till"]?.takeIf { it.isNotBlank() })
+        model.addAttribute("raceMarkers", markers.races())
+        model.addAttribute("painMarkers", markers.pain())
         model.addAttribute("resetUrl", url(viewMode, day.toString(), emptyMap()))
         model.addAttribute("rw", w)
         model.addAttribute("syncLine", garminSync.line())
@@ -121,5 +144,9 @@ class RecoveryController(
             "settings" -> "redirect:/settings"
             else -> "redirect:/recovery"
         }
+    }
+
+    private companion object {
+        const val DEFAULT_PERIOD = "3m"
     }
 }

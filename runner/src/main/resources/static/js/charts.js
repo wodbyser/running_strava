@@ -347,6 +347,15 @@
         }
         ds.pointBorderColor = borderColorArray(s, spec, light ? lineCol : col);
         ds.pointBorderWidth = borderWidthArray(s, spec, 1);
+        if (s.pointColors) {
+            // One colour per point, for a value that is judged against its own norm (shape and position stay the same).
+            ds.pointBackgroundColor = s.pointColors;
+            ds.pointBorderColor = s.pointColors;
+        }
+        if (s.radii) {
+            ds.pointRadius = s.radii;
+            ds.pointHoverRadius = s.radii.map(function (r) { return r + 2; });
+        }
         if (light) ds.order = 6;
         return ds;
     }

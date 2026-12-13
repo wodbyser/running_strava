@@ -383,6 +383,7 @@ object RecoveryViewBuilder {
 
     private fun charts(daily: DailySeries, sleepTargetMinutes: Int, highlightLast: Boolean): Map<String, Any?> = mapOf(
         "labels" to daily.hrv.map { PerfDates.dayShort(it.date) },
+        "dates" to daily.hrv.map { it.date.toString() },
         "titles" to daily.hrv.map { shortDay(it.date) + " " + it.date.year },
         "highlight" to highlightLast,
         "deviatingAt" to Baseline.DEVIATING_AT,

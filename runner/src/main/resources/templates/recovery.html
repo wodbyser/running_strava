@@ -36,11 +36,24 @@
                 <a class="btn btn-ghost btn-sm" th:if="${nextUrl != null}" th:href="${nextUrl}" th:text="${viewMode == 'day'} ? 'Volgende dag →' : (${viewMode == 'week'} ? 'Volgende 7 dagen →' : 'Volgende 30 dagen →')">Volgende &rarr;</a>
             </span>
         </div>
-        <div class="filter-row filter-row--norm">
-            <th:block th:replace="~{fragments :: windowForm(${ {'norm'} }, 'main')}"/>
-            <span class="field-hint">Bepaalt wat "normaal voor jou" is: in de conclusie, de kaarten, de groene band in de grafieken en de kleuren in de tabel. Voor HRV geldt Garmins eigen balansbereik.</span>
-        </div>
     </div>
+
+    <!--/* One period for the day charts (improvement plan 3.3): how many days they show. The week and month views
+           have their own 7 or 30 days. The calculation windows stay adjustable in the folded settings. */-->
+    <form method="get" action="/recovery" class="filter-bar" aria-label="Periode van de grafieken" th:if="${period == null}">
+        <div class="filter-row">
+            <th:block th:each="e : ${periodKeep}"><input type="hidden" th:name="${e.key}" th:value="${e.value}"></th:block>
+            <th:block th:replace="~{fragments :: rangeFilter(${periodValue}, ${periodFrom}, ${periodTill}, true)}"/>
+            <button type="submit" class="btn btn-secondary btn-sm">Toepassen</button>
+            <span class="field-hint">Deze periode bepaalt hoeveel dagen de grafieken tonen.</span>
+        </div>
+    </form>
+
+    <details class="calc-settings">
+        <summary>Instellingen voor deze berekening</summary>
+        <th:block th:replace="~{fragments :: windowForm(${ {'norm'} }, 'main')}"/>
+        <p class="field-hint">Bepaalt wat "normaal voor jou" is: in de conclusie, de kaarten, de groene band in de grafieken en de kleuren in de tabel. Voor HRV geldt Garmins eigen balansbereik.</p>
+    </details>
 
     <p class="callout mb-2" th:if="${fellBackNote != null}" th:text="${fellBackNote}">-</p>
     <p class="disclaimer" th:text="${safety}">Geen medische beoordeling.</p>
@@ -86,7 +99,10 @@
 
         <section class="card" aria-labelledby="h-chart">
             <h2 id="h-chart" th:text="'Verloop van de laatste ' + ${rw.chartDays} + ' dagen'">Verloop van de laatste 60 dagen</h2>
-            <th:block th:replace="~{fragments :: windowForm(${ {'chart'} }, 'h-chart')}"/>
+            <details class="calc-settings">
+                <summary>Instellingen voor deze berekening</summary>
+                <th:block th:replace="~{fragments :: windowForm(${ {'chart'} }, 'h-chart')}"/>
+            </details>
             <th:block th:fragment="chartGrid">
                 <div class="chart-grid">
                     <figure class="mini-chart"><figcaption>HRV <span class="unit">ms</span> <th:block th:replace="~{fragments :: help(${g['hrv']})}"/></figcaption><div class="chart-box chart-box--sm"><canvas id="cHrv" role="img" aria-label="HRV per nacht met Garmins balansbereik als band"></canvas></div></figure>
@@ -107,7 +123,10 @@
         </section>
 
         <h2 class="mb-2 sub-head" id="per-meting">Per meting</h2>
-        <th:block th:replace="~{fragments :: windowForm(${ {'trend', 'trendBase', 'debt', 'reg'} }, 'per-meting')}"/>
+        <details class="calc-settings">
+            <summary>Instellingen voor deze berekening</summary>
+            <th:block th:replace="~{fragments :: windowForm(${ {'trend', 'trendBase', 'debt', 'reg'} }, 'per-meting')}"/>
+        </details>
         <div class="metric-cards">
             <article class="rcard" th:each="c : ${v.cards}" th:id="'m-' + ${c.id}" th:classappend="${c.pill != null} ? ${c.pill.tone.css} : 'tone-none'">
                 <header class="rcard-head">
@@ -156,7 +175,10 @@
 
         <section class="card mt-2" aria-labelledby="h-recent">
             <h2 id="h-recent" th:text="'Laatste ' + ${rw.tableDays} + ' dagen'">Laatste 7 dagen</h2>
-            <th:block th:replace="~{fragments :: windowForm(${ {'table'} }, 'h-recent')}"/>
+            <details class="calc-settings">
+                <summary>Instellingen voor deze berekening</summary>
+                <th:block th:replace="~{fragments :: windowForm(${ {'table'} }, 'h-recent')}"/>
+            </details>
             <th:block th:fragment="dayTable">
                 <div class="table-wrap"><table class="day-table">
                     <thead><tr><th th:each="h, hs : ${v.dayHeaders}" th:classappend="${hs.index > 0} ? 'num'" th:text="${h}">-</th></tr></thead>
@@ -182,12 +204,19 @@
     </details>
 
     <script th:inline="javascript">
+        /* The recovery charts are RC.timeChart (improvement plan 3.3). The colour of a dot is its deviation from the own
+           norm, judged here exactly as in the table. Hover, tooltip, click and the race and pain markers are shared. */
         (function () {
-            if (!window.Chart) return;
+            if (!window.RC || !window.RC.timeChart) return;
             var C = /*[[${v.charts}]]*/ {};
             if (!C || !C.labels) return;
+            var RACES = /*[[${raceMarkers}]]*/ [];
+            var PAIN = /*[[${painMarkers}]]*/ [];
+            var KEEP = /*[[${windowKeep}]]*/ {};
+            var shared = (RACES.length || PAIN.length) ? { races: RACES, pain: PAIN } : null;
             var OK = '#2f8f5b', WARN = '#d99a1c', ALERT = '#c2410c', NONE = '#5b6875';
             var DEV = C.deviatingAt || 1.5, STRONG = C.strongAt || 2.5;
+            var query = Object.keys(KEEP).map(function (k) { return '&' + encodeURIComponent(k) + '=' + encodeURIComponent(KEEP[k]); }).join('');
             function hm(h) { var m = Math.round(h * 60); return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); }
             function color(s, i) {
                 var v = s.values[i], lo = s.low[i], hi = s.high[i];
@@ -197,46 +226,41 @@
                 if (s.side === 'HIGHER_ONLY') d = Math.max(d, 0); else if (s.side === 'LOWER_ONLY') d = Math.max(-d, 0); else d = Math.abs(d);
                 return d < DEV ? OK : d < STRONG ? WARN : ALERT;
             }
-            function draw(id, s, opts) {
-                var el = document.getElementById(id);
-                if (!el || !s) return;
-                opts = opts || {};
+            function draw(id, s, o) {
+                if (!document.getElementById(id) || !s) return;
                 var n = s.values.length, last = n - 1;
-                var fmt = opts.fmt || function (v) { return Math.round(v * 10) / 10; };
+                var fmt = o.fmt || function (v) { return RC.num(v, 0); };
                 var cols = s.values.map(function (_, i) { return color(s, i); });
-                var radius = s.values.map(function (v, i) { return v === null ? 0 : (C.highlight && i === last ? 6 : (n > 40 ? 2.5 : 4)); });
-                var ds = [
-                    { label: 'low', data: s.fillLow || s.low, borderWidth: 0, pointRadius: 0, pointHoverRadius: 0, fill: false, spanGaps: true },
-                    { label: opts.band || 'Eigen norm', data: s.high, borderWidth: 0, pointRadius: 0, pointHoverRadius: 0, fill: '-1', backgroundColor: 'rgba(47,143,91,0.14)', spanGaps: true },
-                ];
-                if (opts.bars) {
-                    ds.push({ type: 'bar', label: opts.label, data: s.values, backgroundColor: cols.map(function (c) { return c + 'cc'; }), borderRadius: 2, order: 1 });
+                var bandLabel = o.band || 'Eigen norm';
+                var series = [];
+                if (o.bars) {
+                    series.push({ label: o.label, values: s.values, bar: true, colors: cols.map(function (c) { return c + 'cc'; }), format: o.fmt });
                 } else {
-                    ds.push({ label: opts.label, data: s.values, borderColor: '#33414e', borderWidth: 1.5, pointBackgroundColor: cols, pointBorderColor: cols, pointRadius: radius, tension: 0, spanGaps: false });
+                    series.push({
+                        label: o.label, values: s.values, color: '#33414e', width: 1.5, pointColors: cols, format: o.fmt,
+                        radii: s.values.map(function (v, i) { return v === null ? 0 : (C.highlight && i === last ? 6 : (n > 40 ? 2.5 : 4)); })
+                    });
                 }
-                if (opts.target != null) ds.push({ label: 'Slaapdoel', data: s.values.map(function () { return opts.target; }), borderColor: '#0e6655', borderDash: [2, 3], borderWidth: 1.5, pointRadius: 0, pointHoverRadius: 0 });
-                new Chart(el, { type: 'line', data: { labels: C.labels, datasets: ds },
-                    options: { maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
-                        plugins: { legend: { display: false }, tooltip: {
-                            filter: function (c) { return c.dataset.label !== 'low' && c.raw !== null; },
-                            callbacks: {
-                                title: function (items) { return items.length ? C.titles[items[0].dataIndex] : ''; },
-                                label: function (c) {
-                                    if (c.dataset.label === (opts.band || 'Eigen norm')) {
-                                        var lo = s.low[c.dataIndex];
-                                        if (s.side === 'HIGHER_ONLY') return (opts.band || 'Eigen norm') + ': tot ' + fmt(c.raw);
-                                        if (s.side === 'LOWER_ONLY') return (opts.band || 'Eigen norm') + ': vanaf ' + fmt(c.raw);
-                                        return (opts.band || 'Eigen norm') + ': ' + fmt(lo) + ' tot ' + fmt(c.raw);
-                                    }
-                                    return c.dataset.label + ': ' + fmt(c.raw);
-                                } } } },
-                        scales: { x: { offset: !!opts.bars, ticks: { maxTicksLimit: 8, maxRotation: 0 } }, y: { ticks: { callback: function (v) { return opts.tick ? opts.tick(v) : v; } } } } } });
+                if (o.target != null) series.push({ label: 'Slaapdoel', values: s.values.map(function () { return o.target; }), color: '#0e6655', dash: [2, 3], width: 1.5, radius: 0, format: o.fmt });
+                RC.timeChart(id, {
+                    grain: 'day', labels: C.labels, dates: C.dates, legend: false, markers: shared, yBeginAtZero: !!o.bars,
+                    yTick: o.tick, digits: 0, series: series,
+                    band: { label: bandLabel, low: s.fillLow || s.low, high: s.fillHigh || s.high },
+                    urlFor: function (i) { return '/recovery?date=' + C.dates[i] + query; },
+                    note: function (i) {
+                        var lo = s.low[i], hi = s.high[i];
+                        if (lo === null && hi === null) return '';
+                        if (s.side === 'HIGHER_ONLY') return bandLabel + ': tot ' + fmt(hi);
+                        if (s.side === 'LOWER_ONLY') return bandLabel + ': vanaf ' + fmt(lo);
+                        return bandLabel + ': ' + fmt(lo) + ' tot ' + fmt(hi);
+                    }
+                });
             }
-            draw('cHrv', C.hrv, { label: 'HRV', band: 'Garmin-bereik', fmt: function (v) { return Math.round(v) + ' ms'; } });
-            draw('cRhr', C.rhr, { label: 'Rusthartslag', fmt: function (v) { return Math.round(v) + ' bpm'; } });
-            draw('cSleep', C.sleep, { label: 'Slaap', bars: true, target: C.sleepTarget, fmt: function (v) { return hm(v) + ' u'; }, tick: function (v) { return hm(v); } });
-            draw('cBb', C.bb, { label: 'Body Battery', fmt: function (v) { return Math.round(v); } });
-            draw('cStress', C.stress, { label: 'Stress', fmt: function (v) { return Math.round(v); } });
+            draw('cHrv', C.hrv, { label: 'HRV', band: 'Garmin-bereik', fmt: function (v) { return RC.num(v, 0) + ' ms'; } });
+            draw('cRhr', C.rhr, { label: 'Rusthartslag', fmt: function (v) { return RC.num(v, 0) + ' bpm'; } });
+            draw('cSleep', C.sleep, { label: 'Slaap', bars: true, target: C.sleepTarget, fmt: function (v) { return hm(v) + ' u'; }, tick: hm });
+            draw('cBb', C.bb, { label: 'Body Battery', fmt: function (v) { return RC.num(v, 0); } });
+            draw('cStress', C.stress, { label: 'Stress', fmt: function (v) { return RC.num(v, 0); } });
         })();
     </script>
 </th:block>

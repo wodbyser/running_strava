@@ -17,8 +17,8 @@ checked in a browser (light, dark, 375 px), then committed.
 |---|---|---|
 | Prestaties | `performance.html` | Done, commit `a7fa05c` |
 | Belasting | `load.html` | Done, commit `40bc537` |
-| Herstel | `recovery.html` | **Next** |
-| Terugblik op wedstrijden | `race-history.html` (3 charts) | Todo |
+| Herstel | `recovery.html` | Done. Day view: shared period filter (default 3 mnd, sets `chartDays`; a typed `chart` window wins), all windows folded; week/month views keep their 7/30 days and show no period filter. Dot colours via `pointColors`/`radii` series keys; no previous-period toggle (the own norm band is the comparison) |
+| Terugblik op wedstrijden | `race-history.html` (3 charts) | **Next** |
 | Vergelijken | `compare.html` (5), `compare-runs.html` (1) | Todo |
 | Rest | `load-response.html` (3), `blocks.html` (3), `race.html` (3), `pain.html` (1), `patterns.html` (1), `plan.html` (1), `race-prep.html` (1) | Todo |
 
