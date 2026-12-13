@@ -247,7 +247,7 @@ class PlanService(
             val rawRecovery = f.getOrNull(4).orEmpty()
             val recovery = if (rawRecovery.isEmpty()) null else parseRecovery(rawRecovery)
             if (rawRecovery.isNotEmpty() && (recovery == null || recovery > 1800)) {
-                return fail("de pauze begrijp ik niet. Vul seconden in (bv. 90) of 1:30.")
+                return fail("de pauze '$rawRecovery' begrijp ik niet (maximaal 30 minuten). Vul seconden in (bv. 90) of 1:30.")
             }
             steps += PlannedStep(reps, meters, listOfNotNull(low, high).minOrNull(), listOfNotNull(low, high).maxOrNull(), recovery)
         }
@@ -263,10 +263,13 @@ class PlanService(
      * per repetition, a plain number here is not minutes: the field asks for seconds.
      */
     private fun parseRecovery(raw: String): Int? {
-        val text = raw.trim().replace(',', '.')
+        var text = raw.trim().lowercase().replace(',', '.').replace('\'', ':').replace('"', ' ')
         if (text.isEmpty()) return null
+        val minutesUnit = Regex("^([0-9.:]+)\\s*(min|m)\\.?$").find(text)
+        if (minutesUnit != null) return parseDuration(minutesUnit.groupValues[1])
+        text = text.replace(Regex("\\s*(seconden|seconde|sec|s)\\.?$"), "").trim()
         if (text.contains(':')) return parseDuration(text)
-        val seconds = text.toIntOrNull() ?: return null
+        val seconds = text.toIntOrNull() ?: text.toDoubleOrNull()?.let { kotlin.math.round(it).toInt() } ?: return null
         return seconds.takeIf { it > 0 }
     }
 

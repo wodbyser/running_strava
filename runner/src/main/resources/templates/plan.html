@@ -162,6 +162,8 @@
                             <option value="ladder">Ladder 400-800-1200</option>
                             <option value="mixed">400 en 800 afwisselend, 4 keer</option>
                             <option value="progressive">Progressief: 3 km, 2 km, 1 km</option>
+                            <option value="onoff">Wisseltempo: 3 &times; (1 km rustig + 1 km snel)</option>
+                            <option value="onoff2">Wisseltempo: 4 &times; (2 km rustig + 1 km snel)</option>
                         </select>
                     </span>
 
@@ -172,6 +174,8 @@
                         <p class="field-hint">
                             Elke stap is een aantal herhalingen van een afstand, met een tempo tussen snelste en rustigste
                             (min/km) en de pauze erna in seconden. Een piramide is gewoon meerdere stappen van 1 herhaling.
+                            Voor wisseltempo (aan/uit) maak je twee stappen, bv. 1 km op 4:35 en 1 km op 3:55, en vul je bij
+                            &lsquo;Herhaal het hele blok&rsquo; het aantal keer in. Zet snelste en rustigste op hetzelfde tempo voor een vast tempo.
                         </p>
                     </div>
                     <input type="hidden" name="steps" th:value="${d.steps}" data-plan-steps-value>
@@ -375,7 +379,9 @@
                 'pyramid': { steps: ['1|200|||60', '1|400|||75', '1|600|||90', '1|800|||90', '1|600|||90', '1|400|||75', '1|200|||'], repeat: '' },
                 'ladder': { steps: ['1|400|||90', '1|800|||120', '1|1200|||'], repeat: '' },
                 'mixed': { steps: ['1|400|||60', '1|800|||90'], repeat: '4' },
-                'progressive': { steps: ['1|3000|||', '1|2000|||', '1|1000|||'], repeat: '' }
+                'progressive': { steps: ['1|3000|||', '1|2000|||', '1|1000|||'], repeat: '' },
+                'onoff': { steps: ['1|1000|4:35|4:35|', '1|1000|3:55|3:55|'], repeat: '3' },
+                'onoff2': { steps: ['1|2000|4:35|4:35|', '1|1000|3:55|3:55|'], repeat: '4' }
             };
 
             document.querySelectorAll('.day-card').forEach(function (card) {
@@ -512,7 +518,46 @@
                 });
                 loadFromHidden();
                 sync(false);
+
+                var fields = {
+                    kind: select, km: km, paceFast: paces[0], paceSlow: paces[1], form: form, block: block,
+                    note: card.querySelector('[name="note"]')
+                };
+                card.planDraft = function () {
+                    var out = { steps: hidden.value };
+                    Object.keys(fields).forEach(function (k) { out[k] = fields[k] ? fields[k].value : ''; });
+                    return out;
+                };
+                card.planRestore = function (d) {
+                    Object.keys(fields).forEach(function (k) { if (fields[k] && d[k] != null) fields[k].value = d[k]; });
+                    hidden.value = d.steps || '';
+                    loadFromHidden();
+                    sync(false);
+                };
             });
+
+            // A rejected save reloads the page; keep what was typed so nothing has to be filled in again.
+            var planForm = document.getElementById('dagen');
+            var draftKey = 'plan-draft:' + (planForm.querySelector('[name="week"]') || {}).value;
+            planForm.addEventListener('submit', function () {
+                try {
+                    var days = Array.prototype.map.call(planForm.querySelectorAll('.day-card'), function (c) {
+                        return c.planDraft ? c.planDraft() : null;
+                    });
+                    sessionStorage.setItem(draftKey, JSON.stringify(days));
+                } catch (e) { /* storage unavailable */ }
+            });
+            try {
+                var saved = sessionStorage.getItem(draftKey);
+                var failed = document.querySelector('.flash-error');
+                if (saved && failed) {
+                    var days = JSON.parse(saved);
+                    planForm.querySelectorAll('.day-card').forEach(function (c, i) {
+                        if (days[i] && c.planRestore) c.planRestore(days[i]);
+                    });
+                }
+                sessionStorage.removeItem(draftKey);
+            } catch (e) { /* ignore */ }
         })();
     </script>
 </th:block>

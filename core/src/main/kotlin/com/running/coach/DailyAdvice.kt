@@ -282,6 +282,7 @@ object DailyAdvisor {
     fun nextQuality(hardClass: SessionClass?): AdviceKind? = when (hardClass) {
         SessionClass.INTERVAL -> AdviceKind.TEMPO
         SessionClass.TEMPO -> AdviceKind.INTERVAL
+        SessionClass.RACE -> AdviceKind.TEMPO
         else -> null
     }
 

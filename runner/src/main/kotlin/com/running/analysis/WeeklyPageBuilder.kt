@@ -14,6 +14,7 @@ import com.running.plan.PlanDescription
 import com.running.plan.PlanStatus
 import com.running.plan.PlannedKind
 import com.running.plan.PlannedSession
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.util.Locale
 
@@ -49,6 +50,15 @@ data class WeekDayCard(
     val unavailable: Boolean,
     val unknown: Boolean,
     val canAskWhatIf: Boolean,
+    /** Colour key of the recommended kind: rest, easy, long, tempo, interval, race or none. */
+    val kindKey: String,
+    /** The owner's own plan for the day, without prefix. Null when nothing was planned. */
+    val planLine: String?,
+    /** One short verdict for the day: "Volgens plan", "Aangepast", "Alleen advies", or what happened for a past day. */
+    val verdict: String?,
+    val verdictCss: String,
+    /** Heading above the first day of each calendar week when the view shows more than one week. */
+    val weekHeading: String?,
 )
 
 /** Everything the week page shows. */
@@ -90,6 +100,7 @@ object WeeklyPageBuilder {
         val today = plan.todayPlan?.date
         val live = plan.dayPlans.filter { !it.date.isBefore(today ?: LocalDate.MIN) }
         val training = live.count { it.isTraining }
+        val multiWeek = plan.dayPlans.map { it.date.with(DayOfWeek.MONDAY) }.distinct().size > 1
         val scenarioDay = whatIf?.let { w -> plan.dayPlans.firstOrNull { it.date == w.date } }
         return WeekView(
             weekLabel = "Week van ${PerfDates.dayShort(plan.startDate)}",
@@ -97,7 +108,13 @@ object WeeklyPageBuilder {
             heroTitle = heroTitle(plan, scenarioDay),
             heroSub = heroSub(plan),
             stats = stats(plan),
-            days = plan.dayPlans.map { day(it, today, if (whatIf == null) null else base?.dayPlans?.firstOrNull { b -> b.date == it.date }) },
+            days = plan.dayPlans.mapIndexed { index, day ->
+                val heading = (index == 0 || day.date.dayOfWeek == DayOfWeek.MONDAY) && multiWeek
+                day(
+                    day, today, if (whatIf == null) null else base?.dayPlans?.firstOrNull { b -> b.date == day.date },
+                    if (heading) "Week van ${PerfDates.dayShort(day.date.with(DayOfWeek.MONDAY))}" else null,
+                )
+            },
             warnings = plan.warnings,
             confidenceLabel = plan.confidence.label,
             confidenceNote = confidenceNote(plan.confidence, plan.days),
@@ -213,7 +230,7 @@ object WeeklyPageBuilder {
 
     // ------------------------------------------------------------------ one day
 
-    private fun day(day: WeeklyPlanDay, today: LocalDate?, base: WeeklyPlanDay?): WeekDayCard {
+    private fun day(day: WeeklyPlanDay, today: LocalDate?, base: WeeklyPlanDay?, weekHeading: String?): WeekDayCard {
         val kind = day.kind
         val source = day.source
         val unknown = source == DaySource.UNKNOWN
@@ -260,7 +277,49 @@ object WeeklyPageBuilder {
             unavailable = unavailable,
             unknown = unknown,
             canAskWhatIf = today == null || !day.date.isBefore(today),
+            kindKey = if (unknown || unavailable) "none" else kindKey(kind),
+            planLine = day.plan?.let { "${PlanDescription.full(it)}${it.plannedDistanceKm?.let { km -> " (" + one(km) + " km)" } ?: ""}" },
+            verdict = verdict(day, today, unknown, unavailable),
+            verdictCss = verdictCss(day, today, unknown, unavailable),
+            weekHeading = weekHeading,
         )
+    }
+
+    private fun isPast(day: WeeklyPlanDay, today: LocalDate?) = today != null && day.date.isBefore(today)
+
+    private fun differsFromPlan(day: WeeklyPlanDay): Boolean {
+        val plan = day.plan ?: return false
+        val kind = day.kind ?: return false
+        return AdviceKind.of(plan.kind) != kind
+    }
+
+    private fun verdict(day: WeeklyPlanDay, today: LocalDate?, unknown: Boolean, unavailable: Boolean): String? = when {
+        unavailable -> "Kan niet"
+        unknown -> null
+        isPast(day, today) -> status(day.planStatus) ?: day.source.label
+        day.whatIf != null -> "Wat-als"
+        day.plan == null -> "Alleen advies"
+        differsFromPlan(day) -> "Aangepast"
+        else -> "Volgens plan"
+    }
+
+    private fun verdictCss(day: WeeklyPlanDay, today: LocalDate?, unknown: Boolean, unavailable: Boolean): String = when {
+        unavailable || unknown -> "tone-none"
+        isPast(day, today) -> statusCss(day.planStatus)
+        day.whatIf != null -> "tone-uncertain"
+        day.plan == null -> "tone-neutral"
+        differsFromPlan(day) -> "tone-uncertain"
+        else -> "tone-good"
+    }
+
+    private fun kindKey(kind: AdviceKind?): String = when (kind) {
+        null -> "none"
+        AdviceKind.REST -> "rest"
+        AdviceKind.RECOVERY, AdviceKind.EASY -> "easy"
+        AdviceKind.LONG -> "long"
+        AdviceKind.TEMPO -> "tempo"
+        AdviceKind.INTERVAL -> "interval"
+        AdviceKind.RACE -> "race"
     }
 
     private fun detail(day: WeeklyPlanDay): String? {

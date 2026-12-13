@@ -180,7 +180,11 @@ object WeeklyPlanner {
         val history = input.history.filter { it.isRun && !it.date.isAfter(today) }
         val plans = input.plans.filter { !it.date.isBefore(start) && !it.date.isAfter(end) }
         val races = input.plans.filter { it.kind == PlannedKind.RACE }
-        val target = WeekTarget.of(base, history, input.hardIds, today)
+        val baseTarget = WeekTarget.of(base, history, input.hardIds, today)
+        val weekTargets = HashMap<LocalDate, WeekTarget>()
+        fun targetFor(d: LocalDate): WeekTarget = weekTargets.getOrPut(d.with(DayOfWeek.MONDAY)) {
+            if (input.mode == WeeklyMode.RECOMMEND) baseTarget.fromPlan(d.with(DayOfWeek.MONDAY), plans) else baseTarget
+        }
         val sim = ArrayList<SimRun>()
         val days = ArrayList<WeeklyPlanDay>(count)
         var todaySeen = history.any { it.date == today }
@@ -200,7 +204,7 @@ object WeeklyPlanner {
                     base, date, offset, input,
                     counters(date, input, history, sim),
                     weekPlan(date, input, plans, sim),
-                    races, ownerPlan, whatIfPlan, unavailable, target, end,
+                    races, ownerPlan, whatIfPlan, unavailable, targetFor(date), end,
                 )
             }
             days += day
@@ -287,7 +291,9 @@ object WeeklyPlanner {
         target: WeekTarget,
         end: LocalDate,
     ): WeeklyPlanDay {
-        val slot = if (unavailable || whatIfPlan != null || ownerPlan != null) null
+        // In the recommended week the owner's plan is no obligation, but it still gets a slot: it is the rhythm.
+        val follows = ownerPlan != null && (input.mode == WeeklyMode.OPTIMIZE_PLAN || ownerPlan.kind == PlannedKind.RACE)
+        val slot = if (unavailable || whatIfPlan != null || follows) null
         else template(date, c, target, end)
         val generated = (slot as? Slot.Run)?.let { PlannedSession(-1L, date, it.kind.planned, null, GENERATED_NOTE) }
         val requested = when {
@@ -295,7 +301,6 @@ object WeeklyPlanner {
             whatIfPlan != null -> whatIfPlan
             // A race is a fact in both modes; a normal plan is only an obligation when the owner follows his plan.
             ownerPlan != null && (input.mode == WeeklyMode.OPTIMIZE_PLAN || ownerPlan.kind == PlannedKind.RACE) -> ownerPlan
-            ownerPlan != null -> null
             else -> generated
         }
         val rejected = requested?.let { reject(it, c, base) }
@@ -348,7 +353,7 @@ object WeeklyPlanner {
 
         val longLeft = t.long - c.weekLong
         val longOk = longLeft > 0 && DailyAdvisor.longFits(c.daysSinceLong, c.daysSinceHard, t.requiredAfterLong, t.requiredAfterHard)
-        val quality = DailyAdvisor.nextQuality(c.hardClass)
+        val quality = t.plannedQuality[date.dayOfWeek] ?: DailyAdvisor.nextQuality(c.hardClass)
         val qualityLeft = t.quality - c.weekQuality
         val qualityOk = qualityLeft > 0 && quality != null &&
             DailyAdvisor.qualityFits(c.daysSinceHard, c.daysSinceLong, c.hardSessionsLast7, t.condition, t.requiredAfterHard)
@@ -683,7 +688,32 @@ object WeeklyPlanner {
         val requiredAfterHard: Int?,
         val requiredAfterLong: Int?,
         val condition: com.running.race.RPart?,
+        val plannedQuality: Map<DayOfWeek, AdviceKind> = emptyMap(),
     ) {
+        /**
+         * The recommended week follows the rhythm of the owner's own plan for that calendar week (how many runs, which
+         * days are quality or long, which are rest) when at least two runs are planned; the daily checks still veto
+         * every day. Without such a plan the rhythm from the history stays.
+         */
+        fun fromPlan(weekStart: LocalDate, plans: List<PlannedSession>): WeekTarget {
+            val week = plans.filter {
+                !it.date.isBefore(weekStart) && !it.date.isAfter(weekStart.plusDays(6)) &&
+                    !it.kind.isRest && it.kind != PlannedKind.RACE
+            }
+            if (week.size < 2) return this
+            val quality = week.filter { it.kind == PlannedKind.TEMPO || it.kind == PlannedKind.INTERVAL }
+            val longs = week.filter { it.kind == PlannedKind.LONG }
+            return copy(
+                runs = week.size.coerceIn(1, 6),
+                quality = quality.size,
+                long = longs.size.coerceAtMost(1),
+                longDay = longs.firstOrNull()?.date?.dayOfWeek,
+                qualityDays = quality.map { it.date.dayOfWeek }.toSet(),
+                runDays = week.map { it.date.dayOfWeek }.toSet(),
+                plannedQuality = quality.associate { it.date.dayOfWeek to AdviceKind.of(it.kind) },
+            )
+        }
+
         companion object {
             fun of(base: CoachInput, history: List<LoadSession>, hardIds: Set<Long>, today: LocalDate): WeekTarget {
                 val usual = base.usualRunDaysPerWeek?.roundToInt()

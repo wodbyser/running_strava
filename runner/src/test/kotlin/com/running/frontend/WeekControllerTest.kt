@@ -51,7 +51,7 @@ class WeekControllerTest @Autowired constructor(
 
         assertTrue(html.contains("id=\"h-week-conclusie\""))
         assertTrue(html.contains("id=\"dagen\""))
-        assertTrue(html.contains("id=\"h-verdeling\""))
+        assertTrue(html.contains("id=\"h-modus\""))
         assertTrue(html.contains("Mijn plan volgen"))
         assertTrue(html.contains("Aanbevolen week"))
         assertTrue(html.contains("14 dagen"))
