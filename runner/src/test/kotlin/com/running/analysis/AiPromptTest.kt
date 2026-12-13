@@ -134,8 +134,8 @@ class AiPromptRecoveryGuardrailTest {
     }
 
     private fun recoveryService(): RecoveryService {
-        val tokens = org.mockito.Mockito.mock(com.running.strava.db.StravaTokenRepositoryImpl::class.java)
-        org.mockito.Mockito.`when`(tokens.getRestingHr()).thenReturn(null)
+        val tokens = org.mockito.Mockito.mock(com.running.analysis.PhysiologyOverrides::class.java)
+        org.mockito.Mockito.`when`(tokens.restingHr()).thenReturn(null)
         return RecoveryService(EmptyRepo(), tokens, com.running.config.GarminProperties(), java.time.Clock.systemUTC())
     }
 

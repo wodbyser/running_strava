@@ -15,7 +15,6 @@ import com.running.race.LoggedPrediction
 import com.running.race.PredictionLogRepository
 import com.running.race.RaceWindows
 import com.running.race.RangeBasis
-import com.running.strava.db.StravaTokenRepositoryImpl
 import com.running.strava.domain.Activity
 import com.running.strava.domain.ActivityStream
 import org.junit.jupiter.api.Assertions.*
@@ -67,9 +66,9 @@ class RaceServiceTest {
         Fixtures.run(id, start(daysAgo), meters, seconds, hr = 150.0, workoutType = 1).copy(totalElevationGain = elevation)
     private fun easy(id: Long, daysAgo: Long) = Fixtures.run(id, start(daysAgo), 8000.0, 2800, hr = 140.0)
 
-    private fun tokens(): StravaTokenRepositoryImpl {
-        val m = mock(StravaTokenRepositoryImpl::class.java)
-        `when`(m.getRestingHr()).thenReturn(null)
+    private fun tokens(): PhysiologyOverrides {
+        val m = mock(PhysiologyOverrides::class.java)
+        `when`(m.restingHr()).thenReturn(null)
         return m
     }
 

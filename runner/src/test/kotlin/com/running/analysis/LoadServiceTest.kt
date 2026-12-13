@@ -14,7 +14,6 @@ import com.running.load.HrReference
 import com.running.load.OwnLevel
 import com.running.load.SessionClass
 import com.running.load.Trimp
-import com.running.strava.db.StravaTokenRepositoryImpl
 import com.running.strava.domain.ActivityStream
 import com.running.strava.spi.ActivityRepository
 import org.junit.jupiter.api.Assertions.*
@@ -62,9 +61,9 @@ class LoadServiceTest {
     private fun hrv(days: Int) = (0 until days).map { GarminHrvDay(today.minusDays(it.toLong()), 50 + it % 2, 50, null, 40, 45, 60, null, "BALANCED", null, src) }
     private fun rhr(days: Int) = (0 until days).map { GarminRestingHrDay(today.minusDays(it.toLong()), 50 + it % 2, null, null, src) }
 
-    private fun tokens(): StravaTokenRepositoryImpl {
-        val m = mock(StravaTokenRepositoryImpl::class.java)
-        `when`(m.getRestingHr()).thenReturn(null)
+    private fun tokens(): PhysiologyOverrides {
+        val m = mock(PhysiologyOverrides::class.java)
+        `when`(m.restingHr()).thenReturn(null)
         return m
     }
 

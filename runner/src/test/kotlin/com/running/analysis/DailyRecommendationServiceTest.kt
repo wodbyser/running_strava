@@ -28,7 +28,6 @@ import com.running.race.LoggedPrediction
 import com.running.race.PredictionLogRepository
 import com.running.race.RaceGoal
 import com.running.race.RaceGoalRepository
-import com.running.strava.db.StravaTokenRepositoryImpl
 import com.running.strava.domain.Activity
 import com.running.strava.spi.ActivityRepository
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -153,9 +152,9 @@ class DailyRecommendationServiceTest {
         )
     }
 
-    private fun tokens(): StravaTokenRepositoryImpl {
-        val m = mock(StravaTokenRepositoryImpl::class.java)
-        `when`(m.getRestingHr()).thenReturn(null)
+    private fun tokens(): PhysiologyOverrides {
+        val m = mock(PhysiologyOverrides::class.java)
+        `when`(m.restingHr()).thenReturn(null)
         return m
     }
 

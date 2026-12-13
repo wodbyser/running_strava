@@ -15,7 +15,6 @@ import com.running.plan.PlannedKind
 import com.running.plan.PlannedSession
 import com.running.race.PredictionLogRepository
 import com.running.race.RaceGoalRepository
-import com.running.strava.db.StravaTokenRepositoryImpl
 import com.running.strava.domain.Activity
 import com.running.strava.spi.ActivityRepository
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -78,8 +77,8 @@ class WeeklyPlanningServiceTest {
     private fun rig(activities: List<Activity> = history()): Rig {
         val repo: ActivityRepository = FakeActivityRepository(activities)
         val garmin = mock(GarminRepository::class.java)
-        val tokens = mock(StravaTokenRepositoryImpl::class.java)
-        `when`(tokens.getRestingHr()).thenReturn(null)
+        val tokens = mock(PhysiologyOverrides::class.java)
+        `when`(tokens.restingHr()).thenReturn(null)
         val props = GarminProperties()
         val perf = PerformanceService(repo, garmin, props, clock)
         val recovery = RecoveryService(garmin, tokens, props, clock)

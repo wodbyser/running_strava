@@ -10,7 +10,6 @@ import com.running.garmin.recovery.NormSide
 import com.running.garmin.recovery.RecoveryAnalyzer
 import com.running.garmin.recovery.RecoveryInputs
 import com.running.garmin.spi.GarminRepository
-import com.running.strava.db.StravaTokenRepositoryImpl
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
@@ -39,9 +38,9 @@ class RecoveryTest {
         override fun findStress(from: LocalDate, to: LocalDate) = emptyList<GarminStressDay>()
     }
 
-    private fun tokens(manual: Int?): StravaTokenRepositoryImpl {
-        val m = mock(StravaTokenRepositoryImpl::class.java)
-        `when`(m.getRestingHr()).thenReturn(manual)
+    private fun tokens(manual: Int?): PhysiologyOverrides {
+        val m = mock(PhysiologyOverrides::class.java)
+        `when`(m.restingHr()).thenReturn(manual)
         return m
     }
 

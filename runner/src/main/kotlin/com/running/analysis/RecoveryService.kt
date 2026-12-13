@@ -9,7 +9,6 @@ import com.running.garmin.recovery.RecoveryInputs
 import com.running.garmin.recovery.RecoveryReport
 import com.running.garmin.recovery.RecoveryWindows
 import com.running.garmin.spi.GarminRepository
-import com.running.strava.db.StravaTokenRepositoryImpl
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import java.time.Clock
@@ -21,7 +20,7 @@ import java.time.ZoneOffset
 @Service
 class RecoveryService(
     private val repository: GarminRepository,
-    private val tokenRepository: StravaTokenRepositoryImpl,
+    private val overrides: PhysiologyOverrides,
     private val properties: GarminProperties,
     private val clock: Clock,
 ) {
@@ -50,7 +49,7 @@ class RecoveryService(
             to.plusDays(2).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
         ),
         stress = repository.findStress(from, to),
-        manualRestingHr = tokenRepository.getRestingHr(),
+        manualRestingHr = overrides.restingHr(),
     )
 
     private fun logCounts(version: String, view: String, i: RecoveryInputs) = log.info(

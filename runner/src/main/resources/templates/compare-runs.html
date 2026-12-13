@@ -50,7 +50,7 @@
         <p class="lead" th:if="${v == null && selectedCount != 1}">Vink de trainingen aan die je naast elkaar wil zien. Tip: vergelijk runs van dezelfde soort en ongeveer dezelfde afstand, dan zegt de vergelijking het meest.</p>
 
         <th:block th:if="${#lists.isEmpty(pick)}">
-            <p class="note">Nog geen loopsessies. Synchroniseer eerst je Strava-trainingen via het <a href="/">Dashboard</a>.</p>
+            <p class="note">Nog geen loopsessies. Synchroniseer eerst je Strava-trainingen in <a href="/settings#gegevens">Instellingen</a>.</p>
         </th:block>
 
         <details class="picker" th:open="${v == null}" th:unless="${#lists.isEmpty(pick)}">
