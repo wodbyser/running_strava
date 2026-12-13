@@ -291,6 +291,7 @@
             (function () {
                 if (!window.Chart) return;
                 var months = /*[[${v.chart.months}]]*/ [];
+                var monthDates = /*[[${v.chart.monthDates}]]*/ [];
                 var easyEfMonth = /*[[${v.chart.easyEfByMonth}]]*/ [];
                 var intervalEfMonth = /*[[${v.chart.intervalEfByMonth}]]*/ [];
                 var easyIds = /*[[${v.chart.easyIdsByMonth}]]*/ [];
@@ -339,7 +340,7 @@
                             scales: { y: { beginAtZero: false, grace: '12%', title: RC.axisTitle('Meter per hartslag', 'm') } },
                             plugins: {
                                 legend: { position: legendBottom },
-                                tooltip: { callbacks: { label: function (c) { return c.raw == null ? c.dataset.label + ': geen data' : c.dataset.label + ': ' + c.raw.toFixed(2) + ' m per hartslag'; } } }
+                                tooltip: { callbacks: { label: function (c) { return c.raw == null ? c.dataset.label + ': geen data' : c.dataset.label + ': ' + RC.numFixed(c.raw, 2) + ' m per hartslag'; } } }
                             }
                         }
                     });
@@ -409,46 +410,25 @@
                             scales: { y: { beginAtZero: true, title: RC.axisTitle('Kilometer in de periode', 'km') } },
                             plugins: {
                                 legend: { display: false },
-                                tooltip: { callbacks: { label: function (c) { return c.raw == null ? 'geen data' : c.raw.toFixed(1) + ' km'; } } }
+                                tooltip: { callbacks: { label: function (c) { return c.raw == null ? 'geen data' : RC.numFixed(c.raw, 1) + ' km'; } } }
                             }
                         }
                     });
                 }
 
-                var trend = document.getElementById('cTrend');
-                if (trend && months.length > 0) {
-                    new Chart(trend, {
-                        type: 'line',
-                        data: {
-                            labels: months,
-                            datasets: [
-                                {
-                                    label: 'Rustige lopen (EF)', data: easyEfMonth,
-                                    borderColor: RC.s1, backgroundColor: RC.s1, borderWidth: 2, spanGaps: false, tension: 0,
-                                    pointStyle: 'circle', pointRadius: 4
-                                },
-                                {
-                                    label: 'Intervallen (EF)', data: intervalEfMonth,
-                                    borderColor: RC.s2, backgroundColor: RC.s2, borderWidth: 2, borderDash: [6, 4], spanGaps: false, tension: 0,
-                                    pointStyle: 'triangle', pointRadius: 5
-                                }
-                            ]
-                        },
-                        options: Object.assign(RC.link(function (i, ds) {
+                /* The only time chart on this page: efficiency per month. The four bar charts above compare period A with
+                   period B and have no time axis, so they stay as they are. */
+                if (document.getElementById('cTrend') && months.length > 0) {
+                    RC.timeChart('cTrend', {
+                        grain: 'month', labels: months, dates: monthDates, legend: false, yBeginAtZero: false, unit: 'm per hartslag', digits: 2,
+                        yTitle: 'Meter per hartslag', yShort: 'm', maxTicks: RC.narrow() ? 4 : 14,
+                        urlFor: function (i, ds) {
                             return ds === 0 ? RC.idsUrl(easyIds[i], 'rustige lopen ' + months[i]) : RC.idsUrl(intervalIds[i], 'intervaltrainingen ' + months[i]);
-                        }, { intersect: true }), {
-                            responsive: true,
-                            maintainAspectRatio: false,
-                            interaction: { mode: 'index', intersect: false },
-                            plugins: {
-                                legend: { display: false },
-                                tooltip: { callbacks: { label: function (c) { return c.raw == null ? c.dataset.label + ': geen data' : c.dataset.label + ': ' + Number(c.raw).toFixed(2) + ' m per hartslag'; } } }
-                            },
-                            scales: {
-                                y: { beginAtZero: false, title: RC.axisTitle('Meter per hartslag', 'm'), grid: { color: RC.line } },
-                                x: { title: RC.axisTitle('Maand'), grid: { display: false }, ticks: { autoSkip: true, maxTicksLimit: RC.narrow() ? 4 : 14, maxRotation: 0 } }
-                            }
-                        })
+                        },
+                        series: [
+                            { label: 'Rustige lopen (EF)', values: easyEfMonth, color: 's1', width: 2, radius: 4 },
+                            { label: 'Intervallen (EF)', values: intervalEfMonth, color: 's2', width: 2, radius: 5, shape: 'triangle', dash: [6, 4] }
+                        ]
                     });
                 }
             })();
