@@ -325,6 +325,10 @@
         ds.borderWidth = s.width == null ? (light ? 1 : (s.estimate ? 1.5 : 2)) : s.width;
         ds.borderDash = s.estimate ? [6, 4] : (s.dash || []);
         ds.tension = 0;
+        if (s.dashUntil != null) {
+            // The first stretch of a model line (its build-up period) is dotted: not yet reliable.
+            ds.segment = { borderDash: function (ctx) { return ctx.p0DataIndex <= s.dashUntil ? [3, 4] : undefined; } };
+        }
         // A line never runs through a gap: spanGaps stays false unless the page asks otherwise.
         ds.spanGaps = s.spanGaps === true;
         ds.showLine = s.showLine !== false;
@@ -353,9 +357,9 @@
         if (!b || !b.high) return [];
         var estimates = b.estimate !== false;
         return [
-            { label: 'band-laag', data: b.low || b.high.map(function () { return null; }), borderWidth: 0, pointRadius: 0, pointHoverRadius: 0, fill: false, spanGaps: false, order: 9 },
+            { label: 'band-laag', yAxisID: b.axis || 'y', data: b.low || b.high.map(function () { return null; }), borderWidth: 0, pointRadius: 0, pointHoverRadius: 0, fill: false, spanGaps: false, order: 9 },
             {
-                label: b.label || 'Eigen norm', data: b.high, borderWidth: 1, borderDash: [3, 3],
+                label: b.label || 'Eigen norm', yAxisID: b.axis || 'y', data: b.high, borderWidth: 1, borderDash: [3, 3],
                 borderColor: RC.mapColor('#2f8f5b', RC.isDark()), backgroundColor: 'rgba(47,143,91,0.14)',
                 pointRadius: 0, pointHoverRadius: 0, fill: '-1', spanGaps: false, order: 9,
                 rcBand: true, rcEstimate: estimates
@@ -394,9 +398,9 @@
         return '';
     }
 
-    function valueText(spec, series, value, raw) {
+    function valueText(spec, series, value, raw, index) {
         var digits = series && series.digits != null ? series.digits : (spec.digits == null ? null : spec.digits);
-        var text = series && series.format ? series.format(value, raw) : RC.num(value, digits);
+        var text = series && series.format ? series.format(value, raw, index) : RC.num(value, digits);
         var unit = (series && series.unit) || spec.unit || '';
         return text + (unit ? ' ' + unit : '');
     }
@@ -627,7 +631,8 @@
                     max: spec.yMax == null ? undefined : spec.yMax,
                     grace: spec.grace || undefined,
                     title: spec.yTitle ? RC.axisTitle(spec.yTitle, spec.yShort) : undefined,
-                    ticks: yTick ? { callback: yTick } : {
+                    ticks: yTick ? { callback: yTick, stepSize: spec.yStep } : {
+                        stepSize: spec.yStep,
                         callback: function (v, i, ticks) {
                             var d = tickDecimals(ticks);
                             return d == null ? RC.num(v) : RC.numFixed(v, d);
@@ -642,7 +647,12 @@
                     beginAtZero: true,
                     grid: { drawOnChartArea: false },
                     title: spec.y2Title ? RC.axisTitle(spec.y2Title, spec.y2Short) : undefined,
-                    ticks: spec.y2Tick ? { callback: function (v) { return spec.y2Tick(v); } } : {}
+                    ticks: spec.y2Tick ? { callback: function (v) { return spec.y2Tick(v); } } : {
+                        callback: function (v, i, ticks) {
+                            var d = tickDecimals(ticks);
+                            return d == null ? RC.num(v) : RC.numFixed(v, d);
+                        }
+                    }
                 };
             });
             if (pointsMode && spec.xType === 'linear') {
@@ -701,7 +711,7 @@
                                     var value = raw && typeof raw === 'object' ? raw.y : raw;
                                     var base = series.label ? series.label + ': ' : '';
                                     if (series.estimate) base += '(schatting) ';
-                                    return base + valueText(spec, series, value, raw);
+                                    return base + valueText(spec, series, value, raw, item.dataIndex);
                                 },
                                 afterBody: function (items) {
                                     if (!items.length || !spec.note) return '';

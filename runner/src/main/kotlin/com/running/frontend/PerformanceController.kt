@@ -7,7 +7,6 @@ import com.running.analysis.PerformanceService
 import com.running.analysis.PerformanceText
 import com.running.analysis.PerformanceWindows
 import com.running.analysis.PeriodComparisonService
-import com.running.analysis.PainService
 import com.running.analysis.CmpSort
 import com.running.analysis.DeviationPageBuilder
 import com.running.analysis.DeviationService
@@ -34,7 +33,7 @@ class PerformanceController(
     private val deviations: DeviationService,
     private val comparison: PeriodComparisonService,
     private val activityRepository: ActivityRepository,
-    private val painService: PainService,
+    private val markers: ChartMarkers,
 ) {
 
     @GetMapping("/performance")
@@ -86,11 +85,8 @@ class PerformanceController(
         model.addAttribute("deviatingIds", deviations.deviatingIds())
         // Shared markers on every time axis (improvement plan 3.3): the races you marked on Strava and the pain you
         // logged. The same two lists feed the same plugin on every chart, so they never drift apart per page.
-        model.addAttribute("raceMarkers", activityRepository.findAll()
-            .filter { it.isRun() && it.workoutType == 1 }
-            .map { mapOf("date" to ActivityTime.localDate(it).toString(), "label" to it.name) })
-        model.addAttribute("painMarkers", painService.between(java.time.LocalDate.now().minusYears(5), java.time.LocalDate.now())
-            .map { mapOf("date" to it.date.toString(), "value" to it.severity, "id" to it.id) })
+        model.addAttribute("raceMarkers", markers.races())
+        model.addAttribute("painMarkers", markers.pain())
         // "Rustig en intervallen per maand" (improvement plan 3.1): the evolution chart that used to live on the
         // dashboard. It follows the page's own viewing period, and the switch in front of it compares with the
         // period of the same length just before it (3.3).
