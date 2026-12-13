@@ -706,7 +706,7 @@
             /* 6. Intervallen: the average rep pace of a repeated session, faster is higher on the axis. */
             if (C.intervalGroups && C.intervalGroups.length) {
                 RC.timeChart('intervalChart', {
-                    xType: 'linear', pointTooltip: true, yReverse: true, unit: '',
+                    xType: 'linear', pointTooltip: true, yReverse: true, yBeginAtZero: false, grace: '8%', unit: '',
                     yTitle: 'Gem. reptempo (min/km)', yShort: 'min/km', yTick: paceTick, xTick: monthTick,
                     deviating: DEVIATING, runUrl: '/performance/run/',
                     series: C.intervalGroups.map(function (g, i) {
