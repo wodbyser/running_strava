@@ -174,6 +174,58 @@
     </form>
 </section>
 
+<!--/* The one explanation of why a training deviated (improvement plan 3.3): the card under "Waarom deze training
+       afweek" on the analysis page and the panel next to a deviating chart point, both from GET
+       /performance/run/{id}/why. why = RunWhyView, runId = the training the link at the bottom opens. */-->
+<div th:fragment="whyCard(why, runId)" class="why-card" th:if="${why != null}">
+    <div class="card-head">
+        <h2 id="h-why-title">Waarom deze training afweek <span class="badge badge-est" title="Conclusies van de app op basis van je eigen cijfers, geen meting en geen diagnose.">app-schatting</span></h2>
+    </div>
+    <p class="lead" th:text="${why.headline}">-</p>
+    <p class="note-xs" th:text="${why.scope}">-</p>
+
+    <th:block th:if="${!why.deviations.isEmpty()}">
+        <p class="note-xs mt-2"><strong>Wat er afweek</strong></p>
+        <ul class="why-list">
+            <li th:each="d : ${why.deviations}"><strong th:text="${d.factor}">-</strong> <span th:text="${d.text}">-</span></li>
+        </ul>
+    </th:block>
+
+    <div class="cmp-grid mt-2" th:if="${why.judged}">
+        <article class="cmp-card tone-neutral">
+            <div class="cmp-card-head"><h3>Vastgesteld</h3><span class="pill">verklaard</span></div>
+            <p class="note-xs" th:if="${why.confirmed.isEmpty()}">Geen factor die de app kan vaststellen.</p>
+            <ul class="why-list">
+                <li th:each="e : ${why.confirmed}"><strong th:text="${e.factor}">-</strong> <span th:text="${e.text}">-</span></li>
+            </ul>
+        </article>
+        <article class="cmp-card tone-uncertain">
+            <div class="cmp-card-head"><h3>Mogelijk</h3><span class="pill">verband</span></div>
+            <p class="note-xs" th:if="${why.possible.isEmpty()}">Geen factor die kan meespelen.</p>
+            <ul class="why-list">
+                <li th:each="e : ${why.possible}"><strong th:text="${e.factor}">-</strong> <span th:text="${e.text}">-</span></li>
+            </ul>
+        </article>
+        <article class="cmp-card tone-none">
+            <div class="cmp-card-head"><h3>Niet te bepalen</h3><span class="pill">onbekend</span></div>
+            <ul class="why-list">
+                <li th:each="e : ${why.undetermined}"><strong th:text="${e.factor}">-</strong> <span th:text="${e.text}">-</span></li>
+            </ul>
+        </article>
+    </div>
+
+    <div th:if="${!why.judged}">
+        <p class="callout">De app kan deze training niet met je gewoonte vergelijken. Daarom zegt ze alleen wat ze niet kan bepalen:</p>
+        <ul class="why-list">
+            <li th:each="e : ${why.undetermined}"><strong th:text="${e.factor}">-</strong> <span th:text="${e.text}">-</span></li>
+        </ul>
+    </div>
+
+    <p class="note-xs mt-2">Verband, geen oorzaak: de app noemt wat kan meespelen, niet wat het zeker veroorzaakte.</p>
+    <p class="note-xs"><a th:href="@{/deviations}">Alle verklaringen van je trainingen &rarr;</a></p>
+    <p class="note-xs" th:if="${runId != null}"><a th:href="@{/activity/{id}(id=${runId})}">Open de training &rarr;</a></p>
+</div>
+
 <!--/* "?" button with a plain-language explanation. term = PerformanceGlossary Term (null renders nothing). */-->
 <details class="help" th:fragment="help(term)" th:if="${term != null}">
     <summary th:attr="aria-label='Uitleg: ' + ${term.title}" th:title="'Uitleg: ' + ${term.title}">?</summary>

@@ -65,7 +65,7 @@ data class LongRunRow(val id: Long, val date: LocalDate, val minutes: Double, va
 data class DurabilityRow(val id: Long, val date: LocalDate, val run: DurabilityProfile.Run, val stratum: Stratum?, val name: String = "", val minutes: Double = 0.0)
 data class IntervalRow(val id: Long, val date: LocalDate, val session: IntervalPerformance.Session, val name: String = "")
 /** EF of the steady window of one run, for the scatter chart. */
-data class EfPoint(val id: Long, val date: LocalDate, val ef: Double, val stratum: Stratum)
+data class EfPoint(val id: Long, val date: LocalDate, val ef: Double, val stratum: Stratum, val name: String = "")
 data class RecentRun(val a: RunAnalysis)
 
 data class CsView(
@@ -321,7 +321,7 @@ class PerformanceService(
         // The fitness view has its own window, independent of the EF section.
         val efTrendsFitness = if (set == null) emptyList() else Stratum.entries.map { EfIndex.trend(efStrata, it, today, w.trendDays, cfg) }
         val efMonthly = EfIndex.monthly(efStrata)
-        val efPoints = efStrata.map { (r, s) -> EfPoint(r.activityId, r.date, r.ef, s) }
+        val efPoints = steadyRuns.zip(efStrata).map { (run, ef) -> EfPoint(ef.first.activityId, ef.first.date, ef.first.ef, ef.second, run.name) }
         val steadyPerStratum = Stratum.entries.associateWith { s -> efStrata.count { it.second == s } }
 
         val driftAll = steadyRuns.filter { it.drift != null }

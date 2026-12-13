@@ -359,7 +359,7 @@ object PerformancePageBuilder {
             mapOf(
                 "label" to s.text,
                 "points" to r.efPoints.filter { it.stratum == s }.sortedBy { it.date }.map {
-                    mapOf("x" to it.date.toString(), "y" to round2(it.ef * 60), "id" to it.id, "t" to PerfDates.day(it.date))
+                    mapOf("x" to it.date.toString(), "y" to round2(it.ef * 60), "id" to it.id, "t" to PerfDates.day(it.date), "name" to it.name)
                 },
                 "monthly" to r.efMonthly.filter { it.stratum == s && it.medianEf != null }.map {
                     mapOf("x" to "${it.month}-15", "y" to round2(it.medianEf!! * 60), "n" to it.runs, "t" to PerfDates.month(it.month))
@@ -411,7 +411,9 @@ object PerformancePageBuilder {
         )
         val chrono = r.driftRows.sortedBy { it.date }
         charts["driftLabels"] = chrono.map { PerfDates.dayShort(it.date) }
+        charts["driftDates"] = chrono.map { it.date.toString() }
         charts["driftIds"] = chrono.map { it.id }
+        charts["driftNames"] = chrono.map { it.name }
         charts["driftTitles"] = chrono.map { PerfDates.day(it.date) + " · " + it.name }
         charts["driftValues"] = chrono.map { if (it.drift.driftAvailable) round1(it.drift.driftPct) else null }
         charts["decouplingValues"] = chrono.map { round1(it.drift.decouplingPct) }
@@ -618,7 +620,9 @@ object PerformancePageBuilder {
         )
         val chrono = r.longRuns.take(20).sortedBy { it.date }
         charts["lrLabels"] = chrono.map { PerfDates.dayShort(it.date) }
+        charts["lrDates"] = chrono.map { it.date.toString() }
         charts["lrIds"] = chrono.map { it.id }
+        charts["lrNames"] = chrono.map { it.name }
         charts["lrTitles"] = chrono.map { PerfDates.day(it.date) + " · " + it.name + " · " + "%.0f min".format(ROOT, it.minutes) }
         charts["lrEf"] = chrono.map { round1(it.thirds.efChangePct) }
         charts["lrHr"] = chrono.map { round1(it.thirds.hrChangeBpm) }

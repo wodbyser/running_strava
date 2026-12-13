@@ -7,11 +7,13 @@ import com.running.analysis.PerformanceService
 import com.running.analysis.PerformanceText
 import com.running.analysis.PerformanceWindows
 import com.running.analysis.PeriodComparisonService
+import com.running.analysis.PainService
 import com.running.analysis.CmpSort
 import com.running.analysis.DeviationPageBuilder
 import com.running.analysis.DeviationService
 import com.running.analysis.RunPageBuilder
 import com.running.strava.analysis.DateRange
+import com.running.strava.analysis.ActivityTime
 import com.running.strava.analysis.isRun
 import com.running.strava.analysis.performance.RunComparison
 import com.running.strava.spi.ActivityRepository
@@ -32,21 +34,23 @@ class PerformanceController(
     private val deviations: DeviationService,
     private val comparison: PeriodComparisonService,
     private val activityRepository: ActivityRepository,
+    private val painService: PainService,
 ) {
 
     @GetMapping("/performance")
     fun overview(model: Model, @RequestParam params: Map<String, String>): String {
         val zones = params["zones"]?.takeIf { it.isNotBlank() }
-        // A click on the Conditie tile on the dashboard carries its period along. Then the evolution chart shows
-        // exactly that window, instead of its own one-year default (improvement plan 3.1).
-        val periodFromDashboard = params["period"]?.takeIf { it.isNotBlank() && !params.containsKey("evo") }
-        val evoRange = periodFromDashboard?.let { PeriodChoice.range(it, params["from"], params["till"]) }
-        val evoDays = evoRange?.let {
-            val from = it.from ?: java.time.LocalDate.now().minusYears(3)
+        // The period you are looking at (improvement plan 3.3) is one choice above the page and sets every calculation
+        // window. A section adjusted by hand keeps its own value; those live in the folded "Instellingen".
+        val period = params["period"]?.takeIf { it.isNotBlank() } ?: "all"
+        val periodRange = PeriodChoice.range(period, params["from"], params["till"])
+        val periodDays = periodRange.let {
+            val from = it.from ?: java.time.LocalDate.now().minusYears(10)
             val till = it.till ?: java.time.LocalDate.now()
-            (java.time.temporal.ChronoUnit.DAYS.between(from, till) + 1).toInt().coerceIn(7, 1095)
+            (java.time.temporal.ChronoUnit.DAYS.between(from, till) + 1).toInt().coerceIn(1, 3650)
         }
-        val w = PerformanceWindows.from(params).let { if (evoDays != null) it.copy(evolutionDays = evoDays) else it }
+        val baseWindows = PerformanceWindows.forPeriod(periodDays)
+        val w = PerformanceWindows.from(params, baseWindows)
         val r = service.report(zones, w)
         model.addAttribute("title", "Prestaties")
         model.addAttribute("intro", PerformanceText.INTRO)
@@ -59,21 +63,42 @@ class PerformanceController(
         model.addAttribute("w", w)
         model.addAttribute("wv", w.values)
         model.addAttribute("spec", PerformanceWindows.SPEC_BY_KEY)
+        // The shared period filter (fragments :: rangeFilter) at the top of the page.
+        model.addAttribute("periodValue", PeriodChoice.normalize(period))
+        model.addAttribute("periodFrom", params["from"]?.takeIf { it.isNotBlank() })
+        model.addAttribute("periodTill", params["till"]?.takeIf { it.isNotBlank() })
+        model.addAttribute("periodText", PeriodChoice.describe(period, params["from"], params["till"]))
         // Hidden fields per period form: every other choice the user made, so changing one period keeps the rest.
-        val keep = w.changed.mapValues { it.value.toString() } + (zones?.let { mapOf("zones" to it) } ?: emptyMap())
+        val periodKeep = buildMap {
+            put("period", PeriodChoice.normalize(period))
+            params["from"]?.takeIf { it.isNotBlank() }?.let { put("from", it) }
+            params["till"]?.takeIf { it.isNotBlank() }?.let { put("till", it) }
+        }
+        val changed = w.changedAgainst(baseWindows)
+        val keep = changed.mapValues { it.value.toString() } + (zones?.let { mapOf("zones" to it) } ?: emptyMap()) + periodKeep
         model.addAttribute("keep", keep)
-        model.addAttribute("windowsChanged", w.changed.isNotEmpty())
-        model.addAttribute("resetUrl", url(zones?.let { mapOf("zones" to it) } ?: emptyMap()))
+        model.addAttribute("windowsChanged", changed.isNotEmpty())
+        model.addAttribute("resetUrl", url((zones?.let { mapOf("zones" to it) } ?: emptyMap()) + periodKeep))
         model.addAttribute("zoneUrls", listOf("" to "Standaard", "garmin" to "Garmin", "app" to "App-schatting").map { (k, label) ->
-            Triple(k, label, url(w.changed.mapValues { it.value.toString() } + if (k.isEmpty()) emptyMap() else mapOf("zones" to k)))
+            Triple(k, label, url(changed.mapValues { it.value.toString() } + periodKeep + if (k.isEmpty()) emptyMap() else mapOf("zones" to k)))
         })
+        // The runs the app found deviating: their chart point gets a ring and opens the explanation (3.3).
+        model.addAttribute("deviatingIds", deviations.deviatingIds())
+        // Shared markers on every time axis (improvement plan 3.3): the races you marked on Strava and the pain you
+        // logged. The same two lists feed the same plugin on every chart, so they never drift apart per page.
+        model.addAttribute("raceMarkers", activityRepository.findAll()
+            .filter { it.isRun() && it.workoutType == 1 }
+            .map { mapOf("date" to ActivityTime.localDate(it).toString(), "label" to it.name) })
+        model.addAttribute("painMarkers", painService.between(java.time.LocalDate.now().minusYears(5), java.time.LocalDate.now())
+            .map { mapOf("date" to it.date.toString(), "value" to it.severity, "id" to it.id) })
         // "Rustig en intervallen per maand" (improvement plan 3.1): the evolution chart that used to live on the
-        // dashboard. It follows this page's own window, or the dashboard period when the user came from a tile.
+        // dashboard. It follows the page's own viewing period, and the switch in front of it compares with the
+        // period of the same length just before it (3.3).
         val today = java.time.LocalDate.now()
-        val evoWindow = evoRange ?: DateRange(today.minusDays(w.evolutionDays.toLong()), today)
-        val evo = comparison.buildMonthlyTrend(activityRepository.findAll().filter { it.isRun() && evoWindow.contains(it) })
-        model.addAttribute("evoFromDashboard", periodFromDashboard != null)
-        model.addAttribute("evoPeriodText", periodFromDashboard?.let { PeriodChoice.describe(it, params["from"], params["till"]) })
+        val evoWindow = periodRange ?: DateRange(today.minusDays(w.evolutionDays.toLong()), today)
+        val evoRuns = activityRepository.findAll().filter { it.isRun() && evoWindow.contains(it) }
+        val evo = comparison.buildMonthlyTrend(evoRuns)
+        model.addAttribute("evoPeriodText", period?.let { PeriodChoice.describe(it, params["from"], params["till"]) })
         model.addAttribute("evoMonths", evo.map { it.month })
         model.addAttribute("evoEasyEf", evo.map { it.easyEf })
         model.addAttribute("evoIntervalEf", evo.map { it.intervalEf })
@@ -82,6 +107,14 @@ class PerformanceController(
         model.addAttribute("evoIntervalSessionCount", evo.map { it.intervalSessionCount })
         model.addAttribute("evoEasyIds", evo.map { it.easyRunIds })
         model.addAttribute("evoIntervalIds", evo.map { it.intervalSessionIds })
+        // The same-length period before this one, for the grey comparison line.
+        val evoDays = if (evoWindow.from == null) periodDays.toLong()
+            else (java.time.temporal.ChronoUnit.DAYS.between(evoWindow.from, evoWindow.till ?: today) + 1).coerceAtLeast(1)
+        val evoStart = evoWindow.from ?: today.minusDays(evoDays - 1)
+        val prevWindow = DateRange(evoStart.minusDays(evoDays), evoStart.minusDays(1))
+        val prev = comparison.buildMonthlyTrend(activityRepository.findAll().filter { it.isRun() && prevWindow.contains(it) })
+        model.addAttribute("evoPrevEasyEf", prev.map { it.easyEf })
+        model.addAttribute("evoPrevIntervalEf", prev.map { it.intervalEf })
         model.addAttribute("version", r.algorithmVersion)
         return "performance"
     }
@@ -126,6 +159,19 @@ class PerformanceController(
             s.name.lowercase() to (runUrl(id, keep + ("cmpSort" to s.name.lowercase())) + "#h-cmp")
         })
         return "performance-run"
+    }
+
+    /**
+     * Only the explanation card of one training, for the panel next to a deviating chart point (improvement plan 3.3).
+     * The same fragment and the same analysis as the analysis page: this route adds no new reasoning.
+     */
+    @GetMapping("/performance/run/{id}/why")
+    fun why(@PathVariable id: Long, model: Model): String {
+        val explanation = deviations.explain(id)?.takeIf { it.deviating }
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Deze training wijkt niet af of bestaat niet")
+        model.addAttribute("why", DeviationPageBuilder.why(explanation))
+        model.addAttribute("runId", id)
+        return "why-run"
     }
 
     @GetMapping("/performance/data")

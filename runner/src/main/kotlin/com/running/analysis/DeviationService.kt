@@ -56,6 +56,13 @@ class DeviationService(
         return DeviationDetector.report(runs, contexts, today, days, config)
     }
 
+    /**
+     * The ids of the trainings the app found deviating, for the ring on a chart point (improvement plan 3.3).
+     * One report for the whole history, so a chart page does not ask for one explanation per point.
+     */
+    fun deviatingIds(days: Int = HISTORY_DAYS): Set<Long> =
+        report(days).runs.filter { it.explained }.map { it.activityId }.toSet()
+
     private fun deviationRun(r: RunAnalysis, activity: Activity?): DeviationRun = DeviationRun(
         activityId = r.id,
         date = r.date,
@@ -130,6 +137,8 @@ class DeviationService(
     companion object {
         /** How far back a hard training can still play a role in the explanation. */
         const val LOOKBACK_DAYS = 7
+        /** How far back a chart point can carry a ring: the whole history the app holds. */
+        const val HISTORY_DAYS = 3650
         /** The config shared by both pages; kept here so the whole app uses one set of thresholds. */
         val config = ExplainConfig()
     }

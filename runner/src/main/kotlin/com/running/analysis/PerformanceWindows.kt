@@ -53,6 +53,10 @@ data class PerformanceWindows(
     /** Only the values that differ from the default, so links and forms keep the user's other choices. */
     val changed: Map<String, Int> get() = SPECS.filter { value(it.key) != it.default }.associate { it.key to value(it.key) }
 
+    /** The same, against the windows of the chosen viewing period: what the user adjusted by hand. */
+    fun changedAgainst(base: PerformanceWindows): Map<String, Int> =
+        SPECS.filter { value(it.key) != base.value(it.key) }.associate { it.key to value(it.key) }
+
     companion object {
         val DEFAULT = PerformanceWindows()
 
@@ -76,10 +80,17 @@ data class PerformanceWindows(
         val SPEC_BY_KEY: Map<String, WindowSpec> = SPECS.associateBy { it.key }
 
         /** Reads the windows from request parameters; missing or invalid values fall back to the default. */
-        fun from(params: Map<String, String?>): PerformanceWindows {
+        fun from(params: Map<String, String?>): PerformanceWindows = from(params, DEFAULT)
+
+        /**
+         * Reads the windows, with [base] as the fallback instead of the defaults (improvement plan 3.3): the one period
+         * you are looking at above the page sets every calculation window, and a section that was adjusted by hand
+         * keeps its own value.
+         */
+        fun from(params: Map<String, String?>, base: PerformanceWindows): PerformanceWindows {
             fun v(key: String): Int {
                 val spec = SPEC_BY_KEY.getValue(key)
-                return params[key]?.trim()?.toIntOrNull()?.coerceIn(spec.min, spec.max) ?: spec.default
+                return params[key]?.trim()?.toIntOrNull()?.coerceIn(spec.min, spec.max) ?: base.value(key)
             }
             val (efS, efL) = v("short").let { s -> v("long").let { l -> minOf(s, l) to maxOf(s, l) } }
             val (cS, cL) = v("consShort").let { s -> v("consLong").let { l -> minOf(s, l) to maxOf(s, l) } }
@@ -90,5 +101,37 @@ data class PerformanceWindows(
                 hrrDays = v("hrr"), powerDays = v("power"), evolutionDays = v("evo"),
             )
         }
+
+        /**
+         * Every window from one viewing period (improvement plan 3.3). The period is a number of days; each window
+         * takes it and stays inside its own allowed range, so a week never asks for a year of history and "alles"
+         * never asks for more than a window can use.
+         */
+        fun forPeriod(days: Int): PerformanceWindows {
+            val safe = maxOf(1, days)
+            fun key(k: String): Int = safe.coerceIn(SPEC_BY_KEY.getValue(k).min, SPEC_BY_KEY.getValue(k).max)
+            val weeks = maxOf(1, safe / 7)
+            val months = maxOf(1, safe / 30)
+            fun weeksOf(k: String, value: Int): Int = value.coerceIn(SPEC_BY_KEY.getValue(k).min, SPEC_BY_KEY.getValue(k).max)
+            return PerformanceWindows(
+                trendDays = key("trend"),
+                efShortDays = key("short").coerceAtMost(28).coerceAtLeast(SPEC_BY_KEY.getValue("short").min),
+                efLongDays = key("long"),
+                zoneWeeks = weeksOf("zoneWeeks", weeks),
+                driftDays = key("drift"),
+                csDays = key("cs"),
+                intensityMonths = monthsOf("months", months),
+                mixWeeks = weeksOf("mixWeeks", weeks),
+                consistencyShortWeeks = weeksOf("consShort", weeks.coerceAtMost(12)),
+                consistencyLongWeeks = weeksOf("consLong", weeks),
+                durabilityDays = key("dur"),
+                longRunDays = key("lr"),
+                hrrDays = key("hrr"),
+                powerDays = key("power"),
+                evolutionDays = key("evo"),
+            )
+        }
+
+        private fun monthsOf(k: String, value: Int): Int = value.coerceIn(SPEC_BY_KEY.getValue(k).min, SPEC_BY_KEY.getValue(k).max)
     }
 }

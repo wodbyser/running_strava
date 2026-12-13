@@ -53,6 +53,17 @@
                     'rgba(138,166,160,0.55)': 'rgba(143,179,171,0.5)',
                     '#c9d1d855': 'rgba(60,75,88,0.33)'
                 };
+                /* A translucent series colour stays translucent; only its base colour moves to the dark palette. */
+                var parts = /^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)$/.exec(value);
+                if (parts) {
+                    var base = '#' + [parts[1], parts[2], parts[3]].map(function (n) {
+                        return ('0' + parseInt(n, 10).toString(16)).slice(-2);
+                    }).join('');
+                    var mapped = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(map[base] || '');
+                    if (!mapped) return value;
+                    var alpha = parts[4] == null ? '1' : parts[4];
+                    return 'rgba(' + parseInt(mapped[1], 16) + ',' + parseInt(mapped[2], 16) + ',' + parseInt(mapped[3], 16) + ',' + alpha + ')';
+                }
                 return map[value.toLowerCase()] || value;
             },
             mapValue: function (value, dark) {
@@ -74,6 +85,21 @@
                     '--s-violet': '#8a5cc2', '--s-violet-ink': '#5b2f86', '--s-sage': '#8aa6a0', '--accent-line': '#7fc8b8'
                 };
                 var v = value.toLowerCase();
+                /* A translucent colour: put the light base back and keep the alpha (see mapColor). */
+                var parts = /^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)$/.exec(value);
+                if (parts) {
+                    var hex = '#' + [parts[1], parts[2], parts[3]].map(function (n) {
+                        return ('0' + parseInt(n, 10).toString(16)).slice(-2);
+                    }).join('');
+                    for (var key in names) {
+                        if (RC.palette[key] && RC.palette[key].toLowerCase() === hex) {
+                            var base = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(names[key]);
+                            var alpha = parts[4] == null ? '1' : parts[4];
+                            return 'rgba(' + parseInt(base[1], 16) + ',' + parseInt(base[2], 16) + ',' + parseInt(base[3], 16) + ',' + alpha + ')';
+                        }
+                    }
+                    return value;
+                }
                 for (var name in names) {
                     if (RC.palette[name] && RC.palette[name].toLowerCase() === v) return names[name];
                 }
@@ -210,6 +236,7 @@
             Chart.defaults.animation = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? false : Chart.defaults.animation;
         }
     </script>
+    <script th:src="@{/js/charts.js}" src="/js/charts.js"></script>
 </head>
 <body th:attr="data-garmin-sync=${garminSyncRunning == true ? 'running' : null}">
 <a class="skip-link" href="#main">Naar inhoud</a>

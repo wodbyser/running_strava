@@ -17,6 +17,17 @@
 
     <th:block th:replace="~{fragments :: tabs('analyse', 'performance')}"/>
 
+    <!--/* One period for the whole page (improvement plan 3.3): what you look at. The calculation windows of a
+           section stay adjustable under its own folded "Instellingen voor deze berekening". */-->
+    <form method="get" action="/performance" class="filter-bar" aria-label="Periode van deze pagina">
+        <div class="filter-row">
+            <input type="hidden" name="zones" th:if="${zonesParam != ''}" th:value="${zonesParam}">
+            <th:block th:replace="~{fragments :: rangeFilter(${periodValue}, ${periodFrom}, ${periodTill}, true)}"/>
+            <button type="submit" class="btn btn-secondary btn-sm">Toepassen</button>
+            <span class="field-hint">Deze periode geldt voor elke grafiek op de pagina. Een rekenvenster per sectie pas je aan onder "Instellingen voor deze berekening".</span>
+        </div>
+    </form>
+
     <nav class="toc" aria-label="Onderdelen van deze pagina">
         <a href="#fitness">Conditietrend</a>
         <a href="#evolution">Rustig en intervallen per maand</a>
@@ -47,7 +58,10 @@
         </div>
         <p class="trend-headline" th:text="${p.fitness.headline}">-</p>
         <p class="note" th:text="${p.fitness.sub}">-</p>
-        <th:block th:replace="~{fragments :: windowForm(${ {'trend'} }, 'fitness')}"/>
+        <details class="calc-settings">
+            <summary>Instellingen voor deze berekening</summary>
+            <th:block th:replace="~{fragments :: windowForm(${ {'trend'} }, 'fitness')}"/>
+        </details>
         <div class="trend-grid">
             <div class="trend-card" th:each="c : ${p.fitness.cards}" th:classappend="${c.tone.css}">
                 <span class="trend-arrow" aria-hidden="true" th:text="${c.arrow}">↑</span>
@@ -81,13 +95,11 @@
                 <p class="note">Efficiëntiefactor per maand: hoger = sneller bij dezelfde hartslag. Klik op een punt of staaf om de trainingen van die maand te zien.</p>
             </div>
         </div>
-        <th:block th:if="${!evoFromDashboard}">
+        <details class="calc-settings">
+            <summary>Instellingen voor deze berekening</summary>
             <th:block th:replace="~{fragments :: windowForm(${ {'evo'} }, 'evolution')}"/>
-        </th:block>
-        <p class="note" th:if="${evoFromDashboard}">
-            Periode: <span th:text="${evoPeriodText}">4 weken</span>, dezelfde als op het dashboard.
-            <a th:href="@{/performance#evolution}">Eigen venster kiezen</a>
-        </p>
+        </details>
+        <label class="compare-switch"><input type="checkbox" data-rc-compare="evolutionChart"> Vergelijk met de vorige periode</label>
         <div class="chart-box chart-box--tall">
             <canvas id="evolutionChart" role="img" aria-label="Lijngrafiek: efficiëntiefactor per maand voor rustige lopen en intervallen, met staven voor het aantal lopen en reps per maand."></canvas>
         </div>
@@ -117,7 +129,10 @@
         </div>
         <p class="lead">Hoeveel <strong>meter je per hartslag</strong> aflegt tijdens rustige, stabiele runs. Stijgt dit over weken, dan loop je even snel met minder hartslag: je aerobe basis wordt sterker.</p>
 
-        <th:block th:replace="~{fragments :: windowForm(${ {'short', 'long'} }, 'ef')}"/>
+        <details class="calc-settings">
+            <summary>Instellingen voor deze berekening</summary>
+            <th:block th:replace="~{fragments :: windowForm(${ {'short', 'long'} }, 'ef')}"/>
+        </details>
         <p class="note-xs mb-2">Elke periode wordt vergeleken met even veel dagen daarvoor.</p>
 
         <p class="callout" th:if="${p.ef.noZones}">Geen hartslagzones beschikbaar: de efficiëntie kan niet per zonegroep vergeleken worden.</p>
@@ -171,7 +186,10 @@
             <h2 id="h-cs">Kritische snelheid <span class="badge badge-est" title="Een model van de app, met onzekerheid.">app-schatting</span><th:block th:replace="~{fragments :: help(${g['cs']})}"/></h2>
         </div>
         <p class="lead">Een schatting van het snelste tempo dat je lang kunt volhouden (ongeveer je tempo voor 30 tot 60 minuten voluit), berekend uit je snelste 1, 3, 5 en 10 km van de laatste <span th:text="${w.csDays}">90</span> dagen.</p>
-        <th:block th:replace="~{fragments :: windowForm(${ {'cs'} }, 'cs')}"/>
+        <details class="calc-settings">
+            <summary>Instellingen voor deze berekening</summary>
+            <th:block th:replace="~{fragments :: windowForm(${ {'cs'} }, 'cs')}"/>
+        </details>
         <p class="callout mb-2" th:if="${!p.cs.available}" th:text="${p.cs.reason}">-</p>
         <div class="stat-grid">
             <div class="stat" th:each="t : ${p.cs.tiles}" th:classappend="${t.estimate} ? 'is-est'">
@@ -246,7 +264,10 @@
             <p class="note-xs mt-2">Het verval is de trend over alle vergelijkbare reps, niet de laatste tegenover de eerste. De variatie is de variatiecoëfficiënt van de reptempo's, met per intervaltype eigen grenzen. Reps van een andere lengte (warming-up, cooling-down of onvolledig) tellen niet mee. Statistieken pas vanaf 3 vergelijkbare reps.</p>
         </th:block>
         <h3 class="sub-head" id="hrr">Hartslagherstel na een rep <th:block th:replace="~{fragments :: help(${g['hrr']})}"/></h3>
-        <th:block th:replace="~{fragments :: windowForm(${ {'hrr'} }, 'hrr')}"/>
+        <details class="calc-settings">
+            <summary>Instellingen voor deze berekening</summary>
+            <th:block th:replace="~{fragments :: windowForm(${ {'hrr'} }, 'hrr')}"/>
+        </details>
         <p class="note" th:text="${p.hrrNote}">-</p>
         <div class="stat-grid mt-2" th:if="${!p.hrr.isEmpty()}">
             <div class="stat" th:each="t : ${p.hrr}" th:classappend="${t.tone.css}">
@@ -271,7 +292,10 @@
             <h2 id="h-drift">Hartslagdrift en ontkoppeling <span class="badge badge-calc" title="Met een vaste formule berekend uit je gemeten data.">berekend</span></h2>
         </div>
         <p class="lead">Blijft je hartslag rustig tot het einde van een stabiele run, of loopt hij op? Hoe kleiner deze waarden, hoe beter je lichaam het tempo volhoudt. Stabiele runs van de laatste <span th:text="${w.driftDays}">90</span> dagen.</p>
-        <th:block th:replace="~{fragments :: windowForm(${ {'drift'} }, 'drift')}"/>
+        <details class="calc-settings">
+            <summary>Instellingen voor deze berekening</summary>
+            <th:block th:replace="~{fragments :: windowForm(${ {'drift'} }, 'drift')}"/>
+        </details>
         <div class="stat-grid">
             <div class="stat" th:each="t : ${p.drift.tiles}" th:classappend="${t.tone.css}">
                 <span class="label"><span th:text="${t.label}">-</span><th:block th:replace="~{fragments :: help(${t.tip == null ? null : g[t.tip]})}"/></span>
@@ -317,7 +341,10 @@
             <h2 id="h-durability">Duurzaamheid op lange stabiele runs <span class="badge badge-calc" title="Met een vaste formule berekend uit je gemeten data.">berekend</span><th:block th:replace="~{fragments :: help(${g['duurzaamheid']})}"/></h2>
         </div>
         <p class="lead">Blijf je even efficiënt naarmate een lange run vordert? Per blok van 10 minuten: je efficiëntie als percentage van het basisblok. <strong>Hoe dichter bij 100 %, hoe beter</strong> je het volhoudt. Het basisblok is minuut 20-30 wanneer de run lang genoeg is en de hartslag betrouwbaar; anders minuut 10-20. Alleen stabiele runs van minstens 75 minuten.</p>
-        <th:block th:replace="~{fragments :: windowForm(${ {'dur'} }, 'durability')}"/>
+        <details class="calc-settings">
+            <summary>Instellingen voor deze berekening</summary>
+            <th:block th:replace="~{fragments :: windowForm(${ {'dur'} }, 'durability')}"/>
+        </details>
         <div class="stat-grid">
             <div class="stat" th:each="t : ${p.durability.tiles}" th:classappend="${t.tone.css}">
                 <span class="label"><span th:text="${t.label}">-</span></span>
@@ -352,7 +379,10 @@
             <h2 id="h-longruns">Lange runs: einde tegenover begin <span class="badge badge-calc" title="Met een vaste formule berekend uit je gemeten data.">berekend</span><th:block th:replace="~{fragments :: help(${g['lange-run']})}"/></h2>
         </div>
         <p class="lead">Hoe verschilt het laatste derde van je lange runs van het eerste derde? Een lagere efficiëntie of een veel hogere hartslag op het einde wijst op vermoeidheid. Ook niet-stabiele lange runs tellen mee.</p>
-        <th:block th:replace="~{fragments :: windowForm(${ {'lr'} }, 'longruns')}"/>
+        <details class="calc-settings">
+            <summary>Instellingen voor deze berekening</summary>
+            <th:block th:replace="~{fragments :: windowForm(${ {'lr'} }, 'longruns')}"/>
+        </details>
         <div class="stat-grid">
             <div class="stat" th:each="t : ${p.longRuns.tiles}" th:classappend="${t.tone.css}">
                 <span class="label"><span th:text="${t.label}">-</span><th:block th:replace="~{fragments :: help(${t.tip == null ? null : g[t.tip]})}"/></span>
@@ -393,7 +423,10 @@
         </th:block>
         <th:block th:if="${p.zones.available}">
             <p class="lead">Hoeveel minuten je per week in elke hartslagzone liep, over de laatste <span th:text="${w.zoneWeeks}">26</span> weken. Hoe hoger de zone, hoe zwaarder.</p>
-            <th:block th:replace="~{fragments :: windowForm(${ {'zoneWeeks'} }, 'zones')}"/>
+            <details class="calc-settings">
+                <summary>Instellingen voor deze berekening</summary>
+                <th:block th:replace="~{fragments :: windowForm(${ {'zoneWeeks'} }, 'zones')}"/>
+            </details>
             <th:block th:if="${p.zones.recentLabel != ''}">
                 <p class="note mb-2" th:text="${p.zones.recentLabel}">-</p>
                 <div class="zone-bar" role="img" aria-label="Verdeling van je looptijd over de zones in de laatste 4 weken; zie de legende hieronder">
@@ -428,7 +461,10 @@
             <h2 id="h-intensity">Intensiteit en soort trainingen <span class="badge badge-est" title="Een groepering van de app.">app-schatting</span><th:block th:replace="~{fragments :: help(${g['intensiteit']})}"/></h2>
         </div>
         <p class="lead">Welk deel van je looptijd was makkelijk, matig of zwaar, per maand? En welke soort trainingen deed je, per blok van 4 weken?</p>
-        <th:block th:replace="~{fragments :: windowForm(${ {'months', 'mixWeeks'} }, 'intensity')}"/>
+        <details class="calc-settings">
+            <summary>Instellingen voor deze berekening</summary>
+            <th:block th:replace="~{fragments :: windowForm(${ {'months', 'mixWeeks'} }, 'intensity')}"/>
+        </details>
         <p class="note-xs mt-2">Klik op een staaf om de runs van die maand te zien.</p>
         <div class="chart-box" th:if="${!p.charts['intLabels'].isEmpty()}"><canvas id="intensityChart" role="img" aria-label="Aandeel makkelijk, matig en zwaar per maand"></canvas></div>
         <h3 class="sub-head" th:if="${!p.charts['mixLabels'].isEmpty()}">Soort trainingen per 4 weken <th:block th:replace="~{fragments :: help(${g['sessietype']})}"/></h3>
@@ -449,7 +485,10 @@
             <h2 id="h-consistency">Regelmaat <span class="badge badge-calc" title="Geteld uit je runs.">berekend</span></h2>
         </div>
         <p class="lead">Hoe constant train je? Alleen volledige weken (maandag tot zondag) tellen; de lopende week niet.</p>
-        <th:block th:replace="~{fragments :: windowForm(${ {'consShort', 'consLong'} }, 'consistency')}"/>
+        <details class="calc-settings">
+            <summary>Instellingen voor deze berekening</summary>
+            <th:block th:replace="~{fragments :: windowForm(${ {'consShort', 'consLong'} }, 'consistency')}"/>
+        </details>
         <p class="callout" th:if="${!p.consistency.available}" th:text="${p.consistency.message}">-</p>
         <th:block th:if="${p.consistency.available}">
             <p class="note-xs mt-2">Klik op een week om de runs van die week te zien.</p>
@@ -484,7 +523,10 @@
         <div class="card-head">
             <h2 id="h-power">Loopvermogen <span class="badge badge-calc" title="Gemeten door je horloge of voetsensor.">gemeten door je apparaat</span><th:block th:replace="~{fragments :: help(${g['vermogen']})}"/></h2>
         </div>
-        <th:block th:replace="~{fragments :: windowForm(${ {'power'} }, 'power')}"/>
+        <details class="calc-settings">
+            <summary>Instellingen voor deze berekening</summary>
+            <th:block th:replace="~{fragments :: windowForm(${ {'power'} }, 'power')}"/>
+        </details>
         <p class="note" th:text="${p.powerNote}">-</p>
         <div class="stat-grid mt-2" th:if="${!p.power.isEmpty()}">
             <div class="stat stat-text" th:each="t : ${p.power}" th:classappend="${t.tone.css}">
@@ -556,85 +598,173 @@
     </section>
 
     <script th:inline="javascript">
+        /* Every time chart on this page is one building block (improvement plan 3.3): RC.timeChart. The page only
+           says what the data is; hover, the tooltip, the click target, the shared markers and the explanation panel
+           all come from /js/charts.js, so they are the same on every page. */
         (function () {
-            if (!window.Chart) return;
+            if (!window.RC || !window.RC.timeChart) return;
             var C = /*[[${p.charts}]]*/ {};
+            var DEVIATING = /*[[${deviatingIds}]]*/ [];
+            var RACES = /*[[${raceMarkers}]]*/ [];
+            var PAIN = /*[[${painMarkers}]]*/ [];
             var palette = ['#0e6655', '#c2410c', '#2f6db0', '#8a6500', '#5b2f86', '#15202b'];
             var zoneCols = ['#2f6db0', '#26764a', '#8a6500', '#c2410c', '#a8261b'];
             var MONTHS = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+
             function ts(iso) { return new Date(iso + 'T12:00:00').getTime(); }
             function monthTick(v) { var d = new Date(v); return MONTHS[d.getMonth()] + ' ' + String(d.getFullYear()).slice(2); }
             function paceTick(v) { v = Math.round(v); return Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0'); }
-            function openRun(chart, evt, getId) {
-                var pts = chart.getElementsAtEventForMode(evt, 'nearest', { intersect: true }, true);
-                if (pts.length) { var id = getId(pts[0]); if (id) window.location.href = '/performance/run/' + id; }
-            }
-            function titles(arr) { return { title: function (items) { return items.length ? arr[items[0].dataIndex] : ''; } }; }
+            function signed(v, digits) { return (v > 0 ? '+' : '') + RC.num(v, digits == null ? 1 : digits); }
+            var shared = (RACES.length || PAIN.length) ? { races: RACES, pain: PAIN } : null;
 
-            var ef = document.getElementById('efChart');
-            if (ef) {
-                var ds = [];
+            /* 1. Efficiëntie: one dot per steady run, the monthly median as the line you read. */
+            if (C.efPoints && C.efPoints.length) {
+                var efSeries = [];
                 C.efPoints.forEach(function (s, i) {
-                    var col = palette[i];
-                    ds.push({ type: 'scatter', label: s.label + ': per run', data: s.points.map(function (p) { return { x: ts(p.x), y: p.y, id: p.id, t: p.t }; }), backgroundColor: col + '55', borderColor: col, pointRadius: 3, pointHoverRadius: 5 });
-                    var line = [];
-                    s.monthly.forEach(function (p, k) {
-                        if (k > 0 && ts(p.x) - ts(s.monthly[k - 1].x) > 45 * 864e5) line.push({ x: ts(p.x) - 864e5, y: null });
-                        line.push({ x: ts(p.x), y: p.y, n: p.n, t: p.t });
+                    var col = palette[i % palette.length];
+                    efSeries.push({
+                        label: s.label + ': per run', kind: 'scatter', color: col, radius: 3,
+                        points: s.points.map(function (p) { return { x: ts(p.x), y: p.y, id: p.id, date: p.x, name: p.name }; }),
+                        format: function (v) { return RC.numFixed(v, 2); }
                     });
-                    ds.push({ type: 'line', label: s.label + ': mediaan per maand', data: line, borderColor: col, backgroundColor: col, borderWidth: 2.5, pointRadius: 2, tension: 0, spanGaps: false, borderDash: i === 0 ? [] : [6, 4] });
+                    efSeries.push({
+                        label: s.label + ': mediaan per maand', color: col, width: 2.5, radius: 2,
+                        dash: i === 0 ? [] : [6, 4],
+                        points: s.monthly.map(function (p) { return { x: ts(p.x), y: p.y, title: RC.dateFull(p.x, 'month'), n: p.n }; }),
+                        format: function (v, raw) { return RC.num(v, 2) + (raw && raw.n ? ' (' + raw.n + ' runs)' : ''); }
+                    });
                 });
-                new Chart(ef, { data: { datasets: ds }, options: { maintainAspectRatio: false,
-                    onClick: function (e) { openRun(this, e, function (el) { return ds[el.datasetIndex].data[el.index].id; }); },
-                    scales: { x: { type: 'linear', ticks: { callback: monthTick, maxTicksLimit: 10 } }, y: { title: RC.axisTitle('Meter per hartslag', 'm/slag') } },
-                    plugins: { tooltip: { callbacks: {
-                        title: function (items) { return items.length ? items[0].raw.t : ''; },
-                        label: function (c) { return c.dataset.label + ': ' + c.raw.y.toFixed(2) + ' m' + (c.raw.n ? ' (' + c.raw.n + ' runs)' : ''); } } } } } });
+                RC.timeChart('efChart', {
+                    xType: 'linear', pointTooltip: true, unit: 'm/slag', digits: 2, yBeginAtZero: false,
+                    yTitle: 'Meter per hartslag', yShort: 'm/slag', xTick: monthTick,
+                    deviating: DEVIATING, runUrl: '/performance/run/', series: efSeries
+                });
             }
 
-            var z = document.getElementById('zoneChart');
-            if (z) {
-                new Chart(z, { type: 'bar', data: { labels: C.zoneLabels, datasets: C.zoneSeries.map(function (v, i) { return { label: 'Zone ' + (i + 1), data: v, backgroundColor: zoneCols[i] }; }) },
-                    options: Object.assign({ maintainAspectRatio: false, scales: { x: { stacked: true }, y: { stacked: true, title: RC.axisTitle('Minuten per week', 'min') } },
-                        plugins: { tooltip: { callbacks: Object.assign(titles(C.zoneTitles), { label: function (c) { return c.dataset.label + ' (' + C.zoneRanges[c.datasetIndex] + '): ' + Math.round(c.raw) + ' min'; } }) } } },
-                        RC.link(function (i) { return RC.rangeUrl(C.zoneStarts[i], RC.addDays(C.zoneStarts[i], 6), 'run'); })) });
+            /* 2. Tijd in zones per week: stacked minutes, one period per bar. */
+            if (C.zoneLabels && C.zoneLabels.length) {
+                RC.timeChart('zoneChart', {
+                    grain: 'week', labels: C.zoneLabels, dates: C.zoneStarts, stacked: true,
+                    unit: 'min', yTitle: 'Minuten per week', yShort: 'min',
+                    titleFor: function (i) { return C.zoneTitles[i]; },
+                    rangeUrls: C.zoneStarts.map(function (s) { return RC.rangeUrl(s, RC.addDays(s, 6), 'run'); }),
+                    series: C.zoneSeries.map(function (v, i) { return { label: 'Zone ' + (i + 1), values: v, color: zoneCols[i], bar: true }; })
+                });
             }
 
-            var dr = document.getElementById('driftChart');
-            if (dr) {
-                new Chart(dr, { type: 'line', data: { labels: C.driftLabels, datasets: [
-                    { label: 'Ontkoppeling', data: C.decouplingValues, showLine: false, pointRadius: 4, pointStyle: 'circle', borderColor: palette[0], backgroundColor: palette[0] },
-                    { label: 'Hartslagdrift', data: C.driftValues, showLine: false, pointRadius: 4, pointStyle: 'triangle', borderColor: palette[1], backgroundColor: palette[1] },
-                    { label: 'Vuistregel 5 %', data: C.driftLabels.map(function () { return 5; }), borderColor: '#5b6875', borderDash: [6, 4], borderWidth: 1.5, pointRadius: 0, pointHoverRadius: 0 }
-                ] }, options: Object.assign({ maintainAspectRatio: false, scales: { x: { ticks: { maxTicksLimit: 12 } }, y: { title: RC.axisTitle('% (lager = beter)', '%') } },
-                    plugins: { tooltip: { filter: function (c) { return c.datasetIndex < 2; }, callbacks: Object.assign(titles(C.driftTitles), { label: function (c) { return c.dataset.label + ': ' + (c.raw > 0 ? '+' : '') + c.raw + ' %'; } }) } } },
-                    RC.link(function (i, d) { return d < 2 ? '/performance/run/' + C.driftIds[i] : null; }, { intersect: true })) });
+            /* 3. Drift: decoupling and heart-rate drift per steady run, with the 5 % rule as a dashed line. */
+            if (C.driftDates && C.driftDates.length) {
+                RC.timeChart('driftChart', {
+                    grain: 'day', labels: C.driftLabels, dates: C.driftDates, unit: '%',
+                    yTitle: '% (lager = beter)', yShort: '%', yBeginAtZero: false, dayRecovery: false,
+                    names: C.driftNames, deviating: DEVIATING, runUrl: '/performance/run/',
+                    series: [
+                        { label: 'Ontkoppeling', values: C.decouplingValues, ids: C.driftIds, color: 's1', showLine: false, radius: 4, digits: 1, format: function (v) { return signed(v, 1); } },
+                        { label: 'Hartslagdrift', values: C.driftValues, ids: C.driftIds, color: 's2', showLine: false, radius: 4, shape: 'triangle', digits: 1, format: function (v) { return signed(v, 1); } },
+                        { label: 'Vuistregel 5 %', values: C.driftDates.map(function () { return 5; }), color: 'muted', dash: [6, 4], width: 1.5, radius: 0, digits: 0 }
+                    ]
+                });
             }
 
-            var it = document.getElementById('intensityChart');
-            if (it) {
-                new Chart(it, { type: 'bar', data: { labels: C.intLabels, datasets: [
-                    { label: 'Makkelijk (zone 1-2)', data: C.intEasy, backgroundColor: '#26764a' },
-                    { label: 'Matig (zone 3)', data: C.intModerate, backgroundColor: '#d99a1c' },
-                    { label: 'Zwaar (zone 4-5)', data: C.intHard, backgroundColor: '#c2410c' }
-                ] }, options: Object.assign({ maintainAspectRatio: false, scales: { x: { stacked: true }, y: { stacked: true, max: 100, title: RC.axisTitle('% van de looptijd', '%') } },
-                    plugins: { tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + Math.round(c.raw) + ' %'; }, afterTitle: function (items) { return items.length ? C.intRuns[items[0].dataIndex] + ' runs' : ''; } } } } },
-                    RC.link(function (i) { return RC.monthUrl(C.intMonths[i], 'run'); })) });
+            /* 4. Duurzaamheid: efficiency per 10-minute block, one line per run. */
+            if (C.durSeries && C.durSeries.length) {
+                var lastMin = Math.max.apply(null, C.durSeries.map(function (s) { return s.points.length ? s.points[s.points.length - 1].x + 10 : 20; }));
+                RC.timeChart('durChart', {
+                    xType: 'linear', pointTooltip: true, yBeginAtZero: false,
+                    yTitle: 'Efficiëntie, % van het basisblok', yShort: '%', xTitle: 'Minuut in de run', xShort: 'min',
+                    xTick: function (v) { return Math.round(v) + "'"; },
+                    deviating: DEVIATING, runUrl: '/performance/run/',
+                    titleFor: function (i, raw) { return raw && raw.x != null ? 'Vanaf minuut ' + raw.x : ''; },
+                    series: C.durSeries.map(function (s, i) {
+                        var last = i === C.durSeries.length - 1;
+                        return {
+                            label: s.label, color: last ? 's1' : 'muted', width: last ? 3 : 1.5, radius: last ? 3 : 1.5,
+                            points: s.points.map(function (p) { return { x: p.x, y: p.y, id: s.id, name: s.label }; })
+                        };
+                    }).concat([{
+                        label: '100 % = basisblok', color: 'muted', dash: [6, 4], width: 1.5, radius: 0,
+                        points: [{ x: 10, y: 100 }, { x: lastMin, y: 100 }]
+                    }])
+                });
             }
 
-            var mx = document.getElementById('mixChart');
-            if (mx) {
+            /* 5. Lange runs: efficiency change between the first and the last third. */
+            if (C.lrDates && C.lrDates.length) {
+                RC.timeChart('lrChart', {
+                    grain: 'day', labels: C.lrLabels, dates: C.lrDates, unit: '%',
+                    yTitle: 'Efficiëntie, verandering in %', yShort: '%', yBeginAtZero: false,
+                    names: C.lrNames, deviating: DEVIATING, runUrl: '/performance/run/',
+                    series: [{
+                        label: 'Efficiëntie laatste derde tegenover eerste derde', values: C.lrEf, ids: C.lrIds, bar: true,
+                        colors: C.lrEf.map(function (v) { return v < -5 ? '#d99a1c' : '#0e6655'; }),
+                        format: function (v) { return signed(v, 1); }
+                    }],
+                    note: function (i) { return 'Hartslag: ' + signed(C.lrHr[i], 1) + ' bpm'; }
+                });
+            }
+
+            /* 6. Intervallen: the average rep pace of a repeated session, faster is higher on the axis. */
+            if (C.intervalGroups && C.intervalGroups.length) {
+                RC.timeChart('intervalChart', {
+                    xType: 'linear', pointTooltip: true, yReverse: true, unit: '',
+                    yTitle: 'Gem. reptempo (min/km)', yShort: 'min/km', yTick: paceTick, xTick: monthTick,
+                    deviating: DEVIATING, runUrl: '/performance/run/',
+                    series: C.intervalGroups.map(function (g, i) {
+                        return {
+                            label: g.label, color: palette[i % palette.length],
+                            points: g.points.map(function (p) { return { x: ts(p.x), y: p.y, id: p.id, title: p.t }; }),
+                            format: function (v) { return paceTick(v) + ' /km'; }
+                        };
+                    })
+                });
+            }
+
+            /* 7. Intensiteit per maand: the share of easy, moderate and hard time. */
+            if (C.intLabels && C.intLabels.length) {
+                RC.timeChart('intensityChart', {
+                    grain: 'month', labels: C.intLabels, dates: C.intMonths, stacked: true, yMax: 100, unit: '%',
+                    yTitle: '% van de looptijd', yShort: '%',
+                    titleFor: function (i) { return RC.dateFull(C.intMonths[i], 'month'); },
+                    note: function (i) { return C.intRuns[i] + ' runs'; },
+                    rangeUrls: C.intMonths.map(function (m) { return RC.monthUrl(m, 'run'); }),
+                    series: [
+                        { label: 'Makkelijk (zone 1-2)', values: C.intEasy, color: 'green', bar: true },
+                        { label: 'Matig (zone 3)', values: C.intModerate, color: 'warn', bar: true },
+                        { label: 'Zwaar (zone 4-5)', values: C.intHard, color: 'orange', bar: true }
+                    ]
+                });
+            }
+
+            /* 8. Soort trainingen per 4 weken. */
+            if (C.mixLabels && C.mixLabels.length) {
                 var typeCols = { STEADY: '#26764a', STRIDES: '#7fc8b8', TEMPO: '#8a6500', INTERVAL: '#c2410c', RACE: '#2f6db0' };
-                new Chart(mx, { type: 'bar', data: { labels: C.mixLabels, datasets: C.mixSeries.map(function (s) { return { label: s.label, data: s.data, backgroundColor: typeCols[s.type] }; }) },
-                    options: Object.assign({ maintainAspectRatio: false, scales: { x: { stacked: true }, y: { stacked: true, title: RC.axisTitle('Aantal trainingen', 'aantal'), ticks: { precision: 0 } } },
-                        plugins: { tooltip: { callbacks: titles(C.mixTitles) } } },
-                        RC.link(function (i) { return RC.rangeUrl(C.mixStarts[i], RC.addDays(C.mixStarts[i], 27), 'run'); })) });
+                RC.timeChart('mixChart', {
+                    grain: 'week', labels: C.mixLabels, dates: C.mixStarts, stacked: true, unit: '',
+                    yTitle: 'Aantal trainingen', yShort: 'aantal',
+                    titleFor: function (i) { return C.mixTitles[i]; },
+                    rangeUrls: C.mixStarts.map(function (s) { return RC.rangeUrl(s, RC.addDays(s, 27), 'run'); }),
+                    series: C.mixSeries.map(function (s) { return { label: s.label, values: s.data, color: typeCols[s.type], bar: true }; })
+                });
             }
 
+            /* 9. Regelmaat: kilometres per week as bars, the number of runs as the line. */
+            if (C.weekLabels && C.weekLabels.length) {
+                RC.timeChart('weekChart', {
+                    grain: 'week', labels: C.weekLabels, dates: C.weekStarts,
+                    yTitle: 'Kilometer per week', yShort: 'km', y2Title: 'Runs per week', y2Short: 'runs',
+                    titleFor: function (i) { return C.weekTitles[i]; },
+                    rangeUrls: C.weekStarts.map(function (s) { return RC.rangeUrl(s, RC.addDays(s, 6), 'run'); }),
+                    series: [
+                        { label: 'Kilometer', values: C.weekKm, color: 'accent', bar: true, unit: 'km', digits: 1 },
+                        { label: 'Aantal runs', values: C.weekRuns, color: 'orange', axis: 'y2', radius: 2, unit: 'runs', digits: 0 }
+                    ]
+                });
+            }
 
-            var evoCanvas = document.getElementById('evolutionChart');
-            if (evoCanvas) {
-                var evoMonths = /*[[${evoMonths}]]*/ [];
+            /* 10. Rustig en intervallen per maand, with the same-length period before it as the grey line. */
+            var evoMonths = /*[[${evoMonths}]]*/ [];
+            var evo = document.getElementById('evolutionChart');
+            if (evo && evoMonths.length) {
                 var evoEasyEf = /*[[${evoEasyEf}]]*/ [];
                 var evoIntervalEf = /*[[${evoIntervalEf}]]*/ [];
                 var evoEasyRunCount = /*[[${evoEasyRunCount}]]*/ [];
@@ -642,136 +772,35 @@
                 var evoIntervalSessionCount = /*[[${evoIntervalSessionCount}]]*/ [];
                 var evoEasyIds = /*[[${evoEasyIds}]]*/ [];
                 var evoIntervalIds = /*[[${evoIntervalIds}]]*/ [];
-                if (evoMonths.length > 0) {
-                    // Low-data months get a hollow point (shape + fill, not colour alone).
-                    var lowEasy = function (i) { return (evoEasyRunCount[i] || 0) < 3; };
-                    var lowInt = function (i) { return (evoIntervalSessionCount[i] || 0) < 2; };
-                    new Chart(evoCanvas, {
-                        data: {
-                            labels: evoMonths,
-                            datasets: [
-                                {
-                                    type: 'line', label: 'Rustige lopen (EF)', data: evoEasyEf,
-                                    borderColor: RC.s1, borderWidth: 2, spanGaps: true, tension: 0,
-                                    pointStyle: 'circle', pointRadius: 4, pointHoverRadius: 6,
-                                    pointBackgroundColor: function (c) { return lowEasy(c.dataIndex) ? RC.css('--surface', '#fff') : RC.s1; },
-                                    pointBorderColor: RC.s1,
-                                    yAxisID: 'y', order: 1,
-                                },
-                                {
-                                    type: 'line', label: 'Intervallen (EF)', data: evoIntervalEf,
-                                    borderColor: RC.s2, borderWidth: 2, borderDash: [6, 4], spanGaps: true, tension: 0,
-                                    pointStyle: 'triangle', pointRadius: 5, pointHoverRadius: 7,
-                                    pointBackgroundColor: function (c) { return lowInt(c.dataIndex) ? RC.css('--surface', '#fff') : RC.s2; },
-                                    pointBorderColor: RC.s2,
-                                    yAxisID: 'y', order: 1,
-                                },
-                                {
-                                    type: 'bar', label: 'Aantal rustige lopen', data: evoEasyRunCount,
-                                    backgroundColor: 'rgba(21,32,43,0.22)', yAxisID: 'yCount', order: 3, barPercentage: 0.5,
-                                    pointStyle: 'rect',
-                                },
-                                {
-                                    type: 'bar', label: 'Aantal interval-reps', data: evoIntervalRepCount,
-                                    backgroundColor: 'rgba(194,65,12,0.22)', borderColor: 'rgba(194,65,12,0.6)', borderWidth: { top: 1 },
-                                    yAxisID: 'yCount', order: 3, barPercentage: 0.5, pointStyle: 'rect',
-                                },
-                            ]
-                        },
-                        options: {
-                            responsive: true,
-                            maintainAspectRatio: false,
-                            interaction: { mode: 'index', intersect: false },
-                            ...RC.link(function (i, ds) {
-                                var month = RC.monthYear(evoMonths[i] + '-01');
-                                // Datasets 0 and 2 are the easy runs (line, bars); 1 and 3 the interval sessions.
-                                return ds % 2 === 0
-                                    ? RC.idsUrl(evoEasyIds[i], 'rustige lopen ' + month)
-                                    : RC.idsUrl(evoIntervalIds[i], 'intervaltrainingen ' + month);
-                            }, { intersect: true }),
-                            plugins: {
-                                legend: { display: true, position: RC.narrow() ? 'bottom' : 'top' },
-                                tooltip: {
-                                    callbacks: {
-                                        title: function (items) { return items.length ? RC.monthLong(evoMonths[items[0].dataIndex] + '-01') : ''; },
-                                        label: function (item) {
-                                            if (item.raw == null) return null;
-                                            return item.dataset.yAxisID === 'y'
-                                                ? item.dataset.label + ': ' + Number(item.raw).toPrecision(3) + ' m/s per bpm'
-                                                : item.dataset.label + ': ' + item.raw;
-                                        },
-                                        afterBody: function (items) {
-                                            if (!items.length) return [];
-                                            var idx = items[0].dataIndex;
-                                            var easyN = evoEasyRunCount[idx] || 0;
-                                            var intN = evoIntervalRepCount[idx] || 0;
-                                            var sessN = evoIntervalSessionCount[idx] || 0;
-                                            return [
-                                                '',
-                                                'Gebaseerd op: ' + easyN + ' rustige loop(en), ' + intN + ' rep(s) uit ' + sessN + ' intervalsessie(s)',
-                                                (easyN < 3 || sessN < 2) ? 'Let op: weinig data deze maand, neem met een korrel zout' : '',
-                                            ].filter(function (l) { return l !== ''; });
-                                        }
-                                    }
-                                }
-                            },
-                            scales: {
-                                y: {
-                                    position: 'left',
-                                    title: RC.axisTitle('Efficiëntiefactor (m/s per bpm) · as begint niet bij 0', 'EF'),
-                                    grid: { color: RC.line },
-                                },
-                                yCount: {
-                                    position: 'right',
-                                    title: RC.axisTitle('Aantal lopen / reps', 'aantal'),
-                                    grid: { display: false },
-                                    beginAtZero: true,
-                                },
-                                x: { title: RC.axisTitle('Maand'), grid: { display: false }, ticks: { autoSkip: true, maxTicksLimit: RC.narrow() ? 6 : 14, maxRotation: 0, callback: function (v) { return RC.monthYear(evoMonths[v] + '-01'); } } },
-                            }
-                        }
-                    });
-                } else {
-                    evoCanvas.parentElement.outerHTML = '<div class="chart-empty">Geen lopen met hartslag in deze periode.</div>';
-                }
-            }
-
-            var wk = document.getElementById('weekChart');
-            if (wk) {
-                new Chart(wk, { data: { labels: C.weekLabels, datasets: [
-                    { type: 'bar', label: 'Kilometer', data: C.weekKm, backgroundColor: '#0e6655', yAxisID: 'y', order: 2 },
-                    { type: 'line', label: 'Aantal runs', data: C.weekRuns, borderColor: '#c2410c', backgroundColor: '#c2410c', pointRadius: 2, borderWidth: 2, tension: 0, yAxisID: 'y2', order: 1 }
-                ] }, options: Object.assign({ maintainAspectRatio: false, scales: { x: { ticks: { maxTicksLimit: 13 } }, y: { title: RC.axisTitle('Kilometer per week', 'km') }, y2: { position: 'right', grid: { display: false }, ticks: { precision: 0 }, title: RC.axisTitle('Runs per week', 'runs') } },
-                    plugins: { tooltip: { callbacks: titles(C.weekTitles) } } },
-                    RC.link(function (i) { return RC.rangeUrl(C.weekStarts[i], RC.addDays(C.weekStarts[i], 6), 'run'); })) });
-            }
-
-            var du = document.getElementById('durChart');
-            if (du) {
-                var dds = C.durSeries.map(function (s, i) { var last = i === C.durSeries.length - 1; return { label: s.label, data: s.points, borderColor: palette[i % palette.length], backgroundColor: palette[i % palette.length], borderWidth: last ? 3 : 1.5, pointRadius: last ? 3 : 1.5, tension: 0.2, id: s.id }; });
-                dds.push({ label: '100 % = basisblok', data: [{ x: 10, y: 100 }, { x: Math.max.apply(null, C.durSeries.map(function (s) { return s.points.length ? s.points[s.points.length - 1].x + 10 : 20; })), y: 100 }], borderColor: '#5b6875', borderDash: [6, 4], borderWidth: 1.5, pointRadius: 0, pointHoverRadius: 0 });
-                new Chart(du, { type: 'line', data: { datasets: dds }, options: { maintainAspectRatio: false, parsing: true,
-                    onClick: function (e) { openRun(this, e, function (el) { return dds[el.datasetIndex].id; }); },
-                    scales: { x: { type: 'linear', title: RC.axisTitle('Minuut in de run', 'min') }, y: { title: RC.axisTitle('Efficiëntie, % van het basisblok', '%') } },
-                    plugins: { tooltip: { filter: function (c) { return c.dataset.id; }, callbacks: { title: function (items) { return items.length ? 'Vanaf minuut ' + items[0].raw.x : ''; }, label: function (c) { return c.dataset.label + ': ' + c.raw.y + ' %'; } } } } } });
-            }
-
-            var lr = document.getElementById('lrChart');
-            if (lr) {
-                new Chart(lr, { type: 'bar', data: { labels: C.lrLabels, datasets: [
-                    { label: 'Efficiëntie laatste derde tegenover eerste derde', data: C.lrEf, backgroundColor: C.lrEf.map(function (v) { return v < -5 ? '#d99a1c' : '#0e6655'; }) }
-                ] }, options: Object.assign({ maintainAspectRatio: false, scales: { y: { title: RC.axisTitle('Efficiëntie, verandering in %', '%') } },
-                    plugins: { legend: { display: false }, tooltip: { callbacks: Object.assign(titles(C.lrTitles), { label: function (c) { return 'Efficiëntie: ' + (c.raw > 0 ? '+' : '') + c.raw + ' %, hartslag: ' + (C.lrHr[c.dataIndex] > 0 ? '+' : '') + C.lrHr[c.dataIndex] + ' bpm'; } }) } } },
-                    RC.link(function (i) { return '/performance/run/' + C.lrIds[i]; })) });
-            }
-
-            var iv = document.getElementById('intervalChart');
-            if (iv) {
-                var ids = C.intervalGroups.map(function (g, i) { return { label: g.label, data: g.points.map(function (p) { return { x: ts(p.x), y: p.y, t: p.t, id: p.id }; }), borderColor: palette[i % palette.length], backgroundColor: palette[i % palette.length], pointRadius: 3, borderWidth: 2, tension: 0 }; });
-                new Chart(iv, { type: 'line', data: { datasets: ids }, options: { maintainAspectRatio: false,
-                    onClick: function (e) { openRun(this, e, function (el) { return ids[el.datasetIndex].data[el.index].id; }); },
-                    scales: { x: { type: 'linear', ticks: { callback: monthTick, maxTicksLimit: 10 } }, y: { reverse: true, ticks: { callback: paceTick }, title: RC.axisTitle('Gem. reptempo (min/km)', 'min/km') } },
-                    plugins: { tooltip: { callbacks: { title: function (items) { return items.length ? items[0].raw.t : ''; }, label: function (c) { return c.dataset.label + ': ' + paceTick(c.raw.y) + ' /km'; } } } } } });
+                var evoPrevEasyEf = /*[[${evoPrevEasyEf}]]*/ [];
+                var lowEasy = evoEasyRunCount.map(function (n) { return (n || 0) < 3; });
+                var lowInt = evoIntervalSessionCount.map(function (n) { return (n || 0) < 2; });
+                RC.timeChart(evo, {
+                    grain: 'month', labels: evoMonths, dates: evoMonths, yBeginAtZero: false,
+                    yTitle: 'Efficiëntiefactor (m/s per bpm) · as begint niet bij 0', yShort: 'EF',
+                    y2Title: 'Aantal lopen / reps', y2Short: 'aantal', legend: true,
+                    titleFor: function (i) { return RC.dateFull(evoMonths[i], 'month'); },
+                    note: function (i) {
+                        var easyN = evoEasyRunCount[i] || 0, intN = evoIntervalRepCount[i] || 0, sessN = evoIntervalSessionCount[i] || 0;
+                        return 'Gebaseerd op: ' + easyN + ' rustige loop(en), ' + intN + ' rep(s) uit ' + sessN + ' intervalsessie(s)'
+                            + ((easyN < 3 || sessN < 2) ? ' · weinig data deze maand' : '');
+                    },
+                    previous: { values: evoPrevEasyEf, label: 'Vorige periode: rustige lopen' },
+                    urlFor: function (i, ds) {
+                        var month = RC.dateFull(evoMonths[i], 'month');
+                        return ds % 2 === 0
+                            ? RC.idsUrl(evoEasyIds[i], 'rustige lopen ' + month)
+                            : RC.idsUrl(evoIntervalIds[i], 'intervaltrainingen ' + month);
+                    },
+                    series: [
+                        { label: 'Rustige lopen (EF)', values: evoEasyEf, color: 's1', shape: 'circle', radius: 4, hollowAt: lowEasy, unit: 'm/s per bpm', digits: 3, spanGaps: true },
+                        { label: 'Intervallen (EF)', values: evoIntervalEf, color: 's2', shape: 'triangle', radius: 5, hollowAt: lowInt, dash: [6, 4], unit: 'm/s per bpm', digits: 3, spanGaps: true },
+                        { label: 'Aantal rustige lopen', values: evoEasyRunCount, color: 'rgba(21,32,43,0.22)', bar: true, axis: 'y2', thick: 18 },
+                        { label: 'Aantal interval-reps', values: evoIntervalRepCount, color: 'rgba(194,65,12,0.22)', bar: true, axis: 'y2', thick: 18 }
+                    ]
+                });
+            } else if (evo) {
+                evo.parentElement.outerHTML = '<div class="chart-empty">Geen lopen met hartslag in deze periode.</div>';
             }
         })();
     </script>
