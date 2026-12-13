@@ -1,22 +1,7 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
-    <a href="/activities" class="back-link">&larr; Alle trainingen</a>
-
-    <div class="page-head">
-        <div>
-            <h1 id="h-activity" th:text="${a.name}">-</h1>
-            <p class="page-meta">
-                <span class="badge" th:classappend="'badge-' + ${a.typeClass}" th:text="${a.type}">-</span>
-                <span th:text="${a.date}">-</span>
-            </p>
-        </div>
-        <div class="actions">
-            <a th:if="${a.isRun}" th:href="@{/rate-training/{id}(id=${a.id})}" class="btn btn-secondary btn-sm">Beoordeling</a>
-            <a th:if="${a.isRun && stravaUsed}" th:href="@{/performance/run/{id}(id=${a.id})}" class="btn btn-secondary btn-sm">Prestatie-analyse</a>
-            <a th:if="${stravaUsed}" th:href="${a.stravaUrl}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Bekijk op Strava &rarr;<span class="sr-only"> (opent in nieuw tabblad)</span></a>
-        </div>
-    </div>
+    <th:block th:replace="~{fragments :: runHeader(${runHeader}, 'overview')}"/>
 
     <section class="card" aria-label="Kerncijfers">
         <div class="stat-grid">

@@ -222,117 +222,46 @@
             </svg>
             Running Coach
         </a>
-        <nav class="nav" id="mainNav" aria-label="Hoofdnavigatie">
-            <a href="/" data-match="exact">Dashboard</a>
-            <details class="nav-menu">
-                <summary>Trainingen</summary>
-                <div class="nav-panel">
-                    <a href="/activities" data-match="/activities /activity/">
-                        <span class="nav-item-title">Alle trainingen</span>
-                        <span class="nav-item-desc">Elke run met rondetijden en details</span>
-                    </a>
-                    <a href="/compare-runs" data-match="/compare-runs">
-                        <span class="nav-item-title">Trainingen vergelijken</span>
-                        <span class="nav-item-desc">2 tot 20 runs naast elkaar: wie was het best?</span>
-                    </a>
-                    <a href="/pbs" data-match="/pbs">
-                        <span class="nav-item-title">Persoonlijke records</span>
-                        <span class="nav-item-desc">Je snelste tijden per afstand</span>
-                    </a>
-                </div>
-            </details>
-            <details class="nav-menu">
-                <summary>Analyse</summary>
-                <div class="nav-panel">
-                    <a th:if="${@tenantCaps.available('/recovery')}" href="/recovery" data-match="/recovery">
-                        <span class="nav-item-title">Herstel</span>
-                        <span class="nav-item-desc">Slaap, HRV en hoe uitgerust je bent</span>
-                    </a>
-                    <a th:if="${@tenantCaps.available('/performance')}" href="/performance" data-match="/performance">
-                        <span class="nav-item-title">Prestaties</span>
-                        <span class="nav-item-desc">Conditie, tempo en efficiëntie over tijd</span>
-                    </a>
-                    <a th:if="${@tenantCaps.available('/patterns')}" href="/patterns" data-match="/patterns">
-                        <span class="nav-item-title">Patronen</span>
-                        <span class="nav-item-desc">Wat er echt verandert in je training</span>
-                    </a>
-                    <a th:if="${@tenantCaps.available('/deviations')}" href="/deviations" data-match="/deviations">
-                        <span class="nav-item-title">Verklaringen</span>
-                        <span class="nav-item-desc">Waarom een training afweek, en wat de app niet weet</span>
-                    </a>
-                    <a href="/load" data-match="/load">
-                        <span class="nav-item-title">Belasting</span>
-                        <span class="nav-item-desc">Hoe zwaar je traint en of dat opbouwt</span>
-                    </a>
-                    <a href="/race" data-match="=/race /race/history">
-                        <span class="nav-item-title">Wedstrijd</span>
-                        <span class="nav-item-desc">Voorspelling, doeltijd en pacing</span>
-                    </a>
-                    <a href="/race/prep" data-match="=/race/prep">
-                        <span class="nav-item-title">Wedstrijdvoorbereiding</span>
-                        <span class="nav-item-desc">Volg je doelwedstrijd tot de start</span>
-                    </a>
-                    <a href="/compare" data-match="=/compare /compare/">
-                        <span class="nav-item-title">Periodes vergelijken</span>
-                        <span class="nav-item-desc">Twee periodes naast elkaar</span>
-                    </a>
-                    <a href="/blocks" data-match="/blocks">
-                        <span class="nav-item-title">Blokken vergelijken</span>
-                        <span class="nav-item-desc">De weken voor twee wedstrijden naast elkaar</span>
-                    </a>
-                </div>
-            </details>
-            <details class="nav-menu">
-                <summary>Coach</summary>
-                <div class="nav-panel">
-                    <a href="/today" data-match="/today">
-                        <span class="nav-item-title">Vandaag</span>
-                        <span class="nav-item-desc">Wat je vandaag doet, en waarom</span>
-                    </a>
-                    <a href="/week" data-match="/week">
-                        <span class="nav-item-title">Weekadvies</span>
-                        <span class="nav-item-desc">De komende week, met wat-als en je eigen plan</span>
-                    </a>
-                    <a href="/coach" data-match="/coach">
-                        <span class="nav-item-title">Profiel</span>
-                        <span class="nav-item-desc">Je zones, weekvolume en loopprofiel</span>
-                    </a>
-                    <a href="/physiology" data-match="/physiology">
-                        <span class="nav-item-title">Fysiologie</span>
-                        <span class="nav-item-desc">Max-HR, rusthartslag en zones, met bron en override</span>
-                    </a>
-                    <a href="/plan" data-match="/plan">
-                        <span class="nav-item-title">Weekplanning</span>
-                        <span class="nav-item-desc">Plan je week en zie gepland tegen gedaan</span>
-                    </a>
-                    <a href="/next-training" data-match="/next-training">
-                        <span class="nav-item-title">Volgende training</span>
-                        <span class="nav-item-desc">Advies voor je geplande training</span>
-                    </a>
-                    <a href="/rate-training" data-match="/rate-training">
-                        <span class="nav-item-title">Training beoordelen</span>
-                        <span class="nav-item-desc">Hoe ging deze training?</span>
-                    </a>
-                    <a href="/pain" data-match="/pain">
-                        <span class="nav-item-title">Pijn en klachten</span>
-                        <span class="nav-item-desc">Log pijn en zie het naast je belasting</span>
-                    </a>
-                    <a href="/ai" data-match="/ai">
-                        <span class="nav-item-title">AI-analyse</span>
-                        <span class="nav-item-desc">Prompt over je hele historiek</span>
-                    </a>
-                </div>
-            </details>
-            <a th:if="${@tenantUi.showSettings()}" href="/settings" data-match="/settings">Instellingen</a>
-            <a th:if="${@tenantUi.showAdmin()}" href="/admin/users" data-match="/admin/">Gebruikers</a>
+        <nav class="nav" aria-label="Hoofdnavigatie">
+            <a th:each="s : ${@nav.sections(navPath)}" th:href="@{${s.href}}" th:text="${s.label}"
+               th:classappend="${s.active} ? 'is-active' : ''"
+               th:attr="aria-current=${s.active} ? 'page' : null">Vandaag</a>
         </nav>
-        <button class="theme-toggle" type="button" aria-pressed="false" aria-label="Schakel naar donker thema" title="Donker thema">
-            <svg class="icon icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.2 14.4A8.4 8.4 0 0 1 9.6 3.8 8.5 8.5 0 1 0 20.2 14.4Z"/></svg>
-            <svg class="icon icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
-        </button>
-        <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="mainNav">Menu</button>
+        <details class="profile-menu">
+            <summary aria-label="Profielmenu" title="Profielmenu">
+                <span class="avatar" aria-hidden="true" th:text="${@tenantUi.initial()}">W</span>
+                <span class="profile-caret" aria-hidden="true"></span>
+            </summary>
+            <div class="profile-panel">
+                <a href="/physiology" th:classappend="${navPath == '/physiology'} ? 'is-active' : ''"
+                   th:attr="aria-current=${navPath == '/physiology'} ? 'page' : null">Profiel en zones</a>
+                <a href="/ai" th:classappend="${navPath == '/ai'} ? 'is-active' : ''"
+                   th:attr="aria-current=${navPath == '/ai'} ? 'page' : null">AI-analyse</a>
+                <a th:if="${@tenantUi.showSettings()}" href="/settings" th:classappend="${#strings.startsWith(navPath, '/settings') or navPath == '/backfill'} ? 'is-active' : ''"
+                   th:attr="aria-current=${#strings.startsWith(navPath, '/settings') or navPath == '/backfill'} ? 'page' : null">Instellingen</a>
+                <a th:if="${@tenantUi.showAdmin()}" href="/admin/users" th:classappend="${#strings.startsWith(navPath, '/admin')} ? 'is-active' : ''"
+                   th:attr="aria-current=${#strings.startsWith(navPath, '/admin')} ? 'page' : null">Gebruikers</a>
+                <p class="profile-label">Thema</p>
+                <div class="theme-choice" role="group" aria-label="Thema">
+                    <button type="button" data-theme-choice="light">Licht</button>
+                    <button type="button" data-theme-choice="dark">Donker</button>
+                    <button type="button" data-theme-choice="system">Systeem</button>
+                </div>
+                <form th:if="${@tenantUi.showLogout()}" method="post" action="/logout" class="profile-logout">
+                    <button type="submit" class="btn btn-secondary btn-sm">Afmelden</button>
+                </form>
+            </div>
+        </details>
     </div>
 </header>
+<nav class="tabbar-mobile" aria-label="Hoofdnavigatie">
+    <a th:each="s : ${@nav.sections(navPath)}" th:href="@{${s.href}}"
+       th:classappend="${s.active} ? 'is-active' : ''"
+       th:attr="aria-current=${s.active} ? 'page' : null">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use th:href="@{'/img/icons.svg#' + ${s.icon}}"/></svg>
+        <span th:text="${s.label}">Vandaag</span>
+    </a>
+</nav>
 <div th:if="${flashMessage}" class="flash-wrap">
     <div class="flash" th:classappend="'flash-' + ${flashType}" role="status">
         <div>
@@ -378,55 +307,48 @@
 </footer>
 <script>
     (function () {
-        // Mobile navigation toggle
-        var toggle = document.querySelector('.nav-toggle');
-        var nav = document.getElementById('mainNav');
-        var menus = Array.prototype.slice.call(nav.querySelectorAll('details.nav-menu'));
-        toggle.addEventListener('click', function () {
-            var open = nav.classList.toggle('open');
-            toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-            toggle.textContent = open ? 'Sluiten' : 'Menu';
-            // On phones the menu starts on the section you are in.
-            if (open) {
-                menus.forEach(function (menu) { if (menu.classList.contains('is-current') && !menu.open) menu.open = true; });
-            }
-        });
-        // Dropdown menus: one open at a time, and closed when clicking outside them.
-        // A panel that would cross the viewport edge is pulled back against its trigger.
-        function placePanel(menu) {
-            var panel = menu.querySelector('.nav-panel');
-            panel.style.left = ''; panel.style.right = ''; panel.style.transform = '';
-            if (window.matchMedia('(max-width: 780px)').matches) return;
-            var r = panel.getBoundingClientRect();
-            var pad = 8;
-            if (r.right > document.documentElement.clientWidth - pad || r.left < pad) {
-                panel.style.left = 'auto'; panel.style.right = '0'; panel.style.transform = 'none';
-            }
+        // Profile menu: one popover, closed by a click outside or Escape (improvement plan 3.2).
+        var profileMenu = document.querySelector('details.profile-menu');
+        if (profileMenu) {
+            document.addEventListener('click', function (e) {
+                if (profileMenu.open && !profileMenu.contains(e.target)) profileMenu.open = false;
+            });
+            document.addEventListener('keydown', function (e) {
+                if (e.key !== 'Escape' || !profileMenu.open) return;
+                profileMenu.open = false;
+                profileMenu.querySelector('summary').focus();
+            });
+            profileMenu.addEventListener('toggle', function () {
+                var open = profileMenu.open;
+                profileMenu.querySelectorAll('a').forEach(function (a) { a.tabIndex = open ? 0 : -1; });
+            });
+            profileMenu.querySelectorAll('a').forEach(function (a) { a.tabIndex = -1; });
         }
-        menus.forEach(function (menu) {
-            menu.addEventListener('toggle', function () {
-                if (!menu.open) return;
-                menus.forEach(function (other) { if (other !== menu) other.open = false; });
-                placePanel(menu);
+        // Theme choice in the profile menu: light, dark or follow the system.
+        document.querySelectorAll('[data-theme-choice]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                var choice = button.getAttribute('data-theme-choice');
+                if (choice === 'system') RCTheme.followSystem();
+                else RCTheme.apply(choice);
+                markThemeChoice();
             });
         });
-        window.addEventListener('resize', function () {
-            menus.forEach(function (menu) { if (menu.open) placePanel(menu); });
-        });
-        document.addEventListener('click', function (e) {
-            if (toggle.contains(e.target)) return;
-            menus.forEach(function (menu) { if (menu.open && !menu.contains(e.target)) menu.open = false; });
-        });
-        document.addEventListener('keydown', function (e) {
-            if (e.key !== 'Escape') return;
-            var openMenu = menus.filter(function (m) { return m.open; })[0];
-            if (openMenu) { openMenu.open = false; openMenu.querySelector('summary').focus(); return; }
-            if (nav.classList.contains('open')) { toggle.click(); toggle.focus(); }
-            document.querySelectorAll('details.sync-more[open]').forEach(function (d) { d.open = false; d.querySelector('summary').focus(); });
-        });
+        function markThemeChoice() {
+            var chosen = RCTheme.choice();
+            document.querySelectorAll('[data-theme-choice]').forEach(function (b) {
+                var on = b.getAttribute('data-theme-choice') === chosen;
+                b.classList.toggle('is-active', on);
+                b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+        }
+        markThemeChoice();
         // Close the "Meer opties" popover when clicking outside it
         document.addEventListener('click', function (e) {
             document.querySelectorAll('details.sync-more[open]').forEach(function (d) { if (!d.contains(e.target)) d.open = false; });
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key !== 'Escape') return;
+            document.querySelectorAll('details.sync-more[open]').forEach(function (d) { d.open = false; d.querySelector('summary').focus(); });
         });
 
         document.querySelectorAll('.flash-close').forEach(function (b) {
@@ -708,19 +630,6 @@
                 if (el.tagName === 'SELECT' && el.value === 'custom') return; // wait for dates
                 if (el.form) el.form.requestSubmit ? el.form.requestSubmit() : el.form.submit();
             });
-        });
-
-        // Active navigation item
-        var path = window.location.pathname;
-        nav.querySelectorAll('a').forEach(function (a) {
-            var match = a.getAttribute('data-match') || a.getAttribute('href');
-            // "=/x" matches that path only; other tokens match as a prefix.
-            var active = match === 'exact' ? path === '/' : match.split(' ').some(function (m) { return m.charAt(0) === '=' ? path === m.slice(1) : path.indexOf(m) === 0; });
-            if (active) a.setAttribute('aria-current', 'page');
-        });
-        // A dropdown holding the current page is marked as the current section too.
-        menus.forEach(function (menu) {
-            if (menu.querySelector('a[aria-current="page"]')) menu.classList.add('is-current');
         });
 
         // Long pages: keep the jump list in sync with the section you are reading.

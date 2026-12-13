@@ -8,6 +8,8 @@
         </div>
     </div>
 
+    <th:block th:replace="~{fragments :: tabs('trainingen', 'pbs')}"/>
+
     <form method="get" class="filter-bar" aria-label="Records filteren">
         <div class="filter-row">
             <th:block th:replace="~{fragments :: rangeFilter(${filterPeriod}, ${filterFrom}, ${filterTill}, false)}"/>

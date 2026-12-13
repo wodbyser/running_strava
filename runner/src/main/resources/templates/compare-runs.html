@@ -15,7 +15,16 @@
                 en klap je de rest open. Zo blijft het overzichtelijk zonder dat er iets wegvalt.
             </p>
         </div>
+        <div class="page-actions">
+            <nav class="seg" aria-label="Weergave">
+                <a href="/compare-runs" aria-current="page">Trainingen</a>
+                <a href="/compare">Periodes</a>
+                <a href="/blocks">Blokken</a>
+            </nav>
+        </div>
     </div>
+
+    <th:block th:replace="~{fragments :: tabs('trainingen', 'compare')}"/>
 
     <p class="callout mb-2" th:if="${tooMany}" th:text="'Je koos meer dan ' + ${maxRuns} + ' runs. De eerste ' + ${maxRuns} + ' worden vergeleken.'">-</p>
     <p class="callout mb-2" th:if="${unknown > 0}">Een gekozen training bestaat niet (meer) of is geen loopsessie. Ze is weggelaten.</p>

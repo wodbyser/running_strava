@@ -170,7 +170,7 @@ class DailyRecommendationServiceTest {
         val props = GarminProperties()
         val perf = PerformanceService(repo, garmin, props, clock)
         val recovery = RecoveryService(garmin, tokens(), props, clock)
-        val load = LoadService(repo, garmin, perf, recovery, tokens(), props, clock)
+        val load = LoadService(repo, garmin, perf, recovery, props, clock)
         val planService = PlanService(plans, load)
         val painService = PainService(pain, load)
         val race = RaceService(repo, garmin, BestEffortService(repo), perf, load, recovery, goals, MemoryLog(), props, clock)

@@ -204,9 +204,9 @@ Never deeper than three levels, never tabs inside tabs, and every page has exact
 Tabs respect `@tenantCaps.available(path)`; a tab never leads to `/unavailable`. The current section and tab are always
 visible, also on deep pages such as one training.
 
-**Until 3.2 is built**, the topbar still has the dropdowns Trainingen, Analyse and Coach: a new page goes into the
-dropdown where it belongs (never as an extra item in the bar), with the page name plus one short line in plain Dutch,
-and gets its place in the 3.2 table in the same change.
+A new page goes into the table in `frontend/Navigation.kt` (section, tab) and is rendered by one fragment:
+`fragments :: tabs(section, active)`; never type the links per template. A deep page that belongs to a section gets its
+own rule there, so the active section and tab stay right (`/activity/…`, `/performance/run/…`, `/next-training`).
 
 ## 10. Styling
 
@@ -216,7 +216,7 @@ and gets its place in the 3.2 table in the same change.
   instead of hard-coded values. A value that is not a token yet becomes a token first.
 - **Light and dark are both first-class, light is the default.** `static/js/theme.js` sets `data-theme` on `<html>`
   before the stylesheet loads (stored choice, otherwise the operating system, and light when it has no preference) and
-  the topbar toggle switches it. The dark palette is the `html[data-theme="dark"]` token block; new components must use
+  the profile menu (Licht · Donker · Systeem) switches it. The dark palette is the `html[data-theme="dark"]` token block; new components must use
   tokens, and a literal light colour needs a dark override next to the other `Dark theme: components with a literal
   light colour` rules.
 - Charts keep their configs in the light palette (`RC.s1`, `RC.line`, `RC.ink`, ...). `RC.themeChart()` maps those

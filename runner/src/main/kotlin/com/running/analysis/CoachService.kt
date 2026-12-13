@@ -1,13 +1,9 @@
 package com.running.analysis
 
 import com.running.strava.analysis.performance.TerrainClass
-import com.running.strava.analysis.ActivityTime
 import java.util.Locale
-import com.running.strava.analysis.BestEffortFinder
 import com.running.strava.analysis.Format
 import com.running.strava.analysis.HrZones
-import com.running.strava.analysis.MaxHrSource
-import com.running.strava.analysis.RacePredictor
 import com.running.strava.analysis.RunAggregates
 import com.running.strava.domain.Activity
 import com.running.strava.domain.Lap
@@ -22,37 +18,9 @@ import java.time.ZonedDateTime
 @Service
 class CoachService(
     private val activityRepository: ActivityRepository,
-    private val bestEffortService: BestEffortService,
     private val garminRepository: com.running.garmin.spi.GarminRepository? = null,
     private val overrides: PhysiologyOverrides? = null,
 ) {
-
-    data class HrZone(
-        val zone: Int,
-        val name: String,
-        val description: String,
-        val minBpm: Int,
-        val maxBpm: Int,
-        val pct: String,
-    )
-
-    data class HrZoneMethod(
-        val method: String,
-        val label: String,
-        val zones: List<HrZone>,
-    )
-
-    data class RacePrediction(
-        val distance: String,
-        val distanceMeters: Float,
-        val predictedTime: String,
-        val predictedPace: String,
-        /** Spread of the individual anchor predictions (min–max), or null. */
-        val range: String?,
-        val basedOn: String?,
-        /** Caveat, e.g. outside Riegel's validity range or not enough data. */
-        val note: String?,
-    )
 
     data class RunnerProfile(
         val type: String,
@@ -73,70 +41,13 @@ class CoachService(
         val avgIntervalPace: String,
     )
 
-    data class CoachData(
-        val hrZoneMethods: List<HrZoneMethod>,
-        val maxHr: Int?,
-        val maxHrSource: String,
-        val restingHr: Int?,
-        val restingHrSource: String,
-        val runnerProfile: RunnerProfile,
-        val racePredictions: List<RacePrediction>,
-        val recentFormPredictions: List<RacePrediction>,
-        /** Window the profile, max HR and predictions are based on, e.g. "laatste 12 maanden". */
-        val windowLabel: String = WINDOW_12M,
-    )
-
-    fun calculateCoachData(runs: List<Activity>, restingHr: Int? = null): CoachData {
+    fun runnerProfile(runs: List<Activity>): RunnerProfile {
         val now = ZonedDateTime.now()
-        val inLastYear = runs.filter { it.startDate.isAfter(now.minusYears(1)) }
-        // No runs in the last 12 months: fall back to all runs, and SAY so in every label.
         val lastYear = HrZones.maxHrWindow(runs, now)
-        val window = if (inLastYear.isNotEmpty()) WINDOW_12M else "alle data (geen runs in de laatste 12 maanden)"
+        val window = if (runs.any { it.startDate.isAfter(now.minusYears(1)) }) WINDOW_12M else "alle data (geen runs in de laatste 12 maanden)"
         val lapsByActivity = activityRepository.findLapsForActivities(runs.map { it.id })
-
-        val perRunMax = lastYear.mapNotNull { it.maxHeartrate?.toInt() }
-        val garminRows = garminRepository?.findHeartRateZones().orEmpty()
-        // One policy, shared with Belasting and every Prestaties page: Garmin's setting wins over the estimate.
-        val maxHrChoice = HrZones.resolveMaxHr(lastYear, garminRows, now, overrides?.maxHr())
-        val maxHr = maxHrChoice?.maxHr
-        val rawMax = perRunMax.maxOrNull()
-        val maxHrSource = when {
-            maxHrChoice == null -> "onbekend (geen hartslagdata)"
-            maxHrChoice.source == MaxHrSource.MANUAL_SETTING -> "handmatig ingesteld op de fysiologie-pagina"
-            maxHrChoice.source == MaxHrSource.GARMIN_SETTING ->
-                "Garmin-instelling (${if (HrZones.garminSetting(garminRows)?.sport.equals("RUNNING", true) == true) "hardlopen" else "standaard"})"
-            perRunMax.size < 5 -> "schatting: hoogste gemeten max-HR in ${perRunMax.size} run(s) van $window (te weinig data voor een robuuste schatting)"
-            else -> "schatting: 95e percentiel van de max-HR per run (${perRunMax.size} runs, $window)" +
-                (if (rawMax != null && maxHr != null && rawMax > maxHr) "; hoogste gemeten waarde $rawMax bpm genegeerd als mogelijke meetpiek" else "") +
-                ". Een echte max-HR-test kan hoger uitkomen"
-        }
-
-        val hrZoneMethods = mutableListOf<HrZoneMethod>()
-        if (maxHr != null) {
-            hrZoneMethods += HrZoneMethod("pctMaxHr", "% van (geschatte) max. hartslag", HrZones.pctMax(maxHr).map { it.toView() })
-            // Karvonen needs a real resting HR. The app no longer estimates one from in-run HR: the lowest HR during
-            // a run says nothing about resting HR (real data gave 96 bpm, clamped to 85).
-            if (restingHr != null && restingHr < maxHr) {
-                hrZoneMethods += HrZoneMethod("karvonen", "Karvonen (hartslagreserve, met jouw rusthartslag)", HrZones.karvonen(maxHr, restingHr).map { it.toView() })
-            }
-        }
-
-        return CoachData(
-            hrZoneMethods = hrZoneMethods,
-            maxHr = maxHr,
-            maxHrSource = maxHrSource,
-            restingHr = restingHr,
-            restingHrSource = if (restingHr != null) "door jou ingesteld" else "niet ingesteld: Karvonen-zones worden pas getoond als je je rusthartslag invult",
-            runnerProfile = buildRunnerProfile(lastYear, runs, lapsByActivity, window),
-            racePredictions = predictions(lastYear, lapsByActivity, maxHr, window, RACE_DISTANCES),
-            recentFormPredictions = predictions(
-                runs.filter { it.startDate.isAfter(now.minusWeeks(6)) }, lapsByActivity, maxHr, "laatste 6 weken", FORM_DISTANCES,
-            ),
-            windowLabel = window,
-        )
+        return buildRunnerProfile(lastYear, runs, lapsByActivity, window)
     }
-
-    private fun HrZones.Zone.toView() = HrZone(zone, name, description, minBpm, maxBpm, pct)
 
     private fun buildRunnerProfile(recent: List<Activity>, all: List<Activity>, lapsByActivity: Map<Long, List<Lap>>, window: String): RunnerProfile {
         if (recent.isEmpty()) {
@@ -249,88 +160,7 @@ class CoachService(
         )
     }
 
-    /**
-     * Continuous efforts only (Riegel assumes a continuous maximal effort of 3.5-230 min):
-     * - races (Strava `workout_type` = 1), whole activity, moving time;
-     * - per standard distance, the fastest best effort in the window (from GPS streams / Strava), >= 3.5 min;
-     * - whole runs with average HR >= 85 % of the estimated max HR that are not interval/tempo sessions.
-     * Interval reps are never anchors: they are run with rest in between.
-     */
-    private fun anchors(runs: List<Activity>, lapsByActivity: Map<Long, List<Lap>>, maxHr: Int?): List<RacePredictor.Anchor> {
-        val date = { a: Activity -> PerfDates.day(ActivityTime.localDate(a)) }
-        val result = mutableListOf<RacePredictor.Anchor>()
-
-        runs.filter { it.workoutType == 1 && it.distance > 0 && it.movingTime > 0 }.forEach { a ->
-            result += RacePredictor.Anchor(a.distance.toDouble(), a.movingTime.toDouble(), "wedstrijd ${formatDistance(a.distance)} (${date(a)})")
-        }
-
-        BestEffortFinder.STANDARD_DISTANCES.forEach { (label, meters) ->
-            val best = runs.filter { !it.isTrainer }.mapNotNull { bestEffortService.effort(it, meters) }.minByOrNull { it.seconds }
-            if (best != null && best.seconds >= RacePredictor.MIN_VALID_SECONDS) {
-                result += RacePredictor.Anchor(meters, best.seconds, "snelste $label binnen een run (${date(best.activity)})")
-            }
-        }
-
-        if (maxHr != null) {
-            runs.filter { a ->
-                a.workoutType != 1 && a.distance > 0 && a.movingTime > 0 &&
-                    HrZones.isHardEffort(a.averageHeartrate, maxHr) &&
-                    SessionClassifier.classify(lapsByActivity[a.id].orEmpty(), a.workoutType, TerrainClass.elevationPerKm(a), a, PersonalBaselines.of(activityRepository, garminRepository, overrides)) == SessionType.STEADY
-            }.forEach { a ->
-                result += RacePredictor.Anchor(a.distance.toDouble(), a.movingTime.toDouble(), "harde run ${formatDistance(a.distance)}, gem. HR ≥ 85% max (${date(a)})")
-            }
-        }
-        return result
-    }
-
-    private fun predictions(
-        runs: List<Activity>,
-        lapsByActivity: Map<Long, List<Lap>>,
-        maxHr: Int?,
-        windowLabel: String,
-        distances: List<Float>,
-    ): List<RacePrediction> {
-        val anchors = anchors(runs, lapsByActivity, maxHr)
-        return distances.map { dist ->
-            val p = RacePredictor.predict(dist.toDouble(), anchors)
-            if (p == null) {
-                RacePrediction(formatDistanceLabel(dist), dist, "-", "-", null, null,
-                    "onvoldoende data: minder dan ${RacePredictor.MIN_ANCHORS} doorlopende inspanningen ($windowLabel) binnen 0,4-2,5x deze afstand")
-            } else {
-                val rounded = RacePredictor.roundSeconds(p.seconds)
-                val low = RacePredictor.roundSeconds(p.lowSeconds)
-                val high = RacePredictor.roundSeconds(p.highSeconds)
-                val sources = p.anchors.map { it.source }
-                RacePrediction(
-                    distance = formatDistanceLabel(dist),
-                    distanceMeters = dist,
-                    predictedTime = "≈ " + Format.duration(rounded),
-                    predictedPace = Format.paceFromSeconds(rounded / (dist / 1000)),
-                    range = if (high > low) "${Format.duration(low)} – ${Format.duration(high)}" else null,
-                    basedOn = "mediaan van ${p.anchors.size}: " + sources.take(3).joinToString("; ") + if (sources.size > 3) "; …" else "",
-                    note = if (p.outsideValidRange) "buiten het geldigheidsbereik van Riegel (3,5-230 min): extra onzeker" else null,
-                )
-            }
-        }
-    }
-
-    private fun formatDistanceLabel(dist: Float): String = when (dist) {
-        1000f -> "1 km"
-        3000f -> "3 km"
-        5000f -> "5 km"
-        10000f -> "10 km"
-        15000f -> "15 km"
-        21097.5f -> "21,1 km (HM)"
-        42195f -> "42,2 km (M)"
-        else -> formatDistance(dist)
-    }
-
-    private fun formatDistance(meters: Float): String =
-        if (meters >= 1000) "%.1f km".format(Locale.ROOT, meters / 1000) else "%.0f m".format(Locale.ROOT, meters)
-
     companion object {
         const val WINDOW_12M = "laatste 12 maanden"
-        private val RACE_DISTANCES = listOf(1000f, 3000f, 5000f, 10000f, 15000f, 21097.5f, 42195f)
-        private val FORM_DISTANCES = listOf(1000f, 3000f, 5000f, 10000f, 21097.5f, 42195f)
     }
 }

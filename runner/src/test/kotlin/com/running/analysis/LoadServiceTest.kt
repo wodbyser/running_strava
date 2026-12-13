@@ -80,7 +80,7 @@ class LoadServiceTest {
         val repo = CountingRepo(FakeActivityRepository(activities, streams = streams ?: activities.filter { it.type == "Run" && it.averageHeartrate != null }.associate { it.id to stream(2400) }))
         val perf = PerformanceService(repo, garmin, props, clock, overrides)
         val recovery = RecoveryService(garmin, tokens(), props, clock)
-        return LoadService(repo, garmin, perf, recovery, tokens(), props, clock, overrides) to repo
+        return LoadService(repo, garmin, perf, recovery, props, clock, overrides) to repo
     }
 
     private class MemoryPhysiology : com.running.physiology.PhysiologyRepository {
@@ -299,7 +299,7 @@ class LoadServiceTest {
         }
         val garmin = GarminStub(zones)
         val props = GarminProperties()
-        val s = LoadService(broken, garmin, PerformanceService(broken, garmin, props, clock), RecoveryService(garmin, tokens(), props, clock), tokens(), props, clock)
+        val s = LoadService(broken, garmin, PerformanceService(broken, garmin, props, clock), RecoveryService(garmin, tokens(), props, clock), props, clock)
         assertFalse(s.warmUp())
     }
 

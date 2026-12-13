@@ -132,8 +132,33 @@ class RateTrainingControllerTest @Autowired constructor(
         val html = mvc.perform(get("/performance/run/$id")).andExpect(status().isOk).andReturn().response.contentAsString
 
         assertTrue(html.contains("href=\"/rate-training/$id\""))
-        assertTrue(html.contains("Beoordeling van deze training"))
+        assertTrue(html.contains("Beoordeling"))
         assertFalse(html.contains("\${"))
+    }
+
+    @Test
+    fun `one training has one header with Overzicht, Analyse and Beoordeling`() {
+        val id = seededRun(705)
+
+        val html = mvc.perform(get("/activity/$id")).andExpect(status().isOk).andReturn().response.contentAsString
+
+        // Improvement plan 3.2: the three URLs are one page for the user, with one shared header and tab row.
+        assertTrue(html.contains("href=\"/activity/$id\""))
+        assertTrue(html.contains("href=\"/performance/run/$id\""))
+        assertTrue(html.contains("href=\"/rate-training/$id\""))
+        assertTrue(html.contains("Alle trainingen"))
+        assertFalse(html.contains("\${"))
+    }
+
+    @Test
+    fun `a ride has only the overview tab`() {
+        activityRepository.save(Fixtures.run(706, start, 30000.0, 3600, type = "Ride"))
+
+        val html = mvc.perform(get("/activity/706")).andExpect(status().isOk).andReturn().response.contentAsString
+
+        assertTrue(html.contains("href=\"/activity/706\""))
+        assertFalse(html.contains("href=\"/performance/run/706\""))
+        assertFalse(html.contains("href=\"/rate-training/706\""))
     }
 
     @Test

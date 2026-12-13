@@ -14,6 +14,8 @@
         </div>
     </div>
 
+    <th:block th:replace="~{fragments :: tabs('planning', 'week')}"/>
+
     <p class="disclaimer">Geen medische beoordeling. Pijn, ziekte en je eigen gevoel wegen zwaarder dan deze planning. Dagen na vandaag zijn een verwachting, geen meting.</p>
     <p class="flash flash-error" th:if="${rangeInvalid}">Die week begrijp ik niet. Kies een week via de knoppen hierboven.</p>
 
@@ -153,6 +155,11 @@
                         </form>
                     </div>
                 </details>
+
+                <div class="day-links">
+                    <a th:href="@{/next-training(date=${d.dateIso})}">Dagadvies &rarr;</a>
+                    <a th:href="@{/plan(week=${v.weekIso})} + '#dag-' + ${d.dateIso}">Volledig bewerken &rarr;</a>
+                </div>
             </article>
         </div>
     </section>

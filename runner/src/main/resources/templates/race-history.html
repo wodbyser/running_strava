@@ -6,12 +6,9 @@
             <h1>Terugblik op wedstrijden</h1>
             <p th:text="${intro}">-</p>
         </div>
-        <nav class="seg" aria-label="Pagina kiezen">
-            <a th:href="${planPage}">Voorspelling en plan</a>
-            <a th:href="${prepPage}">Voorbereiding</a>
-            <a href="/race/history" aria-current="page">Terugblik op wedstrijden</a>
-        </nav>
     </div>
+
+    <th:block th:replace="~{fragments :: tabs('wedstrijd', 'history')}"/>
 
     <nav class="toc" aria-label="Onderdelen van deze pagina">
         <a href="#voorspeld">Voorspeld tegen gelopen</a>

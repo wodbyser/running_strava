@@ -10,7 +10,16 @@
                 hoeveel je liep, hoe zwaar het was, hoe je lichaam herstelde en hoe je conditie zich ontwikkelde.
             </p>
         </div>
+        <div class="page-actions">
+            <nav class="seg" aria-label="Weergave">
+                <a href="/compare-runs">Trainingen</a>
+                <a href="/compare">Periodes</a>
+                <a href="/blocks" aria-current="page">Blokken</a>
+            </nav>
+        </div>
     </div>
+
+    <th:block th:replace="~{fragments :: tabs('trainingen', 'compare')}"/>
 
     <!-- ------------------------------------------------------------ choose the two blocks -->
     <section class="card perf-section block-picker" id="kies" aria-labelledby="h-kies">
@@ -166,7 +175,7 @@
     <div th:if="${!hasData}" class="card empty-state">
         <h2>Nog geen trainingsdata</h2>
         <p>Synchroniseer eerst je trainingen via het Dashboard.</p>
-        <div class="actions"><a href="/" class="btn btn-primary">Naar Dashboard</a></div>
+        <div class="actions"><a href="/" class="btn btn-primary">Naar Vandaag</a></div>
     </div>
 
     <th:block th:if="${hasData}">

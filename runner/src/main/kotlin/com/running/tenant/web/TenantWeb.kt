@@ -59,7 +59,10 @@ class LoginAttemptFilter(private val limiter: AttemptLimiter) : OncePerRequestFi
 
 /** Tiny answers for the shared layout. Always a bean (like the key banner) and false without a database read when the flag is off. */
 @Component("tenantUi")
-class TenantUi(private val modes: org.springframework.beans.factory.ObjectProvider<TenantModes>) {
+class TenantUi(
+    private val modes: org.springframework.beans.factory.ObjectProvider<TenantModes>,
+    private val security: com.running.config.AppSecurityProperties,
+) {
     /** Everyone has Instellingen now: a tenant's own page, or the owner's page with the data block ("Gegevens"). */
     fun showSettings(): Boolean = true
 
@@ -67,6 +70,17 @@ class TenantUi(private val modes: org.springframework.beans.factory.ObjectProvid
     fun showAdmin(): Boolean {
         modes.ifAvailable ?: return false
         return (SecurityContextHolder.getContext().authentication?.principal as? AppUserPrincipal)?.role == "OWNER"
+    }
+
+    /** Afmelden only when there is a login at all: an open local app has nothing to log out of. */
+    fun showLogout(): Boolean = security.loginEnabled || modes.ifAvailable != null
+
+    /** The letter in the profile circle (improvement plan 3.2): the signed-in user, or the configured owner when the app is open. */
+    fun initial(): String {
+        val auth = SecurityContextHolder.getContext().authentication
+        val name = auth?.takeIf { it.isAuthenticated && it !is org.springframework.security.authentication.AnonymousAuthenticationToken }?.name
+            ?: security.username
+        return name.trim().firstOrNull()?.uppercase()?.toString() ?: "R"
     }
 }
 

@@ -98,10 +98,16 @@ class PerformanceController(
             ?: PerformanceService.DEFAULT_TYPICAL_DAYS
         val sort = cmpSort?.let { runCatching { CmpSort.valueOf(it.uppercase()) }.getOrNull() } ?: CmpSort.SIMILARITY
         val r = service.runReport(id, zones, d) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Run niet gevonden")
-        model.addAttribute("title", "Prestatie-analyse")
+        model.addAttribute("title", "Analyse")
         model.addAttribute("safety", PerformanceText.SAFETY)
         model.addAttribute("association", PerformanceText.ASSOCIATION)
         model.addAttribute("a", r.run)
+        activityRepository.findById(id)?.let { activity ->
+            model.addAttribute(
+                "runHeader",
+                RunHeaders.of(activity, RunHeaders.ANALYSE, analyse = true, rate = activity.isRun()),
+            )
+        }
         model.addAttribute("v", RunPageBuilder.build(r, sort, service::sportOf))
         model.addAttribute("why", deviations.explain(id)?.takeIf { it.deviating }?.let(DeviationPageBuilder::why))
         model.addAttribute("g", PerformanceGlossary.terms)

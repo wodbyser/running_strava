@@ -2,16 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
 
-    <div class="page-head">
-        <div>
-            <a class="back-link" href="/rate-training">&larr; Andere training kiezen</a>
-            <h1 th:text="${activityName}">Training</h1>
-            <p class="page-meta" th:text="${activityMeta}">-</p>
-        </div>
-        <div class="page-actions">
-            <a class="btn btn-secondary btn-sm" th:href="@{/activity/{id}(id=${activityId})}">Volledige training &rarr;</a>
-        </div>
-    </div>
+    <th:block th:replace="~{fragments :: runHeader(${runHeader}, 'rate')}"/>
 
     <!--/* ============================== conclusion ============================== */-->
     <section class="card hero" th:classappend="${v.hero.levelCss}" aria-labelledby="h-hero">
@@ -55,7 +46,7 @@
         <div class="card-head">
             <h2 id="h-plan">Gepland en gedaan</h2>
             <span class="pill" th:classappend="${v.plan.tone.css}" th:text="${v.plan.headline}">Dicht bij je plan</span>
-            <a class="btn btn-ghost btn-sm" th:href="${v.plan.weekUrl}">Weekplanning &rarr;</a>
+            <a class="btn btn-ghost btn-sm" th:href="${v.plan.weekUrl}">Planning &rarr;</a>
         </div>
         <p class="lead" th:if="${v.plan.hasPlan}">
             Wat je van plan was naast wat je liep. Een plan is een voornemen, geen opdracht: afwijken is geen fout.

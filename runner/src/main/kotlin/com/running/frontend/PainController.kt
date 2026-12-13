@@ -30,7 +30,7 @@ class PainController(private val service: PainService) {
         val days = PainWindowSettings.from(params)
         val report = service.report(days)
         val changed = PainWindowSettings.changed(days).mapValues { it.value.toString() }
-        model.addAttribute("title", "Pijn en klachten")
+        model.addAttribute("title", "Klachten")
         model.addAttribute("intro", PainText.INTRO)
         model.addAttribute("safety", PainText.SAFETY)
         model.addAttribute("rule", PainText.RULE)

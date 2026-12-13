@@ -958,7 +958,7 @@ Dat is nuttiger dan alleen een algemene trainingsscore.
 
 ## 2.4. Persoonlijke trainingszones dynamisch aanpassen
 
-**Status: geïmplementeerd (11 december 2026).** Er is een aparte pagina `/physiology` (Coach-menu) met de vier
+**Status: geïmplementeerd (11 december 2026).** Er is een aparte pagina `/physiology` (profielmenu) met de vier
 parameters uit het voorstel plus de zones die eruit volgen. Per waarde staan waarde, bron, datum van laatste update,
 betrouwbaarheid en of ze automatisch of handmatig is; de voorbeeldrijen uit dit punt komen er letterlijk op terug
 ("Voorlopige schatting", "Persoonlijke baseline", "Garmin-meting", "Modelschatting").
@@ -1043,7 +1043,7 @@ beïnvloedt.
 
 **Middel-hoge prioriteit — Functionaliteit**
 
-**Status: geïmplementeerd (12 december 2026).** Er is een aparte pagina `/race/prep` (menu "Wedstrijdvoorbereiding")
+**Status: geïmplementeerd (12 december 2026).** Er is een aparte pagina `/race/prep` (tab Voorbereiding onder Wedstrijd)
 met één doelwedstrijd in het midden: datum, afstand, gewenste eindtijd en gewenst tempo. Tijd en tempo zijn hetzelfde
 getal, anders ingevuld; als je beide invult en ze spreken elkaar tegen, weigert de app het doel in plaats van stil één
 waarde te kiezen. Een doel instellen, wijzigen en verwijderen kan met POST op `/race/goal`, `/race/goal/{id}` en
@@ -1280,6 +1280,12 @@ conditietrend, de voorspelling van `/race`).
 ## 3.2. Maak een betere navigatiestructuur
 
 **Hoge prioriteit --- Frontend**
+
+**Status: geïmplementeerd (13 december 2026).** De topbalk heeft vijf onderdelen (Vandaag, Planning, Trainingen,
+Analyse, Wedstrijd) en één profielmenu; de tabbalk komt uit `frontend/Navigation.kt` via `fragments :: tabs`, de
+weergaven blijven `.seg`. De samenvoegingen zijn doorgevoerd: `/coach` verwijst naar `/physiology` (met Loopprofiel),
+`/rate-training` naar `/activities` (met de run-kiezer), en één training heeft één kop met Overzicht · Analyse ·
+Beoordeling. Op een telefoon staan de vijf onderdelen als vaste balk onderaan.
 
 **Huidige stand (gecontroleerd op 12 december 2026).** De balk bevat
 Dashboard, drie uitklapmenu's (Trainingen 3, Analyse 9, Coach 9: samen

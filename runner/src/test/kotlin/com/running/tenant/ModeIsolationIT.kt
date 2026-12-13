@@ -12,6 +12,7 @@ import com.running.strava.spi.ActivityRepository
 import com.running.strava.spi.StravaApiClient
 import com.running.tenant.db.AppUserRepository
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -72,6 +73,12 @@ class ModeIsolationIT @Autowired constructor(
         "AEROBIC_BASE", "GARMIN", false, null, null, GarminSource("test", null, "test"),
     )
 
+    /** The links of the tab row of a page, so a test can check that a tab never points at a page this tenant cannot open. */
+    private fun tabsOf(html: String): List<String> {
+        val row = Regex("<nav class=\"tabs\"[^>]*>(.*?)</nav>", RegexOption.DOT_MATCHES_ALL).find(html)?.groupValues?.get(1) ?: return emptyList()
+        return Regex("href=\"([^\"]+)\"").findAll(row).map { it.groupValues[1] }.toList()
+    }
+
     private fun fetch(session: MockHttpSession, url: String): Int {
         val first = mvc.perform(get(url).session(session)).andReturn().response
         if (first.status != 302) return first.status
@@ -84,7 +91,7 @@ class ModeIsolationIT @Autowired constructor(
 
     private val pages = listOf(
         "/", "/activities", "/pbs", "/recovery", "/performance", "/load", "/load/response", "/race", "/race/history", "/ai",
-        "/next-training", "/rate-training", "/compare", "/compare-runs", "/blocks", "/coach", "/settings", "/plan", "/week",
+        "/next-training", "/race/prep", "/compare", "/compare-runs", "/blocks", "/settings", "/plan", "/week",
         "/physiology",
     )
 
@@ -97,13 +104,23 @@ class ModeIsolationIT @Autowired constructor(
         assertTrue(mvc.perform(get("/performance").session(session)).andReturn().response.status == 302)
         assertTrue(mvc.perform(get("/recovery").session(session)).andReturn().response.status == 200)
 
-        for (url in listOf("/sync", "/fetch-all", "/fetch-remaining", "/backfill-streams", "/backfill-laps", "/coach/sync", "/race/strava-recheck")) {
+        for (url in listOf("/sync", "/fetch-all", "/fetch-remaining", "/backfill-streams", "/backfill-laps", "/race/strava-recheck")) {
             val r = mvc.perform(post(url).session(session)).andReturn().response
             assertEquals(302, r.status, url)
         }
         assertEquals(409, mvc.perform(get("/auth/strava").session(session)).andReturn().response.status)
         stravaScheduler.syncNewActivities()
         verifyNoInteractions(strava)
+    }
+
+    @Test
+    fun `a tab row only links to pages that exist for that tenant`() {
+        // A Strava-only tenant has no Garmin recovery page, so Herstel is not offered and no tab leads to /unavailable.
+        val strava = tenant("mi_tabs_strava", DataMode.STRAVA)
+        val tabs = tabsOf(mvc.perform(get("/load").session(strava)).andReturn().response.contentAsString)
+        assertTrue(tabs.contains("/load"), tabs.toString())
+        assertTrue(tabs.contains("/performance"), tabs.toString())
+        assertFalse(tabs.contains("/recovery"), tabs.toString())
     }
 
     @Test

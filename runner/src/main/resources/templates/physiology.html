@@ -4,12 +4,11 @@
 
     <div class="page-head">
         <div>
-            <h1>Fysiologie</h1>
-            <p>De waarden waarop je hartslag- en tempozones rusten. Pas ze aan als een automatische waarde niet klopt.</p>
+            <h1>Profiel en zones</h1>
+            <p>De waarden waarop je hartslag- en tempozones rusten, met je loopprofiel eronder. Pas ze aan als een automatische waarde niet klopt.</p>
         </div>
         <div class="actions">
-            <a class="btn btn-secondary btn-sm" href="/coach">Profiel</a>
-            <a class="btn btn-secondary btn-sm" href="/performance#hartslagzones">Zoneverdeling</a>
+            <a class="btn btn-secondary btn-sm" th:if="${@tenantCaps.available('/performance')}" href="/performance#hartslagzones">Zoneverdeling</a>
         </div>
     </div>
 
@@ -18,6 +17,7 @@
         <a href="#parameters">Parameters</a>
         <a href="#hartslagzones">Hartslagzones</a>
         <a href="#tempozones">Tempozones</a>
+        <a th:if="${runnerProfile != null}" href="#loopprofiel">Loopprofiel</a>
         <a href="#begrippen">Begrippen</a>
     </nav>
 
@@ -181,6 +181,68 @@
     </section>
 
     <!--/* 5. Glossary */-->
+    <!--/* The running profile and week volume of the old /coach page (improvement plan 3.2). */-->
+    <section class="card perf-section" id="loopprofiel" aria-labelledby="h-loopprofiel" th:if="${runnerProfile != null}">
+        <div class="card-head">
+            <h2 id="h-loopprofiel">Loopprofiel <span class="badge badge-est" title="Type en niveau zijn vaste drempels van de app, geen wetenschappelijke classificatie.">app-classificatie</span></h2>
+        </div>
+        <p class="lead" th:utext="${runnerProfile.description}">Profiel</p>
+        <div class="stat-grid">
+            <div class="stat">
+                <div class="value" th:text="${runnerProfile.weeklyVolume}">30 km</div>
+                <div class="label">Weekvolume</div>
+            </div>
+            <div class="stat">
+                <div class="value" th:text="${runnerProfile.frequency}">3x</div>
+                <div class="label">Frequentie /week</div>
+            </div>
+            <div class="stat">
+                <div class="value" th:text="${runnerProfile.avgPace}">5:00</div>
+                <div class="label">Gem. tempo</div>
+            </div>
+            <div class="stat">
+                <div class="value" th:text="${runnerProfile.avgHr}">150</div>
+                <div class="label">Gem. HR (bpm)</div>
+            </div>
+            <div class="stat">
+                <div class="value" th:text="${runnerProfile.avgCadence}">170</div>
+                <div class="label">Cadans (spm)</div>
+                <div class="stat-sub">beide voeten</div>
+            </div>
+            <div class="stat">
+                <div class="value" th:text="${runnerProfile.totalRuns}">100</div>
+                <div class="label">Totaal runs</div>
+            </div>
+            <div class="stat">
+                <div class="value" th:text="${runnerProfile.totalDistance}">800</div>
+                <div class="label">Totale afstand</div>
+            </div>
+            <div class="stat">
+                <div class="value" th:text="${runnerProfile.totalTime}">200</div>
+                <div class="label">Totale bewegingstijd (u:mm:ss)</div>
+            </div>
+            <div class="stat">
+                <div class="value" th:text="${runnerProfile.longestRun}">21</div>
+                <div class="label">Langste run</div>
+            </div>
+            <div class="stat is-est stat-text">
+                <div class="value" th:text="${runnerProfile.terrainPreference}">Vlak</div>
+                <div class="label">Terrein</div>
+                <div class="stat-sub">app-drempel op hoogtemeters/km</div>
+            </div>
+            <div class="stat is-est">
+                <div class="value" th:text="${runnerProfile.intervalFrequency}">-</div>
+                <div class="label">Intervaltrainingen /week</div>
+                <div class="stat-sub">automatisch herkend</div>
+            </div>
+            <div class="stat is-est">
+                <div class="value" th:text="${runnerProfile.avgIntervalPace}">-</div>
+                <div class="label">Gem. intervaltempo</div>
+                <div class="stat-sub">automatisch herkende reps</div>
+            </div>
+        </div>
+    </section>
+
     <section class="card" id="begrippen" aria-labelledby="h-begrippen">
         <h2 id="h-begrippen">Begrippen</h2>
         <dl class="glossary">

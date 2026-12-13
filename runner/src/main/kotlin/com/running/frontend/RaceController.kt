@@ -7,6 +7,7 @@ import com.running.analysis.PrepPage
 import com.running.analysis.PrepPageBuilder
 import com.running.analysis.RaceFmt
 import com.running.analysis.RaceGlossary
+import com.running.analysis.RaceGoalCardBuilder
 import com.running.analysis.RaceHistoryReport
 import com.running.analysis.RaceOverview
 import com.running.analysis.RacePage
@@ -42,6 +43,14 @@ class RaceController(
 ) {
     data class RaceData(val overview: RaceOverview, val history: RaceHistoryReport)
 
+    /** The section entry the topbar points at: with a goal race on the calendar, Wedstrijd opens on Voorbereiding. */
+    @GetMapping("/race/entry")
+    fun entry(): String {
+        val today = LocalDate.now()
+        val hasGoal = goals.findAll().any { !it.date.isBefore(today) }
+        return if (hasGoal) "redirect:/race/prep" else "redirect:/race"
+    }
+
     @GetMapping("/race")
     fun overview(model: Model, @RequestParam params: Map<String, String>): String {
         val w = RaceWindowSettings.from(params)
@@ -56,6 +65,7 @@ class RaceController(
         model.addAttribute("calmNote", RaceText.CALM_NOTE)
         model.addAttribute("candidateNote", RaceText.CANDIDATE_NOTE)
         model.addAttribute("p", page)
+        model.addAttribute("goalCard", RaceGoalCardBuilder.build(o.goals, o.focus?.goal?.id, o.today))
         model.addAttribute("g", RaceGlossary.terms)
         model.addAttribute("glossary", RaceGlossary.forPage("/race"))
         model.addAttribute("today", o.today.toString())
@@ -82,6 +92,7 @@ class RaceController(
         model.addAttribute("intro", RaceText.PREP_INTRO)
         model.addAttribute("safety", RaceText.SAFETY)
         model.addAttribute("p", page)
+        model.addAttribute("goalCard", RaceGoalCardBuilder.build(o.goals, o.focus?.goal?.id, o.today))
         model.addAttribute("g", RaceGlossary.terms)
         model.addAttribute("glossary", RaceGlossary.forPage("/race/prep"))
         model.addAttribute("today", o.today.toString())
@@ -155,23 +166,24 @@ class RaceController(
         @RequestParam(required = false) target: String?,
         @RequestParam(required = false) pace: String?,
         @RequestParam(required = false) name: String?,
+        @RequestParam(required = false) back: String?,
         ra: RedirectAttributes,
     ): String {
         val parsed = readGoal(distance, custom, date, target, pace, name)
         if (parsed.second != null || parsed.first == null) {
             ra.addFlashAttribute("flashMessage", parsed.second ?: "Het doel begrijp ik niet.")
             ra.addFlashAttribute("flashType", "error")
-            return "redirect:/race/prep?goal=$id#doel"
+            return "redirect:" + backOrPlan(back, id)
         }
         val updated = goals.update(id, parsed.first!!.meters, parsed.first!!.day, parsed.first!!.seconds, parsed.first!!.name)
         if (updated == null) {
             ra.addFlashAttribute("flashMessage", "Dat doel bestaat niet meer. Ververs de pagina.")
             ra.addFlashAttribute("flashType", "error")
-            return "redirect:/race/prep#doel"
+            return "redirect:" + backOrPlan(back)
         }
         ra.addFlashAttribute("flashMessage", "Doel aangepast.")
         ra.addFlashAttribute("flashType", "success")
-        return "redirect:/race/prep?goal=$id#doel"
+        return "redirect:" + backOrPlan(back, id)
     }
 
     private data class GoalRequest(val meters: Double, val day: LocalDate, val seconds: Int?, val name: String?)
@@ -206,15 +218,15 @@ class RaceController(
     private fun backOrPlan(back: String?, goalId: Long? = null): String {
         val base = if (back?.trim() == "/race/prep") "/race/prep" else "/race"
         val query = if (base == "/race/prep" && goalId != null) "?goal=$goalId" else ""
-        return base + query + if (base == "/race/prep") "#doel" else "#doelen"
+        return base + query + "#doel"
     }
 
     @PostMapping("/race/goal/{id}/delete")
-    fun deleteGoal(@PathVariable id: Long, ra: RedirectAttributes): String {
+    fun deleteGoal(@PathVariable id: Long, @RequestParam(required = false) back: String?, ra: RedirectAttributes): String {
         goals.delete(id)
         ra.addFlashAttribute("flashMessage", "Doel verwijderd.")
         ra.addFlashAttribute("flashType", "success")
-        return "redirect:/race#doelen"
+        return "redirect:" + backOrPlan(back)
     }
 
     /** Re-reads every Strava activity summary once, so race markings on old activities arrive (design P5-6). */

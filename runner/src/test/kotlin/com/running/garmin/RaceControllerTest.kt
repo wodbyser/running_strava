@@ -31,7 +31,7 @@ class RaceControllerTest @Autowired constructor(private val mvc: MockMvc) {
         assertTrue(html.contains("Geen medische beoordeling."))
         assertTrue(html.contains(RaceAlgorithm.VERSION))
         assertTrue(html.contains("Nog geen voorspelling mogelijk"))
-        val order = listOf("id=\"doelen\"", "id=\"tijden\"", "id=\"schema\"", "id=\"vorm\"", "id=\"wedstrijdweek\"", "id=\"kandidaten\"", "id=\"begrippen\"").map { html.indexOf(it) }
+        val order = listOf("id=\"doel\"", "id=\"tijden\"", "id=\"schema\"", "id=\"vorm\"", "id=\"wedstrijdweek\"", "id=\"kandidaten\"", "id=\"begrippen\"").map { html.indexOf(it) }
         assertTrue(order.all { it > 0 } && order == order.sorted(), order.toString())
         assertTrue(html.contains("Markeringen opnieuw ophalen"))
         listOf("klaar voor", "haalbaar", "veilig").forEach { assertFalse(html.contains(it), it) }
@@ -49,7 +49,7 @@ class RaceControllerTest @Autowired constructor(private val mvc: MockMvc) {
     fun `a goal is saved with POST, shown on the page and deleted with POST`() {
         val day = LocalDate.now().plusDays(40).toString()
         mvc.perform(post("/race/goal").param("distance", "5000").param("date", day).param("target", "19:00").param("name", "Testloop uniek"))
-            .andExpect(status().is3xxRedirection).andExpect(redirectedUrl("/race#doelen")).andExpect(flash().attribute("flashType", "success"))
+            .andExpect(status().is3xxRedirection).andExpect(redirectedUrl("/race#doel")).andExpect(flash().attribute("flashType", "success"))
         val html = mvc.perform(get("/race")).andReturn().response.contentAsString
         assertTrue(html.contains("Testloop uniek"))
         assertTrue(html.contains("19:00"))
@@ -108,12 +108,15 @@ class RaceControllerTest @Autowired constructor(private val mvc: MockMvc) {
     }
 
     @Test
-    fun `the navigation links to the race page, the preparation page and the coach page no longer has its own predictions`() {
-        val nav = mvc.perform(get("/load")).andReturn().response.contentAsString
-        assertTrue(nav.contains("href=\"/race\" data-match=\"=/race /race/history\""))
-        assertTrue(nav.contains("href=\"/race/prep\""))
-        val coach = mvc.perform(get("/coach")).andReturn().response.contentAsString
-        assertFalse(coach.contains("Vormvoorspelling"))
+    fun `the navigation has five sections without dropdowns and the coach page redirects to physiology`() {
+        val html = mvc.perform(get("/load")).andReturn().response.contentAsString
+        listOf("Vandaag", "Planning", "Trainingen", "Analyse", "Wedstrijd").forEach { assertTrue(html.contains(">$it<"), it) }
+        assertTrue(html.contains("href=\"/race/entry\""))
+        assertFalse(html.contains("data-match"))
+        assertFalse(html.contains("nav-panel"))
+        mvc.perform(get("/coach")).andExpect(status().is3xxRedirection).andExpect(redirectedUrl("/physiology"))
+        mvc.perform(get("/coach?zone=hartslag")).andExpect(status().is3xxRedirection).andExpect(redirectedUrl("/physiology?zone=hartslag"))
+        mvc.perform(get("/rate-training")).andExpect(status().is3xxRedirection).andExpect(redirectedUrl("/activities"))
     }
 
     @Test
@@ -134,13 +137,22 @@ class RaceControllerTest @Autowired constructor(private val mvc: MockMvc) {
             .andExpect(status().is3xxRedirection)
         val json = mvc.perform(get("/race/data")).andExpect(status().isOk).andReturn().response.contentAsString
         val id = Regex("\"goal\":\\{\"id\":(\\d+)").find(json)!!.groupValues[1]
+        // The shared goal card sends the page it stands on, so the form comes back where it was (improvement plan 3.2).
+        mvc.perform(
+            post("/race/goal/$id").param("distance", "10000").param("date", day).param("target", "38:00").param("name", "Wijzig uniek")
+                .param("back", "/race/prep"),
+        ).andExpect(status().is3xxRedirection).andExpect(redirectedUrl("/race/prep?goal=$id#doel")).andExpect(flash().attribute("flashType", "success"))
+        mvc.perform(
+            post("/race/goal/$id").param("distance", "10000").param("date", day).param("target", "39:00").param("name", "Wijzig uniek"),
+        ).andExpect(status().is3xxRedirection).andExpect(redirectedUrl("/race#doel"))
         mvc.perform(
             post("/race/goal/$id").param("distance", "10000").param("date", day).param("target", "38:00").param("name", "Wijzig uniek"),
-        ).andExpect(status().is3xxRedirection).andExpect(redirectedUrl("/race/prep?goal=$id#doel")).andExpect(flash().attribute("flashType", "success"))
+        ).andExpect(status().is3xxRedirection)
         val html = mvc.perform(get("/race/prep?goal=$id")).andReturn().response.contentAsString
         assertTrue(html.contains("38:00"))
         assertFalse(html.contains("40:00"))
-        mvc.perform(post("/race/goal/$id/delete")).andExpect(status().is3xxRedirection)
+        mvc.perform(post("/race/goal/$id/delete").param("back", "/race/prep")).andExpect(status().is3xxRedirection)
+            .andExpect(redirectedUrl("/race/prep#doel"))
         assertFalse(mvc.perform(get("/race/prep")).andReturn().response.contentAsString.contains("Wijzig uniek"))
     }
 

@@ -83,7 +83,7 @@ class WeeklyPlanningServiceTest {
         val props = GarminProperties()
         val perf = PerformanceService(repo, garmin, props, clock)
         val recovery = RecoveryService(garmin, tokens, props, clock)
-        val load = LoadService(repo, garmin, perf, recovery, tokens, props, clock)
+        val load = LoadService(repo, garmin, perf, recovery, props, clock)
         val plans = MemoryPlans()
         val planService = PlanService(plans, load)
         val pain = mock(PainRepository::class.java)

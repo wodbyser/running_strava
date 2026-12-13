@@ -1,5 +1,6 @@
 package com.running.frontend
 
+import com.running.analysis.CoachService
 import com.running.analysis.PhysiologyOverrides
 import com.running.analysis.PhysiologyPageBuilder
 import com.running.analysis.PhysiologyService
@@ -7,6 +8,8 @@ import com.running.physiology.Physiology
 import com.running.physiology.PhysiologyParameter
 import com.running.physiology.ZoneMethod
 import com.running.plan.PlanTargetPace
+import com.running.strava.analysis.isRun
+import com.running.strava.spi.ActivityRepository
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
 import org.springframework.web.bind.annotation.GetMapping
@@ -24,12 +27,16 @@ import kotlin.math.roundToInt
 class PhysiologyController(
     private val service: PhysiologyService,
     private val overrides: PhysiologyOverrides,
+    private val activityRepository: ActivityRepository,
+    private val coachService: CoachService,
 ) {
     @GetMapping("/physiology")
     fun page(model: Model): String {
         val snapshot = service.snapshot()
-        model.addAttribute("title", "Fysiologie")
+        model.addAttribute("title", "Profiel en zones")
         model.addAttribute("p", PhysiologyPageBuilder.build(snapshot))
+        val runs = activityRepository.findAll().filter { it.isRun() }
+        if (runs.isNotEmpty()) model.addAttribute("runnerProfile", coachService.runnerProfile(runs))
         return "physiology"
     }
 

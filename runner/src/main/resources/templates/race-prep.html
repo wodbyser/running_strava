@@ -6,12 +6,9 @@
             <h1>Wedstrijdvoorbereiding</h1>
             <p th:text="${intro}">-</p>
         </div>
-        <nav class="seg" aria-label="Pagina kiezen">
-            <a th:href="${planPage}">Voorspelling en plan</a>
-            <a href="/race/prep" aria-current="page">Voorbereiding</a>
-            <a th:href="${historyPage}">Terugblik op wedstrijden</a>
-        </nav>
     </div>
+
+    <th:block th:replace="~{fragments :: tabs('wedstrijd', 'prep')}"/>
 
     <nav class="toc" aria-label="Onderdelen van deze pagina">
         <a href="#conclusie">Conclusie</a>
@@ -42,125 +39,8 @@
         </div>
     </section>
 
-    <!--/* 2. The goal race: pick, set, change, remove */-->
-    <section class="card perf-section" id="doel" aria-labelledby="h-doel">
-        <div class="card-head"><h2 id="h-doel">Doelwedstrijd</h2></div>
-        <p class="lead">Eén wedstrijd staat centraal; de rest van deze pagina gaat over die wedstrijd. Je kunt de datum, de afstand, de gewenste eindtijd en het gewenste tempo wijzigen of het doel verwijderen.</p>
-
-        <form method="get" action="/race/prep" class="inline-form inset" th:unless="${p.goals.isEmpty()}" aria-label="Doelwedstrijd kiezen">
-            <span class="filter-group">
-                <label for="goal-pick">Bekijk</label>
-                <select id="goal-pick" name="goal">
-                    <option th:each="s : ${p.selection}" th:value="${s.first}" th:selected="${p.selectedId != null and s.first == p.selectedId}"
-                            th:text="${s.second}">Kerstloop</option>
-                </select>
-            </span>
-            <span class="filter-group" th:each="e : ${wv}">
-                <input type="hidden" th:name="${e.key}" th:value="${e.value}">
-            </span>
-            <button type="submit" class="btn btn-secondary btn-sm">Bekijken</button>
-        </form>
-
-        <div class="table-wrap mt-2" th:unless="${p.goals.isEmpty()}">
-            <table>
-                <thead>
-                <tr><th>Wedstrijd</th><th>Datum</th><th class="num">Doeltijd</th><th class="num">Doeltempo</th><th>Stand</th><th></th></tr>
-                </thead>
-                <tbody>
-                <tr th:each="g : ${p.goals}">
-                    <td>
-                        <strong th:text="${g.title}">Kerstloop</strong>
-                        <span class="badge badge-calc" th:if="${g.selected}">gevolgd</span>
-                        <div class="note-xs" th:text="${g.distanceLabel}">10 km</div>
-                        <div class="note-xs" th:if="${g.matchText != null}" th:text="${g.matchText}">-</div>
-                    </td>
-                    <td class="nowrap"><span th:text="${g.dateText}">-</span><div class="note-xs" th:text="${g.daysText}">-</div></td>
-                    <td class="num" th:text="${g.targetText}">19:00</td>
-                    <td class="num" th:text="${g.paceText}">3:48</td>
-                    <td th:text="${g.status}">-</td>
-                    <td>
-                        <details class="more">
-                            <summary>Wijzigen</summary>
-                            <form method="post" th:action="'/race/goal/' + ${g.id}" class="inline-form inset mt-2" aria-label="Doel wijzigen">
-                                <span class="filter-group">
-                                    <label th:for="'e-distance-' + ${g.id}">Afstand</label>
-                                    <select th:id="'e-distance-' + ${g.id}" name="distance">
-                                        <option value="5000" th:selected="${g.standardDistance == '5000'}">5 km</option>
-                                        <option value="10000" th:selected="${g.standardDistance == '10000'}">10 km</option>
-                                        <option value="21097.5" th:selected="${g.standardDistance == '21097.5'}">Halve marathon</option>
-                                        <option value="42195" th:selected="${g.standardDistance == '42195'}">Marathon</option>
-                                        <option value="custom" th:selected="${g.standardDistance == 'custom'}">Andere afstand</option>
-                                    </select>
-                                </span>
-                                <span class="filter-group">
-                                    <label th:for="'e-custom-' + ${g.id}">Andere afstand (km)</label>
-                                    <input type="text" th:id="'e-custom-' + ${g.id}" name="custom" inputmode="decimal" th:value="${g.standardDistance == 'custom' ? g.customKm : ''}" placeholder="bv. 15">
-                                </span>
-                                <span class="filter-group">
-                                    <label th:for="'e-date-' + ${g.id}">Datum</label>
-                                    <input type="date" th:id="'e-date-' + ${g.id}" name="date" required th:value="${g.dateIso}">
-                                </span>
-                                <span class="filter-group">
-                                    <label th:for="'e-target-' + ${g.id}">Doeltijd (optioneel)</label>
-                                    <input type="text" th:id="'e-target-' + ${g.id}" name="target" inputmode="numeric" th:value="${g.targetInput}" placeholder="19:00">
-                                </span>
-                                <span class="filter-group">
-                                    <label th:for="'e-pace-' + ${g.id}">of doeltempo per km</label>
-                                    <input type="text" th:id="'e-pace-' + ${g.id}" name="pace" inputmode="numeric" placeholder="4:30">
-                                </span>
-                                <span class="filter-group">
-                                    <label th:for="'e-name-' + ${g.id}">Naam (optioneel)</label>
-                                    <input type="text" th:id="'e-name-' + ${g.id}" name="name" maxlength="120" th:value="${g.name}" placeholder="bv. Kerstloop">
-                                </span>
-                                <button type="submit" class="btn btn-primary btn-sm">Opslaan</button>
-                            </form>
-                            <form method="post" th:action="'/race/goal/' + ${g.id} + '/delete'" class="mt-1">
-                                <button type="submit" class="btn btn-ghost btn-sm">Dit doel verwijderen</button>
-                            </form>
-                        </details>
-                    </td>
-                </tr>
-                </tbody>
-            </table>
-        </div>
-        <p class="note" th:if="${p.goals.isEmpty()}">Je hebt nog geen doel toegevoegd.</p>
-
-        <form method="post" action="/race/goal" class="inline-form inset mt-2" aria-label="Doel toevoegen">
-            <input type="hidden" name="back" value="/race/prep">
-            <span class="filter-group">
-                <label for="g-distance">Afstand</label>
-                <select id="g-distance" name="distance">
-                    <option value="5000" selected>5 km</option>
-                    <option value="10000">10 km</option>
-                    <option value="21097.5">Halve marathon</option>
-                    <option value="42195">Marathon</option>
-                    <option value="custom">Andere afstand</option>
-                </select>
-            </span>
-            <span class="filter-group">
-                <label for="g-custom">Andere afstand (km)</label>
-                <input type="text" id="g-custom" name="custom" inputmode="decimal" placeholder="bv. 15">
-            </span>
-            <span class="filter-group">
-                <label for="g-date">Datum</label>
-                <input type="date" id="g-date" name="date" required th:min="${today}">
-            </span>
-            <span class="filter-group">
-                <label for="g-target">Gewenste eindtijd (optioneel)</label>
-                <input type="text" id="g-target" name="target" inputmode="numeric" placeholder="19:00" aria-describedby="g-target-hint">
-            </span>
-            <span class="filter-group">
-                <label for="g-pace">of gewenst tempo per km</label>
-                <input type="text" id="g-pace" name="pace" inputmode="numeric" placeholder="4:30" aria-describedby="g-target-hint">
-            </span>
-            <span class="filter-group">
-                <label for="g-name">Naam (optioneel)</label>
-                <input type="text" id="g-name" name="name" maxlength="120" placeholder="bv. Kerstloop">
-            </span>
-            <button type="submit" class="btn btn-primary btn-sm">Doel toevoegen</button>
-            <span class="field-hint" id="g-target-hint">De eindtijd en het tempo zijn hetzelfde getal, anders ingevuld: typ er één van de twee. Tijd als minuten:seconden (19:00) of uren:minuten:seconden (1:45:00); tempo als minuten:seconden per km (4:30).</span>
-        </form>
-    </section>
+    <!--/* 2. Goal race: the one card, shared with Wedstrijd */-->
+    <th:block th:replace="~{fragments :: goalCard(${goalCard}, '/race/prep')}"/>
 
     <!--/* 3. Evolution towards the goal */-->
     <section class="card perf-section" id="evolutie" aria-labelledby="h-evolutie" th:if="${p.hasGoal}">

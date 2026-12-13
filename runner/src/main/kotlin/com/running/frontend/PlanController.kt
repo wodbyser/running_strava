@@ -28,7 +28,7 @@ class PlanController(
         val requested = parseDate(week)
         val report = service.week(requested)
         val view = PlanPageBuilder.build(report)
-        model.addAttribute("title", "Weekplanning")
+        model.addAttribute("title", "Plan bewerken")
         model.addAttribute("intro", PlanText.INTRO)
         model.addAttribute("safety", PlanText.SAFETY)
         model.addAttribute("v", view)
@@ -78,7 +78,7 @@ class PlanController(
             return redirect
         }
         val message = buildString {
-            append("Weekplanning opgeslagen")
+            append("Plan opgeslagen")
             if (result.saved > 0) append(": ${result.saved} ${if (result.saved == 1) "dag" else "dagen"} gepland")
             if (result.removed > 0) {
                 append(if (result.saved > 0) ", " else ": ")

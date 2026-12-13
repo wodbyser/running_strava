@@ -3,13 +3,19 @@
 <th:block th:fragment="content">
     <div class="page-head">
         <div>
-            <h1>Verklaringen</h1>
+            <h1>Afwijkende trainingen</h1>
             <p th:text="${intro}">-</p>
         </div>
         <div class="page-actions">
+            <nav class="seg" aria-label="Weergave">
+                <a href="/patterns">Patronen</a>
+                <a href="/deviations" aria-current="page">Afwijkende trainingen</a>
+            </nav>
             <span class="badge badge-est" title="Conclusies van de app op basis van je eigen cijfers, geen meting en geen diagnose.">app-schatting</span>
         </div>
     </div>
+
+    <th:block th:replace="~{fragments :: tabs('analyse', 'patterns')}"/>
 
     <nav class="toc" aria-label="Onderdelen van deze pagina">
         <a href="#conclusie">Conclusie</a>

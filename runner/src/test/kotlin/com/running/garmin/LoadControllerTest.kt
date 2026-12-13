@@ -79,7 +79,8 @@ class LoadControllerTest @Autowired constructor(private val mvc: MockMvc) {
     @Test
     fun `the navigation and the recovery page link to the load page`() {
         val nav = mvc.perform(get("/load")).andReturn().response.contentAsString
-        assertTrue(nav.contains("href=\"/load\" data-match=\"/load\""))
+        assertTrue(nav.contains("href=\"/load\"") && nav.contains(">Analyse<"))
+        assertTrue(nav.contains("class=\"tabs\"") && nav.contains(">Belasting<"))
         val rec = mvc.perform(get("/recovery")).andReturn().response.contentAsString
         assertTrue(rec.contains("href=\"/load#vandaag\""))
     }

@@ -107,7 +107,20 @@
 
     window.RCTheme = {
         current: current,
+        /** The stored preference: 'light', 'dark' or 'system' when nothing is stored. */
+        choice: function () {
+            return stored() || 'system';
+        },
         apply: function (theme) { apply(theme, true); },
+        /** Follow the operating system again: forget the stored choice. */
+        followSystem: function () {
+            try {
+                localStorage.removeItem(KEY);
+            } catch (e) {
+                /* private mode: the page still follows the system until the next visit */
+            }
+            apply(system(), false);
+        },
         toggle: toggle,
         onChange: function (fn) { listeners.push(fn); }
     };

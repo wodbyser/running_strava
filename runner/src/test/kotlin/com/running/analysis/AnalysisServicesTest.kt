@@ -6,8 +6,6 @@ import com.running.strava.analysis.DateRange
 import com.running.strava.analysis.EfVerdict
 import com.running.strava.domain.Lap
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNotNull
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
@@ -125,7 +123,7 @@ class AnalysisServicesTest {
     }
 
     @Test
-    fun `period comparison uses the same max-HR estimate as the coach page`() {
+    fun `period comparison uses the same max-HR estimate as every other page`() {
         // No runs in the last 12 months: both fall back to ALL runs (p95 of 12 values = 200).
         // The old "12 months before the newest run" window would only see the 180s.
         val now = ZonedDateTime.now()
@@ -134,9 +132,7 @@ class AnalysisServicesTest {
         val tempoish = run(99, now.minusMonths(18).plusDays(10), 10000.0, 3000, 165.0, maxHr = 180.0)
         val runs = old + recent + tempoish
         val repo = FakeActivityRepository(runs)
-        val coach = CoachService(repo, BestEffortService(repo)).calculateCoachData(runs)
-        assertEquals(200, coach.maxHr)
-        assertEquals(coach.maxHr, com.running.strava.analysis.HrZones.estimateMaxHrForRuns(runs, now))
+        assertEquals(200, com.running.strava.analysis.HrZones.estimateMaxHrForRuns(runs, now))
         // avg HR 165 < 85 % of 200 (170): an easy run, not a hard effort.
         val from = DateRange(now.minusMonths(19).toLocalDate(), now.minusMonths(17).toLocalDate())
         val r = PeriodComparisonService(repo).compare(from, from)
@@ -171,51 +167,15 @@ class AnalysisServicesTest {
     }
 
     @Test
-    fun `race predictions use continuous efforts only, median, rounded`() {
-        val now = ZonedDateTime.now()
-        val race5 = run(1, now.minusDays(20), 5000.0, 1200, 175.0, workoutType = 1)
-        val race10 = run(2, now.minusDays(10), 10000.0, 2520, 172.0, workoutType = 1)
-        val intervals = run(3, now.minusDays(5), 7800.0, 2200, 150.0)
-        val repo = FakeActivityRepository(listOf(race5, race10, intervals), laps = mapOf(3L to sixBy800(175f)))
-        val coach = CoachService(repo, BestEffortService(repo)).calculateCoachData(listOf(race5, race10, intervals))
-        val p = coach.racePredictions.associateBy { it.distanceMeters }
-        // 10 km: median(1200 * 2^1.06 = 2501.9, 2520) = 2510.96 -> 15 s steps -> 2505 s
-        assertEquals("≈ 41:45", p.getValue(10000f).predictedTime)
-        // 5 km: median(1200, 2520 / 2^1.06 = 1208.67) = 1204.3 s; >= 20 min so 15 s steps -> 1200 s
-        assertEquals("≈ 20:00", p.getValue(5000f).predictedTime, p.getValue(5000f).basedOn)
-        assertEquals("20:00 – 20:15", p.getValue(5000f).range)
-        // marathon: no anchor within 0.4-2.5x -> no number, explicit note
-        assertEquals("-", p.getValue(42195f).predictedTime)
-        assertNotNull(p.getValue(42195f).note)
-        // interval reps (800 m in 180 s) are never anchors
-        assertTrue(coach.racePredictions.none { it.basedOn?.contains("intervalrep") == true })
-    }
-
-    @Test
-    fun `no predictions from interval reps alone`() {
-        val now = ZonedDateTime.now()
-        val intervals = (1..3).map { run(it.toLong(), now.minusDays(it.toLong()), 7800.0, 2200, 150.0) }
-        val repo = FakeActivityRepository(intervals, laps = intervals.associate { it.id to sixBy800(175f) })
-        val coach = CoachService(repo, BestEffortService(repo)).calculateCoachData(intervals)
-        assertTrue(coach.racePredictions.all { it.predictedTime == "-" })
-        assertTrue(coach.recentFormPredictions.all { it.predictedTime == "-" })
-    }
-
-    @Test
-    fun `hr zones only use karvonen with a user resting hr, and max hr is labelled an estimate`() {
+    fun `the running profile gives cadence and volume for the Physiology section`() {
         val now = ZonedDateTime.now()
         val runs = (1..20).map { run(it.toLong(), now.minusDays(it.toLong()), 8000.0, 2800, 145.0, maxHr = 180.0 + it) }
-        val repo = FakeActivityRepository(runs)
-        val coach = CoachService(repo, BestEffortService(repo))
-        val noRhr = coach.calculateCoachData(runs)
-        // max HR values 181..200 -> nearest-rank p95 = 19th value = 199
-        assertEquals(199, noRhr.maxHr)
-        assertEquals(listOf("pctMaxHr"), noRhr.hrZoneMethods.map { it.method })
-        assertNull(noRhr.restingHr)
-        assertTrue(noRhr.maxHrSource.startsWith("schatting"))
-        val withRhr = coach.calculateCoachData(runs, restingHr = 48)
-        assertEquals(listOf("pctMaxHr", "karvonen"), withRhr.hrZoneMethods.map { it.method })
-        // profile cadence doubled: 84 per foot -> 168 spm
-        assertEquals("168 spm", withRhr.runnerProfile.avgCadence)
+        val profile = CoachService(FakeActivityRepository(runs)).runnerProfile(runs)
+
+        // The fixture records 84 steps per foot per minute, so a full stride is 168 spm.
+        assertEquals("168 spm", profile.avgCadence)
+        assertEquals(20, profile.totalRuns)
+        assertEquals("160.0 km", profile.totalDistance)
+        assertTrue(profile.description.isNotBlank())
     }
 }

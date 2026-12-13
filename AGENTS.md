@@ -38,16 +38,16 @@ STRAVA_CLIENT_ID=xxx STRAVA_CLIENT_SECRET=xxx ./gradlew :runner:bootRun
 |---|---|
 | `POST /fetch-all` | Fetch all historical activities + details + streams |
 | `POST /sync` | Sync only new activities since last sync |
-| `GET /` | Dashboard (Thymeleaf) |
+| `GET /` | Dashboard, the Vandaag section (Thymeleaf) |
 | `GET /today` | Daily recommendation: what to train today and why, plus planned vs recommended vs done (read-only, computed on demand; `/today/prompt` is the AI explanation prompt) |
-| `GET /activities` | Activity list |
+| `GET /activities` | Activity list, with the run picker that starts Vergelijken (`/compare-runs`); the old list `/rate-training` redirects here |
 | `GET /activity/{id}` | Activity detail |
 | `GET /recovery`, `/performance`, `/load`, `/load/response` | Garmin recovery, performance, training load and "reaction to training" pages (read-only, computed on demand; `/load/data` is the JSON) |
 | `GET /patterns` | Detected training patterns: faster at the same heart rate, higher/lower HR at the same pace, faster interval recovery, long-run performance, volume without gain, better after rest. Comparability is checked first (HR or pace, distance, terrain, temperature); read-only, computed on demand |
 | `GET /deviations` | Why a training deviated: established causes, possible explanations and what the app cannot determine, next to the deviation itself (read-only, computed on demand; the run page has the same explanation for one training) |
-| `GET /race`, `/race/history` | Race prediction, goals, pacing plan, race readiness, and the look back at past races (read-only, computed on demand; `/race/data` is the JSON). Goals: `POST /race/goal`, `POST /race/goal/{id}/delete`; `POST /race/strava-recheck` re-reads every Strava summary once |
+| `GET /race`, `/race/prep`, `/race/history` | Race prediction, goals, pacing plan, race readiness, the preparation page and the look back at past races; `/race/entry` opens Voorbereiding when a future goal exists, else Voorspelling en pacing (read-only, computed on demand; `/race/data` is the JSON). Goals: `POST /race/goal`, `POST /race/goal/{id}/delete`; `POST /race/strava-recheck` re-reads every Strava summary once |
 | `GET /pain` | Pain journal (read-only, computed on demand): log where it hurts, 0 to 10 and the trend, next to the load and recovery of the 7 days before. `POST /pain/log`, `POST /pain/{id}/delete`; the load timeline shows the logs as markers |
-| `GET /physiology` | Physiological parameters with source, date, reliability and origin: max HR, resting HR, LTHR, critical speed, HR zones and pace zones. A manual value (`POST /physiology/override`, `POST /physiology/reset`) wins over Garmin and over the estimate on every page; `POST /physiology/zones` stores the HR-zone method (read-only otherwise, computed on demand) |
+| `GET /physiology` | "Profiel en zones": physiological parameters and the running profile (`/coach` redirects here and keeps the querystring); parameters with source, date, reliability and origin: max HR, resting HR, LTHR, critical speed, HR zones and pace zones. A manual value (`POST /physiology/override`, `POST /physiology/reset`) wins over Garmin and over the estimate on every page; `POST /physiology/zones` stores the HR-zone method (read-only otherwise, computed on demand) |
 | `GET /admin/users` | Owner only, only with `app.multi-user.enabled=true` (404 otherwise): users, counts, last sync, disable/enable, single-use invite codes |
 | `GET /blocks` | Two training blocks side by side (default 6 weeks; blocks end the day before a Strava-marked race or yesterday for "nu"; `fromA/tillA/fromB/tillB`, `weeks`, `w=true` applies a new length around the same end): volume, load, recovery, fitness. Read-only, computed on demand |
 | `GET /plan` | Weekly plan per day (`?week=YYYY-MM-DD`, Monday of that week), planned against done, estimated planned load against the usual build-up. `POST /plan/save` stores the seven days (a blank type clears a day) |

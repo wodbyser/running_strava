@@ -17,7 +17,7 @@ De eigenaar is altijd `BOTH` (alles volledig, geen enkele melding). Een account 
 | `/today` | gedeeltelijk: het advies mist je herstelmetingen en leunt op belasting, planning en pijnjournaal | volledig | volledig |
 | `/race`, `/race/prep`, `/race/history` | volledig | gedeeltelijk: voorspelling uit wedstrijdtijden, tempoplan en specificiteit missen seconde-data | volledig |
 | `/ai` | volledig | gedeeltelijk: prompt zegt expliciet dat rondes en hoogtemeters ontbreken | volledig |
-| `/next-training`, `/rate-training`, `/compare`, `/compare-runs`, `/coach` | volledig | gedeeltelijk (zelfde reden als hierboven) | volledig |
+| `/next-training`, `/rate-training/{id}`, `/compare`, `/compare-runs` | volledig | gedeeltelijk (zelfde reden als hierboven) | volledig |
 | `/plan` | volledig | volledig | volledig |
 | `/physiology` | gedeeltelijk: zonder Garmin mist de lactaatdrempel en Garmin's eigen zones; de rest komt uit je trainingen en je eigen invoer | gedeeltelijk: de kritische snelheid en de tempozones hebben seconde-data nodig; max-HR, rusthartslag en Garmin's zones werken wel | volledig |
 | `/week` | gedeeltelijk: het advies van vandaag mist je herstelmetingen; de dagen erna zijn altijd een verwachting met de zekerheid erbij | volledig | volledig |
@@ -28,7 +28,7 @@ Gedeeltelijke pagina's tonen bovenaan één gele regel (`capabilityNote`, layout
 ## Wat er verder per modus verandert
 
 - **Alleen Garmin:** na elke Garmin-sync schrijft `GarminActivityProjector` de Garmin-activiteiten naar `activities` (`source = GARMIN`, hoogtemeters 0 = onbekend). Een bestaande rij met een andere bron wordt nooit overschreven.
-  Elke Strava-route (`/sync`, `/fetch-all`, `/fetch-remaining`, `/backfill-*`, `/coach/sync`, `/race/strava-recheck`, `/auth/strava`) doet niets of geeft 409; de Strava-client zelf weigert in de service-laag (`ModeGuardedStravaClient`); `strava_tokens` wordt niet gelezen.
+  Elke Strava-route (`/sync`, `/fetch-all`, `/fetch-remaining`, `/backfill-*`, `/race/strava-recheck`, `/auth/strava`) doet niets of geeft 409; de Strava-client zelf weigert in de service-laag (`ModeGuardedStravaClient`); `strava_tokens` wordt niet gelezen.
 - **Alleen Strava:** de Garmin-sleutel wordt nooit gebruikt (`CredentialResolver`), elke Garmin-start geeft `NOT_CONFIGURED`, geen HTTP-call.
 - **Beide:** de projectie staat uit, Strava blijft de basis.
 

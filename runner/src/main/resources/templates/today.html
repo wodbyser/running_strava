@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
+    <a class="back-link" href="/">&larr; Vandaag</a>
+
 
     <div class="page-head">
         <div>
@@ -8,7 +10,7 @@
             <p>Wat je vandaag het beste doet, en waarom. De app bepaalt de training uit je eigen gegevens; een AI-chatbot kan er alleen uitleg bij geven.</p>
         </div>
         <div class="actions">
-            <a class="btn btn-secondary btn-sm" href="/plan">Weekplanning</a>
+            <a class="btn btn-secondary btn-sm" href="/plan">Plan bewerken</a>
             <a class="btn btn-primary btn-sm" href="/today/prompt">Vraag uitleg aan AI</a>
         </div>
     </div>

@@ -4,13 +4,15 @@
 
     <div class="page-head">
         <div>
-            <h1>Weekplanning</h1>
+            <h1>Plan bewerken</h1>
             <p th:text="${intro}">Plan de komende week en zie daarna wat je echt liep.</p>
         </div>
         <div class="actions">
             <a class="btn btn-secondary btn-sm" href="/next-training">Advies voor één training</a>
         </div>
     </div>
+
+    <th:block th:replace="~{fragments :: tabs('planning', 'plan')}"/>
 
     <nav class="toc" aria-label="Op deze pagina">
         <a href="#conclusie">Conclusie</a>
@@ -98,7 +100,7 @@
         <input type="hidden" name="week" th:value="${v.startIso}">
 
         <div class="week-grid">
-            <div class="day-card" th:each="d : ${v.days}"
+            <div class="day-card" th:each="d : ${v.days}" th:id="'dag-' + ${d.iso}"
                  th:classappend="${d.isToday} ? 'is-today' : (${d.isPast} ? 'is-past' : '')">
                 <input type="hidden" name="date" th:value="${d.iso}">
                 <div class="day-head">

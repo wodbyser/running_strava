@@ -1,16 +1,8 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
-    <a class="back-link" th:href="@{/performance}">&larr; Prestaties</a>
-    <div class="page-head">
-        <div>
-            <h1 th:text="${a.name}">-</h1>
-            <p class="page-meta"><span th:text="${v.date}">-</span> · <a th:href="@{/activity/{id}(id=${a.id})}">Naar de training</a></p>
-        </div>
-        <div class="page-actions">
-            <a class="btn btn-secondary btn-sm" th:href="@{/rate-training/{id}(id=${a.id})}">Beoordeling van deze training &rarr;</a>
-        </div>
-    </div>
+    <th:block th:replace="~{fragments :: runHeader(${runHeader}, 'analyse')}"/>
+
     <p class="disclaimer" th:text="${safety}">-</p>
 
     <section class="card" aria-labelledby="h-basis">

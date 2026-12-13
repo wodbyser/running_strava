@@ -6,15 +6,12 @@
             <h1>Wedstrijd</h1>
             <p th:text="${intro}">-</p>
         </div>
-        <nav class="seg" aria-label="Pagina kiezen">
-            <a href="/race" aria-current="page">Voorspelling en plan</a>
-            <a th:href="${prepPage}">Voorbereiding</a>
-            <a th:href="${otherPage}">Terugblik op wedstrijden</a>
-        </nav>
     </div>
 
+    <th:block th:replace="~{fragments :: tabs('wedstrijd', 'race')}"/>
+
     <nav class="toc" aria-label="Onderdelen van deze pagina">
-        <a href="#doelen">Doelen</a>
+        <a href="#doel">Doelwedstrijd</a>
         <a href="#tijden">Voorspelde tijden</a>
         <a href="#schema">Tempo en schema</a>
         <a href="#vorm">Wedstrijdvorm</a>
@@ -39,60 +36,8 @@
         </div>
     </section>
 
-    <!--/* 2. Goals */-->
-    <section class="card perf-section" id="doelen" aria-labelledby="h-doelen">
-        <div class="card-head"><h2 id="h-doelen">Doelen</h2></div>
-        <p class="lead">Het eerstvolgende doel bepaalt de rest van de pagina. De doeltijd is niet verplicht. Een doel van de afgelopen dagen blijft staan tot je het verwijdert, zodat je het met je echte wedstrijd kunt vergelijken.</p>
-        <div class="table-wrap" th:if="${!p.goals.isEmpty()}">
-            <table>
-                <thead><tr><th>Wedstrijd</th><th>Datum</th><th class="num">Doeltijd</th><th>Stand</th><th></th></tr></thead>
-                <tbody>
-                <tr th:each="g : ${p.goals}">
-                    <td><strong th:text="${g.title}">5 km</strong><div class="note-xs" th:if="${g.matchText != null}" th:text="${g.matchText}">-</div></td>
-                    <td class="nowrap"><span th:text="${g.dateText}">-</span><div class="note-xs" th:text="${g.daysText}">-</div></td>
-                    <td class="num" th:text="${g.target}">19:00</td>
-                    <td th:text="${g.status}">-</td>
-                    <td><form method="post" th:action="'/race/goal/' + ${g.id} + '/delete'"><button type="submit" class="btn btn-secondary btn-sm">Verwijderen</button></form></td>
-                </tr>
-                </tbody>
-            </table>
-        </div>
-        <p class="note" th:if="${p.goals.isEmpty()}">Je hebt nog geen doel toegevoegd.</p>
-        <form method="post" action="/race/goal" class="inline-form inset mt-2" aria-label="Doel toevoegen">
-            <span class="filter-group">
-                <label for="g-distance">Afstand</label>
-                <select id="g-distance" name="distance">
-                    <option value="5000" selected>5 km</option>
-                    <option value="10000">10 km</option>
-                    <option value="21097.5">Halve marathon</option>
-                    <option value="42195">Marathon</option>
-                    <option value="custom">Andere afstand</option>
-                </select>
-            </span>
-            <span class="filter-group">
-                <label for="g-custom">Andere afstand (km)</label>
-                <input type="text" id="g-custom" name="custom" inputmode="decimal" placeholder="bv. 15">
-            </span>
-            <span class="filter-group">
-                <label for="g-date">Datum</label>
-                <input type="date" id="g-date" name="date" required th:min="${today}">
-            </span>
-            <span class="filter-group">
-                <label for="g-target">Doeltijd (optioneel)</label>
-                <input type="text" id="g-target" name="target" inputmode="numeric" placeholder="19:00" aria-describedby="g-target-hint">
-            </span>
-            <span class="filter-group">
-                <label for="g-pace">of doeltempo per km</label>
-                <input type="text" id="g-pace" name="pace" inputmode="numeric" placeholder="4:30" aria-describedby="g-target-hint">
-            </span>
-            <span class="filter-group">
-                <label for="g-name">Naam (optioneel)</label>
-                <input type="text" id="g-name" name="name" maxlength="120" placeholder="bv. Kerstloop">
-            </span>
-            <button type="submit" class="btn btn-primary btn-sm">Doel toevoegen</button>
-            <span class="field-hint" id="g-target-hint">Tijd en tempo zijn hetzelfde getal, anders ingevuld: typ er één van de twee. Tijd als minuten:seconden (19:00) of uren:minuten:seconden (1:45:00), tempo als minuten:seconden per km (4:30). Volg je doel daarna op de pagina <a th:href="${prepPage}">Wedstrijdvoorbereiding</a>.</span>
-        </form>
-    </section>
+    <!--/* 2. Goal race: the one card, shared with Voorbereiding */-->
+    <th:block th:replace="~{fragments :: goalCard(${goalCard}, '/race')}"/>
 
     <!--/* 3. Predictions */-->
     <section class="card perf-section" id="tijden" aria-labelledby="h-tijden">

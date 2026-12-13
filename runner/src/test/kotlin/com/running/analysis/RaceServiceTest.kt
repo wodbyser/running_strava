@@ -79,7 +79,7 @@ class RaceServiceTest {
         val props = GarminProperties()
         val perf = PerformanceService(repo, garmin, props, clock)
         val recovery = RecoveryService(garmin, tokens(), props, clock)
-        val load = LoadService(repo, garmin, perf, recovery, tokens(), props, clock)
+        val load = LoadService(repo, garmin, perf, recovery, props, clock)
         return RaceService(repo, garmin, BestEffortService(repo), perf, load, recovery, goals, log, props, clock)
     }
 

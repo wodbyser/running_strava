@@ -47,7 +47,8 @@ class PainControllerTest @Autowired constructor(
         assertTrue(html.contains("Nog geen pijn gelogd"))
         assertTrue(html.contains("id=\"begrippen\""))
         assertTrue(html.contains("Pijn weegt zwaarder dan een goed herstelcijfer."))
-        assertTrue(html.contains("href=\"/pain\" data-match=\"/pain\""))
+        assertTrue(html.contains("class=\"tabs\""))
+        assertTrue(html.contains("href=\"/pain\"") && html.contains(">Klachten<"))
         assertTrue(!html.contains("\${"))
     }
 

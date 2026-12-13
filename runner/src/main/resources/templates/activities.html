@@ -7,6 +7,8 @@
             <p class="page-meta" th:text="${total} + ' trainingen gevonden'">0 trainingen</p>
         </div>
     </div>
+
+    <th:block th:replace="~{fragments :: tabs('trainingen', 'activities')}"/>
     <div class="filter-bar" th:if="${filterIds != null}" role="status">
         <div class="filter-row">
             <span><strong>Gefilterd:</strong> <span th:text="${filterLabel ?: 'geselecteerde trainingen'}">-</span></span>
@@ -61,12 +63,14 @@
             <a href="?" class="btn btn-ghost btn-sm">Filters wissen</a>
         </div>
     </form>
+    <form method="get" action="/compare-runs" th:attr="data-pick=${maxRuns}" aria-label="Trainingen kiezen om te vergelijken">
     <section class="card" aria-labelledby="h-list">
         <h2 id="h-list" class="sr-only">Lijst van trainingen</h2>
         <div class="table-wrap table-stack table-stack--sortable" data-paginate="50">
         <table>
             <thead>
                 <tr>
+                    <th scope="col" class="stack-hide pick-cell"><span class="sr-only">Vergelijken</span></th>
                     <th scope="col" th:attr="aria-sort=${currentSort == 'date'} ? (${currentOrder == 'asc'} ? 'ascending' : 'descending') : null"><a th:href="@{/activities(sort='date', order=(${currentSort == 'date' and currentOrder == 'asc'} ? 'desc' : 'asc'), period=${filterPeriod}, from=${filterFrom}, till=${filterTill}, type=${filterType}, distanceMin=${filterDistanceMin}, distanceMax=${filterDistanceMax}, durationMin=${filterDurationMin}, durationMax=${filterDurationMax}, q=${filterQuery}, kind=${filterKind}, ids=${filterIds}, label=${filterLabel})}" class="sort-link" th:classappend="${currentSort == 'date'} ? 'sort-active' : ''" th:title="'Sorteer op datum'">Datum<span th:if="${currentSort == 'date'}" th:text="${currentOrder == 'asc'} ? ' ▲' : ' ▼'"></span></a></th>
                     <th scope="col" th:attr="aria-sort=${currentSort == 'name'} ? (${currentOrder == 'asc'} ? 'ascending' : 'descending') : null"><a th:href="@{/activities(sort='name', order=(${currentSort == 'name' and currentOrder == 'asc'} ? 'desc' : 'asc'), period=${filterPeriod}, from=${filterFrom}, till=${filterTill}, type=${filterType}, distanceMin=${filterDistanceMin}, distanceMax=${filterDistanceMax}, durationMin=${filterDurationMin}, durationMax=${filterDurationMax}, q=${filterQuery}, kind=${filterKind}, ids=${filterIds}, label=${filterLabel})}" class="sort-link" th:classappend="${currentSort == 'name'} ? 'sort-active' : ''" th:title="'Sorteer op naam'">Naam<span th:if="${currentSort == 'name'}" th:text="${currentOrder == 'asc'} ? ' ▲' : ' ▼'"></span></a></th>
                     <th scope="col" th:attr="aria-sort=${currentSort == 'type'} ? (${currentOrder == 'asc'} ? 'ascending' : 'descending') : null"><a th:href="@{/activities(sort='type', order=(${currentSort == 'type' and currentOrder == 'asc'} ? 'desc' : 'asc'), period=${filterPeriod}, from=${filterFrom}, till=${filterTill}, type=${filterType}, distanceMin=${filterDistanceMin}, distanceMax=${filterDistanceMax}, durationMin=${filterDurationMin}, durationMax=${filterDurationMax}, q=${filterQuery}, kind=${filterKind}, ids=${filterIds}, label=${filterLabel})}" class="sort-link" th:classappend="${currentSort == 'type'} ? 'sort-active' : ''" th:title="'Sorteer op type'">Type<span th:if="${currentSort == 'type'}" th:text="${currentOrder == 'asc'} ? ' ▲' : ' ▼'"></span></a></th>
@@ -82,6 +86,7 @@
             </thead>
             <tbody>
                 <tr th:each="a : ${activities}" class="row-click" th:attr="data-href=@{'/activity/' + ${a.id}}">
+                    <td class="pick-cell"><label class="pick-check" th:title="'Kies ' + ${a.name} + ' om te vergelijken'"><input type="checkbox" name="ids" th:value="${a.id}" th:attr="aria-label='Vergelijk ' + ${a.name} + ' van ' + ${a.date}"></label></td>
                     <td class="nowrap stack-meta" th:text="${a.date}">-</td>
                     <td class="stack-title"><a class="row-link" th:href="@{'/activity/' + ${a.id}}" th:text="${a.name}">-</a></td>
                     <td class="stack-meta">
@@ -98,11 +103,25 @@
                     <td class="num stack-hide" data-label="Suffer" th:text="${a.sufferScore ?: '-'}">-</td>
                 </tr>
                 <tr th:if="${#lists.isEmpty(activities)}" class="table-empty">
-                    <td colspan="11">Geen trainingen voor deze filters. <a href="?">Filters wissen</a></td>
+                    <td colspan="12">Geen trainingen voor deze filters. <a href="?">Filters wissen</a></td>
                 </tr>
             </tbody>
         </table>
         </div>
+        <div class="compare-dock" data-pick-dock hidden>
+            <div class="dock-status">
+                <span class="dock-meter" data-pick-meter aria-hidden="true"></span>
+                <span class="dock-text">
+                    <span class="pick-count" data-pick-count aria-live="polite">-</span>
+                    <span class="note-xs">Vergelijk runs van dezelfde soort en afstand voor de duidelijkste uitkomst.</span>
+                </span>
+            </div>
+            <div class="dock-actions">
+                <button type="button" class="btn btn-ghost btn-sm" data-pick-clear>Wis keuze</button>
+                <button type="submit" class="btn btn-primary" data-pick-submit>Vergelijk trainingen <span aria-hidden="true">&rarr;</span></button>
+            </div>
+        </div>
     </section>
+    </form>
 </th:block>
 </html>

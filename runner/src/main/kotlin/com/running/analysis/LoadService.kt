@@ -27,7 +27,6 @@ import com.running.strava.analysis.performance.HrZoneSet
 import com.running.strava.analysis.performance.LongRun
 import com.running.strava.analysis.performance.Stratum
 import com.running.strava.analysis.performance.ZoneDistribution
-import com.running.strava.db.StravaTokenRepositoryImpl
 import com.running.strava.domain.Activity
 import com.running.strava.domain.Lap
 import com.running.strava.domain.SessionClassifier
@@ -184,7 +183,6 @@ class LoadService(
     private val garminRepository: GarminRepository,
     private val performanceService: PerformanceService,
     private val recoveryService: RecoveryService,
-    private val tokenRepository: StravaTokenRepositoryImpl,
     private val properties: GarminProperties,
     private val clock: Clock,
     private val overrides: PhysiologyOverrides? = null,
@@ -240,7 +238,7 @@ class LoadService(
         val manualRest = overrides?.restingHr()
         val garminRest = row?.restingHr
             ?: LoadStats.median(garminRepository.findRestingHr(today.minusDays(28), today).mapNotNull { it.restingHr?.toDouble() })?.toInt()
-        val rest = manualRest ?: garminRest ?: tokenRepository.getRestingHr()
+        val rest = manualRest ?: garminRest
         if (rest == null || choice.maxHr <= rest) return null
         val source = when (choice.source) {
             MaxHrSource.MANUAL_SETTING -> "handmatig ingesteld (fysiologie-pagina)"

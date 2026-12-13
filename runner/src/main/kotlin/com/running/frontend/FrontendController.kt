@@ -134,7 +134,7 @@ class FrontendController(
         val periodQuery = PeriodChoice.query(chosen, chosenFrom, chosenTill)
         val runs = allRuns.filter { range.contains(it) }
 
-        model.addAttribute("title", "Dashboard")
+        model.addAttribute("title", "Vandaag")
         model.addAttribute("hasToken", hasToken)
         model.addAttribute("stravaUsed", caps.stravaUsed())
         model.addAttribute("garminSyncLine", garminSync.line())
@@ -303,6 +303,7 @@ class FrontendController(
         model.addAttribute("sessionKindHelp", PerformanceGlossary.terms["sessietype"])
         model.addAttribute("filterIds", idSet?.joinToString(","))
         model.addAttribute("filterLabel", label?.takeIf { it.isNotBlank() }?.take(120))
+        model.addAttribute("maxRuns", RunComparison.MAX_RUNS)
         addFilterAttributes(model, period, from, till, type)
         return "activities"
     }
@@ -338,6 +339,17 @@ class FrontendController(
         detail["description"] = a.description?.take(500) ?: "-"
         detail["stravaUrl"] = "https://www.strava.com/activities/${a.id}"
         model.addAttribute("a", detail)
+        model.addAttribute(
+            "runHeader",
+            RunHeaders.of(
+                a,
+                RunHeaders.OVERVIEW,
+                analyse = caps.stravaUsed() && a.isRun(),
+                rate = a.isRun(),
+                withFacts = false,
+                stravaUrl = if (caps.stravaUsed()) "https://www.strava.com/activities/${a.id}" else null,
+            ),
+        )
         model.addAttribute("title", a.name)
 
         val laps = activityRepository.findLaps(a.id)
@@ -452,7 +464,7 @@ class FrontendController(
         val pbs = bestEffortService.personalRecords(runs)
         model.addAttribute("pbs", pbs.records)
         model.addAttribute("pbInfo", pbs)
-        model.addAttribute("title", "Persoonlijke Records")
+        model.addAttribute("title", "Records")
         addFilterAttributes(model, period, from, till, type)
         return "pbs"
     }
@@ -633,6 +645,7 @@ class FrontendController(
         @RequestParam(name = "raceDate") raceDate: String? = null,
         @RequestParam(name = "goalTime") goalTime: String? = null,
         @RequestParam(name = "trainingDate") trainingDate: String? = null,
+        @RequestParam(name = "date") date: String? = null,
         @RequestParam(name = "notes") notes: String? = null,
     ): String {
         model.addAttribute("title", "Volgende training")
@@ -641,7 +654,7 @@ class FrontendController(
         model.addAttribute("goalRace", goalRace ?: "Halve marathon")
         model.addAttribute("raceDate", raceDate ?: "")
         model.addAttribute("goalTime", goalTime ?: "")
-        model.addAttribute("trainingDate", trainingDate ?: "")
+        model.addAttribute("trainingDate", trainingDate ?: date ?: "")
         model.addAttribute("notes", notes ?: "")
         // The same card as on Belasting: what pleads for and against each kind of session today.
         val o = loadService.overview()
@@ -734,53 +747,36 @@ class FrontendController(
         notes = notes,
     )
 
+    /** The old second training list merged into /activities (improvement plan 3.2); the query string goes along. */
     @GetMapping("/rate-training")
-    fun rateTraining(model: Model): String {
-        val runs = activityRepository.findAll()
-            .filter { it.type in runTypes }
-            .sortedByDescending { it.startDate }
-            .take(50)
-        // The kind of session, recognised from the laps the same way as on the performance and comparison pages.
-        val laps = activityRepository.findLapsForActivities(runs.map { it.id })
-        val baseline = PersonalBaselines.of(activityRepository, garminRepository, physiologyOverrides)
-        val kinds = runs.associate { a ->
-            val type = SessionClassifier.classify(laps[a.id].orEmpty(), a.workoutType, TerrainClass.elevationPerKm(a), a, baseline)
-            a.id to (RunComparisonPage.typeLabel(type) to when (type) {
-                SessionType.INTERVAL -> "lap-rep"
-                SessionType.TEMPO -> "lap-tempo"
-                SessionType.RACE -> "lap-race"
-                SessionType.STEADY, SessionType.STRIDES -> "lap-easy"
-                SessionType.WALK -> "lap-walk"
-            })
-        }
-        model.addAttribute("title", "Training beoordelen")
-        model.addAttribute("recentRuns", runs.map { toActivityRow(it) })
-        model.addAttribute("kinds", kinds)
-        model.addAttribute("maxRuns", RunComparison.MAX_RUNS)
-        return "rate-training"
-    }
+    fun rateTraining(request: jakarta.servlet.http.HttpServletRequest): String =
+        CoachController.redirect("/activities", request)
 
     @GetMapping("/rate-training/prompt")
     fun rateTrainingPrompt(model: Model, @RequestParam activityId: Long): String {
         val prompt = aiAnalysisService.buildActivityRatingPrompt(activityId)
-            ?: return "redirect:/rate-training"
+            ?: return "redirect:/activities"
         model.addAttribute("title", "Training-beoordeling-prompt")
         model.addAttribute("promptIntro", "Deze prompt bevat de gekozen training met al haar rondes/laps, plus je recente trainingscontext.")
         model.addAttribute("prompt", prompt)
-        model.addAttribute("backUrl", "/rate-training")
+        model.addAttribute("backUrl", "/activities")
         model.addAttribute("downloadUrl", "/rate-training/prompt/download?activityId=$activityId")
         return "ai"
     }
 
     @GetMapping("/rate-training/{activityId}")
     fun rateTrainingAssessment(model: Model, @PathVariable activityId: Long): String {
-        val rated = trainingRatingService.assess(activityId) ?: return "redirect:/rate-training"
+        val rated = trainingRatingService.assess(activityId) ?: return "redirect:/activities"
         val a = rated.activity
         val view = TrainingRatingPageBuilder.build(a, rated.assessment)
-        model.addAttribute("title", "Training beoordelen")
+        model.addAttribute("title", "Beoordeling")
         model.addAttribute("v", view)
         model.addAttribute("activityId", a.id)
         model.addAttribute("activityName", a.name)
+        model.addAttribute(
+            "runHeader",
+            RunHeaders.of(a, RunHeaders.RATE, analyse = caps.stravaUsed() && a.isRun(), rate = true),
+        )
         model.addAttribute(
             "activityMeta",
             buildList {

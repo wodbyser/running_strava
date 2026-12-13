@@ -8,7 +8,6 @@ import com.running.physiology.PhysiologyZones
 import com.running.physiology.ZoneMethod
 import com.running.strava.analysis.isRun
 import com.running.strava.analysis.performance.CriticalSpeed
-import com.running.strava.db.StravaTokenRepositoryImpl
 import com.running.strava.spi.ActivityRepository
 import org.springframework.stereotype.Service
 import java.time.Clock
@@ -49,7 +48,6 @@ class PhysiologyService(
     private val garminRepository: GarminRepository,
     private val overrides: PhysiologyOverrides,
     private val performanceService: PerformanceService,
-    private val tokenRepository: StravaTokenRepositoryImpl,
     private val clock: Clock,
 ) {
     private val zone = ZoneId.of("Europe/Brussels")
@@ -68,7 +66,9 @@ class PhysiologyService(
             garminRepository.findRestingHr(today.minusDays(28), today)
                 .mapNotNull { day -> day.restingHr?.let { day.calendarDate to it } },
             overrides.manualValue(PhysiologyParameter.RESTING_HR),
-            tokenRepository.getRestingHr(),
+            // The old resting HR of /coach/rhr is migrated once into the manual override; the token table is no
+            // longer a second source here (improvement plan 3.2).
+            null,
             today,
             zone,
         )
