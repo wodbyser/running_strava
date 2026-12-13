@@ -38,7 +38,10 @@
         </div>
         <p class="trend-headline" th:text="${p.headline}">-</p>
         <p class="note" th:text="${p.sub}">-</p>
-        <th:block th:replace="~{fragments :: windowForm(${ {'days'} }, 'conclusie')}"/>
+        <details class="calc-settings">
+            <summary>Instellingen voor deze berekening</summary>
+            <th:block th:replace="~{fragments :: windowForm(${ {'days'} }, 'conclusie')}"/>
+        </details>
         <div class="stat-grid">
             <div class="stat tone-good">
                 <span class="label">Duidelijke veranderingen</span>
@@ -124,33 +127,21 @@
             var C = /*[[${p.chart}]]*/ [];
             var el = document.getElementById('patternChart');
             if (!el || !C.length) return;
-            var MONTHS = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
             function ts(iso) { return new Date(iso + 'T12:00:00').getTime(); }
-            function monthTick(v) { var d = new Date(v); return MONTHS[d.getMonth()] + ' ' + String(d.getFullYear()).slice(2); }
+            function monthTick(v) { return RC.shortDate(new Date(v).toISOString().slice(0, 10)); }
             function points(recent) {
                 return C.filter(function (p) { return p.recent === recent; }).map(function (p) {
-                    return { x: ts(p.x), y: p.y, id: p.id, t: p.t };
+                    return { x: ts(p.x), y: p.y, id: p.id, title: p.t };
                 });
             }
-            var datasets = [
-                { label: 'Ervoor', data: points(false), backgroundColor: RC.muted + '55', borderColor: RC.muted, pointRadius: 3, pointHoverRadius: 5 },
-                { label: 'Recent', data: points(true), backgroundColor: RC.accent + '55', borderColor: RC.accent, pointRadius: 3, pointHoverRadius: 5 }
-            ];
-            new Chart(el, { type: 'scatter', data: { datasets: datasets }, options: {
-                maintainAspectRatio: false,
-                onClick: function (e) {
-                    var pts = this.getElementsAtEventForMode(e, 'nearest', { intersect: true }, true);
-                    if (pts.length) {
-                        var p = datasets[pts[0].datasetIndex].data[pts[0].index];
-                        if (p && p.id) window.location.href = '/performance/run/' + p.id;
-                    }
-                },
-                scales: { x: { type: 'linear', ticks: { callback: monthTick, maxTicksLimit: 10 } }, y: { title: RC.axisTitle('Meter per hartslag', 'm/slag') } },
-                plugins: { tooltip: { callbacks: {
-                    title: function (items) { return items.length ? items[0].raw.t : ''; },
-                    label: function (c) { return c.dataset.label + ': ' + c.raw.y.toFixed(2) + ' m'; }
-                } } }
-            } });
+            RC.timeChart(el, {
+                xType: 'linear', pointTooltip: true, unit: 'm', digits: 2, yBeginAtZero: false, xTick: monthTick,
+                yTitle: 'Meter per hartslag', yShort: 'm/slag', runUrl: '/performance/run/', why: false,
+                series: [
+                    { label: 'Ervoor', kind: 'scatter', color: 'muted', points: points(false), radius: 3 },
+                    { label: 'Recent', kind: 'scatter', color: 'accent', points: points(true), radius: 3 }
+                ]
+            });
         })();
     </script>
 </th:block>
