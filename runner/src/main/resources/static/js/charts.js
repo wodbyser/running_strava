@@ -701,7 +701,7 @@
                             filter: function (item) {
                                 if (/^(band-laag|low)$/.test(item.dataset.label)) return false;
                                 if (item.dataset.rcBand) return spec.showBandInTooltip === true;
-                                return item.raw != null;
+                                return item.raw != null || !!(item.dataset.rcSeries && item.dataset.rcSeries.nullText);
                             },
                             callbacks: {
                                 title: function (items) {
@@ -715,8 +715,8 @@
                                 },
                                 label: function (item) {
                                     var raw = item.raw;
-                                    if (raw == null) return null;
                                     var series = item.dataset.rcSeries || {};
+                                    if (raw == null) return series.nullText ? (series.label ? series.label + ': ' : '') + series.nullText : null;
                                     var value = raw && typeof raw === 'object' ? raw.y : raw;
                                     var base = series.label ? series.label + ': ' : '';
                                     if (series.estimate) base += '(schatting) ';

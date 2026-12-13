@@ -35,7 +35,10 @@
             <h2 id="h-voorspeld">Voorspeld tegen gelopen <span class="badge badge-est">app-schatting</span></h2>
         </div>
         <p class="lead">Voor elke wedstrijd de voorspelling zoals de app die de dag ervoor zou hebben gegeven (alleen ankers van vóór de wedstrijd). Een stip onder de lijn is sneller gelopen dan voorspeld.</p>
-        <th:block th:replace="~{fragments :: windowForm(${ {'anchor'} }, 'voorspeld')}"/>
+        <details class="calc-settings">
+            <summary>Instellingen voor deze berekening</summary>
+            <th:block th:replace="~{fragments :: windowForm(${ {'anchor'} }, 'voorspeld')}"/>
+        </details>
         <p class="note mt-2" th:if="${!p.hasRaces}">Nog geen wedstrijden gemarkeerd op Strava.</p>
         <div class="chart-box mt-2" th:if="${p.hasRaces}"><canvas id="cPred" role="img" aria-label="Voorspeld tempo tegen gelopen tempo per wedstrijd"></canvas></div>
         <p class="legend" th:if="${p.hasRaces}"><span>Groen: sneller dan voorspeld</span><span>Oranje: trager dan voorspeld</span><span>Lijn: voorspeld is gelopen</span></p>
@@ -89,7 +92,10 @@
             <h2 id="h-taper">Taper <span class="badge badge-calc">berekend</span><th:block th:replace="~{fragments :: help(${g['taper']})}"/></h2>
         </div>
         <p class="lead">Hoeveel belasting had je in de dagen voor elke wedstrijd, als percentage van je gemiddelde week daarvoor? 100 % is je gewone week.</p>
-        <th:block th:replace="~{fragments :: windowForm(${ {'taper7','taper14'} }, 'taper')}"/>
+        <details class="calc-settings">
+            <summary>Instellingen voor deze berekening</summary>
+            <th:block th:replace="~{fragments :: windowForm(${ {'taper7','taper14'} }, 'taper')}"/>
+        </details>
         <div class="chart-box chart-box--sm mt-2" th:if="${!p.taperRows.isEmpty()}"><canvas id="cTaper" role="img" aria-label="Belasting in de week voor de wedstrijd tegen het verschil met de voorspelling"></canvas></div>
         <p class="legend" th:if="${!p.taperRows.isEmpty()}"><span>Horizontaal: belasting van de laatste dagen (% van je gewone week)</span><span>Verticaal: gelopen tegenover voorspeld (plus = trager)</span></p>
         <p class="mt-2" th:text="${p.taperText}">-</p>
@@ -113,7 +119,10 @@
             <h2 id="h-prep">Voorbereiding <span class="badge badge-calc">berekend</span></h2>
         </div>
         <p class="lead">Wat deed je in de weken voor elke wedstrijd? Elke staaf is een wedstrijd; groen liep sneller dan voorspeld, oranje trager.</p>
-        <th:block th:replace="~{fragments :: windowForm(${ {'retro'} }, 'voorbereiding')}"/>
+        <details class="calc-settings">
+            <summary>Instellingen voor deze berekening</summary>
+            <th:block th:replace="~{fragments :: windowForm(${ {'retro'} }, 'voorbereiding')}"/>
+        </details>
         <p class="note mt-2" th:if="${p.prepRows.isEmpty()}">Nog geen wedstrijden om te tonen.</p>
         <div class="chart-grid mt-2" th:if="${!p.prepRows.isEmpty()}">
             <figure class="mini-chart"><figcaption>Kilometers per week</figcaption><div class="chart-box chart-box--sm"><canvas id="pKm"></canvas></div></figure>
@@ -176,20 +185,21 @@
                     options: { maintainAspectRatio: false,
                         onClick: function (e, els) { if (els.length) window.location = '/activity/' + C.taper[els[0].index].id; },
                         scales: { x: { title: RC.axisTitle('Belasting laatste dagen (% van je gewone week)', 'belasting') }, y: { title: RC.axisTitle('Gelopen tegenover voorspeld (%)', 'verschil') } },
-                        plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { var p = C.taper[c.dataIndex]; return [tip(p), 'taper ' + Math.round(p.x) + ' %, resultaat ' + p.y.toFixed(1) + ' %']; } } } } } });
+                        plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { var p = C.taper[c.dataIndex]; return [tip(p), 'taper ' + Math.round(p.x) + ' %, resultaat ' + RC.numFixed(p.y, 1) + ' %']; } } } } } });
             }
 
             var P = C.prep;
             if (P && P.labels && P.labels.length) {
                 var colors = P.fast.map(function (f) { return f == null ? '#c9d1d8' : (f ? FAST : SLOW); });
-                function bar(id, data, digits) {
-                    var el = document.getElementById(id);
-                    if (!el) return;
-                    new Chart(el, { type: 'bar', data: { labels: P.labels, datasets: [{ data: data, backgroundColor: colors }] },
-                        options: { maintainAspectRatio: false, scales: { x: { ticks: { callback: function (v) { var d = new Date(P.labels[v] + 'T00:00:00'); return d.toLocaleDateString('nl-BE', { month: 'short', year: '2-digit' }); } } }, y: { beginAtZero: true } },
-                            plugins: { legend: { display: false }, tooltip: { callbacks: { title: function (items) { return items.length ? P.names[items[0].dataIndex] + ' (' + RC.fullDate(P.labels[items[0].dataIndex]) + ')' : ''; }, label: function (c) { return c.raw == null ? 'niet te berekenen' : c.raw.toFixed(digits); } } } } } });
-                }
-                bar('pKm', P.km, 1); bar('pLoad', P.load, 0); bar('pLong', P.long, 0); bar('pHard', P.hard, 0); bar('pLongest', P.longest, 1); bar('pTaper', P.taper, 0);
+                /* One bar per race: the same hover, date format and click (the training) as every other time chart. */
+                [ ['pKm', 'Kilometers per week', P.km, 'km', 1], ['pLoad', 'Belasting per week', P.load, 'punten', 0], ['pLong', 'Lange duurlopen', P.long, '', 0],
+                  ['pHard', 'Harde sessies', P.hard, '', 0], ['pLongest', 'Langste run', P.longest, 'km', 1], ['pTaper', 'Taper (% van je gewone week)', P.taper, '%', 0] ].forEach(function (m) {
+                    if (!document.getElementById(m[0])) return;
+                    RC.timeChart(m[0], {
+                        grain: 'day', labels: P.labels, dates: P.labels, names: P.names, legend: false, maxTicks: 6, hatchGaps: false, unit: m[3], digits: m[4],
+                        series: [{ label: m[1], values: m[2], bar: true, colors: colors, ids: P.ids, nullText: 'niet te berekenen' }]
+                    });
+                });
             }
         })();
     </script>

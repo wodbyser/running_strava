@@ -501,7 +501,7 @@ object HistoryPageBuilder {
         val charts = mapOf(
             "points" to points, "taper" to taperPoints,
             "prep" to mapOf(
-                "labels" to prep.map { it.date.toString() }, "names" to prep.map { it.name }, "fast" to prep.map { it.errorPct?.let { e -> e < 0 } },
+                "labels" to prep.map { it.date.toString() }, "names" to prep.map { it.name }, "ids" to prep.map { it.raceId }, "fast" to prep.map { it.errorPct?.let { e -> e < 0 } },
                 "km" to prep.map { it.avgWeeklyKm }, "load" to prep.map { it.avgWeeklyLoad }, "long" to prep.map { it.longRuns }, "hard" to prep.map { it.hardSessions },
                 "longest" to prep.map { it.longestRunKm }, "taper" to prep.map { it.taper7Pct },
             ),
