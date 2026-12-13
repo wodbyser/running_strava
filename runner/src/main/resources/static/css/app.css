@@ -1810,7 +1810,9 @@ a.duel-race:hover { color: var(--accent); text-decoration: underline; }
 .wk-daynum { color: var(--muted); font-size: var(--fs-sm); }
 .wk-today { font-size: var(--fs-2xs); text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); font-weight: 600; }
 .wk-plan, .wk-app { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: var(--fs-sm); color: var(--ink-2); }
-.wk-app strong { color: var(--ink); }
+.wk-main { font-size: var(--fs-sm); font-weight: 400; color: var(--muted); }
+.wk--plan .wk-plan .wk-main, .wk--rec .wk-app .wk-main, .wk--plan .is-adjusted .wk-app .wk-main { font-weight: 600; color: var(--ink); }
+.wk--plan .is-adjusted .wk-plan .wk-main { text-decoration: line-through; font-weight: 400; color: var(--muted); }
 .wk-detail { font-size: var(--fs-xs); color: var(--muted); }
 .wk-none { color: var(--muted); font-style: italic; }
 .wk-verdict { justify-self: end; }

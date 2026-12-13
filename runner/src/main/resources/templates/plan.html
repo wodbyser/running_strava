@@ -86,13 +86,14 @@
             <h2 id="h-dagen">Per dag</h2>
             <button type="submit" class="btn btn-primary btn-sm">Week opslaan</button>
         </div>
-        <p class="lead">
-            Kies per dag een type training. Bij <strong>interval</strong> en <strong>tempo</strong> bouw je de training uit stappen op:
-            per stap het aantal herhalingen, de afstand, het tempo waartussen je wilt blijven (snelste en rustigste, in min/km) en de pauze.
-            Zo kun je ook een piramide of 400 en 800 afwisselend plannen. Laat een veld leeg
-            als je het nog niet weet; de app toetst alleen wat je invult. Een leeg type maakt de dag leeg, en
-            <strong>Rustdag</strong> betekent bewust niet lopen.
-        </p>
+        <p class="lead">Kies per dag een type training. Laat een veld leeg als je het nog niet weet: de app toetst alleen wat je invult.</p>
+        <details class="explain mb-2">
+            <summary>Hoe vul ik een interval of tempo in?</summary>
+            <div>
+                <p>Bij <strong>interval</strong> en <strong>tempo</strong> bouw je de training uit stappen op: per stap het aantal herhalingen, de afstand, het tempo (snelste en rustigste, in min/km) en de pauze. Kies een sjabloon voor een snelle start, bijvoorbeeld 5 &times; 1 km, een piramide of wisseltempo.</p>
+                <p>Een leeg type maakt de dag leeg. <strong>Rustdag</strong> betekent bewust niet lopen.</p>
+            </div>
+        </details>
         <div class="note-xs mb-2">
             <span th:text="${v.note}">Een plan is een voornemen, geen opdracht.</span>
             <th:block th:replace="~{fragments :: help(${g['gepland-gedaan']})}"/>
@@ -152,7 +153,7 @@
                     </span>
 
                     <span class="filter-group">
-                        <label th:for="'tpl-' + ${d.iso}">Sjabloon (vult de stappen in)</label>
+                        <label th:for="'tpl-' + ${d.iso}">Voorbeeld als start</label>
                         <select th:id="'tpl-' + ${d.iso}" data-plan-template>
                             <option value="">&mdash; kies een voorbeeld &mdash;</option>
                             <option value="6x400">6 &times; 400 m</option>
@@ -171,12 +172,7 @@
                         <p class="field-label">Stappen</p>
                         <div class="steps-list" data-plan-step-list></div>
                         <button type="button" class="btn btn-secondary btn-sm" data-plan-add-step>+ Stap toevoegen</button>
-                        <p class="field-hint">
-                            Elke stap is een aantal herhalingen van een afstand, met een tempo tussen snelste en rustigste
-                            (min/km) en de pauze erna in seconden. Een piramide is gewoon meerdere stappen van 1 herhaling.
-                            Voor wisseltempo (aan/uit) maak je twee stappen, bv. 1 km op 4:35 en 1 km op 3:55, en vul je bij
-                            &lsquo;Herhaal het hele blok&rsquo; het aantal keer in. Zet snelste en rustigste op hetzelfde tempo voor een vast tempo.
-                        </p>
+                        <p class="field-hint">Herhalingen &times; afstand, tempo en pauze in seconden. Voor wisseltempo maak je twee stappen en vul je hieronder in hoe vaak het blok herhaalt.</p>
                     </div>
                     <input type="hidden" name="steps" th:value="${d.steps}" data-plan-steps-value>
 

@@ -108,13 +108,13 @@
             <span class="wk-key k-rest">Rust</span>
         </div>
 
-        <div class="wk">
+        <div class="wk" th:classappend="${v.modeParam == 'RECOMMEND'} ? 'wk--rec' : 'wk--plan'">
             <div class="wk-cols" aria-hidden="true">
                 <span>Dag</span><span>Jouw plan</span><span>App</span><span></span>
             </div>
             <th:block th:each="d : ${v.days}">
                 <h3 class="wk-week" th:if="${d.weekHeading != null}" th:text="${d.weekHeading}">Week van 14 dec</h3>
-                <article class="wk-day" th:classappend="${'k-' + d.kindKey + (d.isToday ? ' is-today' : '') + (d.isPast ? ' is-past' : '')}">
+                <article class="wk-day" th:classappend="${'k-' + d.kindKey + (d.verdict == 'Aangepast' ? ' is-adjusted' : '') + (d.isToday ? ' is-today' : '') + (d.isPast ? ' is-past' : '')}">
                     <div class="wk-date">
                         <span class="wk-dayname" th:text="${d.dayName}">maandag</span>
                         <span class="wk-daynum" th:text="${d.dayShort}">7 dec</span>
@@ -122,12 +122,12 @@
                     </div>
                     <div class="wk-plan">
                         <span class="wk-mobile-label">Jouw plan</span>
-                        <span th:if="${d.planLine != null}" th:text="${d.planLine}">Interval · 5 × 1 km</span>
+                        <span class="wk-main" th:if="${d.planLine != null}" th:text="${d.planLine}">Interval · 5 × 1 km</span>
                         <span class="wk-none" th:if="${d.planLine == null}">niets gepland</span>
                     </div>
                     <div class="wk-app">
                         <span class="wk-mobile-label" th:text="${d.isPast} ? 'Gedaan' : 'App'">App</span>
-                        <strong th:text="${d.kind}">Rustige duurloop</strong>
+                        <span class="wk-main" th:text="${d.kind}">Rustige duurloop</span>
                         <span class="wk-detail" th:if="${d.detail != null}" th:text="${d.detail}">8,2–9,1 km · 45–50 min</span>
                         <span class="wk-detail" th:if="${d.done != null}" th:text="${d.done}">Ochtendloop</span>
                     </div>
