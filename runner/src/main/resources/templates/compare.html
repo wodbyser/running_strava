@@ -13,11 +13,7 @@
             </p>
         </div>
         <div class="page-actions">
-            <nav class="seg" aria-label="Weergave">
-                <a href="/compare-runs">Trainingen</a>
-                <a href="/compare" aria-current="page">Periodes</a>
-                <a href="/blocks">Blokken</a>
-            </nav>
+            <th:block th:replace="~{fragments :: compareViews('periods')}"/>
         </div>
     </div>
 

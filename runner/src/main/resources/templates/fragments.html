@@ -25,6 +25,14 @@
        th:attr="aria-current=${t.active} ? 'page' : null">Tab</a>
 </nav>
 
+<!--/* The three views of Vergelijken (improvement plan 3.2): one switcher on /compare-runs, /compare and /blocks.
+       active = 'runs' | 'periods' | 'blocks'. */-->
+<nav th:fragment="compareViews(active)" class="seg" aria-label="Weergave">
+    <a href="/compare-runs" th:attr="aria-current=${active == 'runs'} ? 'page' : null">Trainingen</a>
+    <a href="/compare" th:attr="aria-current=${active == 'periods'} ? 'page' : null">Periodes</a>
+    <a href="/blocks" th:attr="aria-current=${active == 'blocks'} ? 'page' : null">Blokken</a>
+</nav>
+
 <!--/* The one header for a single training (improvement plan 3.2): name, date, key numbers and the tabs
        Overzicht · Analyse · Beoordeling. h = RunHeader; active = 'overview' | 'analyse' | 'rate'. */-->
 <th:block th:fragment="runHeader(h, active)">
@@ -362,6 +370,10 @@
                     <button type="submit" class="btn btn-secondary">Alle data opnieuw ophalen</button>
                 </form>
                 <p class="note-xs">Haalt de volledige historiek opnieuw op. Duurt enkele minuten en telt zwaar mee in de Strava-limiet.</p>
+            </div>
+            <div class="data-action" th:if="${hasToken}">
+                <a href="/backfill" class="btn btn-secondary">Voortgang oude trainingen</a>
+                <p class="note-xs">Toont hoever het ophalen van je oude trainingen is.</p>
             </div>
             <div class="data-action" th:if="${hasToken}">
                 <a href="/export" class="btn btn-secondary">Exporteer alle trainingen</a>

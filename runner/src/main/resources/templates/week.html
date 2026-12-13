@@ -119,7 +119,7 @@
                 </p>
 
                 <details class="explain" th:if="${d.canAskWhatIf}">
-                    <summary>Aanpassen of wat als?</summary>
+                    <summary>Snel aanpassen of wat als?</summary>
                     <div>
                         <form method="post" action="/week/what-if">
                             <input type="hidden" name="week" th:value="${v.weekIso}">
@@ -158,7 +158,7 @@
 
                 <div class="day-links">
                     <a th:href="@{/next-training(date=${d.dateIso})}">Dagadvies &rarr;</a>
-                    <a th:href="@{/plan(week=${v.weekIso})} + '#dag-' + ${d.dateIso}">Volledig bewerken &rarr;</a>
+                    <a th:href="@{/plan(week=${d.dateIso})} + '#dag-' + ${d.dateIso}">Volledig bewerken &rarr;</a>
                 </div>
             </article>
         </div>
