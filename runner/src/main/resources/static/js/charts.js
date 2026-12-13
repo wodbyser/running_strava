@@ -654,9 +654,11 @@
                 scales.y2 = {
                     position: 'right',
                     beginAtZero: true,
+                    max: spec.y2Max == null ? undefined : spec.y2Max,
                     grid: { drawOnChartArea: false },
                     title: spec.y2Title ? RC.axisTitle(spec.y2Title, spec.y2Short) : undefined,
                     ticks: spec.y2Tick ? { callback: function (v) { return spec.y2Tick(v); } } : {
+                        stepSize: spec.y2Step,
                         callback: function (v, i, ticks) {
                             var d = tickDecimals(ticks);
                             return d == null ? RC.num(v) : RC.numFixed(v, d);

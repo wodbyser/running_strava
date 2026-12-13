@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.servlet.mvc.support.RedirectAttributes
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 /**
  * The pain journal (#64). The page reads everything on demand; the only writes are one log and one delete, both POST.
@@ -27,9 +28,19 @@ class PainController(private val service: PainService) {
 
     @GetMapping("/pain")
     fun page(model: Model, @RequestParam params: Map<String, String>): String {
-        val days = PainWindowSettings.from(params)
+        // The period you look at (improvement plan 3.3) is the number of days the journal and the chart show. A "days"
+        // value from an old link or from the log form still works and is shown as a custom period from that day on.
+        val spec = PainWindowSettings.SPEC_BY_KEY.getValue("days")
+        val today = LocalDate.now()
+        val explicitDays = params["days"]?.trim()?.toIntOrNull()?.coerceIn(spec.min, spec.max)
+        val period = PeriodChoice.normalize(params["period"]?.takeIf { it.isNotBlank() } ?: if (explicitDays != null) "custom" else DEFAULT_PERIOD)
+        val from = params["from"]?.takeIf { it.isNotBlank() }
+            ?: if (explicitDays != null && params["period"].isNullOrBlank()) today.minusDays(explicitDays - 1L).toString() else null
+        val range = PeriodChoice.range(period, from, null, today)
+        val days = if (explicitDays != null && params["period"].isNullOrBlank()) explicitDays
+        else (range.from?.let { ChronoUnit.DAYS.between(it, today) + 1 }?.toInt() ?: spec.max).coerceIn(spec.min, spec.max)
         val report = service.report(days)
-        val changed = PainWindowSettings.changed(days).mapValues { it.value.toString() }
+        val changed = if (days != spec.default) mapOf("days" to days.toString()) else emptyMap()
         model.addAttribute("title", "Klachten")
         model.addAttribute("intro", PainText.INTRO)
         model.addAttribute("safety", PainText.SAFETY)
@@ -41,7 +52,10 @@ class PainController(private val service: PainService) {
         model.addAttribute("spec", PainWindowSettings.SPEC_BY_KEY)
         model.addAttribute("wv", PainWindowSettings.values(days))
         model.addAttribute("keep", changed)
-        model.addAttribute("windowsChanged", changed.isNotEmpty())
+        model.addAttribute("periodValue", period)
+        model.addAttribute("periodFrom", from)
+        model.addAttribute("periodTill", null)
+        model.addAttribute("windowsChanged", false)
         model.addAttribute("resetUrl", "/pain")
         model.addAttribute("formAction", "/pain")
         return "pain"
@@ -104,5 +118,9 @@ class PainController(private val service: PainService) {
         ra.addFlashAttribute("flashType", "error")
         ra.addFlashAttribute("flashErrors", messages.drop(1).take(5))
         return redirect
+    }
+
+    private companion object {
+        const val DEFAULT_PERIOD = "3m"
     }
 }

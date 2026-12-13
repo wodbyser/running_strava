@@ -54,7 +54,13 @@
             <span class="badge badge-calc" title="Geteld uit de regels die je zelf invulde.">geteld</span>
         </div>
         <p class="lead">Wat je zelf opschreef, zonder er iets aan te veranderen. De getallen gaan over <strong>de gekozen periode</strong>; je hele log blijft bewaard.</p>
-        <th:block th:replace="~{fragments :: windowForm(${ {'days'} }, 'cijfers')}"/>
+        <form method="get" action="/pain" class="filter-bar" aria-label="Periode van deze pagina">
+            <div class="filter-row">
+                <th:block th:replace="~{fragments :: rangeFilter(${periodValue}, ${periodFrom}, ${periodTill}, true)}"/>
+                <button type="submit" class="btn btn-secondary btn-sm">Toepassen</button>
+                <span class="field-hint">Een eigen periode loopt tot vandaag.</span>
+            </div>
+        </form>
         <p class="note-xs mt-2" th:text="${p.periodLabel}">28 sep – 2 dec 2026</p>
         <div class="stat-grid mt-2">
             <div class="stat" th:each="t : ${p.tiles}" th:classappend="${t.css}">
@@ -213,32 +219,19 @@
             var C = /*[[${p.chart}]]*/ {};
             var el = document.getElementById('cPain');
             if (!el) return;
-            var MONTHS = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
-            function shortDate(iso) { var d = new Date(iso + 'T00:00:00'); return d.getDate() + ' ' + MONTHS[d.getMonth()]; }
             function painColor(v) { return v >= 7 ? '#7a1d10' : v >= 4 ? '#c2410c' : '#d99a1c'; }
-            var colors = C.severity.map(function (v) { return v == null ? 'transparent' : painColor(v); });
-            new Chart(el, { data: { labels: C.labels, datasets: [
-                { type: 'bar', label: 'Belasting', data: C.load, backgroundColor: 'rgba(47,109,176,0.45)', yAxisID: 'y', order: 2 },
-                { type: 'line', label: 'Pijn', data: C.severity, showLine: false, yAxisID: 'y2', order: 0,
-                    pointRadius: C.severity.map(function (v) { return v == null ? 0 : 6; }), pointHoverRadius: 8,
-                    pointBackgroundColor: colors, pointBorderColor: '#ffffff', pointBorderWidth: 1 }
-            ] }, options: Object.assign({ maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
-                scales: {
-                    x: { ticks: { autoSkip: true, maxTicksLimit: 10, callback: function (v) { var iso = C.labels[v]; return iso ? shortDate(iso) : ''; } } },
-                    y: { beginAtZero: true, title: RC.axisTitle('Belasting per dag (punten)', 'punten') },
-                    y2: { position: 'right', beginAtZero: true, max: 10, ticks: { stepSize: 2 }, grid: { drawOnChartArea: false }, title: RC.axisTitle('Pijn (0 tot 10)', 'pijn') }
-                },
-                plugins: {
-                    legend: { labels: { filter: function (i) { return i.text === 'Belasting'; } } },
-                    tooltip: { callbacks: {
-                        title: function (items) { return items.length ? RC.fullDate(C.labels[items[0].dataIndex]) : ''; },
-                        afterTitle: function (items) { return items.length ? C.names[items[0].dataIndex] : ''; },
-                        label: function (c) {
-                            if (c.raw == null) return null;
-                            return c.datasetIndex === 1 ? 'Pijn: ' + c.raw + ' van 10' : 'Belasting: ' + Math.round(c.raw) + ' punten';
-                        } } }
-                }
-            }, RC.link(function (i) { return RC.rangeUrl(C.labels[i], C.labels[i]); })) });
+            /* The pain logs are this chart's own series (dots on the right axis), so the shared pain markers stay off. */
+            RC.timeChart(el, {
+                grain: 'day', labels: C.labels, dates: C.labels, names: C.names, hatchGaps: false, legend: false,
+                yTitle: 'Belasting per dag (punten)', yShort: 'punten', y2Title: 'Pijn (0 tot 10)', y2Short: 'pijn', y2Max: 10, y2Step: 2,
+                urlFor: function (i) { return C.load[i] != null && C.load[i] > 0 ? RC.rangeUrl(C.labels[i], C.labels[i]) : '/recovery?date=' + C.labels[i]; },
+                series: [
+                    { label: 'Belasting', values: C.load, color: 'rgba(47,109,176,0.45)', bar: true, unit: 'punten', digits: 0 },
+                    { label: 'Pijn', values: C.severity, color: '#c2410c', showLine: false, axis: 'y2', order: 0, format: function (v) { return RC.num(v, 0) + ' van 10'; },
+                        pointColors: C.severity.map(function (v) { return v == null ? 'transparent' : painColor(v); }),
+                        radii: C.severity.map(function (v) { return v == null ? 0 : 6; }) }
+                ]
+            });
         })();
     </script>
 </th:block>
