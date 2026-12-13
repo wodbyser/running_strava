@@ -1520,6 +1520,21 @@ fragment) allebei gebruiken. Onderaan het paneel: "Open de training".
 wedstrijden, Vergelijken, de rest. Per pagina: overzetten, in een
 browser nakijken (licht, donker, 375 px), en pas dan de volgende.
 
+**Status: gedeeltelijk geïmplementeerd (13 december 2026).** De bouwsteen
+`RC.timeChart` staat in `static/js/charts.js` (hover met hulplijn, één
+tooltip, klikroutes, gedeelde markeringen voor wedstrijden, pijnlogs en
+gaten, vorige-periode-schakelaar, band, paneel "Waarom deze training
+afweek" via `GET /performance/run/{id}/why` en het fragment `whyCard`).
+Overgezet en nagekeken (licht, donker, 375 px): **Prestaties** en
+**Belasting**; beide hebben de gedeelde periodekiezer bovenaan en de
+rekenvensters ingeklapt onder "Instellingen voor deze berekening".
+**Nog te doen:** Herstel, Terugblik op wedstrijden, Vergelijken
+(`compare.html`, `compare-runs.html`) en de rest (`load-response`, `blocks`,
+`race`, `pain`, `patterns`, `plan`, `race-prep`); grafieken zonder tijdas
+blijven ongewijzigd. Voortgang, gebruik van de bouwsteen, de testopzet en
+de nog niet gecontroleerde punten staan in
+[`chart-rollout-status.md`](chart-rollout-status.md).
+
 ## 3.4. Maak iedere pagina consistenter
 
 **Hoge prioriteit --- Frontend.** Dit is de sectie die bepaalt of de app
