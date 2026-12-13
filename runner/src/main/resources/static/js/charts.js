@@ -637,6 +637,7 @@
                     stacked: !!spec.stacked,
                     reverse: !!spec.yReverse,
                     beginAtZero: spec.yBeginAtZero !== false,
+                    min: spec.yMin == null ? undefined : spec.yMin,
                     max: spec.yMax == null ? undefined : spec.yMax,
                     grace: spec.grace || undefined,
                     title: spec.yTitle ? RC.axisTitle(spec.yTitle, spec.yShort) : undefined,

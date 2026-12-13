@@ -105,7 +105,14 @@ class RaceController(
      */
     @GetMapping("/race/prep")
     fun prep(model: Model, @RequestParam params: Map<String, String>): String {
-        val w = RaceWindowSettings.from(params)
+        // The period you look at (improvement plan 3.3) sets how many days the evolution chart shows; a typed "progress"
+        // window under "Instellingen voor deze berekening" keeps winning.
+        val explicit = RaceWindowSettings.from(params)
+        val period = PeriodChoice.normalize(params["period"]?.takeIf { it.isNotBlank() } ?: DEFAULT_PERIOD)
+        val progressSpec = RaceWindowSettings.SPEC_BY_KEY.getValue("progress")
+        val periodFrom = PeriodChoice.range(period, params["from"], params["till"]).from
+        val periodDays = periodFrom?.let { (ChronoUnit.DAYS.between(it, LocalDate.now()) + 1).toInt() } ?: progressSpec.max
+        val w = if (params["progress"].isNullOrBlank()) explicit.copy(progressDays = periodDays.coerceIn(progressSpec.min, progressSpec.max)) else explicit
         val goalId = params["goal"]?.trim()?.toLongOrNull()
         val o = service.overview(w, goalId)
         val page: PrepPage = PrepPageBuilder.build(o)
@@ -120,6 +127,20 @@ class RaceController(
         model.addAttribute("today", o.today.toString())
         model.addAttribute("todayText", PerfDates.dayLong(o.today))
         windowModel(model, w, "/race/prep", o.focus?.goal?.id?.let { mapOf("goal" to it.toString()) }.orEmpty())
+        val goalKeep = o.focus?.goal?.id?.let { mapOf("goal" to it.toString()) }.orEmpty()
+        val typed = RaceWindowSettings.changed(explicit).filterKeys { it != "progress" || !params["progress"].isNullOrBlank() }.mapValues { it.value.toString() }
+        model.addAttribute("keep", typed + goalKeep + listOfNotNull(
+            params["period"]?.takeIf { it.isNotBlank() }?.let { "period" to period },
+            params["from"]?.takeIf { it.isNotBlank() }?.let { "from" to it },
+            params["till"]?.takeIf { it.isNotBlank() }?.let { "till" to it },
+        ))
+        model.addAttribute("periodKeep", typed + goalKeep)
+        model.addAttribute("windowsChanged", typed.isNotEmpty())
+        model.addAttribute("periodValue", period)
+        model.addAttribute("periodFrom", params["from"]?.takeIf { it.isNotBlank() })
+        model.addAttribute("periodTill", params["till"]?.takeIf { it.isNotBlank() })
+        model.addAttribute("raceMarkers", markers.races())
+        model.addAttribute("painMarkers", markers.pain())
         model.addAttribute("planPage", url("/race", w))
         model.addAttribute("historyPage", url("/race/history", w))
         model.addAttribute("otherPage", url("/race/history", w))

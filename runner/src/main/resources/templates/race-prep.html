@@ -10,6 +10,16 @@
 
     <th:block th:replace="~{fragments :: tabs('wedstrijd', 'prep')}"/>
 
+    <!--/* One period for the evolution chart (improvement plan 3.3): how many days it shows. */-->
+    <form method="get" action="/race/prep" class="filter-bar" aria-label="Periode van de grafiek" th:if="${p.hasGoal}">
+        <div class="filter-row">
+            <th:block th:each="e : ${periodKeep}"><input type="hidden" th:name="${e.key}" th:value="${e.value}"></th:block>
+            <th:block th:replace="~{fragments :: rangeFilter(${periodValue}, ${periodFrom}, ${periodTill}, true)}"/>
+            <button type="submit" class="btn btn-secondary btn-sm">Toepassen</button>
+            <span class="field-hint">Deze periode bepaalt hoeveel dagen de grafiek "Evolutie naar je doel" toont (minstens 14, hoogstens 350).</span>
+        </div>
+    </form>
+
     <nav class="toc" aria-label="Onderdelen van deze pagina">
         <a href="#conclusie">Conclusie</a>
         <a href="#doel">Doelwedstrijd</a>
@@ -48,7 +58,10 @@
             <h2 id="h-evolutie">Evolutie naar je doel <span class="badge badge-est" title="De lijn is een schatting uit je ankers; de stippen zijn wat de app op die dag vastlegde.">app-schatting</span></h2>
         </div>
         <p class="lead">Wordt je voorspelling voor deze afstand echt sneller? De lijn rekent elke week opnieuw met alleen de gegevens van dat moment. De stippen zijn de voorspellingen die de app dagelijks vastlegde. Omhoog is sneller; de horizontale lijn is je doeltempo.</p>
-        <th:block th:replace="~{fragments :: windowForm(${ {'progress'} }, 'evolutie')}"/>
+        <details class="calc-settings">
+            <summary>Instellingen voor deze berekening</summary>
+            <th:block th:replace="~{fragments :: windowForm(${ {'progress'} }, 'evolutie')}"/>
+        </details>
         <th:block th:if="${p.evolution != null}">
             <div class="callout mt-2">
                 <div class="card-head"><h3 th:text="${p.evolution.headline}">Je voorspelling werd sneller</h3></div>
@@ -157,29 +170,21 @@
             if (!C.labels || !C.labels.length) return;
             var canvas = document.getElementById('cEvolution');
             if (!canvas) return;
-            var MONTHS = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
-            function shortDate(iso) { var d = new Date(iso + 'T00:00:00'); return d.getDate() + ' ' + MONTHS[d.getMonth()]; }
             function mmss(s) { s = Math.round(s); var m = Math.floor(s / 60), r = s % 60; return m + ':' + (r < 10 ? '0' : '') + r; }
-            var datasets = [
-                { type: 'line', label: 'Wekelijkse voorspelling', data: C.predicted, borderColor: '#2f6db0', backgroundColor: '#2f6db0', borderWidth: 2, pointRadius: 0, tension: 0, spanGaps: false },
-                { type: 'line', label: 'Dagelijks vastgelegd', data: C.frozen, showLine: false, borderColor: '#0e6655', backgroundColor: '#0e6655', pointRadius: 3, pointHoverRadius: 5 }
+            function pace(v) { return mmss(v) + ' per km'; }
+            var RACES = /*[[${raceMarkers}]]*/ [];
+            var PAIN = /*[[${painMarkers}]]*/ [];
+            var series = [
+                { label: 'Wekelijkse voorspelling', values: C.predicted, color: 'blue', width: 2, radius: 0, format: pace },
+                { label: 'Dagelijks vastgelegd', values: C.frozen, color: 'accent', showLine: false, radius: 3, format: pace }
             ];
             if (C.goal != null) {
-                datasets.push({ type: 'line', label: 'Je doeltempo', data: C.labels.map(function () { return C.goal; }), borderColor: '#c2410c', backgroundColor: '#c2410c', borderWidth: 2, borderDash: [6, 4], pointRadius: 0, tension: 0 });
+                series.push({ label: 'Je doeltempo', values: C.labels.map(function () { return C.goal; }), color: 'orange', width: 2, radius: 0, dash: [6, 4], format: pace });
             }
-            new Chart(canvas, {
-                data: { labels: C.labels, datasets: datasets },
-                options: {
-                    maintainAspectRatio: false, interaction: { mode: 'nearest', intersect: false },
-                    scales: {
-                        x: { ticks: { autoSkip: true, maxTicksLimit: 12, callback: function (v) { var iso = C.labels[v]; return iso ? shortDate(iso) : ''; } } },
-                        y: { reverse: true, min: C.min, max: C.max, title: RC.axisTitle('Tempo per km (omhoog = sneller)', 'tempo'), ticks: { callback: function (v) { return mmss(v); } } }
-                    },
-                    plugins: { tooltip: { callbacks: {
-                        title: function (items) { return items.length ? RC.fullDate(C.labels[items[0].dataIndex]) : ''; },
-                        label: function (c) { return c.raw == null ? null : c.dataset.label + ': ' + mmss(c.raw) + ' per km'; }
-                    } } }
-                }
+            RC.timeChart(canvas, {
+                grain: 'day', labels: C.labels, dates: C.labels, yReverse: true, yBeginAtZero: false, yMin: C.min, yMax: C.max, yTick: mmss, hatchGaps: false, maxTicks: 12,
+                markers: (RACES.length || PAIN.length) ? { races: RACES, pain: PAIN } : null,
+                yTitle: 'Tempo per km (omhoog = sneller)', yShort: 'tempo', series: series
             });
         })();
     </script>
