@@ -276,37 +276,14 @@
             var C = /*[[${v.chart}]]*/ {};
             var el = document.getElementById('cPlan');
             if (!el || !C.labels) return;
-            new Chart(el, {
-                type: 'bar',
-                data: {
-                    labels: C.ticks,
-                    datasets: [
-                        {label: 'Gepland', data: C.planned, backgroundColor: '#c9d1d8', borderRadius: 3},
-                        {label: 'Gedaan', data: C.done, backgroundColor: '#15202b', borderRadius: 3}
-                    ]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    interaction: {mode: 'index', intersect: false},
-                    plugins: {
-                        legend: {position: RC.narrow() ? 'bottom' : 'top'},
-                        tooltip: {
-                            callbacks: {
-                                title: function (items) {
-                                    return items.length ? 'Week van ' + RC.fullDate(C.labels[items[0].dataIndex]) : '';
-                                },
-                                label: function (x) {
-                                    return x.raw == null ? x.dataset.label + ': geen data' : x.dataset.label + ': ' + Number(x.raw).toFixed(1) + ' km';
-                                }
-                            }
-                        }
-                    },
-                    scales: {
-                        x: {grid: {display: false}, ticks: {autoSkip: true, maxTicksLimit: RC.narrow() ? 4 : 8, maxRotation: 0}},
-                        y: {beginAtZero: true, grace: '8%', grid: {color: RC.line}, title: RC.axisTitle('Kilometer per week', 'km')}
-                    }
-                }
+            RC.timeChart(el, {
+                grain: 'week', labels: C.labels, dates: C.labels, unit: 'km', digits: 1,
+                yTitle: 'Kilometer per week', yShort: 'km',
+                rangeUrls: C.labels.map(function (l) { return RC.rangeUrl(l, RC.addDays(l, 6), 'run'); }),
+                series: [
+                    { label: 'Gepland', values: C.planned, color: '#c9d1d8', bar: true },
+                    { label: 'Gedaan', values: C.done, color: '#15202b', bar: true }
+                ]
             });
         })();
     </script>
@@ -331,7 +308,7 @@
                 var rounded = Math.round(value / 10) * 10;
                 if (rounded < 1000) return rounded + ' m';
                 if (rounded % 1000 === 0) return (rounded / 1000) + ' km';
-                return (rounded / 1000).toFixed(1).replace('.', ',') + ' km';
+                return RC.numFixed(rounded / 1000, 1) + ' km';
             }
 
             // "4:00" or "4.30" (min/km) to seconds; null when it is not a pace.
