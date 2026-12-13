@@ -524,6 +524,20 @@
         var nearMode = !!spec.pointTooltip;
         var els = chart.getElementsAtEventForMode(evt, nearMode ? 'nearest' : 'index', { intersect: false }, false);
         if (!els.length) return;
+        // In index mode every dataset at this x answers; the one under (or nearest to) the pointer is the one clicked.
+        if (!nearMode && els.length > 1 && evt.x != null && evt.y != null) {
+            var best = null, bestD = Infinity;
+            els.forEach(function (e) {
+                var el = e.element;
+                var ds = chart.data.datasets[e.datasetIndex];
+                if (!el || (ds && (ds.rcBand || /^(band-laag|low)$/.test(ds.label)))) return;
+                var c = el.getCenterPoint ? el.getCenterPoint() : { x: el.x, y: el.y };
+                if (c.y == null) return;
+                var d = el.inRange && el.inRange(evt.x, evt.y) ? 0 : Math.hypot(c.x - evt.x, c.y - evt.y);
+                if (d < bestD) { bestD = d; best = e; }
+            });
+            if (best) els = [best];
+        }
         // With a free pointer (no intersection requirement) a click still has to land near the point it opens.
         if (nearMode && evt.x != null && els[0].element) {
             var ex = els[0].element.x, ey = els[0].element.y;
