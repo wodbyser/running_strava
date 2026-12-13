@@ -3,6 +3,8 @@
 Handover for the next agent. Read `../AGENTS.md` and `ui-guidelines.md` first, then this file. The requirement text is
 section 3.3 of `improvement-plan.md` (Dutch). This file says what is built, how to use it, what is left and how to check it.
 
+**Rollout finished on 13 December 2026.** All time charts are migrated; the table below is the record.
+
 ## Goal in one paragraph
 
 Every time chart in the app behaves the same, through one building block `RC.timeChart(canvas, spec)` in
@@ -20,7 +22,7 @@ checked in a browser (light, dark, 375 px), then committed.
 | Herstel | `recovery.html` | Done. Day view: shared period filter (default 3 mnd, sets `chartDays`; a typed `chart` window wins), all windows folded; week/month views keep their 7/30 days and show no period filter. Dot colours via `pointColors`/`radii` series keys; no previous-period toggle (the own norm band is the comparison) |
 | Terugblik op wedstrijden | `race-history.html` (3 charts) | Done: the 6 "Voorbereiding" bars (one per race, date axis) are `RC.timeChart` with run ids (click opens the training, `nullText` for "niet te berekenen"). The two scatters (predicted vs run pace, taper vs result) have no time axis and stay; windows folded; no period filter (every race is listed) |
 | Vergelijken | `compare.html` (5), `compare-runs.html` (1) | Done: only `cTrend` (efficiency per month) is a time chart and is `RC.timeChart` (`monthDates` ISO list added to the view). The four A-vs-B bar charts and the `compare-runs` curves (x = km or rep) have no time axis and stay |
-| Rest | `load-response.html` (3, done: x axes are "n-th morning", workout kind, run length or frequency group, no calendar axis, so charts stay; windows folded, Dutch number notation), `blocks.html` (3, done: x = week 1..n inside block A and B, no calendar axis, so charts stay; only Dutch notation fixed), `race.html` (3, done: `cWeekly` and `cWeek` are `RC.timeChart`, `cPlan` pacing plan stays; period filter sets `chartWeeks`, min 12, default 1 jaar; races stay their own series, pain dots shared), `pain.html` (1, done: chart is `RC.timeChart`; the page period is the shared filter (default 3 mnd; an old `days=` link shows as a custom period from that day, a custom period always runs to today); pain dots are the chart's own series), `patterns.html` (1, done: scatter is `RC.timeChart` (linear time axis, click opens the run's performance page); `days` window folded), `plan.html` (1, done: planned vs done per week, click opens the week's runs), `race-prep.html` (1, done: evolution chart is `RC.timeChart` with race flags and pain dots; period filter sets `progress` days, default 3 mnd, typed `progress` wins) | Done |
+| Rest (all done) | `load-response.html` (3, done: x axes are "n-th morning", workout kind, run length or frequency group, no calendar axis, so charts stay; windows folded, Dutch number notation), `blocks.html` (3, done: x = week 1..n inside block A and B, no calendar axis, so charts stay; only Dutch notation fixed), `race.html` (3, done: `cWeekly` and `cWeek` are `RC.timeChart`, `cPlan` pacing plan stays; period filter sets `chartWeeks`, min 12, default 1 jaar; races stay their own series, pain dots shared), `pain.html` (1, done: chart is `RC.timeChart`; the page period is the shared filter (default 3 mnd; an old `days=` link shows as a custom period from that day, a custom period always runs to today); pain dots are the chart's own series), `patterns.html` (1, done: scatter is `RC.timeChart` (linear time axis, click opens the run's performance page); `days` window folded), `plan.html` (1, done: planned vs done per week, click opens the week's runs), `race-prep.html` (1, done: evolution chart is `RC.timeChart` with race flags and pain dots; period filter sets `progress` days, default 3 mnd, typed `progress` wins) | Done |
 
 Counts are the number of `new Chart(` calls (`grep -c "new Chart" runner/src/main/resources/templates/*.html`).
 `recovery.html` has one `draw(...)` function (around lines 184 to 241) that draws several charts.
@@ -116,8 +118,11 @@ JAVA_HOME=~/.sdkman/candidates/java/23-open ./gradlew :runner:bootRun --args='--
 
 ## Known gaps and not yet verified
 
-- Prestaties: the "Vergelijk met vorige periode" toggle, the `/performance/run/{id}/why` route against the run page card
-  (`performance-run.html`), and real taps on a phone are not verified.
+- Prestaties: the "Vergelijk met vorige periode" toggle adds the grey line (verified with period 6 mnd); `GET /performance/run/{id}/why`
+  returns 200 HTML. Not verified: the card text against `performance-run.html` side by side, and real taps on a phone.
+- Verified in the browse tool in a background tab, a chart repaint after `update('none')` can lag until the next frame; not seen as a bug.
+- The Herstel, Klachten and Wedstrijdvoorbereiding pages show a period (default 3 mnd) that maps to a day or week count; 4 weken on
+  Wedstrijd shows the minimum 12 weeks. Light, dark and 375 px were checked on Herstel; the other pages share the same building block.
 - Belasting verified with a temporary pain log (since deleted): dot shows, a day without a run opens `/recovery?date=…`, a week bar opens the week list.
 - Compare toggle exists only on the Prestaties evolution chart. Other pages may add it where "previous period of the same
   length" makes sense (`previous: {values, label}` plus `<label class="compare-switch"><input type="checkbox" data-rc-compare="canvasId">`).

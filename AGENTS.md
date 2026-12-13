@@ -79,6 +79,7 @@ presence. A start-up or deploy also syncs once, in the background ~10 s after th
 ## Frontend
 
 Thymeleaf templates in `runner/src/main/resources/templates/`. No JS build tool, no frontend framework. Layout via `layout.html`.
+Every time chart uses `RC.timeChart(canvas, spec)` from `static/js/charts.js` (hover, click routes, race/pain/gap markers; see `docs/chart-rollout-status.md`); charts without a time axis stay plain Chart.js.
 Shared pieces: `fragments.html` (`help(term)` popover, `windowForm(keys, anchor)` period form, `recoveryHero`), Chart.js from CDN with defaults in `layout.html` (`window.RC`).
 UI rules (owner feedback, binding): `docs/ui-guidelines.md`: conclusion first, charts over tables, plain Dutch, explain only hard terms, Dutch dates via `PerfDates`, every period adjustable, check pages in a browser before reporting. Main requirement: professional and premium (one component and one name per job, Dutch number notation, designed empty/loading/error states, light and dark at 1280 and 375 px).
 

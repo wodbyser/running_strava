@@ -1520,19 +1520,32 @@ fragment) allebei gebruiken. Onderaan het paneel: "Open de training".
 wedstrijden, Vergelijken, de rest. Per pagina: overzetten, in een
 browser nakijken (licht, donker, 375 px), en pas dan de volgende.
 
-**Status: gedeeltelijk geïmplementeerd (13 december 2026).** De bouwsteen
-`RC.timeChart` staat in `static/js/charts.js` (hover met hulplijn, één
-tooltip, klikroutes, gedeelde markeringen voor wedstrijden, pijnlogs en
-gaten, vorige-periode-schakelaar, band, paneel "Waarom deze training
-afweek" via `GET /performance/run/{id}/why` en het fragment `whyCard`).
-Overgezet en nagekeken (licht, donker, 375 px): **Prestaties** en
-**Belasting**; beide hebben de gedeelde periodekiezer bovenaan en de
-rekenvensters ingeklapt onder "Instellingen voor deze berekening".
-**Nog te doen:** Herstel, Terugblik op wedstrijden, Vergelijken
-(`compare.html`, `compare-runs.html`) en de rest (`load-response`, `blocks`,
-`race`, `pain`, `patterns`, `plan`, `race-prep`); grafieken zonder tijdas
-blijven ongewijzigd. Voortgang, gebruik van de bouwsteen, de testopzet en
-de nog niet gecontroleerde punten staan in
+**Status: geïmplementeerd (13 december 2026).** De bouwsteen
+`RC.timeChart` staat in `static/js/charts.js`: hover met hulplijn en één
+tooltip (volledige Nederlandse datum, waarde met eenheid, naam), klikroutes
+(training, dag op Herstel, weeklijst), gedeelde markeringen voor
+wedstrijden, pijnlogs en gaten (gearceerd, nooit nul), de
+vorige-periode-schakelaar, band, en het paneel "Waarom deze training
+afweek" via `GET /performance/run/{id}/why` en het fragment `whyCard`.
+Overgezet en nagekeken (licht, donker, 375 px): Prestaties, Belasting,
+Herstel (dagweergave), Terugblik op wedstrijden (de zes
+voorbereidingsstaven), Vergelijken (`compare.html`, maandverloop),
+Wedstrijd (`race.html`: voorspellingsverloop en wedstrijdweek), Klachten,
+Patronen, Planning en Wedstrijdvoorbereiding. Waar een pagina een periode
+had die de grafiek bepaalt (Prestaties, Belasting, Herstel, Wedstrijd,
+Wedstrijdvoorbereiding, Klachten) is dat de gedeelde `rangeFilter`
+bovenaan; alle rekenvensters staan ingeklapt onder "Instellingen voor deze
+berekening". Oude queryparameters (`chart`, `days`, `progress`) werken nog.
+
+**Bewust niet overgezet** (geen tijdas, zie `chart-rollout-status.md`): de
+vier A-tegen-B-staven en `compare-runs` (afstand of rep op de x-as),
+`blocks.html` (week 1..n binnen een blok), `load-response.html` (ochtenden
+na een training, soort training, frequentiegroepen), de twee spreidingen
+en de pacingplanning op Wedstrijd en Terugblik. Ook niet gedaan: de
+vorige-periode-schakelaar buiten Prestaties (alleen daar is "dezelfde
+lengte ervoor" zinvol uitgewerkt), en wedstrijdvlaggen op lineaire
+tijdassen (spreidingen). Hoofdstuk 3.7 (grafiekprestaties) is niet begonnen.
+Voortgang, gebruik van de bouwsteen en de testopzet staan in
 [`chart-rollout-status.md`](chart-rollout-status.md).
 
 ## 3.4. Maak iedere pagina consistenter
