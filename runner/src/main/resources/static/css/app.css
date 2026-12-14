@@ -365,12 +365,30 @@ small { font-size: var(--fs-xs); color: var(--muted); }
     margin-bottom: var(--sp-5); display: flex; justify-content: space-between;
     align-items: flex-start; gap: var(--sp-3) var(--sp-5); flex-wrap: wrap;
 }
-.page-head > div:first-child { flex: 1 1 32rem; min-width: 0; }
+.page-head-main { flex: 1 1 30rem; min-width: 0; }
 .page-head > h1, .page-head > p { flex-basis: 100%; }
 .page-head > h1 + p { margin-top: calc(-1 * var(--sp-2)); }
-.page-head > p, .page-head > div:first-child > p:not(.page-meta) { color: var(--ink-2); max-width: 72ch; margin-top: var(--sp-2); font-size: var(--fs-meta); }
+.page-head > p, .page-head-main > p:not(.page-meta) { color: var(--ink-2); max-width: 72ch; margin-top: var(--sp-2); font-size: var(--fs-meta); }
 .page-head h1 { overflow-wrap: anywhere; }
 .page-meta { font-size: var(--fs-meta); color: var(--muted); margin-top: var(--sp-1); display: flex; gap: var(--sp-2); align-items: center; flex-wrap: wrap; }
+/* Page controls sit in one right-aligned row and wrap per group (a view switcher stays beside a period
+   choice instead of becoming a tall column of buttons). */
+.page-actions {
+    display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-end;
+    gap: var(--sp-2) var(--sp-3); margin-left: auto; max-width: 100%;
+}
+.page-action-group { display: inline-flex; align-items: center; gap: var(--sp-2); }
+/* A control with its status line under it (Herstel: the sync button and when it last ran). */
+.page-action-group--stack { flex-direction: column; align-items: flex-end; gap: var(--sp-1); max-width: 24rem; text-align: right; }
+.page-actions .field-label { white-space: nowrap; }
+/* Quiet "Vraag AI" link: last in the row, never competing with the page's own controls. */
+.page-actions .btn-ghost { gap: var(--sp-1); }
+.page-actions .btn-ghost .icon { width: 15px; height: 15px; stroke-width: 1.8; opacity: 0.85; }
+/* One line icon set (same stroke as the brand mark); the phone bar enlarges it for its own buttons. */
+.icon {
+    width: 18px; height: 18px; flex: none;
+    fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
+}
 /* Model choice above the ask buttons on /ai: label, select and the provider name on one line. */
 .ai-model-row {
     display: flex; align-items: flex-end; gap: var(--sp-2) var(--sp-3); flex-wrap: wrap;
@@ -378,8 +396,6 @@ small { font-size: var(--fs-xs); color: var(--muted); }
 }
 .ai-model-row select { min-width: min(26rem, 100%); max-width: 100%; }
 .ai-model-row + .field-hint { margin-top: calc(-1 * var(--sp-2)); margin-bottom: var(--sp-3); display: block; }
-.page-actions { display: flex; flex-direction: column; align-items: flex-end; gap: var(--sp-2); margin-left: auto; }
-.page-actions .field-label { white-space: nowrap; }
 
 /* Sync status: quiet line in the page header, extra actions behind disclosure. */
 .sync-bar { display: flex; flex-direction: column; align-items: flex-end; gap: var(--sp-2); margin-left: auto; }
@@ -416,7 +432,7 @@ small { font-size: var(--fs-xs); color: var(--muted); }
 }
 .sync-more[open] > summary::after { transform: rotate(225deg); margin-top: 3px; }
 @media (max-width: 640px) {
-    .sync-bar, .page-actions { align-items: stretch; width: 100%; }
+    .sync-bar { align-items: stretch; width: 100%; }
     .sync-more-panel { width: calc(100vw - 2 * var(--sp-3)); max-height: 70vh; }
     /* Header actions on a phone: the main action on its own row, the others side by side below it. */
     .sync-bar > .actions { display: grid; grid-template-columns: 1fr 1fr; }
@@ -424,10 +440,12 @@ small { font-size: var(--fs-xs); color: var(--muted); }
     .sync-bar > .actions > form:has(.btn-primary) { grid-column: 1 / -1; order: -1; }
     .sync-bar > .actions > :only-child { grid-column: 1 / -1; }
     .sync-bar > form .btn, .page-head > form, .page-head > form .btn { width: 100%; }
-    /* A row of page actions becomes an even two-column block instead of a ragged wrap. */
-    .page-head > .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
-    .page-head > .actions > .btn, .page-head > .actions > form, .page-head > .actions > form .btn { width: 100%; }
-    .page-head > .actions > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+    /* Page controls: each group (a view switcher, a period form) gets the full width, two plain buttons share a row. */
+    .page-actions { align-items: stretch; justify-content: flex-start; width: 100%; margin-left: 0; }
+    .page-actions > form, .page-actions > nav, .page-actions > .page-action-group { flex: 1 1 100%; }
+    .page-actions > form .btn { width: 100%; }
+    .page-actions > .seg { width: 100%; }
+    .page-actions > .btn { flex: 1 1 calc(50% - var(--sp-2)); }
 }
 .back-link {
     display: inline-flex; align-items: center; gap: 6px; min-height: 36px;
@@ -1724,6 +1742,24 @@ a.duel-race:hover { color: var(--accent); text-decoration: underline; }
 
 /* ---------- Weekplanning ---------- */
 .week-nav { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; margin-left: auto; }
+/* Week choice in the page head: one control, an arrow on each side of the week it shows. */
+.week-stepper {
+    display: inline-flex; align-items: center; gap: 2px; padding: 3px;
+    background: var(--surface); border: 1px solid var(--line-strong); border-radius: 10px;
+    box-shadow: 0 1px 1px rgba(21, 32, 43, 0.03);
+}
+.week-stepper a {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 30px; height: 30px; border-radius: 7px; color: var(--ink-2); text-decoration: none;
+    transition: background-color 0.14s ease, color 0.14s ease;
+}
+.week-stepper a:hover { background: var(--surface-2); color: var(--ink); }
+.week-stepper a:focus-visible { outline: none; box-shadow: var(--focus); }
+.week-stepper .icon { width: 16px; height: 16px; }
+.week-stepper-label {
+    padding: 0 var(--sp-2); font: 600 var(--fs-sm) var(--font-body); color: var(--ink);
+    white-space: nowrap; font-variant-numeric: tabular-nums;
+}
 .week-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: var(--sp-3); }
 .day-card {
     display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0;
@@ -1787,6 +1823,9 @@ a.duel-race:hover { color: var(--accent); text-decoration: underline; }
     .week-grid { grid-template-columns: 1fr; }
     .week-nav { width: 100%; margin-left: 0; }
     .week-nav .btn { flex: 1 1 0; }
+    .week-stepper { width: 100%; justify-content: space-between; }
+    .week-stepper a { width: 44px; height: 44px; }
+    .week-stepper-label { flex: 1 1 auto; text-align: center; }
     .day-run { min-height: 44px; }
 }
 

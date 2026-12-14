@@ -3,11 +3,13 @@
 <th:block th:fragment="content">
     <div th:replace="~{fragments :: pageHead('Prestaties', ${intro}, null, ~{::headActions})}">
         <th:block th:fragment="headActions">
-            <span class="field-label">Zones <th:block th:replace="~{fragments :: help(${g['zones']})}"/></span>
-            <nav class="seg" aria-label="Hartslagzones kiezen">
-                <a th:each="z : ${zoneUrls}" th:href="${z.third}" th:text="${z.second}"
-                   th:attr="aria-current=${zonesParam == z.first} ? 'page' : null">Standaard</a>
-            </nav>
+            <div class="page-action-group">
+                <span class="field-label">Zones <th:block th:replace="~{fragments :: help(${g['zones']})}"/></span>
+                <nav class="seg" aria-label="Hartslagzones kiezen">
+                    <a th:each="z : ${zoneUrls}" th:href="${z.third}" th:text="${z.second}"
+                       th:attr="aria-current=${zonesParam == z.first} ? 'page' : null">Standaard</a>
+                </nav>
+            </div>
             <form method="get" action="/performance" class="filter-row" aria-label="Periode van deze pagina">
                 <input type="hidden" name="zones" th:if="${zonesParam != ''}" th:value="${zonesParam}">
                 <th:block th:replace="~{fragments :: rangeFilter(${periodValue}, ${periodFrom}, ${periodTill}, true)}"/>

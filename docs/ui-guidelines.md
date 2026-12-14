@@ -25,8 +25,11 @@ restraint (the same component, spacing, wording and behaviour everywhere), not d
 
 Every page follows the same order:
 
-1. **Page head**: title, one line of context, the period on the right (when the page has one) and, once 3.5 is built,
-   the "Vraag AI" button. The tab bar sits directly under it (section 9).
+1. **Page head**: title, one line of context and on the right the page's own controls in one row (period, view
+   switcher, week stepper). "Vraag AI" is a quiet ghost link with an icon, last in that row, and only on a page that has
+   its own prompt route (Vandaag, Week, Volgende training, a training's Beoordeling). Pages without one show nothing: the
+   prompt for the whole history is Profielmenu → AI-analyse. Navigation to sibling pages belongs in the tabs, not in
+   header buttons.
 2. **Conclusion**: one card with the verdict in one sentence and why (`fragments :: conclusion`, or
    `fragments :: trendConclusion` on the long analysis pages). The conclusion is always the first card; on Herstel
    `fragments :: recoveryHero` wraps the same `conclusion` with the component spectra.

@@ -5,10 +5,12 @@
         'Hoe staat je lichaam er vandaag voor, vergeleken met wat normaal is voor jou? HRV, rusthartslag, slaap, Body Battery en stress uit je Garmin-data, zonder oordeel.',
         null, ~{::headActions})}">
         <th:block th:fragment="headActions">
-            <form method="post" action="/recovery/garmin-update" data-loading="Garmin-synchronisatie starten..." class="inline-form">
-                <button type="submit" class="btn btn-secondary btn-sm" th:disabled="${!syncPossible}">Garmin synchroniseren</button>
-            </form>
-            <span class="note" th:text="${syncLine}">-</span>
+            <div class="page-action-group page-action-group--stack">
+                <form method="post" action="/recovery/garmin-update" data-loading="Garmin-synchronisatie starten..." class="inline-form">
+                    <button type="submit" class="btn btn-secondary btn-sm" th:disabled="${!syncPossible}">Garmin synchroniseren</button>
+                </form>
+                <span class="note" th:text="${syncLine}">-</span>
+            </div>
         </th:block>
     </div>
 

@@ -86,8 +86,6 @@ data class WeekView(
     val scenarioSub: String?,
     val scenarioDateIso: String?,
     val scenarioClearUrl: String?,
-    val planUrl: String,
-    val todayUrl: String,
     val promptUrl: String,
 )
 
@@ -132,8 +130,6 @@ object WeeklyPageBuilder {
             scenarioSub = scenarioDay?.let { scenarioSub(it, base) },
             scenarioDateIso = scenarioDay?.date?.toString(),
             scenarioClearUrl = if (whatIf == null) null else "/week?" + query(plan, days = plan.days, mode = plan.mode),
-            planUrl = "/plan?week=${plan.startDate}",
-            todayUrl = "/today",
             promptUrl = "/week/prompt?week=${plan.startDate}&days=${plan.days}&mode=${plan.mode.name}",
         )
     }

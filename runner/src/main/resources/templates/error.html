@@ -2,7 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
     <div th:replace="~{fragments :: pageHead(${status} == 404 ? 'Deze pagina bestaat niet' : 'Deze pagina kon niet laden',
-        ${status != null ? 'Foutcode ' + status : null}, 'none', null)}"/>
+        ${status != null ? 'Foutcode ' + status : null}, null, null)}"/>
 
     <section class="card" aria-labelledby="h-error">
         <h2 id="h-error">Wat nu?</h2>

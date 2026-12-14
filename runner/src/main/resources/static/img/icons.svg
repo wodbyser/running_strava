@@ -22,4 +22,15 @@
         <path d="M6 21V3.5"/>
         <path d="M6 4.5h10.5l-2 3.25 2 3.25H6"/>
     </symbol>
+    <!-- Page controls: week step arrows and the page's own AI prompt. -->
+    <symbol id="chevron-left" viewBox="0 0 24 24">
+        <path d="M14.5 5.5 8 12l6.5 6.5"/>
+    </symbol>
+    <symbol id="chevron-right" viewBox="0 0 24 24">
+        <path d="M9.5 5.5 16 12l-6.5 6.5"/>
+    </symbol>
+    <symbol id="ai" viewBox="0 0 24 24">
+        <path d="M10 3.5c.85 3.2 2.45 4.8 5.65 5.65-3.2.85-4.8 2.45-5.65 5.65-.85-3.2-2.45-4.8-5.65-5.65 3.2-.85 4.8-2.45 5.65-5.65Z"/>
+        <path d="M17.75 14.25c.4 1.5 1.15 2.25 2.65 2.65-1.5.4-2.25 1.15-2.65 2.65-.4-1.5-1.15-2.25-2.65-2.65 1.5-.4 2.25-1.15 2.65-2.65Z"/>
+    </symbol>
 </svg>

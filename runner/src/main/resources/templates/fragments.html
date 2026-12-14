@@ -5,18 +5,21 @@
 <!--/* ============================== Page frame (improvement plan 3.4) ==============================
        One head, one conclusion, one set of key numbers, one limits block and one glossary on every page. */-->
 
-<!--/* Paginakop: title, one line of context, and on the right the period/actions plus the "Vraag AI" button.
+<!--/* Paginakop: title, one line of context, and on the right the page's own controls in one row.
        meta = plain text; actions = fragment with the period form or other controls (null = none);
-       promptUrl = the page's own prompt route (null falls back to /ai for the whole history;
-       'none' hides the button on pages where a prompt makes no sense, such as Settings or an error). */-->
+       promptUrl = the page's own prompt route. Null means no "Vraag AI": the prompt for the whole history
+       lives in the profile menu as AI-analyse, so a page without its own prompt never shows the link
+       (pages that pass 'none' are the same as null). */-->
 <header th:fragment="pageHead(title, meta, promptUrl, actions)" class="page-head">
-    <div>
+    <div class="page-head-main">
         <h1 th:text="${title}">Titel</h1>
         <p class="page-meta" th:if="${meta != null}" th:text="${meta}">-</p>
     </div>
-    <div class="page-actions">
+    <div class="page-actions" th:if="${actions != null or (promptUrl != null and promptUrl != 'none')}">
         <th:block th:if="${actions != null}"><th:block th:replace="${actions}"/></th:block>
-        <a class="btn btn-secondary btn-sm" th:if="${promptUrl != 'none'}" th:href="${promptUrl != null ? promptUrl : '/ai'}">Vraag AI</a>
+        <a class="btn btn-ghost btn-sm" th:if="${promptUrl != null and promptUrl != 'none'}" th:href="${promptUrl}"
+           title="Bekijk de AI-prompt voor deze pagina"><svg class="icon" aria-hidden="true" focusable="false"
+           ><use th:href="@{'/img/icons.svg#' + 'ai'}"/></svg>Vraag AI</a>
     </div>
 </header>
 
@@ -158,11 +161,11 @@
 
 <!--/* The one header for a single training (improvement plan 3.2): name, date, key numbers and the tabs
        Overzicht · Analyse · Beoordeling. h = RunHeader; active = 'overview' | 'analyse' | 'rate';
-       promptUrl = the page's own prompt route (null falls back to /ai). */-->
+       promptUrl = the page's own prompt route (null = no "Vraag AI", see pageHead). */-->
 <th:block th:fragment="runHeader(h, active, promptUrl)">
     <a class="back-link" th:href="@{/activities}">&larr; Alle trainingen</a>
     <div class="page-head">
-        <div>
+        <div class="page-head-main">
             <h1 th:text="${h.name}">-</h1>
             <p class="page-meta">
                 <span class="badge" th:classappend="'badge-' + ${h.typeClass}" th:text="${h.type}">Loop</span>
@@ -171,7 +174,9 @@
         </div>
         <div class="page-actions">
             <a class="btn btn-secondary btn-sm" th:if="${h.stravaUrl != null}" th:href="${h.stravaUrl}" target="_blank" rel="noopener">Bekijk op Strava &rarr;<span class="sr-only"> (opent in nieuw tabblad)</span></a>
-            <a class="btn btn-secondary btn-sm" th:href="${promptUrl != null ? promptUrl : '/ai'}">Vraag AI</a>
+            <a class="btn btn-ghost btn-sm" th:if="${promptUrl != null and promptUrl != 'none'}" th:href="${promptUrl}"
+               title="Bekijk de AI-prompt voor deze training"><svg class="icon" aria-hidden="true" focusable="false"
+               ><use th:href="@{'/img/icons.svg#' + 'ai'}"/></svg>Vraag AI</a>
         </div>
     </div>
     <div class="run-facts" th:if="${!#lists.isEmpty(h.facts)}">

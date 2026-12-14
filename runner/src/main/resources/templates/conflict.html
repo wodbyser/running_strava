@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
-    <div th:replace="~{fragments :: pageHead('Dat kan hier niet', null, 'none', null)}"/>
+    <div th:replace="~{fragments :: pageHead('Dat kan hier niet', null, null, null)}"/>
     <section class="card" aria-labelledby="h-conflict">
         <h2 id="h-conflict">Waarom niet?</h2>
         <p th:text="${reason}">Uitleg</p>

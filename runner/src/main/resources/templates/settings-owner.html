@@ -2,7 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
     <div th:replace="~{fragments :: pageHead('Instellingen',
-        'Ingelogd als ' + ${username} + ' · bron: ' + ${modeLabel}, 'none', null)}"/>
+        'Ingelogd als ' + ${username} + ' · bron: ' + ${modeLabel}, null, null)}"/>
 
     <section class="card" aria-labelledby="h-strava" th:if="${usesStrava}">
         <h2 id="h-strava">Strava</h2>

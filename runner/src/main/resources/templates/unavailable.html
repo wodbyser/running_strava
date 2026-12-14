@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
-    <div th:replace="~{fragments :: pageHead(${pageTitle}, null, 'none', null)}"/>
+    <div th:replace="~{fragments :: pageHead(${pageTitle}, null, null, null)}"/>
     <section class="card" aria-labelledby="h-unavailable">
         <h2 id="h-unavailable">Niet beschikbaar voor jouw account</h2>
         <p th:text="${reason}">Uitleg</p>
