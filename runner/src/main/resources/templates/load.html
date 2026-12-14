@@ -1,29 +1,24 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
-    <div class="page-head">
-        <div>
-            <h1>Belasting</h1>
-            <p th:text="${intro}">-</p>
-        </div>
-        <nav class="seg" aria-label="Pagina kiezen">
-            <a href="/load" aria-current="page">Belasting</a>
-            <a th:href="${otherPage}">Reactie op training</a>
-        </nav>
+    <div th:replace="~{fragments :: pageHead('Belasting', ${intro}, null, ~{::headActions})}">
+        <th:block th:fragment="headActions">
+            <nav class="seg" aria-label="Pagina kiezen">
+                <a href="/load" aria-current="page">Belasting</a>
+                <a th:href="${otherPage}">Reactie op training</a>
+            </nav>
+            <form method="get" action="/load" class="filter-row" aria-label="Periode van deze pagina">
+                <th:block th:each="e : ${periodKeep}"><input type="hidden" th:name="${e.key}" th:value="${e.value}"></th:block>
+                <th:block th:replace="~{fragments :: rangeFilter(${periodValue}, ${periodFrom}, ${periodTill}, true)}"/>
+                <button type="submit" class="btn btn-secondary btn-sm">Toepassen</button>
+            </form>
+        </th:block>
     </div>
 
     <th:block th:replace="~{fragments :: tabs('analyse', 'load')}"/>
 
-    <!--/* One period for the whole page (improvement plan 3.3): how many days the charts show. A calculation window
+    <!--/* One period for the whole page (improvement plan 3.3) sits in the page head. A calculation window
            stays adjustable under the folded "Instellingen voor deze berekening" of its section. */-->
-    <form method="get" action="/load" class="filter-bar" aria-label="Periode van deze pagina">
-        <div class="filter-row">
-            <th:block th:each="e : ${periodKeep}"><input type="hidden" th:name="${e.key}" th:value="${e.value}"></th:block>
-            <th:block th:replace="~{fragments :: rangeFilter(${periodValue}, ${periodFrom}, ${periodTill}, true)}"/>
-            <button type="submit" class="btn btn-secondary btn-sm">Toepassen</button>
-            <span class="field-hint">Deze periode bepaalt hoeveel dagen de grafieken tonen. Een rekenvenster pas je aan onder "Instellingen voor deze berekening".</span>
-        </div>
-    </form>
 
     <nav class="toc" aria-label="Onderdelen van deze pagina">
         <a href="#vandaag">Welke training past vandaag?</a>
@@ -35,31 +30,17 @@
         <a href="#signalen">Vermoeidheidssignalen</a>
         <a href="#verwachting">Herstelverwachting</a>
         <a href="#model">Fitheid-vermoeidheidsmodel</a>
-        <a href="#data">Welke activiteiten tellen mee?</a>
+        <a href="#data">Welke gegevens tellen mee?</a>
         <a href="#begrippen">Begrippen</a>
     </nav>
 
     <p class="disclaimer" th:text="${safety}">Geen medische beoordeling.</p>
     <p class="note mb-2" th:if="${windowsChanged}">Je bekijkt aangepaste periodes. <a th:href="${resetUrl}">Alle periodes terug naar standaard</a></p>
 
-    <!--/* 1. Conclusion */-->
-    <section class="card hero" th:classappend="${p.hero.css}" aria-labelledby="h-hero">
-        <div class="hero-top">
-            <h2 id="h-hero" class="hero-label" th:text="${p.hero.headline}">Niets valt op</h2>
-            <span class="badge badge-est" title="Conclusie van de app op basis van je eigen cijfers, geen meting en geen diagnose.">app-schatting</span>
-        </div>
-        <p class="hero-sub" th:text="${p.hero.sub}">-</p>
-        <div class="hero-conclusion">
-            <p th:each="line : ${p.hero.lines}" th:text="${line}">-</p>
-        </div>
-        <div class="hero-facts">
-            <span th:each="fact : ${p.hero.facts}"><strong th:text="${fact.first}">-</strong>: <span th:text="${fact.second}">-</span></span>
-        </div>
-        <details class="explain">
-            <summary>Hoe komt deze conclusie tot stand?</summary>
-            <div><p th:each="m : ${p.hero.method}" th:text="${m}">-</p></div>
-        </details>
-    </section>
+    <!--/* 1. Conclusion (the one shared card, improvement plan 3.4) */-->
+    <div th:replace="~{fragments :: conclusion(${p.hero.css}, 'est', 'app-schatting',
+        'Conclusie van de app op basis van je eigen cijfers, geen meting en geen diagnose.',
+        ${p.hero.headline}, ${p.hero.sub}, ${p.hero.facts}, ${p.hero.lines}, ${p.hero.method}, null, null, null, null, null)}"/>
 
     <!--/* 2. Which session fits today (shared with Volgende training) */-->
     <th:block th:replace="~{fragments :: todayFit(${p.types}, ${p.readinessNote}, ${g['tegensignaal']})}"/>
@@ -280,19 +261,14 @@
 
     <!--/* 10. Coverage */-->
     <section class="card perf-section" id="data" aria-labelledby="h-data">
-        <div class="card-head"><h2 id="h-data">Hoe compleet is de data en wat telt mee?</h2></div>
+        <div class="card-head"><h2 id="h-data">Welke gegevens tellen mee?</h2></div>
         <p class="note-xs"><strong>Wordt dit bijgewerkt?</strong> Alles op deze pagina wordt opnieuw berekend telkens je de pagina opent of herlaadt, met de data die op dat moment in de app staat. Nieuwe runs en Garmin-data komen binnen bij de dagelijkse synchronisatie (06:00) of als je zelf synchroniseert. De pagina ververst zichzelf niet terwijl je ze open hebt staan. Dezelfde regel geldt voor 'Reactie op training'.</p>
         <ul class="plain"><li th:each="c : ${p.coverage}" th:text="${c}">-</li></ul>
         <p class="note-xs">Algoritmeversie <span th:text="${version}">load-v3</span>. Alle drempels zijn voorstellen van de app (geen externe validatie).</p>
     </section>
 
     <!--/* 11. Glossary */-->
-    <section class="card perf-section" id="begrippen" aria-labelledby="h-begrippen">
-        <h2 id="h-begrippen">Begrippen</h2>
-        <dl class="glossary">
-            <div th:each="t : ${glossary}" th:id="'term-' + ${t.key}"><dt th:text="${t.title}">-</dt><dd th:text="${t.text}">-</dd></div>
-        </dl>
-    </section>
+    <div th:replace="~{fragments :: glossary(${glossary})}"/>
 
     <script th:inline="javascript">
         /* Every time chart on this page is the one building block RC.timeChart (improvement plan 3.3): the page only

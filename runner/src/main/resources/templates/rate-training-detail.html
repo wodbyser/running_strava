@@ -2,44 +2,26 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
 
-    <th:block th:replace="~{fragments :: runHeader(${runHeader}, 'rate')}"/>
+    <th:block th:replace="~{fragments :: runHeader(${runHeader}, 'rate', @{/rate-training/prompt(activityId=${activityId})})}"/>
 
     <!--/* ============================== conclusion ============================== */-->
-    <section class="card hero" th:classappend="${v.hero.levelCss}" aria-labelledby="h-hero">
-        <div class="hero-top">
-            <h2 id="h-hero" class="hero-label" th:text="${v.hero.headline}">-</h2>
-            <span class="pill" th:classappend="${v.hero.levelTone.css}" th:text="${v.hero.levelLabel}">Uitvoering klopt</span>
-            <span class="badge badge-est" title="Conclusie van de app uit je rondes, tempo en hartslag. Geen meting en geen medisch oordeel.">app-schatting</span>
-        </div>
-        <p class="hero-sub" th:text="${v.hero.sub}">-</p>
-        <div class="hero-facts">
-            <span th:each="fact : ${v.hero.facts}"><strong th:text="${fact.first}">Datum</strong>: <span th:text="${fact.second}">-</span></span>
-        </div>
-
-        <div class="hero-grid rating-grid" th:if="${!#lists.isEmpty(v.hero.points)}">
-            <div class="rating-point" th:each="p : ${v.hero.points}" th:classappend="${p.tone.css}">
-                <div class="hero-comp-head">
-                    <strong><span th:text="${p.label}">Gelijkmatigheid</span><th:block th:replace="~{fragments :: help(${p.tip == null ? null : g[p.tip]})}"/></strong>
-                    <span class="hero-comp-value" th:text="${p.value}">-</span>
+    <div th:replace="~{fragments :: conclusion(${v.hero.levelCss}, 'est', 'app-schatting',
+        'Conclusie van de app uit je rondes, tempo en hartslag. Geen meting en geen medisch oordeel.',
+        ${v.hero.headline}, ${v.hero.sub}, ${v.hero.facts}, ${v.hero.conclusion}, ${v.hero.method},
+        ${v.hero.footnote}, 'Kleurrand = het oordeel van de app over dat onderdeel. Een ontbrekend oordeel is geen slecht teken: dan zegt de data te weinig.',
+        ~{::ratingPoints}, ${v.hero.levelLabel}, ${v.hero.levelTone.css})}">
+        <th:block th:fragment="ratingPoints">
+            <div class="hero-grid rating-grid" th:if="${!#lists.isEmpty(v.hero.points)}">
+                <div class="rating-point" th:each="p : ${v.hero.points}" th:classappend="${p.tone.css}">
+                    <div class="hero-comp-head">
+                        <strong><span th:text="${p.label}">Gelijkmatigheid</span><th:block th:replace="~{fragments :: help(${p.tip == null ? null : g[p.tip]})}"/></strong>
+                        <span class="hero-comp-value" th:text="${p.value}">-</span>
+                    </div>
+                    <p class="hero-dev" th:if="${p.sub != null}" th:text="${p.sub}">-</p>
                 </div>
-                <p class="hero-dev" th:if="${p.sub != null}" th:text="${p.sub}">-</p>
             </div>
-        </div>
-
-        <div class="hero-conclusion">
-            <h3>Conclusie</h3>
-            <p th:each="line : ${v.hero.conclusion}" th:text="${line}">-</p>
-        </div>
-
-        <details class="explain">
-            <summary>Hoe komt deze conclusie tot stand?</summary>
-            <div>
-                <p th:each="m : ${v.hero.method}" th:text="${m}">-</p>
-                <p class="note-xs" th:text="${v.hero.footnote}">-</p>
-            </div>
-        </details>
-        <p class="legend">Kleurrand = het oordeel van de app over dat onderdeel. Een ontbrekend oordeel is geen slecht teken: dan zegt de data te weinig.</p>
-    </section>
+        </th:block>
+    </div>
 
     <!--/* ============================== planned vs done ============================== */-->
     <section class="card" aria-labelledby="h-plan">
@@ -182,33 +164,14 @@
         <p class="note mt-2" th:each="line : ${v.load.lines}" th:text="${line}">-</p>
     </section>
 
-    <!--/* ============================== limits ============================== */-->
-    <section class="card" th:if="${!#lists.isEmpty(v.caveats)}" aria-labelledby="h-limits">
-        <h2 id="h-limits">Wat de app hier niet kon beoordelen</h2>
-        <ul class="plain">
-            <li th:each="c : ${v.caveats}" th:text="${c}">-</li>
-        </ul>
-    </section>
-
     <!--/* ============================== compare ============================== */-->
     <section class="card link-card" aria-label="Vergelijken met andere trainingen">
         <span><strong>Hoe deed je het tegenover andere keren?</strong> Zet deze training naast 1 tot 5 andere runs en zie per onderdeel welke het snelst, het zuinigst en het best uitgevoerd was. Runs die erop lijken staan bovenaan.</span>
         <a class="btn btn-secondary btn-sm" th:href="@{/compare-runs(ids=${activityId})}">Vergelijk met andere trainingen &rarr;</a>
     </section>
 
-    <!--/* ============================== deeper ============================== */-->
-    <section class="card link-card" aria-label="Dieper laten beoordelen">
-        <span><strong>Dieper gaan?</strong> Genereer een prompt met deze training en al haar rondes, en plak die in ChatGPT, Claude of een andere chatbot. Daar kunnen ook je doel, je gevoel en het weer mee.</span>
-        <a class="btn btn-secondary btn-sm" th:href="@{/rate-training/prompt(activityId=${activityId})}">AI-prompt &rarr;</a>
-    </section>
+    <div th:replace="~{fragments :: limits(${v.caveats}, null)}"/>
 
-    <details class="explain card" id="begrippen">
-        <summary>Begrippen op deze pagina</summary>
-        <div>
-            <dl class="glossary">
-                <div th:each="t : ${glossary}" th:id="'term-' + ${t.key}"><dt th:text="${t.title}">-</dt><dd th:text="${t.text}">-</dd></div>
-            </dl>
-        </div>
-    </details>
+    <div th:replace="~{fragments :: glossary(${glossary})}"/>
 </th:block>
 </html>

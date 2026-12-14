@@ -2,23 +2,16 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
 
-    <div class="page-head">
-        <div>
-            <h1>Trainingen vergelijken</h1>
-            <p>
-                Zet 2 tot <span th:text="${maxRuns}">20</span> runs naast elkaar en zie per onderdeel welke het best was: snelheid, conditie (meter per hartslag),
-                hoe je je hartslag en tempo vasthield, je reps en de uitvoering. Er is geen totaalscore; verschillen die kleiner
-                zijn dan de meetruis tellen niet.
-            </p>
-            <p th:if="${v != null && v.dense}">
-                Je koos <strong th:text="${v.runs.size()}">12</strong> runs. Bovenaan staat de rangschikking; per onderdeel zie je de vijf besten
-                en klap je de rest open. Zo blijft het overzichtelijk zonder dat er iets wegvalt.
-            </p>
-        </div>
-        <div class="page-actions">
-            <th:block th:replace="~{fragments :: compareViews('runs')}"/>
-        </div>
+    <div th:replace="~{fragments :: pageHead('Trainingen vergelijken',
+        'Zet 2 tot ' + ${maxRuns} + ' runs naast elkaar en zie per onderdeel welke het best was: snelheid, conditie (meter per hartslag), hoe je je hartslag en tempo vasthield, je reps en de uitvoering. Er is geen totaalscore; verschillen die kleiner zijn dan de meetruis tellen niet.',
+        null, ~{::headActions})}">
+        <th:block th:fragment="headActions"><th:block th:replace="~{fragments :: compareViews('runs')}"/></th:block>
     </div>
+
+    <p class="note mb-2" th:if="${v != null && v.dense}">
+        Je koos <strong th:text="${v.runs.size()}">12</strong> runs. Bovenaan staat de rangschikking; per onderdeel zie je de vijf besten
+        en klap je de rest open. Zo blijft het overzichtelijk zonder dat er iets wegvalt.
+    </p>
 
     <th:block th:replace="~{fragments :: tabs('trainingen', 'compare')}"/>
 
@@ -117,16 +110,13 @@
             <a href="#begrippen">Begrippen</a>
         </nav>
 
-        <!--/* ============================== conclusion ============================== */-->
-        <section class="card hero cmp-hero perf-section" id="conclusie" th:classappend="${v.hero.css}" aria-labelledby="h-hero">
-            <div class="hero-top">
-                <h2 id="h-hero" class="hero-label" th:text="${v.hero.headline}">-</h2>
-                <span class="pill" th:classappend="${v.hero.levelTone.css}" th:text="${v.hero.levelLabel}">Goed vergelijkbaar</span>
-                <span class="badge badge-est" title="Conclusie van de app uit je gemeten en berekende waarden. Geen meting en geen medisch oordeel.">app-schatting</span>
-                <th:block th:replace="~{fragments :: help(${g['telling']})}"/>
-            </div>
-            <p class="hero-sub" th:text="${v.hero.sub}">-</p>
-
+        <!--/* ============================== conclusion (the one shared card) ============================== */-->
+        <div id="conclusie">
+            <div th:replace="~{fragments :: conclusion(${v.hero.css}, 'est', 'app-schatting',
+            'Conclusie van de app uit je gemeten en berekende waarden. Geen meting en geen medisch oordeel.',
+            ${v.hero.headline}, ${v.hero.sub}, null, ${v.hero.conclusion}, ~{::cmpMethod}, null, null, ~{::cmpExtra},
+            ${v.hero.levelLabel}, ${v.hero.levelTone.css})}">
+            <th:block th:fragment="cmpExtra">
             <div class="win-grid">
                 <div class="win-card" th:each="h : ${v.hero.highlights}"
                      th:classappend="(${h.caution} ? 'is-caution ' : '') + (${h.runs.isEmpty()} ? 'is-empty' : 'run-' + ${h.runs[0].index})">
@@ -184,11 +174,8 @@
                 </li>
             </ul>
 
-            <div class="hero-conclusion">
-                <h3>Conclusie</h3>
-                <p th:each="line : ${v.hero.conclusion}" th:text="${line}">-</p>
-            </div>
-
+            </th:block>
+            <th:block th:fragment="cmpMethod">
             <details class="explain">
                 <summary>Hoe vergelijkt de app?</summary>
                 <div>
@@ -198,10 +185,12 @@
                     <p><strong>Waar de cijfers vandaan komen.</strong> Snelheid uit je Strava-samenvatting (bewegingstijd); meter per hartslag, ontkoppeling, tempospreiding, GAP en reps uit dezelfde berekening als de Prestatie-analyse; de uitvoering uit Training beoordelen. Een onderdeel verschijnt alleen als minstens twee runs er een waarde voor hebben.</p>
                 </div>
             </details>
-            <div class="card-foot" th:if="${promptUrl != null}">
-                <a th:href="${promptUrl}" class="btn btn-secondary btn-sm">AI-prompt voor deze vergelijking</a>
-            </div>
-        </section>
+            </th:block>
+        </div>
+        </div>
+        <div class="card-foot" th:if="${promptUrl != null}">
+            <a th:href="${promptUrl}" class="btn btn-secondary btn-sm">AI-prompt voor deze vergelijking</a>
+        </div>
 
         <!--/* ============================== aspects ============================== */-->
         <section class="card perf-section" id="onderdelen" aria-labelledby="h-aspects">
@@ -369,14 +358,7 @@
             </details>
         </section>
 
-        <details class="explain card" id="begrippen">
-            <summary>Begrippen op deze pagina</summary>
-            <div>
-                <dl class="glossary">
-                    <div th:each="t : ${glossary}" th:id="'term-' + ${t.key}"><dt th:text="${t.title}">-</dt><dd th:text="${t.text}">-</dd></div>
-                </dl>
-            </div>
-        </details>
+        <div th:replace="~{fragments :: glossary(${glossary})}"/>
 
         <script th:inline="javascript">
             (function () {

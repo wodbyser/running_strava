@@ -198,8 +198,8 @@ object BlocksPage {
     private fun amount(pct: Double?, noun: String): String? = when {
         pct == null -> null
         abs(pct) < SAME_PCT -> "ongeveer evenveel $noun (${signed(pct)})"
-        pct > 0 -> "${pct.roundToInt()} % meer $noun"
-        else -> "${abs(pct).roundToInt()} % minder $noun"
+        pct > 0 -> "${pct.roundToInt()}\u00A0% meer $noun"
+        else -> "${abs(pct).roundToInt()}\u00A0% minder $noun"
     }
 
     private fun signed(pct: Double) = "%+.0f %%".format(java.util.Locale.ROOT, pct)

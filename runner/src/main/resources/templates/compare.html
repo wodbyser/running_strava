@@ -2,24 +2,15 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
 
-    <div class="page-head">
-        <div>
-            <h1>Periodes vergelijken</h1>
-            <p>
-                Loop je sneller bij dezelfde hartslag dan vroeger? Zet twee periodes naast elkaar. Je ziet eerst
-                de conclusie en de grafieken; alle cijfers staan in de tabel onder de grafieken.
-                Efficiëntie (EF) is een trend-indicator, geen conditiemeting: terrein, warmte, vermoeidheid en
-                de kwaliteit van je hartslagmeting spelen mee.
-            </p>
-        </div>
-        <div class="page-actions">
-            <th:block th:replace="~{fragments :: compareViews('periods')}"/>
-        </div>
+    <div th:replace="~{fragments :: pageHead('Periodes vergelijken',
+        'Loop je sneller bij dezelfde hartslag dan vroeger? Zet twee periodes naast elkaar. Je ziet eerst de conclusie en de grafieken; alle cijfers staan in de tabel onder de grafieken. Efficiëntie (EF) is een trend-indicator, geen conditiemeting: terrein, warmte, vermoeidheid en de kwaliteit van je hartslagmeting spelen mee.',
+        null, ~{::headActions})}">
+        <th:block th:fragment="headActions"><th:block th:replace="~{fragments :: compareViews('periods')}"/></th:block>
     </div>
 
     <th:block th:replace="~{fragments :: tabs('trainingen', 'compare')}"/>
 
-    <form method="get" action="/compare" class="filter-bar period-form" aria-label="Periodes kiezen">
+    <form method="get" action="/compare" class="filter-bar filter-bar--flat period-form" aria-label="Periodes kiezen">
         <div class="filter-row">
             <fieldset class="filter-group">
                 <legend class="field-label">Periode A (vroeger)</legend>
@@ -38,7 +29,7 @@
                     <input type="date" name="tillB" th:value="${tillB}" aria-label="Periode B tot en met">
                 </span>
             </fieldset>
-            <button type="submit" class="btn btn-primary btn-sm">Vergelijk</button>
+            <button type="submit" class="btn btn-sm" th:classappend="${hasData} ? 'btn-primary' : 'btn-secondary'">Vergelijk</button>
             <a th:if="${customPeriods}" class="btn btn-ghost btn-sm" th:href="@{/compare}">Standaardperiodes</a>
         </div>
     </form>
@@ -47,11 +38,13 @@
         een eigen vergelijking te maken.
     </p>
 
-    <div th:if="${!hasData}" class="card empty-state">
-        <h2>Nog geen trainingsdata</h2>
-        <p>Synchroniseer eerst je Strava-trainingen in <a href="/settings#gegevens">Instellingen</a>.</p>
-        <div class="actions"><a href="/" class="btn btn-primary">Naar Vandaag</a></div>
-    </div>
+    <th:block th:if="${!hasData}">
+        <div th:replace="~{fragments :: emptyState('Nog geen trainingsdata',
+            'Er staan nog geen trainingen in de app. Synchroniseer eerst je gegevens bij Instellingen → Gegevens; daarna rekent deze pagina alles opnieuw uit.',
+            ~{::syncAction})}">
+            <th:block th:fragment="syncAction"><a href="/settings#gegevens" class="btn btn-primary">Naar Instellingen → Gegevens</a></th:block>
+        </div>
+    </th:block>
 
     <th:block th:if="${hasData}">
 
@@ -64,15 +57,11 @@
             <a href="#begrippen">Begrippen</a>
         </nav>
 
-        <section class="card trend-hero perf-section" id="conclusie" th:classappend="${v.tone.css}" aria-labelledby="h-conclusie">
-            <div class="trend-head">
-                <h2 id="h-conclusie" class="sr-only">Conclusie</h2>
-                <span class="note">Vergelijking van twee periodes</span>
-                <span class="badge badge-est" title="Conclusie van de app op basis van je eigen cijfers, geen meting.">app-schatting</span>
-                <th:block th:replace="~{fragments :: help(${g['oordeel']})}"/>
-            </div>
-            <p class="trend-headline" th:text="${v.headline}">-</p>
-            <p class="note" th:text="${v.sub}">-</p>
+        <!--/* The one shared conclusion card (improvement plan 3.4). */-->
+        <div id="conclusie">
+            <div th:replace="~{fragments :: trendConclusion(${v.tone.css}, 'Vergelijking van twee periodes',
+            'Conclusie van de app op basis van je eigen cijfers, geen meting.', ${g['oordeel']}, ${v.headline}, ${v.sub}, ~{::compareExtra})}">
+            <th:block th:fragment="compareExtra">
             <dl class="facts facts-sm mt-2">
                 <div><dt>Periode A</dt><dd th:text="${v.rangeA}">-</dd></div>
                 <div><dt>Periode B</dt><dd th:text="${v.rangeB}">-</dd></div>
@@ -91,7 +80,9 @@
             <div class="card-foot">
                 <a th:href="@{/compare/prompt(fromA=${fromA},tillA=${tillA},fromB=${fromB},tillB=${tillB})}" class="btn btn-secondary btn-sm">AI-prompt voor deze vergelijking</a>
             </div>
-        </section>
+            </th:block>
+        </div>
+        </div>
 
         <section class="card perf-section" id="grafieken" aria-labelledby="h-grafieken">
             <h2 id="h-grafieken">Vergelijking in één oogopslag <span class="badge badge-calc" title="Met een vaste formule berekend uit je gemeten data.">berekend</span></h2>
@@ -279,13 +270,7 @@
             </details>
         </section>
 
-        <section class="card perf-section" id="begrippen" aria-labelledby="h-begrippen">
-            <h2 id="h-begrippen">Begrippen</h2>
-            <p class="note mb-2">De termen van deze pagina in gewone taal.</p>
-            <dl class="glossary">
-                <div th:each="t : ${glossary}" th:id="'term-' + ${t.key}"><dt th:text="${t.title}">-</dt><dd th:text="${t.text}">-</dd></div>
-            </dl>
-        </section>
+        <div th:replace="~{fragments :: glossary(${glossary})}"/>
 
         <script th:inline="javascript">
             (function () {

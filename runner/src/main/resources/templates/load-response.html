@@ -1,15 +1,13 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
-    <div class="page-head">
-        <div>
-            <h1>Reactie op training</h1>
-            <p th:text="${intro}">-</p>
-        </div>
-        <nav class="seg" aria-label="Pagina kiezen">
-            <a th:href="${otherPage}">Belasting</a>
-            <a href="/load/response" aria-current="page">Reactie op training</a>
-        </nav>
+    <div th:replace="~{fragments :: pageHead('Reactie op training', ${intro}, null, ~{::headActions})}">
+        <th:block th:fragment="headActions">
+            <nav class="seg" aria-label="Pagina kiezen">
+                <a th:href="${otherPage}">Belasting</a>
+                <a href="/load/response" aria-current="page">Reactie op training</a>
+            </nav>
+        </th:block>
     </div>
 
     <th:block th:replace="~{fragments :: tabs('analyse', 'load')}"/>
@@ -30,19 +28,19 @@
     <p class="disclaimer" th:text="${safety}">Geen medische beoordeling.</p>
     <p class="note mb-2" th:if="${windowsChanged}">Je bekijkt aangepaste periodes. <a th:href="${resetUrl}">Alle periodes terug naar standaard</a></p>
 
-    <!--/* 1. Conclusion */-->
-    <section class="card hero" th:classappend="${p.findings.isEmpty()} ? 'hero-na' : 'hero-warn'" aria-labelledby="h-hero">
-        <div class="hero-top">
-            <h2 id="h-hero" class="hero-label" th:text="${p.headline}">-</h2>
-            <span class="badge badge-est" title="Wat je eigen geschiedenis laat zien, geen meting en geen advies.">app-schatting</span>
-        </div>
-        <p class="hero-sub" th:if="${p.findings.isEmpty()}">Geen enkel verschil was groot genoeg om zeker te zijn, of er is nog te weinig data. Dat is een normale uitkomst: zie per onderdeel hieronder hoeveel trainingen er zijn.</p>
-        <ul class="finding-list" th:unless="${p.findings.isEmpty()}">
-            <li th:each="f : ${p.findings}" th:text="${f}">-</li>
-        </ul>
-        <p class="note mt-2" th:text="${p.periodLine}">-</p>
-        <div class="note-xs">Een verschil telt alleen als het groter is dan het toeval (onzekerheidsmarge) en er genoeg trainingen zijn. <th:block th:replace="~{fragments :: help(${g['marge']})}"/> Verband, geen oorzaak. <th:block th:replace="~{fragments :: help(${g['verband']})}"/></div>
-    </section>
+    <!--/* 1. Conclusion (the one shared card, improvement plan 3.4) */-->
+    <div th:replace="~{fragments :: conclusion(${p.findings.isEmpty()} ? 'hero-na' : 'hero-warn', 'est', 'app-schatting',
+        'Wat je eigen geschiedenis laat zien, geen meting en geen advies.',
+        ${p.headline}, ${p.findings.isEmpty()} ? 'Geen enkel verschil was groot genoeg om zeker te zijn, of er is nog te weinig data. Dat is een normale uitkomst: zie per onderdeel hieronder hoeveel trainingen er zijn.' : null,
+        null, null, null, null, null, ~{::respNotes}, null, null)}">
+        <th:block th:fragment="respNotes">
+            <ul class="finding-list" th:unless="${p.findings.isEmpty()}">
+                <li th:each="f : ${p.findings}" th:text="${f}">-</li>
+            </ul>
+            <p class="note mt-2" th:text="${p.periodLine}">-</p>
+            <div class="note-xs">Een verschil telt alleen als het groter is dan het toeval (onzekerheidsmarge) en er genoeg trainingen zijn. <th:block th:replace="~{fragments :: help(${g['marge']})}"/> Verband, geen oorzaak. <th:block th:replace="~{fragments :: help(${g['verband']})}"/></div>
+        </th:block>
+    </div>
 
     <!--/* 2. Reaction per session type */-->
     <section class="card perf-section" id="reactie" aria-labelledby="h-reactie">
@@ -220,13 +218,8 @@
         <p class="note-xs mt-2" th:text="${p.detraining.note}">-</p>
     </section>
 
-    <section class="card perf-section" id="begrippen" aria-labelledby="h-begrippen">
-        <h2 id="h-begrippen">Begrippen</h2>
-        <dl class="glossary">
-            <div th:each="t : ${glossary}" th:id="'term-' + ${t.key}"><dt th:text="${t.title}">-</dt><dd th:text="${t.text}">-</dd></div>
-        </dl>
-        <p class="note-xs mt-2">Algoritmeversie <span th:text="${version}">load-v3</span>. Alle drempels zijn voorstellen van de app (geen externe validatie).</p>
-    </section>
+    <p class="note-xs">Algoritmeversie <span th:text="${version}">load-v3</span>. Alle drempels zijn voorstellen van de app (geen externe validatie).</p>
+    <div th:replace="~{fragments :: glossary(${glossary})}"/>
 
     <script th:inline="javascript">
         (function () {

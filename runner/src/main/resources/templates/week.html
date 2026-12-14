@@ -2,16 +2,18 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
 
-    <div class="page-head">
-        <div>
-            <h1>Week</h1>
-            <p>Hoe de app je week nu zou indelen, met per dag dezelfde Daily Advisor als op de pagina van vandaag. Alles wordt opnieuw berekend uit je gegevens: er wordt niets vastgelegd.</p>
-        </div>
-        <div class="week-nav">
-            <a class="btn btn-secondary btn-sm" th:href="@{${v.prevUrl}}">&larr; vorige week</a>
-            <span class="note" th:text="${v.weekLabel}">Week van 7 dec</span>
-            <a class="btn btn-secondary btn-sm" th:href="@{${v.nextUrl}}">volgende week &rarr;</a>
-        </div>
+    <div th:replace="~{fragments :: pageHead('Week',
+        'Hoe de app je week nu zou indelen, met per dag dezelfde Daily Advisor als op de pagina van vandaag. Alles wordt opnieuw berekend uit je gegevens: er wordt niets vastgelegd.',
+        ${v.promptUrl}, ~{::headActions})}">
+        <th:block th:fragment="headActions">
+            <nav class="week-nav" aria-label="Week kiezen">
+                <a class="btn btn-secondary btn-sm" th:href="@{${v.prevUrl}}">&larr; vorige week</a>
+                <span class="note" th:text="${v.weekLabel}">Week van 7 dec</span>
+                <a class="btn btn-secondary btn-sm" th:href="@{${v.nextUrl}}">volgende week &rarr;</a>
+            </nav>
+            <a class="btn btn-secondary btn-sm" th:href="@{${v.planUrl}}">Pas je eigen plan aan</a>
+            <a class="btn btn-secondary btn-sm" th:href="@{${v.todayUrl}}">Advies voor vandaag</a>
+        </th:block>
     </div>
 
     <th:block th:replace="~{fragments :: tabs('planning', 'week')}"/>
@@ -19,33 +21,28 @@
     <p class="disclaimer">Geen medische beoordeling. Pijn, ziekte en je eigen gevoel wegen zwaarder dan deze planning. Dagen na vandaag zijn een verwachting, geen meting.</p>
     <p class="flash flash-error" th:if="${rangeInvalid}">Die week begrijp ik niet. Kies een week via de knoppen hierboven.</p>
 
-    <!--/* 1. Conclusion of the week */-->
-    <section class="card hero" aria-labelledby="h-week-conclusie">
-        <div class="hero-top">
-            <h2 id="h-week-conclusie" class="hero-label" th:text="${v.heroTitle}">Deze week 4 trainingen en 2 rustdagen</h2>
-            <span class="badge badge-calc" title="Berekend uit je belasting, herstel, planning, historiek en doel. Geen meting en geen advies van een AI-model.">berekend</span>
-        </div>
-        <p class="hero-sub" th:text="${v.heroSub}">Samen 32–38 km. De verdeling komt uit je eigen ritme.</p>
-        <div class="hero-facts">
-            <span><strong>Periode</strong>: <span th:text="${v.range}">7 dec – 13 dec 2026</span></span>
-            <span><strong>Weergave</strong>: <span th:text="${v.modeLabel}">Mijn plan volgen</span></span>
-            <span><strong>Zekerheid</strong>: <span th:text="${v.confidenceLabel}">middel</span> (<span th:text="${v.confidenceNote}">dagen na vandaag zijn een verwachting</span>)</span>
-        </div>
-        <div class="actions mt-2">
-            <a class="btn btn-secondary btn-sm" th:href="@{${v.planUrl}}">Pas je eigen plan aan</a>
-            <a class="btn btn-secondary btn-sm" th:href="@{${v.todayUrl}}">Advies voor vandaag</a>
-            <a class="btn btn-primary btn-sm" th:href="@{${v.promptUrl}}">Vraag uitleg aan AI</a>
-        </div>
-        <details class="explain">
-            <summary>Hoe komt deze week tot stand?</summary>
-            <div>
-                <p>De app verdeelt eerst je trainingsdagen op basis van je eigen ritme: hoeveel dagen je gewoonlijk loopt, welke dag je lange duurloop valt en wanneer je kwaliteit doet. Daarna krijgt elke dag dezelfde controle als het dagadvies: pijn, wedstrijd, herstel, onderbreking en je eigen plan.</p>
-                <p>Een dag die nog moet komen heeft geen herstelmeting. De app verzint die niet: de planning gaat uit van je belasting, je geschiedenis en je eigen plan, en de zekerheid staat erbij. Een dag zonder registratie blijft onbekend en wordt nooit als rustdag geteld.</p>
-                <p th:if="${v.modeParam == 'OPTIMIZE_PLAN'}">Je eigen plan blijft staan. Past een geplande zware training niet in de week, dan zegt de app waarom en bekijkt ze de dag opnieuw. Ze verplaatst niets vanzelf.</p>
-                <p th:if="${v.modeParam == 'RECOMMEND'}">In de aanbevolen week is je plan geen opdracht maar het ritme: de dagen waarop je loopt, kwaliteit doet of rust neemt. De app kiest zelf de training en toetst elke dag. Een afwijking van je plan staat als "Aangepast" bij de dag. Er wordt niets opgeslagen.</p>
+    <!--/* 1. Conclusion of the week (the one shared card, improvement plan 3.4) */-->
+    <div id="conclusie">
+        <div th:replace="~{fragments :: conclusion(null, 'calc', 'berekend',
+        'Berekend uit je belasting, herstel, planning, historiek en doel. Geen meting en geen advies van een AI-model.',
+        ${v.heroTitle}, ${v.heroSub}, null, null, null, null, null, ~{::weekConclusion}, null, null)}">
+        <th:block th:fragment="weekConclusion">
+            <div class="hero-facts">
+                <span><strong>Periode</strong>: <span th:text="${v.range}">7 dec – 13 dec 2026</span></span>
+                <span><strong>Weergave</strong>: <span th:text="${v.modeLabel}">Mijn plan volgen</span></span>
+                <span><strong>Zekerheid</strong>: <span th:text="${v.confidenceLabel}">middel</span> (<span th:text="${v.confidenceNote}">dagen na vandaag zijn een verwachting</span>)</span>
             </div>
-        </details>
-    </section>
+            <details class="explain">
+                <summary>Hoe komt deze week tot stand?</summary>
+                <div>
+                    <p>De app verdeelt eerst je trainingsdagen op basis van je eigen ritme: hoeveel dagen je gewoonlijk loopt, welke dag je lange duurloop valt en wanneer je kwaliteit doet. Daarna krijgt elke dag dezelfde controle als het dagadvies: pijn, wedstrijd, herstel, onderbreking en je eigen plan.</p>
+                    <p>Een dag die nog moet komen heeft geen herstelmeting. De app verzint die niet: de planning gaat uit van je belasting, je geschiedenis en je eigen plan, en de zekerheid staat erbij. Een dag zonder registratie blijft onbekend en wordt nooit als rustdag geteld.</p>
+                    <p th:if="${v.modeParam == 'OPTIMIZE_PLAN'}">Je eigen plan blijft staan. Past een geplande zware training niet in de week, dan zegt de app waarom en bekijkt ze de dag opnieuw. Ze verplaatst niets vanzelf.</p>
+                    <p th:if="${v.modeParam == 'RECOMMEND'}">In de aanbevolen week is je plan geen opdracht maar het ritme: de dagen waarop je loopt, kwaliteit doet of rust neemt. De app kiest zelf de training en toetst elke dag. Een afwijking van je plan staat als "Aangepast" bij de dag. Er wordt niets opgeslagen.</p>
+                </div>
+            </details>
+        </th:block>
+    </div>
 
     <!--/* 2. What-if result */-->
     <section class="card" th:if="${v.scenarioTitle != null}" aria-labelledby="h-watals">
@@ -194,17 +191,9 @@
         </div>
     </section>
 
-    <!--/* 5. What the app does not know */-->
-    <section class="card" th:if="${!v.warnings.isEmpty()}" aria-labelledby="h-grenzen">
-        <div class="card-head">
-            <h2 id="h-grenzen">Wat de app niet weet</h2>
-            <span class="badge badge-est" title="Ontbrekende gegevens. Ze worden niet als nul geteld.">onbekend</span>
-        </div>
-        <p class="lead">Ontbrekende gegevens worden nooit als nul geteld. Waar de app iets niet kan zien, zegt ze dat hier.</p>
-        <ul class="plain">
-            <li th:each="w : ${v.warnings}" th:text="${w}">-</li>
-        </ul>
-    </section>
+    <!--/* 5. What the app does not know: the one shared block (improvement plan 3.4) */-->
+    <div th:replace="~{fragments :: limits(${v.warnings}, null)}"/>
+    </div>
 
     <p class="disclaimer">Verband, geen oorzaak. De week is een vooruitblik op basis van de gegevens van nu; nieuwe trainingen, herstelmetingen of pijn veranderen de rest van de week meteen.</p>
 

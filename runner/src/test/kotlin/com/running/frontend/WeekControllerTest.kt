@@ -49,7 +49,9 @@ class WeekControllerTest @Autowired constructor(
     fun `the page shows the conclusion first, one card per day and no half-rendered template`() {
         val html = page("?week=$monday")
 
-        assertTrue(html.contains("id=\"h-week-conclusie\""))
+        // The shared conclusion card (improvement plan 3.4) carries the heading id on every page.
+        assertTrue(html.contains("id=\"h-conclusion\""))
+        assertTrue(html.indexOf("id=\"conclusie\"") < html.indexOf("id=\"dagen\""))
         assertTrue(html.contains("id=\"dagen\""))
         assertTrue(html.contains("id=\"h-modus\""))
         assertTrue(html.contains("Mijn plan volgen"))

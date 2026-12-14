@@ -27,15 +27,18 @@ Every page follows the same order:
 
 1. **Page head**: title, one line of context, the period on the right (when the page has one) and, once 3.5 is built,
    the "Vraag AI" button. The tab bar sits directly under it (section 9).
-2. **Conclusion**: one card with the verdict in one sentence and why (`.hero`, `fragments :: recoveryHero`). The
-   conclusion is always the first card.
-3. **Key numbers**: three to five tiles (`.stat-grid`, the dashboard tiles).
+2. **Conclusion**: one card with the verdict in one sentence and why (`fragments :: conclusion`, or
+   `fragments :: trendConclusion` on the long analysis pages). The conclusion is always the first card; on Herstel
+   `fragments :: recoveryHero` wraps the same `conclusion` with the component spectra.
+3. **Key numbers**: three to five tiles (`fragments :: tile` inside `.tiles`, or `.stat-grid` where a tile has no
+   sparkline).
 4. **Trend over time**: the chart(s).
 5. **Underlying analyses**: the sections, in the owner's order below.
-6. **Details and method**, always last and in this order: "Welke gegevens tellen mee?", "Wat de app niet weet",
-   "Begrippen" (anchor `#term-<key>`).
+6. **Details and method**, always last and in this order: "Welke gegevens tellen mee?", "Wat de app niet weet"
+   (`fragments :: limits`), "Begrippen" (`fragments :: glossary`, anchor `#term-<key>`).
 
-**Jump links** (`.toc`) on long pages, in the same order as the sections.
+**Jump links** (`.toc`) on long pages, in the same order as the sections. On a page with a day or period choice
+between the tabs and the conclusion, that choice sits in a `.filter-bar--flat` strip, not in its own card.
 
 **Every section has the same shape:**
 
@@ -46,9 +49,13 @@ Every page follows the same order:
 - the detailed **table folded away** (`<details class="more">`, "Toon als tabel" / "Toon alle runs");
 - an optional `<details class="explain">` "Meer uitleg" with method details and caveats.
 
-**"Wat de app niet weet"** has one title and one form on every page. Today it exists under six names ("Wat de app niet
-belooft", "Wat de app hier niet kon beoordelen", "Wat de app niet ziet", "Niet te beoordelen", ...); a page you touch
-moves to the shared name, and to the shared fragment once 3.4 adds it.
+**"Wat de app niet weet"** has one title, one form and one place: the `fragments :: limits` card, just above the
+glossary. Page-specific tables or paragraphs go in its `extra` fragment. Every page that touches this section uses
+that fragment, so the old names ("Wat de app niet belooft", "Wat de app hier niet kon beoordelen", "Wat de app niet
+ziet", "Niet te beoordelen") no longer exist in a template.
+
+**Empty states** use `fragments :: emptyState`: one title, one sentence about what is missing and one action. They
+never point to "het Dashboard" for syncing; synchronising lives in Instellingen → Gegevens (3.1).
 
 ### Order of the sections (owner's ranking)
 

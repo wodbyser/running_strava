@@ -2,22 +2,97 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
 
-    <div class="page-head">
-        <div>
-            <h1>Blokken vergelijken</h1>
-            <p>
-                Wat deed je in de weken voor je vorige wedstrijd, en wat nu? Zet twee trainingsblokken naast elkaar:
-                hoeveel je liep, hoe zwaar het was, hoe je lichaam herstelde en hoe je conditie zich ontwikkelde.
-            </p>
-        </div>
-        <div class="page-actions">
-            <th:block th:replace="~{fragments :: compareViews('blocks')}"/>
-        </div>
+    <div th:replace="~{fragments :: pageHead('Blokken vergelijken',
+        'Wat deed je in de weken voor je vorige wedstrijd, en wat nu? Zet twee trainingsblokken naast elkaar: hoeveel je liep, hoe zwaar het was, hoe je lichaam herstelde en hoe je conditie zich ontwikkelde.',
+        null, ~{::headActions})}">
+        <th:block th:fragment="headActions"><th:block th:replace="~{fragments :: compareViews('blocks')}"/></th:block>
     </div>
 
     <th:block th:replace="~{fragments :: tabs('trainingen', 'compare')}"/>
 
     <!-- ------------------------------------------------------------ choose the two blocks -->
+
+    <th:block th:if="${!hasData}">
+        <div th:replace="~{fragments :: emptyState('Nog geen trainingsdata',
+            'Er staan nog geen trainingen in de app. Zodra er trainingen zijn, zet je hier twee blokken naast elkaar: Blok A staat links en Blok B rechts, standaard is A de vroegere periode. Je kunt ook een blok vergelijken met de laatste weken tot gisteren (Vergelijk met nu). Synchroniseer eerst je gegevens bij Instellingen → Gegevens; daarna rekent deze pagina alles opnieuw uit.',
+            ~{::syncAction})}">
+            <th:block th:fragment="syncAction"><a href="/settings#gegevens" class="btn btn-primary">Naar Instellingen → Gegevens</a></th:block>
+        </div>
+    </th:block>
+
+    <th:block th:if="${hasData}">
+
+        <nav class="toc" aria-label="Onderdelen van deze pagina">
+            <a href="#conclusie">Conclusie</a>
+            <a href="#kies">Kies je blokken</a>
+            <a href="#opbouw">Opbouw per week</a>
+            <a href="#mix">Trainingsmix</a>
+            <a href="#herstel">Herstel</a>
+            <a href="#prestaties">Prestaties</a>
+            <a href="#cijfers">Alle cijfers</a>
+            <a href="#begrippen">Begrippen</a>
+        </nav>
+
+        <!--/* The one shared conclusion card (improvement plan 3.4); the duel itself is this page's content. */-->
+        <div id="conclusie">
+            <div th:replace="~{fragments :: trendConclusion('tone-neutral', 'Twee trainingsblokken',
+            'Conclusie van de app op basis van je eigen cijfers, geen meting.', null, ${v.headline}, null, ~{::blockExtra})}">
+            <th:block th:fragment="blockExtra">
+            <div class="duel-head">
+                <div class="duel-side">
+                    <span class="block-tag block-tag--a" aria-hidden="true">A</span>
+                    <div class="duel-body">
+                        <span class="duel-role" th:text="${v.headA.role}">vroeger</span>
+                        <span class="duel-range" th:text="${v.headA.range}">13 jun – 7 aug 2026</span>
+                        <a class="duel-race" th:if="${v.raceA != null}" th:href="'/activity/' + ${v.raceA.id}" th:text="${v.raceA.name}">-</a>
+                        <span class="duel-race" th:if="${v.raceA == null}">geen wedstrijd</span>
+                    </div>
+                </div>
+                <div class="duel-arrow" aria-hidden="true">→</div>
+                <div class="duel-side duel-side--b">
+                    <span class="block-tag block-tag--b" aria-hidden="true">B</span>
+                    <div class="duel-body">
+                        <span class="duel-role" th:text="${v.headB.role}">recenter</span>
+                        <span class="duel-range" th:text="${v.headB.range}">16 aug – 10 okt 2026</span>
+                        <a class="duel-race" th:if="${v.raceB != null}" th:href="'/activity/' + ${v.raceB.id}" th:text="${v.raceB.name}">-</a>
+                        <span class="duel-race" th:if="${v.raceB == null}">geen wedstrijd</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="verdicts" th:if="${!v.lines.isEmpty()}">
+                <p class="verdict" th:each="l : ${v.lines}">
+                    <strong th:text="${l.label}">Herstel</strong>
+                    <span th:text="${l.text}">-</span>
+                </p>
+            </div>
+
+            <div class="stat-grid mt-2">
+                <div class="stat" th:each="t : ${v.tiles}">
+                    <span class="label" th:text="${t.label}">-</span>
+                    <span class="value"><span class="val-a" th:text="${t.a}">-</span> <span class="val-arrow" aria-hidden="true">→</span> <span class="val-b" th:text="${t.b}">-</span></span>
+                    <span class="stat-sub" th:text="${t.sub}">-</span>
+                </div>
+            </div>
+
+            <div class="mt-2" th:if="${!v.insights.isEmpty()}">
+                <h3 class="insight-title">Wat valt op?</h3>
+                <ul class="insight-list">
+                    <li th:each="i : ${v.insights}">
+                        <strong th:text="${i.label}">Omvang</strong>
+                        <span th:text="${i.text}">-</span>
+                    </li>
+                </ul>
+            </div>
+
+            <p class="disclaimer mt-2" th:text="${note}">-</p>
+            <ul class="note-xs mt-2" th:if="${!v.notes.isEmpty()}">
+                <li th:each="n : ${v.notes}" th:text="${n}">-</li>
+            </ul>
+            </th:block>
+        </div>
+        </div>
+
     <section class="card perf-section block-picker" id="kies" aria-labelledby="h-kies">
         <div class="card-head">
             <h2 id="h-kies">Kies je twee blokken</h2>
@@ -167,86 +242,6 @@
             </div>
         </details>
     </section>
-
-    <div th:if="${!hasData}" class="card empty-state">
-        <h2>Nog geen trainingsdata</h2>
-        <p>Synchroniseer eerst je trainingen in <a href="/settings#gegevens">Instellingen</a>.</p>
-        <div class="actions"><a href="/" class="btn btn-primary">Naar Vandaag</a></div>
-    </div>
-
-    <th:block th:if="${hasData}">
-
-        <nav class="toc" aria-label="Onderdelen van deze pagina">
-            <a href="#conclusie">Conclusie</a>
-            <a href="#opbouw">Opbouw per week</a>
-            <a href="#mix">Trainingsmix</a>
-            <a href="#herstel">Herstel</a>
-            <a href="#prestaties">Prestaties</a>
-            <a href="#cijfers">Alle cijfers</a>
-            <a href="#begrippen">Begrippen</a>
-        </nav>
-
-        <section class="card trend-hero perf-section tone-neutral" id="conclusie" aria-labelledby="h-conclusie">
-            <div class="trend-head">
-                <h2 id="h-conclusie" class="sr-only">Conclusie</h2>
-                <span class="note">Twee trainingsblokken</span>
-                <span class="badge badge-est" title="Conclusie van de app op basis van je eigen cijfers, geen meting.">app-schatting</span>
-            </div>
-
-            <div class="duel-head">
-                <div class="duel-side">
-                    <span class="block-tag block-tag--a" aria-hidden="true">A</span>
-                    <div class="duel-body">
-                        <span class="duel-role" th:text="${v.headA.role}">vroeger</span>
-                        <span class="duel-range" th:text="${v.headA.range}">13 jun – 7 aug 2026</span>
-                        <a class="duel-race" th:if="${v.raceA != null}" th:href="'/activity/' + ${v.raceA.id}" th:text="${v.raceA.name}">-</a>
-                        <span class="duel-race" th:if="${v.raceA == null}">geen wedstrijd</span>
-                    </div>
-                </div>
-                <div class="duel-arrow" aria-hidden="true">→</div>
-                <div class="duel-side duel-side--b">
-                    <span class="block-tag block-tag--b" aria-hidden="true">B</span>
-                    <div class="duel-body">
-                        <span class="duel-role" th:text="${v.headB.role}">recenter</span>
-                        <span class="duel-range" th:text="${v.headB.range}">16 aug – 10 okt 2026</span>
-                        <a class="duel-race" th:if="${v.raceB != null}" th:href="'/activity/' + ${v.raceB.id}" th:text="${v.raceB.name}">-</a>
-                        <span class="duel-race" th:if="${v.raceB == null}">geen wedstrijd</span>
-                    </div>
-                </div>
-            </div>
-
-            <p class="trend-headline" th:text="${v.headline}">-</p>
-
-            <div class="verdicts" th:if="${!v.lines.isEmpty()}">
-                <p class="verdict" th:each="l : ${v.lines}">
-                    <strong th:text="${l.label}">Herstel</strong>
-                    <span th:text="${l.text}">-</span>
-                </p>
-            </div>
-
-            <div class="stat-grid mt-2">
-                <div class="stat" th:each="t : ${v.tiles}">
-                    <span class="label" th:text="${t.label}">-</span>
-                    <span class="value"><span class="val-a" th:text="${t.a}">-</span> <span class="val-arrow" aria-hidden="true">→</span> <span class="val-b" th:text="${t.b}">-</span></span>
-                    <span class="stat-sub" th:text="${t.sub}">-</span>
-                </div>
-            </div>
-
-            <div class="mt-2" th:if="${!v.insights.isEmpty()}">
-                <h3 class="insight-title">Wat valt op?</h3>
-                <ul class="insight-list">
-                    <li th:each="i : ${v.insights}">
-                        <strong th:text="${i.label}">Omvang</strong>
-                        <span th:text="${i.text}">-</span>
-                    </li>
-                </ul>
-            </div>
-
-            <p class="disclaimer mt-2" th:text="${note}">-</p>
-            <ul class="note-xs mt-2" th:if="${!v.notes.isEmpty()}">
-                <li th:each="n : ${v.notes}" th:text="${n}">-</li>
-            </ul>
-        </section>
 
         <section class="card perf-section" id="opbouw" aria-labelledby="h-opbouw">
             <h2 id="h-opbouw">Opbouw per week <span class="badge badge-calc" title="Met een vaste formule berekend uit je gemeten data.">berekend</span></h2>
@@ -491,13 +486,9 @@
             </details>
         </section>
 
-        <section class="card perf-section" id="begrippen" aria-labelledby="h-begrippen" th:if="${glossary != null and !glossary.isEmpty()}">
-            <h2 id="h-begrippen">Begrippen</h2>
-            <p class="note mb-2">De termen van deze pagina in gewone taal.</p>
-            <dl class="glossary">
-                <div th:each="t : ${glossary}" th:id="'term-' + ${t.key}"><dt th:text="${t.title}">-</dt><dd th:text="${t.text}">-</dd></div>
-            </dl>
-        </section>
+        <th:block th:if="${glossary != null and !glossary.isEmpty()}">
+            <div th:replace="~{fragments :: glossary(${glossary})}"/>
+        </th:block>
 
         <script th:inline="javascript" th:if="${v.hasWeeks}">
             (function () {

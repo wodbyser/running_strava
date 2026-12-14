@@ -1,18 +1,13 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
-    <div class="page-head">
-        <div>
-            <h1>Afwijkende trainingen</h1>
-            <p th:text="${intro}">-</p>
-        </div>
-        <div class="page-actions">
+    <div th:replace="~{fragments :: pageHead('Afwijkende trainingen', ${intro}, null, ~{::headActions})}">
+        <th:block th:fragment="headActions">
             <nav class="seg" aria-label="Weergave">
                 <a href="/patterns">Patronen</a>
                 <a href="/deviations" aria-current="page">Afwijkende trainingen</a>
             </nav>
-            <span class="badge badge-est" title="Conclusies van de app op basis van je eigen cijfers, geen meting en geen diagnose.">app-schatting</span>
-        </div>
+        </th:block>
     </div>
 
     <th:block th:replace="~{fragments :: tabs('analyse', 'patterns')}"/>
@@ -20,7 +15,7 @@
     <nav class="toc" aria-label="Onderdelen van deze pagina">
         <a href="#conclusie">Conclusie</a>
         <a href="#trainingen">Afwijkende trainingen</a>
-        <a href="#niet-bepaald">Niet te beoordelen</a>
+        <a href="#grenzen">Wat de app niet weet</a>
         <a href="#methode">Hoe de app verklaart</a>
         <a href="#begrippen">Begrippen</a>
     </nav>
@@ -28,40 +23,37 @@
     <p class="disclaimer" th:text="${safety}">Geen medische beoordeling.</p>
     <p class="note mb-2" th:if="${!w.changed.isEmpty()}">Je bekijkt een aangepaste periode. <a th:href="@{/deviations}">Terug naar standaard</a></p>
 
-    <!--/* Conclusion first: how many trainings deviated, and how many the app could explain. */-->
-    <section class="card perf-section trend-hero" id="conclusie" aria-labelledby="h-conclusie">
-        <div class="trend-head">
-            <h2 id="h-conclusie" class="sr-only">Conclusie</h2>
-            <span class="note">Verklaringen · jouw trainingen tegen je eigen gewoonte</span>
-            <span class="badge badge-est" title="Conclusies van de app op basis van je eigen cijfers, geen meting en geen diagnose.">app-schatting</span>
-            <th:block th:replace="~{fragments :: help(${g['afwijking']})}"/>
+    <!--/* Conclusion first: how many trainings deviated, and how many the app could explain (the one shared trend card). */-->
+    <div id="conclusie">
+            <div th:replace="~{fragments :: trendConclusion(null, 'Verklaringen · jouw trainingen tegen je eigen gewoonte',
+        'Conclusies van de app op basis van je eigen cijfers, geen meting en geen diagnose.', ${g['afwijking']}, ${p.headline}, ${p.sub}, ~{::deviationExtra})}">
+        <th:block th:fragment="deviationExtra">
+            <th:block th:replace="~{fragments :: windowForm(${ {'days'} }, 'conclusie')}"/>
+            <div class="stat-grid">
+                <div class="stat">
+                    <span class="label">Afwijkende trainingen</span>
+                    <span class="value" th:text="${p.deviating}">0</span>
+                    <span class="stat-sub">in deze periode</span>
+                </div>
+                <div class="stat tone-neutral">
+                    <span class="label">Vastgesteld</span>
+                    <span class="value" th:text="${p.withConfirmed}">0</span>
+                    <span class="stat-sub">de app kan de verklaring controleren</span>
+                </div>
+                <div class="stat tone-uncertain">
+                    <span class="label">Mogelijk</span>
+                    <span class="value" th:text="${p.possibleOnly}">0</span>
+                    <span class="stat-sub">een factor die kan meespelen</span>
+                </div>
+                <div class="stat tone-none">
+                    <span class="label">Geen verklaring</span>
+                    <span class="value" th:text="${p.unexplained}">0</span>
+                    <span class="stat-sub">de app verzint er geen</span>
+                </div>
+            </div>
+        </th:block>
+    </div>
         </div>
-        <p class="trend-headline" th:text="${p.headline}">-</p>
-        <p class="note" th:text="${p.sub}">-</p>
-        <th:block th:replace="~{fragments :: windowForm(${ {'days'} }, 'conclusie')}"/>
-        <div class="stat-grid">
-            <div class="stat">
-                <span class="label">Afwijkende trainingen</span>
-                <span class="value" th:text="${p.deviating}">0</span>
-                <span class="stat-sub">in deze periode</span>
-            </div>
-            <div class="stat tone-neutral">
-                <span class="label">Vastgesteld</span>
-                <span class="value" th:text="${p.withConfirmed}">0</span>
-                <span class="stat-sub">de app kan de verklaring controleren</span>
-            </div>
-            <div class="stat tone-uncertain">
-                <span class="label">Mogelijk</span>
-                <span class="value" th:text="${p.possibleOnly}">0</span>
-                <span class="stat-sub">een factor die kan meespelen</span>
-            </div>
-            <div class="stat tone-none">
-                <span class="label">Geen verklaring</span>
-                <span class="value" th:text="${p.unexplained}">0</span>
-                <span class="stat-sub">de app verzint er geen</span>
-            </div>
-        </div>
-    </section>
 
     <section class="card perf-section" id="trainingen" aria-labelledby="h-trainingen">
         <div class="card-head">
@@ -84,21 +76,6 @@
         </div>
     </section>
 
-    <section class="card perf-section" id="niet-bepaald" aria-labelledby="h-niet-bepaald" th:if="${!p.notJudged.isEmpty()}">
-        <div class="card-head">
-            <h2 id="h-niet-bepaald">Niet te beoordelen</h2>
-        </div>
-        <p class="lead">Voor deze trainingen had de app te weinig bruikbare gegevens. Ze worden niet als "normaal" geteld.</p>
-        <div class="table-wrap"><table>
-            <thead><tr><th class="num">Aantal</th><th>Reden</th></tr></thead>
-            <tbody>
-            <tr th:each="e : ${p.notJudged}">
-                <td class="num" th:text="${e.count}">0</td>
-                <td th:text="${e.reason}">-</td>
-            </tr>
-            </tbody>
-        </table></div>
-    </section>
 
     <section class="card perf-section" id="methode" aria-labelledby="h-methode">
         <div class="card-head">
@@ -116,12 +93,21 @@
         </details>
     </section>
 
-    <section class="card perf-section" id="begrippen" aria-labelledby="h-begrippen">
-        <h2 id="h-begrippen">Begrippen</h2>
-        <p class="note mb-2">Alle termen van deze pagina in gewone taal.</p>
-        <dl class="glossary">
-            <div th:each="t : ${glossary}" th:id="'term-' + ${t.key}"><dt th:text="${t.title}">-</dt><dd th:text="${t.text}">-</dd></div>
-        </dl>
-    </section>
+    <div th:replace="~{fragments :: limits(null, ~{::deviationLimits})}">
+        <th:block th:fragment="deviationLimits">
+            <p>Voor deze trainingen had de app te weinig bruikbare gegevens. Ze worden niet als "normaal" geteld.</p>
+            <div class="table-wrap" th:if="${!p.notJudged.isEmpty()}"><table>
+                <thead><tr><th class="num">Aantal</th><th>Reden</th></tr></thead>
+                <tbody>
+                <tr th:each="e : ${p.notJudged}">
+                    <td class="num" th:text="${e.count}">0</td>
+                    <td th:text="${e.reason}">-</td>
+                </tr>
+                </tbody>
+            </table></div>
+        </th:block>
+    </div>
+
+    <div th:replace="~{fragments :: glossary(${glossary})}"/>
 </th:block>
 </html>

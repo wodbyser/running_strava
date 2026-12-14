@@ -1,12 +1,7 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
-    <div class="page-head">
-        <div>
-            <h1>Terugblik op wedstrijden</h1>
-            <p th:text="${intro}">-</p>
-        </div>
-    </div>
+    <div th:replace="~{fragments :: pageHead('Terugblik op wedstrijden', ${intro}, null, null)}"/>
 
     <th:block th:replace="~{fragments :: tabs('wedstrijd', 'history')}"/>
 
@@ -21,14 +16,9 @@
     <p class="disclaimer" th:text="${safety}">Geen medische beoordeling.</p>
     <p class="note mb-2" th:if="${windowsChanged}">Je bekijkt aangepaste periodes. <a th:href="${resetUrl}">Alle periodes terug naar standaard</a></p>
 
-    <section class="card hero tone-neutral" aria-labelledby="h-hero">
-        <div class="hero-top">
-            <h2 id="h-hero" class="hero-label" th:text="${p.headline}">9 wedstrijden teruggekeken</h2>
-            <span class="badge badge-est" title="Berekend uit je eigen wedstrijden en trainingen. Verband, geen oorzaak.">app-schatting</span>
-        </div>
-        <p class="hero-sub" th:if="${p.sub != ''}" th:text="${p.sub}">-</p>
-        <div class="hero-conclusion"><p th:each="l : ${p.lines}" th:text="${l}">-</p></div>
-    </section>
+    <div th:replace="~{fragments :: conclusion('tone-neutral', 'est', 'app-schatting',
+        'Berekend uit je eigen wedstrijden en trainingen. Verband, geen oorzaak.',
+        ${p.headline}, ${p.sub != '' ? p.sub : null}, null, ${p.lines}, null, null, null, null, null, null)}"/>
 
     <section class="card perf-section" id="voorspeld" aria-labelledby="h-voorspeld">
         <div class="card-head">
@@ -150,12 +140,7 @@
         <p class="note-xs">Algoritmeversie <span th:text="${version}">race-v3</span>. Alle drempels zijn voorstellen van de app (geen externe validatie).</p>
     </section>
 
-    <section class="card perf-section" id="begrippen" aria-labelledby="h-begrippen">
-        <h2 id="h-begrippen">Begrippen</h2>
-        <dl class="glossary">
-            <div th:each="t : ${glossary}" th:id="'term-' + ${t.key}"><dt th:text="${t.title}">-</dt><dd th:text="${t.text}">-</dd></div>
-        </dl>
-    </section>
+    <div th:replace="~{fragments :: glossary(${glossary})}"/>
 
     <script th:inline="javascript">
         (function () {

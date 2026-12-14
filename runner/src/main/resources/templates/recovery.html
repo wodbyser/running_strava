@@ -1,72 +1,58 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
-    <div class="page-head">
-        <div>
-            <h1>Herstel</h1>
-            <p>Hoe staat je lichaam er vandaag voor, vergeleken met wat normaal is voor jou? HRV, rusthartslag, slaap, Body Battery en stress uit je Garmin-data, zonder oordeel.</p>
-        </div>
-        <div class="sync-bar">
-            <form method="post" action="/recovery/garmin-update" data-loading="Garmin-synchronisatie starten...">
-                <button type="submit" class="btn btn-primary btn-sm" th:disabled="${!syncPossible}">Garmin synchroniseren</button>
+    <div th:replace="~{fragments :: pageHead('Herstel',
+        'Hoe staat je lichaam er vandaag voor, vergeleken met wat normaal is voor jou? HRV, rusthartslag, slaap, Body Battery en stress uit je Garmin-data, zonder oordeel.',
+        null, ~{::headActions})}">
+        <th:block th:fragment="headActions">
+            <form method="post" action="/recovery/garmin-update" data-loading="Garmin-synchronisatie starten..." class="inline-form">
+                <button type="submit" class="btn btn-secondary btn-sm" th:disabled="${!syncPossible}">Garmin synchroniseren</button>
             </form>
             <span class="note" th:text="${syncLine}">-</span>
-        </div>
+        </th:block>
     </div>
 
     <th:block th:replace="~{fragments :: tabs('analyse', 'recovery')}"/>
 
-    <div class="filter-bar">
+    <!--/* One control bar under the tabs: the day, week or month you look at, and the period of the charts. */-->
+    <form method="get" action="/recovery" class="filter-bar filter-bar--flat" aria-label="Dag en periode kiezen">
         <div class="filter-row">
             <nav class="seg" aria-label="Weergave">
                 <a th:each="vu : ${viewUrls}" th:href="${vu.third}" th:text="${vu.second}"
                    th:attr="aria-current=${viewMode == vu.first} ? 'page' : null">Dag</a>
             </nav>
-            <form method="get" class="inline-form" aria-label="Dag kiezen">
-                <input type="hidden" name="view" th:value="${viewMode}">
-                <input type="hidden" th:each="e : ${windowKeep}" th:name="${e.key}" th:value="${e.value}">
-                <span class="filter-group">
-                    <label for="date" th:text="${viewMode == 'day'} ? 'Dag' : 'Tot en met'">Dag</label>
-                    <input type="date" id="date" name="date" th:value="${dateValue}">
-                </span>
-                <button type="submit" class="btn btn-secondary btn-sm">Toon</button>
-            </form>
+            <input type="hidden" name="view" th:value="${viewMode}">
+            <input type="hidden" th:each="e : ${windowKeep}" th:name="${e.key}" th:value="${e.value}">
+            <span class="filter-group">
+                <label for="date" th:text="${viewMode == 'day'} ? 'Dag' : 'Tot en met'">Dag</label>
+                <input type="date" id="date" name="date" th:value="${dateValue}">
+            </span>
+            <button type="submit" class="btn btn-secondary btn-sm">Toon</button>
             <span class="actions">
                 <a class="btn btn-ghost btn-sm" th:href="${prevUrl}" th:text="${viewMode == 'day'} ? '← Vorige dag' : (${viewMode == 'week'} ? '← Vorige 7 dagen' : '← Vorige 30 dagen')">&larr; Vorige</a>
                 <a class="btn btn-ghost btn-sm" th:if="${nextUrl != null}" th:href="${nextUrl}" th:text="${viewMode == 'day'} ? 'Volgende dag →' : (${viewMode == 'week'} ? 'Volgende 7 dagen →' : 'Volgende 30 dagen →')">Volgende &rarr;</a>
             </span>
         </div>
-    </div>
-
-    <!--/* One period for the day charts (improvement plan 3.3): how many days they show. The week and month views
-           have their own 7 or 30 days. The calculation windows stay adjustable in the folded settings. */-->
-    <form method="get" action="/recovery" class="filter-bar" aria-label="Periode van de grafieken" th:if="${period == null}">
-        <div class="filter-row">
+        <div class="filter-row" th:if="${period == null}" aria-label="Periode van de grafieken">
             <th:block th:each="e : ${periodKeep}"><input type="hidden" th:name="${e.key}" th:value="${e.value}"></th:block>
             <th:block th:replace="~{fragments :: rangeFilter(${periodValue}, ${periodFrom}, ${periodTill}, true)}"/>
             <button type="submit" class="btn btn-secondary btn-sm">Toepassen</button>
-            <span class="field-hint">Deze periode bepaalt hoeveel dagen de grafieken tonen.</span>
         </div>
     </form>
-
-    <details class="calc-settings">
-        <summary>Instellingen voor deze berekening</summary>
-        <th:block th:replace="~{fragments :: windowForm(${ {'norm'} }, 'main')}"/>
-        <p class="field-hint">Bepaalt wat "normaal voor jou" is: in de conclusie, de kaarten, de groene band in de grafieken en de kleuren in de tabel. Voor HRV geldt Garmins eigen balansbereik.</p>
-    </details>
 
     <p class="callout mb-2" th:if="${fellBackNote != null}" th:text="${fellBackNote}">-</p>
     <p class="disclaimer" th:text="${safety}">Geen medische beoordeling.</p>
     <p class="note mb-2" th:if="${windowsChanged}">Je bekijkt aangepaste periodes. <a th:href="${resetUrl}">Alle periodes terug naar standaard</a></p>
 
-    <section class="card link-card mb-2" aria-label="Welke training past vandaag?">
-        <span><strong>Welke training past vandaag?</strong> Je herstel naast je belasting en je vermoeidheidssignalen.</span>
-        <a class="btn btn-secondary btn-sm" href="/load#vandaag">Naar Belasting &rarr;</a>
-    </section>
-
     <!--/* ============================== week and month ============================== */-->
     <th:block th:if="${period != null}">
         <th:block th:replace="~{fragments :: recoveryHero(${period.hero}, ${legend})}"/>
+            <details class="calc-settings">
+        <summary>Instellingen voor deze berekening</summary>
+        <th:block th:replace="~{fragments :: windowForm(${ {'norm'} }, 'main')}"/>
+        <p class="field-hint">Bepaalt wat "normaal voor jou" is: in de conclusie, de kaarten, de groene band in de grafieken en de kleuren in de tabel. Voor HRV geldt Garmins eigen balansbereik.</p>
+    </details>
+
 
         <section class="card" aria-labelledby="h-period">
             <h2 id="h-period" th:text="${v.periodTitle}">Week</h2>
@@ -96,31 +82,13 @@
     <!--/* ============================== day ============================== */-->
     <th:block th:if="${period == null}">
         <th:block th:replace="~{fragments :: recoveryHero(${page.hero}, ${legend})}"/>
-
-        <section class="card" aria-labelledby="h-chart">
-            <h2 id="h-chart" th:text="'Verloop van de laatste ' + ${rw.chartDays} + ' dagen'">Verloop van de laatste 60 dagen</h2>
             <details class="calc-settings">
-                <summary>Instellingen voor deze berekening</summary>
-                <th:block th:replace="~{fragments :: windowForm(${ {'chart'} }, 'h-chart')}"/>
-            </details>
-            <th:block th:fragment="chartGrid">
-                <div class="chart-grid">
-                    <figure class="mini-chart"><figcaption>HRV <span class="unit">ms</span> <th:block th:replace="~{fragments :: help(${g['hrv']})}"/></figcaption><div class="chart-box chart-box--sm"><canvas id="cHrv" role="img" aria-label="HRV per nacht met Garmins balansbereik als band"></canvas></div></figure>
-                    <figure class="mini-chart"><figcaption>Rusthartslag <span class="unit">bpm</span></figcaption><div class="chart-box chart-box--sm"><canvas id="cRhr" role="img" aria-label="Rusthartslag per dag; alles onder je eigen bovengrens is binnen je norm"></canvas></div></figure>
-                    <figure class="mini-chart"><figcaption>Slaap <span class="unit">uren per nacht</span></figcaption><div class="chart-box chart-box--sm"><canvas id="cSleep" role="img" aria-label="Slaapduur per nacht met je eigen norm en je doel"></canvas></div></figure>
-                    <figure class="mini-chart"><figcaption>Body Battery bij ontwaken <th:block th:replace="~{fragments :: help(${g['body-battery']})}"/></figcaption><div class="chart-box chart-box--sm"><canvas id="cBb" role="img" aria-label="Body Battery bij ontwaken per dag met je eigen norm als band"></canvas></div></figure>
-                    <figure class="mini-chart"><figcaption>Stress <span class="unit">daggemiddelde</span> <th:block th:replace="~{fragments :: help(${g['stress']})}"/></figcaption><div class="chart-box chart-box--sm"><canvas id="cStress" role="img" aria-label="Gemiddeld stressniveau per dag met je eigen norm als band"></canvas></div></figure>
-                </div>
-                <div class="legend">
-                    <span><span class="legend-band"></span>Eigen norm op die dag; bij HRV Garmins balansbereik van die nacht <th:block th:replace="~{fragments :: help(${g['eigen-norm']})}"/></span>
-                    <span><span class="legend-dot dot-ok"></span>binnen je norm</span>
-                    <span><span class="legend-dot dot-warn"></span>afwijkend</span>
-                    <span><span class="legend-dot dot-alert"></span>sterk afwijkend</span>
-                    <span><span class="legend-line"></span>slaapdoel</span>
-                </div>
-                <p class="note-xs mt-2">Bij rusthartslag telt alleen een waarde boven je eigen norm: lager blijft binnen je norm.</p>
-            </th:block>
-        </section>
+        <summary>Instellingen voor deze berekening</summary>
+        <th:block th:replace="~{fragments :: windowForm(${ {'norm'} }, 'main')}"/>
+        <p class="field-hint">Bepaalt wat "normaal voor jou" is: in de conclusie, de kaarten, de groene band in de grafieken en de kleuren in de tabel. Voor HRV geldt Garmins eigen balansbereik.</p>
+    </details>
+
+
 
         <h2 class="mb-2 sub-head" id="per-meting">Per meting</h2>
         <details class="calc-settings">
@@ -173,6 +141,30 @@
             </article>
         </div>
 
+        <section class="card" aria-labelledby="h-chart">
+            <h2 id="h-chart" th:text="'Verloop van de laatste ' + ${rw.chartDays} + ' dagen'">Verloop van de laatste 60 dagen</h2>
+            <details class="calc-settings">
+                <summary>Instellingen voor deze berekening</summary>
+                <th:block th:replace="~{fragments :: windowForm(${ {'chart'} }, 'h-chart')}"/>
+            </details>
+            <th:block th:fragment="chartGrid">
+                <div class="chart-grid">
+                    <figure class="mini-chart"><figcaption>HRV <span class="unit">ms</span> <th:block th:replace="~{fragments :: help(${g['hrv']})}"/></figcaption><div class="chart-box chart-box--sm"><canvas id="cHrv" role="img" aria-label="HRV per nacht met Garmins balansbereik als band"></canvas></div></figure>
+                    <figure class="mini-chart"><figcaption>Rusthartslag <span class="unit">bpm</span></figcaption><div class="chart-box chart-box--sm"><canvas id="cRhr" role="img" aria-label="Rusthartslag per dag; alles onder je eigen bovengrens is binnen je norm"></canvas></div></figure>
+                    <figure class="mini-chart"><figcaption>Slaap <span class="unit">uren per nacht</span></figcaption><div class="chart-box chart-box--sm"><canvas id="cSleep" role="img" aria-label="Slaapduur per nacht met je eigen norm en je doel"></canvas></div></figure>
+                    <figure class="mini-chart"><figcaption>Body Battery bij ontwaken <th:block th:replace="~{fragments :: help(${g['body-battery']})}"/></figcaption><div class="chart-box chart-box--sm"><canvas id="cBb" role="img" aria-label="Body Battery bij ontwaken per dag met je eigen norm als band"></canvas></div></figure>
+                    <figure class="mini-chart"><figcaption>Stress <span class="unit">daggemiddelde</span> <th:block th:replace="~{fragments :: help(${g['stress']})}"/></figcaption><div class="chart-box chart-box--sm"><canvas id="cStress" role="img" aria-label="Gemiddeld stressniveau per dag met je eigen norm als band"></canvas></div></figure>
+                </div>
+                <div class="legend">
+                    <span><span class="legend-band"></span>Eigen norm op die dag; bij HRV Garmins balansbereik van die nacht <th:block th:replace="~{fragments :: help(${g['eigen-norm']})}"/></span>
+                    <span><span class="legend-dot dot-ok"></span>binnen je norm</span>
+                    <span><span class="legend-dot dot-warn"></span>afwijkend</span>
+                    <span><span class="legend-dot dot-alert"></span>sterk afwijkend</span>
+                    <span><span class="legend-line"></span>slaapdoel</span>
+                </div>
+                <p class="note-xs mt-2">Bij rusthartslag telt alleen een waarde boven je eigen norm: lager blijft binnen je norm.</p>
+            </th:block>
+        </section>
         <section class="card mt-2" aria-labelledby="h-recent">
             <h2 id="h-recent" th:text="'Laatste ' + ${rw.tableDays} + ' dagen'">Laatste 7 dagen</h2>
             <details class="calc-settings">
@@ -194,14 +186,12 @@
         </section>
     </th:block>
 
-    <details class="explain card" id="begrippen">
-        <summary>Begrippen op deze pagina</summary>
-        <div>
-            <dl class="glossary">
-                <div th:each="t : ${glossary}" th:id="'term-' + ${t.key}"><dt th:text="${t.title}">-</dt><dd th:text="${t.text}">-</dd></div>
-            </dl>
-        </div>
-    </details>
+    <section class="card link-card mb-2" aria-label="Welke training past vandaag?">
+        <span><strong>Welke training past vandaag?</strong> Je herstel naast je belasting en je vermoeidheidssignalen.</span>
+        <a class="btn btn-secondary btn-sm" href="/load#vandaag">Naar Belasting &rarr;</a>
+    </section>
+
+    <div th:replace="~{fragments :: glossary(${glossary})}"/>
 
     <script th:inline="javascript">
         /* The recovery charts are RC.timeChart (improvement plan 3.3). The colour of a dot is its deviation from the own

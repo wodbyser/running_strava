@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
-    <th:block th:replace="~{fragments :: runHeader(${runHeader}, 'analyse')}"/>
+    <th:block th:replace="~{fragments :: runHeader(${runHeader}, 'analyse', null)}"/>
 
     <p class="disclaimer" th:text="${safety}">-</p>
 

@@ -1,32 +1,25 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
-    <div class="page-head">
-        <div>
-            <h1>Prestaties</h1>
-            <p th:text="${intro}">-</p>
-        </div>
-        <div class="page-actions">
+    <div th:replace="~{fragments :: pageHead('Prestaties', ${intro}, null, ~{::headActions})}">
+        <th:block th:fragment="headActions">
             <span class="field-label">Zones <th:block th:replace="~{fragments :: help(${g['zones']})}"/></span>
             <nav class="seg" aria-label="Hartslagzones kiezen">
                 <a th:each="z : ${zoneUrls}" th:href="${z.third}" th:text="${z.second}"
                    th:attr="aria-current=${zonesParam == z.first} ? 'page' : null">Standaard</a>
             </nav>
-        </div>
+            <form method="get" action="/performance" class="filter-row" aria-label="Periode van deze pagina">
+                <input type="hidden" name="zones" th:if="${zonesParam != ''}" th:value="${zonesParam}">
+                <th:block th:replace="~{fragments :: rangeFilter(${periodValue}, ${periodFrom}, ${periodTill}, true)}"/>
+                <button type="submit" class="btn btn-secondary btn-sm">Toepassen</button>
+            </form>
+        </th:block>
     </div>
 
     <th:block th:replace="~{fragments :: tabs('analyse', 'performance')}"/>
 
-    <!--/* One period for the whole page (improvement plan 3.3): what you look at. The calculation windows of a
-           section stay adjustable under its own folded "Instellingen voor deze berekening". */-->
-    <form method="get" action="/performance" class="filter-bar" aria-label="Periode van deze pagina">
-        <div class="filter-row">
-            <input type="hidden" name="zones" th:if="${zonesParam != ''}" th:value="${zonesParam}">
-            <th:block th:replace="~{fragments :: rangeFilter(${periodValue}, ${periodFrom}, ${periodTill}, true)}"/>
-            <button type="submit" class="btn btn-secondary btn-sm">Toepassen</button>
-            <span class="field-hint">Deze periode geldt voor elke grafiek op de pagina. Een rekenvenster per sectie pas je aan onder "Instellingen voor deze berekening".</span>
-        </div>
-    </form>
+    <!--/* One period for the whole page (improvement plan 3.3) sits in the page head. A calculation window
+           stays adjustable under its own folded "Instellingen voor deze berekening". */-->
 
     <nav class="toc" aria-label="Onderdelen van deze pagina">
         <a href="#fitness">Conditietrend</a>
@@ -48,44 +41,40 @@
     <p class="disclaimer" th:text="${safety}">Geen medische beoordeling.</p>
     <p class="note mb-2" th:if="${windowsChanged}">Je bekijkt aangepaste periodes. <a th:href="${resetUrl}">Alle periodes terug naar standaard</a></p>
 
-    <!--/* 1. Conditietrend */-->
-    <section class="card perf-section trend-hero" id="fitness" th:classappend="${p.fitness.tone.css}" aria-labelledby="h-fitness">
-        <div class="trend-head">
-            <h2 id="h-fitness" class="sr-only">Conditietrend</h2>
-            <span class="note">Conditietrend · 4 traag veranderende indicatoren</span>
-            <span class="badge badge-est" title="Conclusie van de app op basis van je eigen cijfers, geen meting.">app-schatting</span>
-            <th:block th:replace="~{fragments :: help(${g['oordeel']})}"/>
-        </div>
-        <p class="trend-headline" th:text="${p.fitness.headline}">-</p>
-        <p class="note" th:text="${p.fitness.sub}">-</p>
-        <details class="calc-settings">
-            <summary>Instellingen voor deze berekening</summary>
-            <th:block th:replace="~{fragments :: windowForm(${ {'trend'} }, 'fitness')}"/>
-        </details>
-        <div class="trend-grid">
-            <div class="trend-card" th:each="c : ${p.fitness.cards}" th:classappend="${c.tone.css}">
-                <span class="trend-arrow" aria-hidden="true" th:text="${c.arrow}">↑</span>
-                <span class="trend-name">
-                    <span class="trend-title"><span th:text="${c.title}">-</span><th:block th:replace="~{fragments :: help(${g[c.key]})}"/></span>
-                    <span class="trend-dir" th:text="${c.direction}">hoger</span>
-                </span>
-                <div class="trend-body">
-                    <span class="pill" th:text="${c.verdict}">gunstig</span>
-                    <span th:text="${c.meaning}">-</span>
-                    <span class="note-xs" th:text="${c.detail}">-</span>
-                    <span class="note-xs"><a th:href="'#' + ${c.anchor}">Details</a></span>
+    <!--/* 1. Conditietrend (the one shared trend conclusion, improvement plan 3.4) */-->
+    <div id="fitness">
+        <div th:replace="~{fragments :: trendConclusion(${p.fitness.tone.css}, 'Conditietrend · 4 traag veranderende indicatoren',
+        'Conclusie van de app op basis van je eigen cijfers, geen meting.', ${g['oordeel']}, ${p.fitness.headline}, ${p.fitness.sub}, ~{::fitnessExtra})}">
+        <th:block th:fragment="fitnessExtra">
+            <details class="calc-settings">
+                <summary>Instellingen voor deze berekening</summary>
+                <th:block th:replace="~{fragments :: windowForm(${ {'trend'} }, 'fitness')}"/>
+            </details>
+            <div class="trend-grid">
+                <div class="trend-card" th:each="c : ${p.fitness.cards}" th:classappend="${c.tone.css}">
+                    <span class="trend-arrow" aria-hidden="true" th:text="${c.arrow}">↑</span>
+                    <span class="trend-name">
+                        <span class="trend-title"><span th:text="${c.title}">-</span><th:block th:replace="~{fragments :: help(${g[c.key]})}"/></span>
+                        <span class="trend-dir" th:text="${c.direction}">hoger</span>
+                    </span>
+                    <div class="trend-body">
+                        <span class="pill" th:text="${c.verdict}">gunstig</span>
+                        <span th:text="${c.meaning}">-</span>
+                        <span class="note-xs" th:text="${c.detail}">-</span>
+                        <span class="note-xs"><a th:href="'#' + ${c.anchor}">Details</a></span>
+                    </div>
                 </div>
             </div>
-        </div>
-        <details class="explain">
-            <summary>Hoe moet ik dit lezen?</summary>
-            <div>
-                <p>Elke indicator vergelijkt de laatste <span th:text="${w.trendDays}">90</span> dagen met de <span th:text="${w.trendDays}">90</span> dagen daarvoor (aan te passen hierboven). De pijl toont de richting (hoger, lager, stabiel); de kleur toont of die richting gunstig is: groen = gunstig, rood = ongunstig, grijs = geen duidelijk verschil, oranje gestreept = onzeker.</p>
-                <p>De 4 indicatoren worden niet opgeteld tot één score. Snelle factoren (slaap, herstel, vermoeidheid van gisteren) horen er bewust niet bij: die vind je op de pagina Herstel. Een gunstige trend zegt iets over je basisconditie, niet over je wedstrijdvorm op één dag.</p>
-                <p th:text="${association}">-</p>
-            </div>
-        </details>
-    </section>
+            <details class="explain">
+                <summary>Hoe moet ik dit lezen?</summary>
+                <div>
+                    <p>Elke indicator vergelijkt de laatste <span th:text="${w.trendDays}">90</span> dagen met de <span th:text="${w.trendDays}">90</span> dagen daarvoor (aan te passen hierboven). De pijl toont de richting (hoger, lager, stabiel); de kleur toont of die richting gunstig is: groen = gunstig, rood = ongunstig, grijs = geen duidelijk verschil, oranje gestreept = onzeker.</p>
+                    <p>De 4 indicatoren worden niet opgeteld tot één score. Snelle factoren (slaap, herstel, vermoeidheid van gisteren) horen er bewust niet bij: die vind je op de pagina Herstel. Een gunstige trend zegt iets over je basisconditie, niet over je wedstrijdvorm op één dag.</p>
+                    <p th:text="${association}">-</p>
+                </div>
+            </details>
+        </th:block>
+    </div>
 
     <!--/* Rustig en intervallen per maand: the evolution chart, moved from the dashboard (improvement plan 3.1) */-->
     <section class="card perf-section" id="evolution" aria-labelledby="h-evolution">
@@ -589,13 +578,7 @@
     </section>
 
     <!--/* 14. Begrippen */-->
-    <section class="card perf-section" id="begrippen" aria-labelledby="h-begrippen">
-        <h2 id="h-begrippen">Begrippen</h2>
-        <p class="note mb-2">Alle termen van deze pagina in gewone taal.</p>
-        <dl class="glossary">
-            <div th:each="t : ${glossary}" th:id="'term-' + ${t.key}"><dt th:text="${t.title}">-</dt><dd th:text="${t.text}">-</dd></div>
-        </dl>
-    </section>
+    <div th:replace="~{fragments :: glossary(${glossary})}"/>
 
     <script th:inline="javascript">
         /* Every time chart on this page is one building block (improvement plan 3.3): RC.timeChart. The page only

@@ -1,32 +1,33 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
-    <div th:if="${!hasToken && stravaUsed}" class="card empty-state">
-        <h2>Koppel je Strava-account</h2>
-        <p>De app leest je activiteiten, rondes en GPS-streams uit Strava. Zonder koppeling is er niets om te analyseren.</p>
-        <div class="actions"><a href="/auth/strava" class="btn btn-primary btn-lg">Koppel Strava account</a></div>
-    </div>
+    <th:block th:if="${!hasToken && stravaUsed}">
+        <div th:replace="~{fragments :: emptyState('Koppel je Strava-account',
+            'De app leest je activiteiten, rondes en GPS-streams uit Strava. Zonder koppeling is er niets om te analyseren.', ~{::linkStrava})}">
+            <th:block th:fragment="linkStrava"><a href="/auth/strava" class="btn btn-primary btn-lg">Koppel Strava-account</a></th:block>
+        </div>
+    </th:block>
 
-    <div th:if="${!stravaUsed && !hasData}" class="card empty-state">
-        <h2>Nog geen Garmin-activiteiten</h2>
-        <p>Je Garmin-gegevens worden elke ochtend automatisch opgehaald. Wil je nu al beginnen, haal ze dan hier op.</p>
-        <div class="actions">
-            <form method="post" action="/recovery/garmin-update" data-loading="Garmin-synchronisatie starten..."><input type="hidden" name="back" value="dashboard"><button type="submit" class="btn btn-primary btn-lg" th:disabled="${!garminSyncPossible}">Garmin synchroniseren</button></form>
+    <th:block th:if="${!stravaUsed && !hasData}">
+        <div th:replace="~{fragments :: emptyState('Nog geen Garmin-activiteiten',
+            'Je Garmin-gegevens worden elke ochtend automatisch opgehaald. Wil je nu al beginnen, haal ze dan hier op.', ~{::garminSync})}">
+            <th:block th:fragment="garminSync">
+                <form method="post" action="/recovery/garmin-update" data-loading="Garmin-synchronisatie starten..."><input type="hidden" name="back" value="dashboard"><button type="submit" class="btn btn-primary btn-lg" th:disabled="${!garminSyncPossible}">Garmin synchroniseren</button></form>
+                <p class="note-xs" th:text="${garminSyncLine}">-</p>
+            </th:block>
         </div>
-        <p class="note-xs" th:text="${garminSyncLine}">-</p>
-    </div>
+    </th:block>
 
-    <div th:if="${hasToken && !hasData}" class="card empty-state">
-        <h2>Strava gekoppeld, nog geen data</h2>
-        <p>Haal je volledige trainingshistoriek op. Afhankelijk van het aantal activiteiten duurt dit enkele minuten.</p>
-        <div class="actions">
-            <form method="post" action="/fetch-all" data-loading="Alle trainingen ophalen..."><button type="submit" class="btn btn-primary btn-lg">Alle data ophalen</button></form>
+    <th:block th:if="${hasToken && !hasData}">
+        <div th:replace="~{fragments :: emptyState('Strava gekoppeld, nog geen data',
+            'Haal je volledige trainingshistoriek op. Afhankelijk van het aantal activiteiten duurt dit enkele minuten.', ~{::fetchAll})}">
+            <th:block th:fragment="fetchAll">
+                <form method="post" action="/fetch-all" data-loading="Alle trainingen ophalen..."><button type="submit" class="btn btn-primary btn-lg">Alle data ophalen</button></form>
+                <p class="note mt-2">Kreeg je eerder een "too many requests"-fout? Ga dan verder waar je gebleven was:</p>
+                <form method="post" action="/fetch-remaining" data-loading="Ontbrekende data ophalen..."><button type="submit" class="btn btn-secondary btn-sm">Ontbrekende data ophalen</button></form>
+            </th:block>
         </div>
-        <p class="note mt-2">Kreeg je eerder een "too many requests"-fout? Ga dan verder waar je gebleven was:</p>
-        <div class="actions mt-2">
-            <form method="post" action="/fetch-remaining" data-loading="Ontbrekende data ophalen..."><button type="submit" class="btn btn-secondary btn-sm">Ontbrekende data ophalen</button></form>
-        </div>
-    </div>
+    </th:block>
 
     <div th:if="${hasData}">
         <!--/* One narrow line, only when something needs doing (improvement plan 3.1). */-->
@@ -54,42 +55,34 @@
             </div>
         </div>
 
-        <!--/* 2. Vandaag: the hero, the most space. */-->
-        <section class="card hero dash-hero" th:if="${d != null and d.hero != null}" th:classappend="${d.hero.css}" aria-labelledby="h-vandaag">
-            <div class="hero-top">
-                <h2 id="h-vandaag" class="hero-label" th:text="${d.hero.kind}">Rustige duurloop</h2>
-                <span class="badge badge-calc" title="Berekend uit je belasting, herstel, planning en doel. Geen meting en geen advies van een AI-model.">berekend</span>
-            </div>
-            <div class="hero-facts">
-                <span th:if="${d.hero.distance != null}"><strong>Afstand</strong>: <span th:text="${d.hero.distance}">8,2–9,1 km</span></span>
-                <span th:if="${d.hero.duration != null}"><strong>Duur</strong>: <span th:text="${d.hero.duration}">45–50 min</span></span>
-            </div>
-            <p class="hero-sub" th:text="${d.hero.why}">Rustig tempo, ontspannen inspanning.</p>
-            <p class="note-xs" th:if="${d.hero.alternative != null}"><strong>Alternatief bij vermoeidheid:</strong> <span th:text="${d.hero.alternative}">Korte, zeer rustige duurloop</span></p>
-            <p class="dash-race" th:if="${d.hero.raceLine != null}"><span th:text="${d.hero.raceLine}">Kerstloop · nog 8 dagen</span></p>
-            <div class="actions mt-2">
-                <a class="btn btn-primary" href="/today">Waarom deze training?</a>
-                <a class="btn btn-ghost" href="/pain#log">Klacht noteren</a>
-            </div>
-        </section>
+        <!--/* 2. Vandaag: the one shared conclusion card, with the day's action. */-->
+        <th:block th:if="${d != null and d.hero != null}">
+        <div class="dash-hero">
+        <div th:replace="~{fragments :: conclusion(${d.hero.css}, 'calc', 'berekend',
+            'Berekend uit je belasting, herstel, planning en doel. Geen meting en geen advies van een AI-model.',
+            ${d.hero.kind}, ${d.hero.why}, null, null, null, null, null, ~{::dashHeroExtra}, null, null)}">
+            <th:block th:fragment="dashHeroExtra">
+                <div class="hero-facts">
+                    <span th:if="${d.hero.distance != null}"><strong>Afstand</strong>: <span th:text="${d.hero.distance}">8,2–9,1 km</span></span>
+                    <span th:if="${d.hero.duration != null}"><strong>Duur</strong>: <span th:text="${d.hero.duration}">45–50 min</span></span>
+                </div>
+                <p class="note-xs" th:if="${d.hero.alternative != null}"><strong>Alternatief bij vermoeidheid:</strong> <span th:text="${d.hero.alternative}">Korte, zeer rustige duurloop</span></p>
+                <p class="dash-race" th:if="${d.hero.raceLine != null}"><span th:text="${d.hero.raceLine}">Kerstloop · nog 8 dagen</span></p>
+                <div class="actions mt-2">
+                    <a class="btn btn-primary" href="/today">Waarom deze training?</a>
+                    <a class="btn btn-ghost" href="/pain#log">Klacht noteren</a>
+                </div>
+            </th:block>
+        </div>
+        </div>
+        </th:block>
 
         <!--/* 3. Status in the chosen period: one word, a sparkline and the totals line. */-->
         <section class="dash-status" aria-label="Status in de gekozen periode">
-            <div class="dash-tiles" th:if="${d != null and !d.tiles.isEmpty()}" th:classappend="${d.tiles.size() == 3} ? ' is-three'">
-                <a class="dash-tile" th:each="t : ${d.tiles}" th:href="@{${t.href}}" th:classappend="${t.tone}">
-                    <span class="dash-tile-head">
-                        <span class="dash-tile-label" th:text="${t.label}">Herstel</span>
-                        <span class="dash-tile-arrow" aria-hidden="true">&rarr;</span>
-                    </span>
-                    <span class="dash-tile-word" th:text="${t.word}">in balans</span>
-                    <svg class="dash-spark" th:if="${t.spark != null and t.spark.hasData}" viewBox="0 0 100 28" preserveAspectRatio="none"
-                         role="img" th:attr="aria-label=${t.spark.label}">
-                        <polyline th:each="s : ${t.spark.segments}" th:points="${s.points}"
-                                  th:classappend="${s.css} + (${s.dotted} ? ' is-dotted' : '')"
-                                  fill="none" vector-effect="non-scaling-stroke"/>
-                    </svg>
-                    <span class="dash-tile-sub" th:text="${t.sub}">HRV vannacht 62 ms</span>
-                </a>
+            <div class="tiles" th:if="${d != null and !d.tiles.isEmpty()}" th:classappend="${d.tiles.size() == 3} ? ' is-three'">
+                <th:block th:each="t : ${d.tiles}">
+                    <div th:replace="~{fragments :: tile(${t.label}, null, ${t.word}, ${t.sub}, ${t.spark}, @{${t.href}}, ${t.tone})}"/>
+                </th:block>
             </div>
             <p class="dash-totals" th:if="${d != null}" th:text="${d.totals}">142 km · 16 runs · 13 u 20 · 1.840 hm</p>
         </section>

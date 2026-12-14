@@ -2,6 +2,129 @@
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
 
+<!--/* ============================== Page frame (improvement plan 3.4) ==============================
+       One head, one conclusion, one set of key numbers, one limits block and one glossary on every page. */-->
+
+<!--/* Paginakop: title, one line of context, and on the right the period/actions plus the "Vraag AI" button.
+       meta = plain text; actions = fragment with the period form or other controls (null = none);
+       promptUrl = the page's own prompt route (null falls back to /ai for the whole history;
+       'none' hides the button on pages where a prompt makes no sense, such as Settings or an error). */-->
+<header th:fragment="pageHead(title, meta, promptUrl, actions)" class="page-head">
+    <div>
+        <h1 th:text="${title}">Titel</h1>
+        <p class="page-meta" th:if="${meta != null}" th:text="${meta}">-</p>
+    </div>
+    <div class="page-actions">
+        <th:block th:if="${actions != null}"><th:block th:replace="${actions}"/></th:block>
+        <a class="btn btn-secondary btn-sm" th:if="${promptUrl != 'none'}" th:href="${promptUrl != null ? promptUrl : '/ai'}">Vraag AI</a>
+    </div>
+</header>
+
+<!--/* The conclusion card: the verdict in one sentence, why, the numbers that decided it and the method folded away.
+       tone = hero-ok/hero-warn/hero-alert/hero-na/tone-*; badge = est/calc/ok (badge class);
+       facts = list of [label, value]; lines = list of sentences; method = list of sentences;
+       extra = page-specific fragment (components, rating points, findings, grid) or null. */-->
+<th:block th:fragment="conclusion(tone, badge, badgeText, badgeTitle, headline, sub, facts, lines, method, footnote, legend, extra, pill, pillCss)">
+    <section class="card hero" th:classappend="${tone}" aria-labelledby="h-conclusion">
+        <div class="hero-top">
+            <h2 id="h-conclusion" class="hero-label" th:text="${headline}">-</h2>
+            <span class="badge" th:classappend="'badge-' + ${badge}" th:title="${badgeTitle}" th:text="${badgeText}">berekend</span>
+            <span class="pill" th:if="${pill != null}" th:classappend="${pillCss}" th:text="${pill}">-</span>
+        </div>
+        <p class="hero-sub" th:if="${sub != null}" th:text="${sub}">-</p>
+        <div class="hero-facts" th:if="${facts != null and !#lists.isEmpty(facts)}">
+            <span th:each="fact : ${facts}" th:if="${fact.second != null}"><strong th:text="${fact.first}">-</strong>: <span th:text="${fact.second}">-</span></span>
+        </div>
+        <th:block th:if="${extra != null}"><th:block th:replace="${extra}"/></th:block>
+        <div class="hero-conclusion" th:if="${lines != null and !#lists.isEmpty(lines)}">
+            <h3>Conclusie</h3>
+            <p th:each="line : ${lines}" th:text="${line}">-</p>
+        </div>
+        <!--/* method is a list of sentences on most pages; a page with richer method text passes its own
+               fragment instead (Vergelijken). */-->
+        <details class="explain" th:if="${method != null and !(method instanceof T(java.lang.Iterable))}">
+            <summary>Hoe komt deze conclusie tot stand?</summary>
+            <th:block th:replace="${method}"/>
+        </details>
+        <details class="explain" th:if="${method != null and method instanceof T(java.lang.Iterable) and !#lists.isEmpty(method)}">
+            <summary>Hoe komt deze conclusie tot stand?</summary>
+            <div>
+                <p th:each="m : ${method}" th:text="${m}">-</p>
+                <p class="note-xs" th:if="${footnote != null}" th:text="${footnote}">-</p>
+            </div>
+        </details>
+        <p class="legend" th:if="${legend != null}" th:text="${legend}">-</p>
+    </section>
+</th:block>
+
+<!--/* The compact conclusion used by the analysis pages (Prestaties, Patronen, Afwijkingen, Vergelijken, Blokken).
+       Same card, same place: only the typography is tighter because the page below is long. */-->
+<th:block th:fragment="trendConclusion(tone, note, badgeTitle, help, headline, sub, extra)">
+    <section class="card trend-hero perf-section" th:classappend="${tone}" aria-labelledby="h-conclusion">
+        <div class="trend-head">
+            <h2 id="h-conclusion" class="sr-only">Conclusie</h2>
+            <span class="note" th:if="${note != null}" th:text="${note}">-</span>
+            <span class="badge badge-est" th:title="${badgeTitle}">app-schatting</span>
+            <th:block th:if="${help != null}" th:replace="~{fragments :: help(${help})}"/>
+        </div>
+        <p class="trend-headline" th:text="${headline}">-</p>
+        <p class="note" th:if="${sub != null}" th:text="${sub}">-</p>
+        <th:block th:if="${extra != null}"><th:block th:replace="${extra}"/></th:block>
+    </section>
+</th:block>
+
+<!--/* The dashboard tile, shared by every page that puts a status word and a sparkline next to each other.
+       label/value/word/sub are plain text, spark = Sparkline (may be null), href = the page behind it,
+       tone = tone-good/tone-bad/tone-uncertain/tone-neutral/tone-none. */-->
+<a th:fragment="tile(label, value, word, sub, spark, href, tone)" class="tile" th:classappend="${tone + (href == null ? ' tile-static' : '')}"
+   th:attr="href=${href}">
+    <span class="tile-head">
+        <span class="tile-label" th:text="${label}">-</span>
+        <span class="tile-arrow" aria-hidden="true">&rarr;</span>
+    </span>
+    <span class="tile-word" th:if="${word != null}" th:text="${word}">-</span>
+    <span class="tile-value" th:if="${value != null}" th:text="${value}">-</span>
+    <svg class="tile-spark" th:if="${spark != null and spark.hasData}" viewBox="0 0 100 28" preserveAspectRatio="none"
+         role="img" th:attr="aria-label=${spark.label}">
+        <polyline th:each="s : ${spark.segments}" th:points="${s.points}"
+                  th:classappend="${s.css} + (${s.dotted} ? ' is-dotted' : '')"
+                  fill="none" vector-effect="non-scaling-stroke"/>
+    </svg>
+    <span class="tile-sub" th:if="${sub != null}" th:text="${sub}">-</span>
+</a>
+
+<!--/* "Wat de app niet weet": one title, one shape and one place (just above the glossary) on every page.
+       items = list of sentences; extra = optional page-specific fragment (a table) or null. */-->
+<section th:fragment="limits(items, extra)" class="card perf-section limits" id="grenzen" aria-labelledby="h-grenzen"
+         th:if="${(items != null and !#lists.isEmpty(items)) or extra != null}">
+    <div class="card-head">
+        <h2 id="h-grenzen">Wat de app niet weet</h2>
+        <span class="badge badge-est" title="Ontbrekende of onbruikbare gegevens. Ze worden nooit als nul geteld.">onbekend</span>
+    </div>
+    <p class="lead">Ontbrekende gegevens worden nooit als nul geteld. Waar de app iets niet kan zien of niet kan beoordelen, zegt ze dat hier.</p>
+    <ul class="plain" th:if="${items != null and !#lists.isEmpty(items)}">
+        <li th:each="i : ${items}" th:text="${i}">-</li>
+    </ul>
+    <th:block th:if="${extra != null}"><th:block th:replace="${extra}"/></th:block>
+</section>
+
+<!--/* Every empty state says what is missing and what you can do. action = fragment with the button or form. */-->
+<div th:fragment="emptyState(title, text, action)" class="card empty-state">
+    <h2 th:text="${title}">-</h2>
+    <p th:text="${text}">-</p>
+    <div class="actions" th:if="${action != null}"><th:block th:replace="${action}"/></div>
+</div>
+
+<!--/* The glossary, always folded and always last. items = list of glossary terms. */-->
+<details th:fragment="glossary(items)" class="explain card" id="begrippen">
+    <summary>Begrippen op deze pagina</summary>
+    <div>
+        <dl class="glossary">
+            <div th:each="t : ${items}" th:id="'term-' + ${t.key}"><dt th:text="${t.title}">-</dt><dd th:text="${t.text}">-</dd></div>
+        </dl>
+    </div>
+</details>
+
 <!--/* Period inputs for one section of the performance page. keys = list of PerformanceWindows keys, anchor = section id.
        Uses the model attributes spec, wv and keep (the user's other choices, sent along as hidden fields). */-->
 <form th:fragment="windowForm(keys, anchor)" method="get" th:action="${formAction ?: '/performance'} + '#' + ${anchor}" class="window-form">
@@ -34,8 +157,9 @@
 </nav>
 
 <!--/* The one header for a single training (improvement plan 3.2): name, date, key numbers and the tabs
-       Overzicht · Analyse · Beoordeling. h = RunHeader; active = 'overview' | 'analyse' | 'rate'. */-->
-<th:block th:fragment="runHeader(h, active)">
+       Overzicht · Analyse · Beoordeling. h = RunHeader; active = 'overview' | 'analyse' | 'rate';
+       promptUrl = the page's own prompt route (null falls back to /ai). */-->
+<th:block th:fragment="runHeader(h, active, promptUrl)">
     <a class="back-link" th:href="@{/activities}">&larr; Alle trainingen</a>
     <div class="page-head">
         <div>
@@ -45,8 +169,9 @@
                 <span th:text="${h.date}">-</span>
             </p>
         </div>
-        <div class="page-actions" th:if="${h.stravaUrl != null}">
-            <a class="btn btn-secondary btn-sm" th:href="${h.stravaUrl}" target="_blank" rel="noopener">Bekijk op Strava &rarr;<span class="sr-only"> (opent in nieuw tabblad)</span></a>
+        <div class="page-actions">
+            <a class="btn btn-secondary btn-sm" th:if="${h.stravaUrl != null}" th:href="${h.stravaUrl}" target="_blank" rel="noopener">Bekijk op Strava &rarr;<span class="sr-only"> (opent in nieuw tabblad)</span></a>
+            <a class="btn btn-secondary btn-sm" th:href="${promptUrl != null ? promptUrl : '/ai'}">Vraag AI</a>
         </div>
     </div>
     <div class="run-facts" th:if="${!#lists.isEmpty(h.facts)}">
@@ -245,39 +370,25 @@
 </details>
 
 <!--/* Recovery conclusion card (day and period view). hero = RecoveryText.Hero, legend = text. */-->
+<!--/* Herstel uses the same conclusion card as every page; the spectrum row is its own content. */-->
 <th:block th:fragment="recoveryHero(hero, legend)">
-    <section class="card hero" th:classappend="${hero.level.css}" aria-labelledby="h-hero">
-        <div class="hero-top">
-            <h2 id="h-hero" class="hero-label" th:text="${hero.headline}">Binnen je eigen norm</h2>
-            <span class="badge badge-est" title="Conclusie van de app op basis van je eigen cijfers, geen meting en geen diagnose.">app-schatting</span>
-        </div>
-        <p class="hero-sub" th:text="${hero.sub}">-</p>
-        <div class="hero-facts">
-            <span th:each="fact : ${hero.facts}"><strong th:text="${fact.first}">-</strong>: <span th:text="${fact.second}">-</span></span>
-        </div>
-        <div class="hero-grid">
-            <div th:each="c : ${hero.components}">
-                <div class="hero-comp-head"><strong th:text="${c.label}">HRV</strong><span class="hero-comp-value" th:text="${c.value}">-</span></div>
-                <div class="spectrum" th:classappend="${c.position == null ? 'is-empty' : (c.side.name() == 'HIGHER_ONLY' ? 'spectrum--lower-ok' : (c.side.name() == 'LOWER_ONLY' ? 'spectrum--higher-ok' : ''))}" role="img" th:attr="aria-label=${c.aria}">
-                    <span class="spectrum-marker" th:if="${c.position != null}" th:style="'left:' + ${#numbers.formatDecimal(c.position, 1, 'POINT', 1, 'POINT')} + '%'"></span>
+    <div th:replace="~{fragments :: conclusion(${hero.level.css}, 'est', 'app-schatting',
+        'Conclusie van de app op basis van je eigen cijfers, geen meting en geen diagnose.',
+        ${hero.headline}, ${hero.sub}, ${hero.facts}, ${hero.conclusion}, ${hero.method}, ${hero.footnote}, ${legend},
+        ~{::recoveryComponents}, null, null)}">
+        <th:block th:fragment="recoveryComponents">
+            <div class="hero-grid">
+                <div th:each="c : ${hero.components}">
+                    <div class="hero-comp-head"><strong th:text="${c.label}">HRV</strong><span class="hero-comp-value" th:text="${c.value}">-</span></div>
+                    <div class="spectrum" th:classappend="${c.position == null ? 'is-empty' : (c.side.name() == 'HIGHER_ONLY' ? 'spectrum--lower-ok' : (c.side.name() == 'LOWER_ONLY' ? 'spectrum--higher-ok' : ''))}" role="img" th:attr="aria-label=${c.aria}">
+                        <span class="spectrum-marker" th:if="${c.position != null}" th:style="'left:' + ${#numbers.formatDecimal(c.position, 1, 'POINT', 1, 'POINT')} + '%'"></span>
+                    </div>
+                    <div class="spectrum-axis" aria-hidden="true"><span>lager</span><span th:text="${c.axisMiddle}">eigen norm</span><span>hoger</span></div>
+                    <div class="hero-dev"><span th:text="${c.norm}">-</span><span th:if="${c.norm != '-'}"> &middot; </span><span th:text="${c.deviation}">-</span></div>
                 </div>
-                <div class="spectrum-axis" aria-hidden="true"><span>lager</span><span th:text="${c.axisMiddle}">eigen norm</span><span>hoger</span></div>
-                <div class="hero-dev"><span th:text="${c.norm}">-</span><span th:if="${c.norm != '-'}"> &middot; </span><span th:text="${c.deviation}">-</span></div>
             </div>
-        </div>
-        <div class="hero-conclusion">
-            <h3>Conclusie</h3>
-            <p th:each="line : ${hero.conclusion}" th:text="${line}">-</p>
-        </div>
-        <details class="explain">
-            <summary>Hoe komt deze conclusie tot stand?</summary>
-            <div>
-                <p th:each="m : ${hero.method}" th:text="${m}">-</p>
-                <p class="note-xs" th:text="${hero.footnote}">-</p>
-            </div>
-        </details>
-        <p class="legend" th:text="${legend}">-</p>
-    </section>
+        </th:block>
+    </div>
 </th:block>
 
 <!--/* "Which training fits today" card: what pleads for and against each kind of session. Deliberately on two pages

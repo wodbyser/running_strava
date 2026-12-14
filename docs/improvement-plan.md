@@ -1550,6 +1550,14 @@ Voortgang, gebruik van de bouwsteen en de testopzet staan in
 
 ## 3.4. Maak iedere pagina consistenter
 
+**Status: geïmplementeerd (14 december 2026).** Alle pagina's staan nu op één set bouwstenen in `fragments.html`:
+`pageHead` (met `promptUrl='none'` op pagina's zonder AI-vraag), `tabs`, `runHeader`, `conclusion`,
+`trendConclusion` (compacte variant voor de analysepagina's), `tile`, `limits`, `emptyState` en `glossary`.
+`recoveryHero` is alleen nog de wrapper om `conclusion` op Herstel. De dashboardtegels heten nu `.tile*` in plaats
+van `.dash-tile*`, en `.filter-bar--flat` is de vaste strook voor dag- en periodekeuzes tussen de tabs en de
+conclusie (Herstel, Vergelijken). Elke pagina is in de browser bekeken op 1280 px en 375 px, licht en donker; de
+template-tests en de volledige suite draaien groen.
+
 **Hoge prioriteit --- Frontend.** Dit is de sectie die bepaalt of de app
 professioneel en premium aanvoelt; dat is de belangrijkste eis voor alle
 frontendwerk in hoofdstuk 3.

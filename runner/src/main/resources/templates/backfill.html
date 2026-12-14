@@ -1,10 +1,8 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
-    <div class="page-head">
-        <h1>Je trainingen worden opgehaald</h1>
-        <p class="page-meta">Dit gebeurt op de achtergrond. Je mag gewoon verder kijken in de app.</p>
-    </div>
+    <div th:replace="~{fragments :: pageHead('Je trainingen worden opgehaald',
+        'Dit gebeurt op de achtergrond. Je mag gewoon verder kijken in de app.', 'none', null)}"/>
 
     <section class="card" aria-labelledby="h-progress">
         <h2 id="h-progress">Voortgang</h2>

@@ -1,12 +1,7 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
-    <div class="page-head">
-        <div>
-            <h1>Trainingen</h1>
-            <p class="page-meta" th:text="${total} + ' trainingen gevonden'">0 trainingen</p>
-        </div>
-    </div>
+    <div th:replace="~{fragments :: pageHead('Trainingen', ${total + ' trainingen gevonden'}, null, null)}"/>
 
     <th:block th:replace="~{fragments :: tabs('trainingen', 'activities')}"/>
     <div class="filter-bar" th:if="${filterIds != null}" role="status">

@@ -2,14 +2,9 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
 
-    <div class="page-head">
-        <h1>Volgende training</h1>
-        <p>
-            Vul de details in van je geplande training (bv. uit je Runna-schema) en genereer een AI-prompt die,
-            samen met je recente trainingshistoriek (incl. intervalstatistieken), concreet advies geeft over
-            tempo, hartslagzones en aanpak om deze training optimaal uit te voeren richting je doel.
-        </p>
-    </div>
+    <div th:replace="~{fragments :: pageHead('Volgende training',
+        'Vul de details in van je geplande training (bv. uit je Runna-schema) en genereer een AI-prompt die, samen met je recente trainingshistoriek (incl. intervalstatistieken), concreet advies geeft over tempo, hartslagzones en aanpak om deze training optimaal uit te voeren richting je doel.',
+        '/next-training/prompt', null)}"/>
 
     <th:block th:replace="~{fragments :: tabs('planning', 'week')}"/>
 

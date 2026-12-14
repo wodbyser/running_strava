@@ -1,10 +1,8 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
-    <div class="page-head">
-        <h1>Instellingen</h1>
-        <p class="page-meta">Ingelogd als <span th:text="${username}">naam</span> · bron: <span th:text="${modeLabel}">Alleen Strava</span></p>
-    </div>
+    <div th:replace="~{fragments :: pageHead('Instellingen',
+        'Ingelogd als ' + ${username} + ' · bron: ' + ${modeLabel}, 'none', null)}"/>
 
     <section class="card" aria-labelledby="h-strava" th:if="${usesStrava}">
         <h2 id="h-strava">Strava</h2>

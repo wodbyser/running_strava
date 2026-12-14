@@ -1,12 +1,9 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
-    <div class="page-head">
-        <div>
-            <h1>Persoonlijke records</h1>
-            <p>Je snelste stuk over exact 1 km, 5 km, 10 km, halve en hele marathon, uit de GPS-stream van elke run.</p>
-        </div>
-    </div>
+    <div th:replace="~{fragments :: pageHead('Persoonlijke records',
+        'Je snelste stuk over exact 1 km, 5 km, 10 km, halve en hele marathon, uit de GPS-stream van elke run.',
+        'none', null)}"/>
 
     <th:block th:replace="~{fragments :: tabs('trainingen', 'pbs')}"/>
 

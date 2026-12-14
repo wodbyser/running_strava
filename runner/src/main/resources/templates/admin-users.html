@@ -1,10 +1,9 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
-    <div class="page-head">
-        <h1>Gebruikers</h1>
-        <p class="page-meta" th:text="${activeCount} + ' van ' + ${totalCount} + ' accounts actief. Je ziet alleen aantallen en wanneer er voor het laatst gesynchroniseerd is, nooit iemands trainingen.'">2 van 2 accounts actief.</p>
-    </div>
+    <div th:replace="~{fragments :: pageHead('Gebruikers',
+        ${activeCount} + ' van ' + ${totalCount} + ' accounts actief. Je ziet alleen aantallen en wanneer er voor het laatst gesynchroniseerd is, nooit iemands trainingen.',
+        'none', null)}"/>
 
     <section class="card" aria-labelledby="h-code" th:if="${newCode}">
         <h2 id="h-code">Nieuwe uitnodigingscode</h2>

@@ -1,39 +1,20 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
-    <th:block th:replace="~{fragments :: runHeader(${runHeader}, 'overview')}"/>
+    <th:block th:replace="~{fragments :: runHeader(${runHeader}, 'overview', null)}"/>
 
     <section class="card" aria-label="Kerncijfers">
-        <div class="stat-grid">
-            <div class="stat">
-                <div class="value" th:text="${a.distance}">-</div>
-                <div class="label">Afstand</div>
-            </div>
-            <div class="stat">
-                <div class="value" th:text="${a.pace}">-</div>
-                <div class="label">Tempo</div>
-            </div>
-            <div class="stat">
-                <div class="value" th:text="${a.duration}">-</div>
-                <div class="label">Duur (in beweging)</div>
-            </div>
-            <div class="stat">
-                <div class="value" th:text="${a.avgHr}">-</div>
-                <div class="label">Gem. HR</div>
-            </div>
-            <div class="stat">
-                <div class="value" th:text="${a.maxHr}">-</div>
-                <div class="label">Max HR</div>
-            </div>
-            <div class="stat">
-                <div class="value" th:text="${a.cadence}">-</div>
-                <div class="label">Cadans</div>
-                <div class="stat-sub" th:if="${a.isRun}">beide voeten</div>
-            </div>
+        <div class="tiles">
+            <div th:replace="~{fragments :: tile('Afstand', ${a.distance}, null, null, null, null, null)}"/>
+            <div th:replace="~{fragments :: tile('Tempo', ${a.pace}, null, null, null, null, null)}"/>
+            <div th:replace="~{fragments :: tile('Duur (in beweging)', ${a.duration}, null, null, null, null, null)}"/>
+            <div th:replace="~{fragments :: tile('Gem. HR', ${a.avgHr}, null, null, null, null, null)}"/>
+            <div th:replace="~{fragments :: tile('Cadans', ${a.cadence}, null, ${a.isRun ? 'beide voeten' : null}, null, null, null)}"/>
         </div>
 
         <h2 id="h-details" class="sr-only">Details</h2>
         <dl class="facts facts-divided" aria-labelledby="h-details">
+            <div><dt>Max. HR</dt><dd th:text="${a.maxHr}">-</dd></div>
             <div><dt>Elevatie</dt><dd th:text="${a.elevation}">-</dd></div>
             <div><dt>Totale tijd (incl. stilstand)</dt><dd th:text="${a.elapsed}">-</dd></div>
             <div><dt>Snelste moment (max. snelheid)</dt><dd th:text="${a.maxSpeed}">-</dd></div>
