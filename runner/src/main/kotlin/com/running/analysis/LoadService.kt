@@ -407,6 +407,10 @@ class LoadService(
                 bodyBatteryWake = wake.mapValues { it.value.toDouble() },
                 hrvBalancedLow = hrv.mapNotNull { r -> r.baselineBalancedLow?.let { r.calendarDate to it } }.toMap(),
                 hrvBalancedUpper = hrv.mapNotNull { r -> r.baselineBalancedUpper?.let { r.calendarDate to it } }.toMap(),
+                wakeTime = sleep.mapNotNull { r ->
+                    val end = r.sleepEndGmtMs ?: return@mapNotNull null
+                    r.calendarDate to java.time.Instant.ofEpochMilli(end).atZone(ZONE).toLocalTime()
+                }.toMap(),
             ),
             sleepDays = sleep,
             observedDays = observed,

@@ -55,8 +55,8 @@ object DeviationText {
             "daarvan kan verklaren en wat ze niet kan weten. Een verklaring is geen excuus en geen diagnose."
     const val SAFETY = "Geen medische beoordeling. Pijn of klachten wegen zwaarder dan elke verklaring."
     const val ASSOCIATION =
-        "Verband, geen oorzaak. De app kijkt naar terrein, ondergrond, temperatuur, belasting, herstel en je eigen eerdere trainingen; " +
-            "slaapkwaliteit, stress, voeding en een opkomende verkoudheid ziet ze niet."
+        "Verband, geen oorzaak. De app kijkt naar terrein, ondergrond, temperatuur, belasting, acute trainingsbelasting, " +
+            "herstel en je eigen eerdere trainingen; slaapkwaliteit, stress, voeding en een opkomende verkoudheid ziet ze niet."
     const val EMPTY_BODY =
         "Geen van de trainingen in deze periode wijkt sterk genoeg af van je gebruikelijke prestaties om een verklaring te vragen."
 
@@ -66,7 +66,11 @@ object DeviationText {
             "naar runs met ongeveer hetzelfde tempo (binnen 3 %), en voor tempo naar trainingen van hetzelfde type en ongeveer " +
             "dezelfde afstand. Een verschil telt pas als het groter is dan 3 % (efficiëntie en tempo), 2 bpm (hartslag) of " +
             "2 procentpunt (intervalconsistentie) en er minstens vijf vergelijkbare trainingen zijn. Bij intervallen zijn dat " +
-            "minstens drie trainingen met dezelfde opbouw."
+            "minstens drie trainingen met dezelfde opbouw. Voor afwijkende herstelwaarden kijkt de app tot drie ochtenden " +
+            "verder en gebruikt ze de bestaande trainingsbelasting (wedstrijd, interval, tempo, lange duurloop of hoge belasting) " +
+            "om te beoordelen of een inspanning kort ervoor fysiologisch kan meespelen. Met echte start- en wektijden geldt " +
+            "tot 36 uur als acute reactie en tot 72 uur als mogelijk langer effect. Een verband in je eigen historiek wordt " +
+            "alleen genoemd als er genoeg vergelijkbare eerdere trainingen zijn; het blijft een verband, geen bewezen oorzaak."
 }
 
 /** Plain-language explanations for the terms on the explanation pages. */
@@ -96,6 +100,14 @@ object DeviationGlossary {
             "niet-te-bepalen", "Niet te bepalen",
             "Wat de app niet kan weten: slaapkwaliteit, stress, voeding, een opkomende verkoudheid, een blessure of een training " +
                 "zonder seconde-data. De pagina zegt dat eerlijk in plaats van een oorzaak te verzinnen.",
+            page = "/deviations",
+        ),
+        Term(
+            "acute-trainingsbelasting", "Acute trainingsbelasting",
+            "Een wedstrijd, intensieve interval- of tempotraining, lange duurloop of andere zware inspanning kort " +
+                "voorafgaand aan afwijkende herstelwaarden. De app koppelt die alleen als mogelijke verklaring wanneer de " +
+                "belasting relevant is en de timing past bij een acute reactie of een langer aanhoudend hersteleffect. " +
+                "Dat blijft een verband: de training bewijst niet dat ze de afwijking veroorzaakte.",
             page = "/deviations",
         ),
         Term(

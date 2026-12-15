@@ -2,11 +2,15 @@ package com.running.explain
 
 import com.running.evidence.Evidence
 import com.running.garmin.recovery.DeviationBand
+import com.running.load.ClassResponse
+import com.running.load.ClassRecovery
 import com.running.load.MorningAfter
 import com.running.load.MorningVerdict
+import com.running.load.ResponseMetric
 import com.running.strava.analysis.performance.TerrainClass
 import com.running.strava.domain.SessionType
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
 
@@ -53,6 +57,7 @@ enum class Factor(val label: String) {
     TEMPERATURE("Temperatuur"),
     DURATION("Duur"),
     LOAD("Belasting vooraf"),
+    ACUTE_LOAD("Acute trainingsbelasting"),
     RECOVERY_BEFORE("Herstel vooraf"),
     RECOVERY_AFTER("Herstel erna"),
     INTERVAL_STRUCTURE("Intervalopbouw"),
@@ -154,8 +159,16 @@ data class DeviationContext(
     val recoveryKnown: Boolean = true,
     /** The morning of the run (the night before), judged against the norm that ended before it. */
     val morningBefore: MorningAfter? = null,
-    /** The morning after the run. */
+    /** The morning after the run (kept for one-morning callers and tests). */
     val morningAfter: MorningAfter? = null,
+    /** Recovery mornings after this run, across the configured multi-morning window. */
+    val recoveryAfter: List<MorningAfter> = emptyList(),
+    /** Trainings the app knows, used to link a deviating recovery morning to preceding load (existing LoadSession data). */
+    val acuteLoad: List<DeviationLoad> = emptyList(),
+    /** Per-class response from the existing ResponseAnalyzer over the full available history (not limited to 180 days). */
+    val recoveryHistory: List<ClassResponse> = emptyList(),
+    /** Time to return within norm per class, from the same ResponseAnalyzer. */
+    val recoveryTimes: List<ClassRecovery> = emptyList(),
 )
 
 /** All thresholds are PROPOSALS (class D), centralised so page, report and tests use the same numbers. */
@@ -182,6 +195,23 @@ data class ExplainConfig(
     val usualLoadExcessPct: Double = 15.0,
     /** A hard training this many days before the run may still play a role. */
     val hardDaysLookback: Int = 2,
+    /** How many mornings after a training recovery deviations are followed (1 = next morning, up to 3 = lingering). */
+    val recoveryMornings: Int = 3,
+    /** Maximum nights between a training and a deviating recovery morning (without exact timestamps). */
+    val recoveryLoadLookbackDays: Int = 3,
+    /** With exact activity start and wake-up times: up to this many hours is an acute next-night reaction. */
+    val recoveryLoadAcuteHours: Double = 36.0,
+    /** With exact times: beyond this many hours a training is no longer linked to a recovery morning. */
+    val recoveryLoadWindowHours: Double = 72.0,
+    /** Minimum earlier runs before the owner's own duration percentile may count as a fallback without heart rate. */
+    val minLoadHistory: Int = 10,
+    val durationPercentile: Double = 0.90,
+    /**
+     * Minimum moving time for a training to count as acute load, so a race flag or a very short effort with high
+     * heart rate is not enough by itself. Matches the 600 s minimum the deviation analysis already uses to compare
+     * a whole training (see the pace pool in [DeviationDetector]).
+     */
+    val minAcuteLoadSeconds: Int = 600,
 )
 
 /** One measured deviation, with the numbers the page shows next to it. */
@@ -375,20 +405,23 @@ object DeviationDetector {
                 comparableIds = intervalPool.map { it.activityId },
             )
         }
-        val after = context.morningAfter
-        if (after != null && (after.verdict == MorningVerdict.MULTIPLE || (after.verdict == MorningVerdict.SINGLE && after.strong))) {
-            val names = after.metrics.filter { it.band == DeviationBand.DEVIATING || it.band == DeviationBand.STRONG }.map { it.metric.label }
+        val recoveryMornings = buildList {
+            addAll(context.recoveryAfter)
+            if (context.recoveryAfter.isEmpty()) context.morningAfter?.let { add(it) }
+        }.distinctBy { it.morning }.sortedBy { it.morning }
+        val deviatingRecovery = recoveryMornings.filter {
+            it.verdict == MorningVerdict.MULTIPLE || (it.verdict == MorningVerdict.SINGLE && it.strong)
+        }
+        if (deviatingRecovery.isNotEmpty()) {
+            val primary = deviatingRecovery.first()
             deviations += DeviationMeasurement(
                 kind = DeviationKind.RECOVERY,
                 unit = DeviationUnit.METRICS,
-                value = after.deviating.toDouble(),
-                reference = after.judged.toDouble(),
+                value = primary.deviating.toDouble(),
+                reference = primary.judged.toDouble(),
                 changePct = null,
-                text = "%s %s de ochtend erna af van je eigen norm%s.".format(
-                    ROOT, recoverySubject(after.deviating, after.judged), recoveryVerb(after.deviating),
-                    if (names.isEmpty()) "" else " (" + names.joinToString(", ") + ")",
-                ),
-                comparables = after.judged,
+                text = recoveryDeviationText(target, deviatingRecovery),
+                comparables = primary.judged,
             )
         }
 
@@ -501,6 +534,12 @@ object DeviationDetector {
             }
         }
 
+        if (deviatingRecovery.isNotEmpty()) {
+            val (acutePossible, acuteUnknown) = AcuteLoadAssessor.explain(target, deviatingRecovery, context, config)
+            possible += acutePossible
+            unknown += acuteUnknown
+        }
+
         // ------------------------------------------------ what the app cannot determine
         if (!target.hasStream) {
             unknown += Explanation(
@@ -583,7 +622,7 @@ object DeviationDetector {
         // The app may only say "nothing to report" when it actually compared something.
         val judged = efPool.size >= config.minComparables || hrPool.size >= config.minComparables ||
             pacePool.size >= config.minComparables || intervalPool.size >= config.minIntervalComparables ||
-            after?.hasData == true
+            recoveryMornings.any { it.hasData }
         val comparable = maxOf(efPool.size, hrPool.size, pacePool.size)
         val headline = when {
             deviations.isNotEmpty() -> "Deze training wijkt af: " + deviations.joinToString(", ") { it.kind.title.replaceFirstChar { c -> c.lowercase() } } + "."
@@ -699,6 +738,45 @@ object DeviationDetector {
     private fun recoverySubject(deviating: Int, judged: Int): String = "$deviating van de $judged herstelwaarden"
 
     private fun recoveryVerb(deviating: Int): String = if (deviating == 1) "wijkt" else "wijken"
+
+    private val NL_DATE = DateTimeFormatter.ofPattern("d MMMM", Locale.forLanguageTag("nl-BE"))
+
+    private fun recoveryDeviationText(target: DeviationRun, mornings: List<MorningAfter>): String {
+        val singleNext = mornings.size == 1 && mornings.first().morning == target.date.plusDays(1)
+        val body = if (singleNext) {
+            val m = mornings.first()
+            val names = recoveryNames(m)
+            "%s %s de ochtend erna af van je eigen norm%s.".format(
+                ROOT, recoverySubject(m.deviating, m.judged), recoveryVerb(m.deviating),
+                if (names.isEmpty()) "" else " (" + names.joinToString(", ") + ")",
+            )
+        } else {
+            mornings.joinToString(" ") { m ->
+                val names = recoveryNames(m)
+                val whenText = if (m.morning == target.date.plusDays(1)) "de ochtend erna"
+                else "op de ochtend van ${m.morning.format(NL_DATE)}"
+                val sentence = if (m.morning == target.date.plusDays(1)) {
+                    "${recoverySubject(m.deviating, m.judged)} ${recoveryVerb(m.deviating)} $whenText af van je eigen norm%s."
+                } else {
+                    "Op de ochtend van ${m.morning.format(NL_DATE)} ${recoveryVerb(m.deviating)} " +
+                        "${recoverySubject(m.deviating, m.judged)} af van je eigen norm%s."
+                }
+                sentence.format(ROOT, if (names.isEmpty()) "" else " (" + names.joinToString(", ") + ")")
+            }
+        }
+        val hasBattery = mornings.any { m ->
+            m.metrics.any {
+                (it.band == DeviationBand.DEVIATING || it.band == DeviationBand.STRONG) &&
+                    it.metric == ResponseMetric.BODY_BATTERY
+            }
+        }
+        return if (hasBattery) {
+            body + " Body Battery is een samengestelde Garmin-score (onder meer HRV, slaap en stress) en telt niet als extra onafhankelijk bewijs."
+        } else body
+    }
+
+    private fun recoveryNames(m: MorningAfter): List<String> =
+        m.metrics.filter { it.band == DeviationBand.DEVIATING || it.band == DeviationBand.STRONG }.map { it.metric.label }
 
     /** EF in metres per heartbeat, the unit the Prestaties page shows. */
     private fun efNum(value: Double): String = "%.2f m".format(ROOT, value * 60.0)

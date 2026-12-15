@@ -24,6 +24,8 @@ data class RecoverySeries(
     /** Garmin's own balanced HRV range for that night, when it stored one. The one norm HRV is judged against. */
     val hrvBalancedLow: Map<LocalDate, Int> = emptyMap(),
     val hrvBalancedUpper: Map<LocalDate, Int> = emptyMap(),
+    /** Actual wake-up time of the sleep row, when Garmin stored a sleep end; lets load-to-recovery timing use hours. */
+    val wakeTime: Map<LocalDate, java.time.LocalTime> = emptyMap(),
 ) {
     fun of(m: ResponseMetric): Map<LocalDate, Double> = when (m) {
         ResponseMetric.HRV -> hrv

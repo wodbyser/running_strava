@@ -35,6 +35,8 @@ data class MorningAfter(
     val deviating: Int,
     val strong: Boolean,
     val verdict: MorningVerdict,
+    /** Actual wake-up timestamp (Garmin sleep end) when available; null means only the wake-up date is known. */
+    val measuredAt: java.time.LocalDateTime? = null,
 ) {
     val hasData: Boolean get() = judged > 0
 }
@@ -44,8 +46,16 @@ object MorningAfterAnalysis {
     const val MIN_JUDGED_FOR_WITHIN = 2
 
     /** The values of the morning after [runDate], judged against the norm that ended BEFORE that training. */
-    fun after(series: RecoverySeries, runDate: LocalDate, today: LocalDate): MorningAfter {
-        val morning = runDate.plusDays(1)
+    fun after(series: RecoverySeries, runDate: LocalDate, today: LocalDate): MorningAfter = after(series, runDate, today, 1)
+
+    /**
+     * The values of the [morningOffset]-th morning after [runDate] (1 = the next morning), with the same norm that
+     * ended before the training so the aftermath never moves its own reference. Used to follow a recovery reaction
+     * beyond one calendar day.
+     */
+    fun after(series: RecoverySeries, runDate: LocalDate, today: LocalDate, morningOffset: Int): MorningAfter {
+        require(morningOffset >= 1) { "morningOffset must be at least 1" }
+        val morning = runDate.plusDays(morningOffset.toLong())
         if (morning.isAfter(today)) {
             return MorningAfter(runDate, morning, emptyList(), 0, 0, false, MorningVerdict.UNKNOWN)
         }
@@ -92,6 +102,7 @@ object MorningAfterAnalysis {
             deviating == 0 && judged.size >= MIN_JUDGED_FOR_WITHIN -> MorningVerdict.WITHIN
             else -> MorningVerdict.UNKNOWN
         }
-        return MorningAfter(runDate, morning, metrics, judged.size, deviating, strong, verdict)
+        val wake = series.wakeTime[morning]?.let { morning.atTime(it) }
+        return MorningAfter(runDate, morning, metrics, judged.size, deviating, strong, verdict, wake)
     }
 }

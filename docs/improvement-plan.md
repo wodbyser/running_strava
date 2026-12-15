@@ -1137,6 +1137,20 @@ wetenschap; de pagina's zeggen dat er expliciet bij. Er zijn core-tests voor de 
 vergelijkbaarheidsdrempels, intervallen, herstel en de rapporttellingen, en runner-tests voor de service op een
 nep-repository. Productie is niet aangeraakt.
 
+**Uitbreiding (15 december 2026): acute trainingsbelasting als verklaring voor afwijkende herstelwaarden.** De
+detectie volgt nu tot drie ochtenden na een training (`ExplainConfig.recoveryMornings`) en gebruikt daarvoor de
+bestaande `MorningAfterAnalysis` (vier herstelwaarden, eigen 28-daagse norm, Garmin HRV-band) en de bestaande
+belastingsdefinities (`LoadSession`, TRIMP, `HardSessions`, sessieklassen). Een wedstrijd, interval-, tempo- of lange
+duurloop (of een andere zware sessie volgens de bestaande hard-regel) in het venster levert een **mogelijke**
+verklaring `Acute trainingsbelasting`; nooit een vastgestelde. Met echte start- en wektijden geldt 36 uur als acute
+reactie en 72 uur als mogelijk langer effect, anders de kalenderdatums met een venster van maximaal drie ochtenden.
+Zonder hartslag blijven duur en afstand bruikbaar (persoonlijke p90-duurfallback). De historische onderbouwing
+hergebruikt `ResponseAnalyzer.byClass` en `recoveryTimes` over de volledige beschikbare historiek (niet beperkt tot
+180 dagen) en noemt alleen een verband bij voldoende vergelijkbare sessies; anders blijft de algemene fysiologische
+uitleg staan. De UI toont de factor automatisch in de bestaande drie bakken en noemt per afwijkende ochtend welke
+herstelwaarden afwijken; Body Battery krijgt de expliciete kanttekening dat het een samengestelde Garmin-score is.
+Core-tests staan in `RecoveryLoadTest` (de tien gevraagde scenario's plus historiek, timinggrens, richting en een te korte wedstrijd).
+
 
 ## 2.8. Feature: Weekly Planner & Training Forecast
 

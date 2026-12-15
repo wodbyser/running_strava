@@ -1,17 +1,28 @@
 package com.running.analysis
 
+import com.running.explain.AcuteLoadAssessor
 import com.running.explain.DeviationContext
 import com.running.explain.DeviationDetector
 import com.running.explain.DeviationInterval
+import com.running.explain.DeviationLoad
 import com.running.explain.DeviationReport
 import com.running.explain.DeviationRun
 import com.running.explain.ExplainConfig
 import com.running.explain.RunExplanation
 import com.running.explain.SurfaceClass
+import com.running.load.ClassRecovery
+import com.running.load.ClassResponse
 import com.running.load.DailyLoad
+import com.running.load.LoadConfig
+import com.running.load.LoadSession
+import com.running.load.LoadWindows
+import com.running.load.MorningAfter
 import com.running.load.MorningAfterAnalysis
 import com.running.load.RecoverySeries
+import com.running.load.ResponseAnalyzer
 import com.running.load.Rolling
+import com.running.load.toSessionClass
+import com.running.strava.analysis.ActivityTime
 import com.running.strava.analysis.performance.Stats
 import com.running.strava.domain.Activity
 import com.running.strava.spi.ActivityRepository
@@ -37,7 +48,8 @@ class DeviationService(
         val runs = analyses.map { deviationRun(it, activities[it.id]) }
         val run = runs.first { it.activityId == id }
         val snapshot = loadService.snapshot()
-        return DeviationDetector.explain(run, runs, context(snapshot.sessions, snapshot.days, snapshot.series, snapshot.hardIds, run.date, snapshot.today), config)
+        val contexts = contexts(runs, activities, snapshot)
+        return DeviationDetector.explain(run, runs, contexts[run.activityId] ?: DeviationContext(), config)
     }
 
     /**
@@ -50,9 +62,7 @@ class DeviationService(
         val runs = analyses.map { deviationRun(it, activities[it.id]) }
         val today = performanceService.today()
         val snapshot = loadService.snapshot()
-        val contexts = runs.associate { run ->
-            run.activityId to context(snapshot.sessions, snapshot.days, snapshot.series, snapshot.hardIds, run.date, today)
-        }
+        val contexts = contexts(runs, activities, snapshot)
         return DeviationDetector.report(runs, contexts, today, days, config)
     }
 
@@ -102,40 +112,154 @@ class DeviationService(
         eligible = true,
     )
 
-    /** Load of the days before the run and the recovery of the morning before and after it. Gaps stay gaps. */
-    private fun context(
-        sessions: List<com.running.load.LoadSession>,
-        days: List<com.running.load.DayLoad>,
-        series: RecoverySeries,
+    /**
+     * One context per run. The load sessions and recovery history are shared inputs; the recovery mornings are assigned
+     * to the training they belong to (the latest relevant training in the window, otherwise the latest training), so a
+     * deviating morning is never counted twice and a multi-day reaction stays attached to the right training.
+     */
+    private fun contexts(
+        runs: List<DeviationRun>,
+        activities: Map<Long, Activity>,
+        snapshot: LoadSnapshot,
+    ): Map<Long, DeviationContext> {
+        val loads = buildLoads(snapshot.sessions, snapshot.hardIds, runs, activities)
+        val (history, times) = recoveryHistory(snapshot)
+        val recovery = recoveryByRun(runs, snapshot, loads)
+        val daily = DailyLoad.trimpMap(snapshot.days)
+        return runs.associate { run ->
+            val date = run.date
+            val acute = Rolling.window(daily, date.minusDays(1), 7)
+            val chronic = Rolling.window(daily, date.minusDays(1), 28)
+            val hard = snapshot.sessions
+                .filter {
+                    it.id in snapshot.hardIds && it.date.isBefore(date) &&
+                        !it.date.isBefore(date.minusDays(LOOKBACK_DAYS.toLong()))
+                }
+                .maxByOrNull { it.date }
+            val before = MorningAfterAnalysis.after(snapshot.series, date.minusDays(1), snapshot.today)
+            run.activityId to DeviationContext(
+                hardDaysBefore = hard?.let { ChronoUnit.DAYS.between(it.date, date).toInt() },
+                hardName = hard?.name?.takeIf { it.isNotBlank() },
+                acuteWeeklyLoad = acute.sum,
+                usualWeeklyLoad = chronic.perWeek,
+                loadKnown = loads.isNotEmpty(),
+                recoveryKnown = snapshot.series.hasAnyData(),
+                morningBefore = before.takeIf { it.hasData },
+                recoveryAfter = recovery[run.activityId].orEmpty(),
+                acuteLoad = loads,
+                recoveryHistory = history,
+                recoveryTimes = times,
+            )
+        }
+    }
+
+    /** Reuses the existing LoadSession/TRIMP/HardSessions output; runs missing from the load (no HR reference) stay known. */
+    private fun buildLoads(
+        sessions: List<LoadSession>,
         hardIds: Set<Long>,
-        date: LocalDate,
-        today: LocalDate,
-    ): DeviationContext {
-        val daily = DailyLoad.trimpMap(days)
-        val acute = Rolling.window(daily, date.minusDays(1), 7)
-        val chronic = Rolling.window(daily, date.minusDays(1), 28)
-        val hard = sessions
-            .filter { it.id in hardIds && it.date.isBefore(date) && !it.date.isBefore(date.minusDays(LOOKBACK_DAYS.toLong())) }
-            .maxByOrNull { it.date }
-        val before = MorningAfterAnalysis.after(series, date.minusDays(1), today)
-        val after = MorningAfterAnalysis.after(series, date, today)
-        return DeviationContext(
-            hardDaysBefore = hard?.let { ChronoUnit.DAYS.between(it.date, date).toInt() },
-            hardName = hard?.name?.takeIf { it.isNotBlank() },
-            acuteWeeklyLoad = acute.sum,
-            usualWeeklyLoad = chronic.perWeek,
-            loadKnown = sessions.isNotEmpty(),
-            recoveryKnown = series.hasAnyData(),
-            morningBefore = before.takeIf { it.hasData },
-            morningAfter = after.takeIf { it.hasData },
-        )
+        runs: List<DeviationRun>,
+        activities: Map<Long, Activity>,
+    ): List<DeviationLoad> {
+        val byId = sessions.associateBy { it.id }
+        val fromLoad = sessions.map { s ->
+            val activity = activities[s.id]
+            DeviationLoad(
+                activityId = s.id,
+                date = s.date,
+                name = s.name,
+                cls = s.cls,
+                isRun = s.isRun,
+                movingSeconds = s.movingSeconds,
+                distanceMeters = s.distanceMeters,
+                startedAt = activity?.let { ActivityTime.local(it).toLocalDateTime() },
+                sport = s.sport,
+                avgHr = activity?.averageHeartrate?.toDouble(),
+                trimp = s.trimp,
+                hard = s.id in hardIds,
+            )
+        }
+        val missingRuns = runs.filter { it.eligible && it.activityId !in byId }.map { r ->
+            val cls = r.sessionType.toSessionClass()
+            val activity = activities[r.activityId]
+            DeviationLoad(
+                activityId = r.activityId,
+                date = r.date,
+                name = r.name,
+                cls = cls,
+                isRun = true,
+                movingSeconds = r.movingSeconds,
+                distanceMeters = r.distanceMeters,
+                startedAt = activity?.let { ActivityTime.local(it).toLocalDateTime() },
+                sport = "Run",
+                avgHr = r.avgHr,
+                trimp = null,
+                hard = cls.hardByClass,
+            )
+        }
+        return fromLoad + missingRuns
+    }
+
+    /**
+     * Assigns every recovery morning with data to the training that happened before it: the latest *relevant*
+     * training in the load window when there is one, otherwise the latest training. This makes a multi-morning
+     * recovery reaction attach to the heavy session that plausibly caused it and avoids duplicate deviations.
+     */
+    private fun recoveryByRun(
+        runs: List<DeviationRun>,
+        snapshot: LoadSnapshot,
+        loads: List<DeviationLoad>,
+    ): Map<Long, List<MorningAfter>> {
+        val series = snapshot.series
+        if (!series.hasAnyData()) return emptyMap()
+        val today = snapshot.today
+        val byMorning = sortedMapOf<LocalDate, MutableList<DeviationRun>>()
+        for (run in runs.filter { it.eligible }) {
+            for (offset in 1..config.recoveryMornings) {
+                val morning = run.date.plusDays(offset.toLong())
+                if (morning.isAfter(today)) continue
+                byMorning.getOrPut(morning) { mutableListOf() } += run
+            }
+        }
+        val out = HashMap<Long, MutableList<MorningAfter>>()
+        for ((morningDate, candidates) in byMorning) {
+            val probe = MorningAfterAnalysis.after(series, morningDate.minusDays(1), today)
+            if (!probe.hasData) continue
+            val baseline = AcuteLoadAssessor.baseline(loads, morningDate, config)
+            val links = AcuteLoadAssessor.links(loads, probe, baseline, config)
+            val candidateIds = candidates.map { it.activityId }.toSet()
+            val latestRelevant = links
+                .filter { it.load.activityId in candidateIds }
+                .mapNotNull { link -> candidates.firstOrNull { it.activityId == link.load.activityId } }
+                .maxWithOrNull(compareBy<DeviationRun> { it.date }.thenBy { it.activityId })
+            val anchor = latestRelevant
+                ?: candidates.maxWithOrNull(compareBy<DeviationRun> { it.date }.thenBy { it.activityId })
+                ?: continue
+            val offset = ChronoUnit.DAYS.between(anchor.date, morningDate).toInt()
+            if (offset !in 1..config.recoveryMornings) continue
+            val after = MorningAfterAnalysis.after(series, anchor.date, today, offset)
+            if (after.hasData) out.getOrPut(anchor.activityId) { mutableListOf() } += after
+        }
+        return out
+    }
+
+    /**
+     * Uses the existing ResponseAnalyzer over all stored history (not the 180-day performance baseline) so the
+     * personal-history part of the explanation is the same calculation as Reactie op training.
+     */
+    private fun recoveryHistory(snapshot: LoadSnapshot): Pair<List<ClassResponse>, List<ClassRecovery>> {
+        if (snapshot.sessions.isEmpty() || !snapshot.series.hasAnyData()) {
+            return emptyList<ClassResponse>() to emptyList()
+        }
+        val status = snapshot.days.associate { it.date to it.status }
+        val analyzer = ResponseAnalyzer(snapshot.series, snapshot.sessions, LoadConfig.DEFAULT, LoadWindows.DEFAULT, status)
+        return analyzer.byClass() to analyzer.recoveryTimes()
     }
 
     private fun RecoverySeries.hasAnyData(): Boolean =
         hrv.isNotEmpty() || restingHr.isNotEmpty() || sleepMinutes.isNotEmpty() || bodyBatteryWake.isNotEmpty()
 
     companion object {
-        /** How far back a hard training can still play a role in the explanation. */
+        /** How far back a hard training can still play a role in the performance explanation. */
         const val LOOKBACK_DAYS = 7
         /** How far back a chart point can carry a ring: the whole history the app holds. */
         const val HISTORY_DAYS = 3650
