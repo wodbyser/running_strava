@@ -12,6 +12,8 @@ import com.running.garmin.adapter.GarminStartOutcome
 import com.running.garmin.adapter.GarminSyncCoordinator
 import com.running.garmin.recovery.PeriodAnalysis
 import com.running.garmin.recovery.PeriodKind
+import com.running.garmin.recovery.RecoveryWindows
+import com.fasterxml.jackson.annotation.JsonUnwrapped
 import com.running.garmin.recovery.RecoveryReport
 import com.running.garmin.web.GarminSyncView
 import org.springframework.format.annotation.DateTimeFormat
@@ -36,6 +38,21 @@ class RecoveryController(
     private val markers: ChartMarkers,
 ) {
 
+    data class RecoveryData(
+        @get:JsonUnwrapped val report: RecoveryReport,
+        val charts: Map<String, Any?>,
+        val chartDays: Int,
+    )
+
+    /** The chart window follows the period of the day page unless the user typed a `chart` window by hand. */
+    private fun windowsForDay(params: Map<String, String>, explicit: RecoveryWindows, day: LocalDate): RecoveryWindows {
+        val period = PeriodChoice.normalize(params["period"]?.takeIf { it.isNotBlank() } ?: DEFAULT_PERIOD)
+        val chartSpec = RecoveryWindowSettings.SPEC_BY_KEY.getValue("chart")
+        val periodFrom = PeriodChoice.range(period, params["from"], params["till"], day).from
+        val periodDays = periodFrom?.let { (ChronoUnit.DAYS.between(it, day) + 1).toInt() } ?: chartSpec.max
+        return if (params["chart"].isNullOrBlank()) explicit.copy(chartDays = periodDays.coerceIn(chartSpec.min, chartSpec.max)) else explicit
+    }
+
     @GetMapping("/recovery")
     fun recovery(
         model: Model,
@@ -56,10 +73,7 @@ class RecoveryController(
         val (defaultDay, fellBack) = recoveryService.defaultDate()
         val periodTill = params["till"]?.takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
         val day = date ?: periodTill?.takeIf { period == "custom" && !it.isAfter(recoveryService.today()) } ?: defaultDay
-        val chartSpec = RecoveryWindowSettings.SPEC_BY_KEY.getValue("chart")
-        val periodFrom = PeriodChoice.range(period, params["from"], params["till"], day).from
-        val periodDays = periodFrom?.let { (ChronoUnit.DAYS.between(it, day) + 1).toInt() } ?: chartSpec.max
-        val w = if (params["chart"].isNullOrBlank()) explicit.copy(chartDays = periodDays.coerceIn(chartSpec.min, chartSpec.max)) else explicit
+        val w = windowsForDay(params, explicit, day)
         val periodParams = listOfNotNull(
             params["period"]?.takeIf { it.isNotBlank() }?.let { "period" to period },
             params["from"]?.takeIf { it.isNotBlank() }?.let { "from" to it },
@@ -125,8 +139,19 @@ class RecoveryController(
 
     @GetMapping("/recovery/data")
     @ResponseBody
-    fun data(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) date: LocalDate?): RecoveryReport =
-        recoveryService.report(date)
+    fun data(
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) date: LocalDate?,
+        @RequestParam params: Map<String, String>,
+    ): RecoveryData {
+        val explicit = RecoveryWindowSettings.from(params)
+        val period = PeriodChoice.normalize(params["period"]?.takeIf { it.isNotBlank() } ?: DEFAULT_PERIOD)
+        val periodTill = params["till"]?.takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        val day = date ?: periodTill?.takeIf { period == "custom" && !it.isAfter(recoveryService.today()) } ?: recoveryService.defaultDate().first
+        val w = windowsForDay(params, explicit, day)
+        val report = recoveryService.report(day, w)
+        val view = RecoveryViewBuilder.day(report, properties.recovery.sleepTargetMinutes)
+        return RecoveryData(report, view.charts, w.chartDays)
+    }
 
     @PostMapping("/recovery/garmin-update")
     fun update(ra: RedirectAttributes, @RequestParam(required = false) back: String?): String {

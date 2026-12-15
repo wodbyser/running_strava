@@ -13,13 +13,17 @@
             <button type="button" class="btn btn-secondary btn-sm" id="copyCode">Kopiëren</button>
         </div>
         <script>
+document.addEventListener('DOMContentLoaded', function () {
+
             document.getElementById('copyCode').addEventListener('click', function () {
                 var btn = this;
                 navigator.clipboard.writeText(document.getElementById('newCode').textContent.trim()).then(function () {
                     btn.textContent = 'Gekopieerd';
                 });
             });
-        </script>
+
+});
+</script>
     </section>
 
     <section class="card" aria-labelledby="h-users">

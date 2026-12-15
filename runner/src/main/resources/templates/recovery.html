@@ -198,64 +198,100 @@
     <div th:replace="~{fragments :: glossary(${glossary})}"/>
 
     <script th:inline="javascript">
+document.addEventListener('DOMContentLoaded', function () {
+
         /* The recovery charts are RC.timeChart (improvement plan 3.3). The colour of a dot is its deviation from the own
            norm, judged here exactly as in the table. Hover, tooltip, click and the race and pain markers are shared. */
         (function () {
             if (!window.RC || !window.RC.timeChart) return;
-            var C = /*[[${v.charts}]]*/ {};
-            if (!C || !C.labels) return;
             var RACES = /*[[${raceMarkers}]]*/ [];
             var PAIN = /*[[${painMarkers}]]*/ [];
-            var KEEP = /*[[${windowKeep}]]*/ {};
             var shared = (RACES.length || PAIN.length) ? { races: RACES, pain: PAIN } : null;
             var OK = '#2f8f5b', WARN = '#d99a1c', ALERT = '#c2410c', NONE = '#5b6875';
-            var DEV = C.deviatingAt || 1.5, STRONG = C.strongAt || 2.5;
-            var query = Object.keys(KEEP).map(function (k) { return '&' + encodeURIComponent(k) + '=' + encodeURIComponent(KEEP[k]); }).join('');
-            function hm(h) { var m = Math.round(h * 60); return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); }
-            function color(s, i) {
-                var v = s.values[i], lo = s.low[i], hi = s.high[i];
-                if (v === null || lo === null || hi === null) return NONE;
-                var sd = (hi - lo) / 2, d = (v - (hi + lo) / 2) / (sd || 1);
-                // One-sided: resting heart rate only counts higher, sleep duration and Body Battery only lower.
-                if (s.side === 'HIGHER_ONLY') d = Math.max(d, 0); else if (s.side === 'LOWER_ONLY') d = Math.max(-d, 0); else d = Math.abs(d);
-                return d < DEV ? OK : d < STRONG ? WARN : ALERT;
+            function chartQuery() {
+                var p = new URLSearchParams(window.location.search);
+                p.delete('date'); p.delete('view');
+                var s = p.toString();
+                return s ? '&' + s : '';
             }
-            function draw(id, s, o) {
-                if (!document.getElementById(id) || !s) return;
-                var n = s.values.length, last = n - 1;
-                var fmt = o.fmt || function (v) { return RC.num(v, 0); };
-                var cols = s.values.map(function (_, i) { return color(s, i); });
-                var bandLabel = o.band || 'Eigen norm';
-                var series = [];
-                if (o.bars) {
-                    series.push({ label: o.label, values: s.values, bar: true, colors: cols.map(function (c) { return c + 'cc'; }), format: o.fmt });
-                } else {
-                    series.push({
-                        label: o.label, values: s.values, color: '#33414e', width: 1.5, pointColors: cols, format: o.fmt,
-                        radii: s.values.map(function (v, i) { return v === null ? 0 : (C.highlight && i === last ? 6 : (n > 40 ? 2.5 : 4)); })
+            function hm(h) { var m = Math.round(h * 60); return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); }
+            function draw(C) {
+                if (!C || !C.labels) return;
+                var DEV = C.deviatingAt || 1.5, STRONG = C.strongAt || 2.5;
+                function color(s, i) {
+                    var v = s.values[i], lo = s.low[i], hi = s.high[i];
+                    if (v === null || lo === null || hi === null) return NONE;
+                    var sd = (hi - lo) / 2, d = (v - (hi + lo) / 2) / (sd || 1);
+                    // One-sided: resting heart rate only counts higher, sleep duration and Body Battery only lower.
+                    if (s.side === 'HIGHER_ONLY') d = Math.max(d, 0); else if (s.side === 'LOWER_ONLY') d = Math.max(-d, 0); else d = Math.abs(d);
+                    return d < DEV ? OK : d < STRONG ? WARN : ALERT;
+                }
+                function chart(id, s, o) {
+                    if (!document.getElementById(id) || !s) return;
+                    var n = s.values.length, last = n - 1;
+                    var fmt = o.fmt || function (v) { return RC.num(v, 0); };
+                    var cols = s.values.map(function (_, i) { return color(s, i); });
+                    var bandLabel = o.band || 'Eigen norm';
+                    var series = [];
+                    if (o.bars) {
+                        series.push({ label: o.label, values: s.values, bar: true, colors: cols.map(function (c) { return c + 'cc'; }), format: o.fmt });
+                    } else {
+                        series.push({
+                            label: o.label, values: s.values, color: '#33414e', width: 1.5, pointColors: cols, format: o.fmt,
+                            radii: s.values.map(function (v, i) { return v === null ? 0 : (C.highlight && i === last ? 6 : (n > 40 ? 2.5 : 4)); })
+                        });
+                    }
+                    if (o.target != null) series.push({ label: 'Slaapdoel', values: s.values.map(function () { return o.target; }), color: '#0e6655', dash: [2, 3], width: 1.5, radius: 0, format: o.fmt });
+                    RC.timeChart(id, {
+                        grain: 'day', labels: C.labels, dates: C.dates, legend: false, markers: shared, yBeginAtZero: !!o.bars,
+                        yTick: o.tick, digits: 0, series: series,
+                        band: { label: bandLabel, low: s.fillLow || s.low, high: s.fillHigh || s.high },
+                        urlFor: function (i) { return '/recovery?date=' + C.dates[i] + chartQuery(); },
+                        note: function (i) {
+                            var lo = s.low[i], hi = s.high[i];
+                            if (lo === null && hi === null) return '';
+                            if (s.side === 'HIGHER_ONLY') return bandLabel + ': tot ' + fmt(hi);
+                            if (s.side === 'LOWER_ONLY') return bandLabel + ': vanaf ' + fmt(lo);
+                            return bandLabel + ': ' + fmt(lo) + ' tot ' + fmt(hi);
+                        }
                     });
                 }
-                if (o.target != null) series.push({ label: 'Slaapdoel', values: s.values.map(function () { return o.target; }), color: '#0e6655', dash: [2, 3], width: 1.5, radius: 0, format: o.fmt });
-                RC.timeChart(id, {
-                    grain: 'day', labels: C.labels, dates: C.dates, legend: false, markers: shared, yBeginAtZero: !!o.bars,
-                    yTick: o.tick, digits: 0, series: series,
-                    band: { label: bandLabel, low: s.fillLow || s.low, high: s.fillHigh || s.high },
-                    urlFor: function (i) { return '/recovery?date=' + C.dates[i] + query; },
-                    note: function (i) {
-                        var lo = s.low[i], hi = s.high[i];
-                        if (lo === null && hi === null) return '';
-                        if (s.side === 'HIGHER_ONLY') return bandLabel + ': tot ' + fmt(hi);
-                        if (s.side === 'LOWER_ONLY') return bandLabel + ': vanaf ' + fmt(lo);
-                        return bandLabel + ': ' + fmt(lo) + ' tot ' + fmt(hi);
-                    }
+                chart('cHrv', C.hrv, { label: 'HRV', band: 'Garmin-bereik', fmt: function (v) { return RC.num(v, 0) + ' ms'; } });
+                chart('cRhr', C.rhr, { label: 'Rusthartslag', fmt: function (v) { return RC.num(v, 0) + ' bpm'; } });
+                chart('cSleep', C.sleep, { label: 'Slaap', bars: true, target: C.sleepTarget, fmt: function (v) { return hm(v) + ' u'; }, tick: hm });
+                chart('cBb', C.bb, { label: 'Body Battery', fmt: function (v) { return RC.num(v, 0); } });
+                chart('cStress', C.stress, { label: 'Stress', fmt: function (v) { return RC.num(v, 0); } });
+            }
+            function apply(json) {
+                draw(json.charts || {});
+                if (json.chartDays) {
+                    var heading = document.getElementById('h-chart');
+                    if (heading) heading.textContent = 'Verloop van de laatste ' + json.chartDays + ' dagen';
+                    var input = document.querySelector('form.window-form input[name="chart"]');
+                    if (input) input.value = json.chartDays;
+                }
+            }
+            var C = /*[[${v.charts}]]*/ {};
+            draw(C);
+            var form = document.querySelector('form.filter-bar');
+            if (window.RC.bindPeriod && form) {
+                var initialDate = form.querySelector('[name="date"]') ? form.querySelector('[name="date"]').value : '';
+                var initialView = form.querySelector('[name="view"]') ? form.querySelector('[name="view"]').value : '';
+                RC.bindPeriod({
+                    form: form,
+                    dataUrl: '/recovery/data',
+                    ignoreSubmit: function (event) {
+                        var d = form.querySelector('[name="date"]'), v = form.querySelector('[name="view"]');
+                        if ((d && d.value !== initialDate) || (v && v.value !== initialView)) return true;
+                        if (event.submitter) return !event.submitter.closest('[aria-label="Periode van de grafieken"]');
+                        return false;
+                    },
+                    apply: apply
                 });
             }
-            draw('cHrv', C.hrv, { label: 'HRV', band: 'Garmin-bereik', fmt: function (v) { return RC.num(v, 0) + ' ms'; } });
-            draw('cRhr', C.rhr, { label: 'Rusthartslag', fmt: function (v) { return RC.num(v, 0) + ' bpm'; } });
-            draw('cSleep', C.sleep, { label: 'Slaap', bars: true, target: C.sleepTarget, fmt: function (v) { return hm(v) + ' u'; }, tick: hm });
-            draw('cBb', C.bb, { label: 'Body Battery', fmt: function (v) { return RC.num(v, 0); } });
-            draw('cStress', C.stress, { label: 'Stress', fmt: function (v) { return RC.num(v, 0); } });
         })();
-    </script>
+
+});
+</script>
 </th:block>
 </html>

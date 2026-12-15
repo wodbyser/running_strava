@@ -85,6 +85,8 @@
     </section>
 
     <script>
+document.addEventListener('DOMContentLoaded', function () {
+
         document.getElementById('copyPromptBtn').addEventListener('click', async function () {
             const box = document.getElementById('aiPrompt');
             try {
@@ -99,9 +101,13 @@
             document.getElementById('copyStatus').textContent = 'Prompt gekopieerd naar klembord';
             setTimeout(() => { this.textContent = original; document.getElementById('copyStatus').textContent = ''; }, 2000);
         });
-    </script>
+
+});
+</script>
 
     <script th:if="${aiEnabled}">
+document.addEventListener('DOMContentLoaded', function () {
+
         (function () {
             const askBtn = document.getElementById('askAiBtn');
             const copyAnswerBtn = document.getElementById('copyAnswerBtn');
@@ -215,6 +221,8 @@
                 setTimeout(() => { this.textContent = original; copyAnswerStatus.textContent = ''; }, 2000);
             });
         })();
-    </script>
+
+});
+</script>
 </th:block>
 </html>

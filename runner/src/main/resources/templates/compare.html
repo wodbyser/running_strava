@@ -270,6 +270,8 @@
         <div th:replace="~{fragments :: glossary(${glossary})}"/>
 
         <script th:inline="javascript">
+document.addEventListener('DOMContentLoaded', function () {
+
             (function () {
                 if (!window.Chart) return;
                 var months = /*[[${v.chart.months}]]*/ [];
@@ -414,7 +416,9 @@
                     });
                 }
             })();
-        </script>
+
+});
+</script>
     </th:block>
 </th:block>
 </html>

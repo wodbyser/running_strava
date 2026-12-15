@@ -143,6 +143,8 @@
     <div th:replace="~{fragments :: glossary(${glossary})}"/>
 
     <script th:inline="javascript">
+document.addEventListener('DOMContentLoaded', function () {
+
         (function () {
             if (!window.Chart) return;
             var C = /*[[${p.charts}]]*/ {};
@@ -187,6 +189,8 @@
                 });
             }
         })();
-    </script>
+
+});
+</script>
 </th:block>
 </html>

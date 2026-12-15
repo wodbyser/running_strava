@@ -3,6 +3,7 @@ package com.running.frontend
 import com.running.analysis.PerformanceGlossary
 import com.running.analysis.PerformancePageBuilder
 import com.running.analysis.PerformanceReport
+import com.fasterxml.jackson.annotation.JsonUnwrapped
 import com.running.analysis.PerformanceService
 import com.running.analysis.PerformanceText
 import com.running.analysis.PerformanceWindows
@@ -36,18 +37,33 @@ class PerformanceController(
     private val markers: ChartMarkers,
 ) {
 
+    data class PerformanceData(
+        @get:JsonUnwrapped val report: PerformanceReport,
+        val charts: Map<String, Any?>,
+        val evo: Map<String, Any?>,
+    )
+
+    private data class PeriodSelection(val period: String, val range: DateRange, val days: Int)
+
+    private fun select(params: Map<String, String>): PeriodSelection {
+        val period = params["period"]?.takeIf { it.isNotBlank() } ?: "all"
+        val range = PeriodChoice.range(period, params["from"], params["till"])
+        val today = java.time.LocalDate.now()
+        val from = range.from ?: today.minusYears(10)
+        val till = range.till ?: today
+        val days = java.time.temporal.ChronoUnit.DAYS.between(from, till).toInt().coerceIn(1, 3650)
+        return PeriodSelection(period, range, days)
+    }
+
     @GetMapping("/performance")
     fun overview(model: Model, @RequestParam params: Map<String, String>): String {
         val zones = params["zones"]?.takeIf { it.isNotBlank() }
         // The period you are looking at (improvement plan 3.3) is one choice above the page and sets every calculation
         // window. A section adjusted by hand keeps its own value; those live in the folded "Instellingen".
-        val period = params["period"]?.takeIf { it.isNotBlank() } ?: "all"
-        val periodRange = PeriodChoice.range(period, params["from"], params["till"])
-        val periodDays = periodRange.let {
-            val from = it.from ?: java.time.LocalDate.now().minusYears(10)
-            val till = it.till ?: java.time.LocalDate.now()
-            (java.time.temporal.ChronoUnit.DAYS.between(from, till) + 1).toInt().coerceIn(1, 3650)
-        }
+        val sel = select(params)
+        val period = sel.period
+        val periodRange = sel.range
+        val periodDays = sel.days
         val baseWindows = PerformanceWindows.forPeriod(periodDays)
         val w = PerformanceWindows.from(params, baseWindows)
         val r = service.report(zones, w)
@@ -90,27 +106,7 @@ class PerformanceController(
         // "Rustig en intervallen per maand" (improvement plan 3.1): the evolution chart that used to live on the
         // dashboard. It follows the page's own viewing period, and the switch in front of it compares with the
         // period of the same length just before it (3.3).
-        val today = java.time.LocalDate.now()
-        val evoWindow = periodRange ?: DateRange(today.minusDays(w.evolutionDays.toLong()), today)
-        val evoRuns = activityRepository.findAll().filter { it.isRun() && evoWindow.contains(it) }
-        val evo = comparison.buildMonthlyTrend(evoRuns)
-        model.addAttribute("evoPeriodText", period?.let { PeriodChoice.describe(it, params["from"], params["till"]) })
-        model.addAttribute("evoMonths", evo.map { it.month })
-        model.addAttribute("evoEasyEf", evo.map { it.easyEf })
-        model.addAttribute("evoIntervalEf", evo.map { it.intervalEf })
-        model.addAttribute("evoEasyRunCount", evo.map { it.easyRunCount })
-        model.addAttribute("evoIntervalRepCount", evo.map { it.intervalRepCount })
-        model.addAttribute("evoIntervalSessionCount", evo.map { it.intervalSessionCount })
-        model.addAttribute("evoEasyIds", evo.map { it.easyRunIds })
-        model.addAttribute("evoIntervalIds", evo.map { it.intervalSessionIds })
-        // The same-length period before this one, for the grey comparison line.
-        val evoDays = if (evoWindow.from == null) periodDays.toLong()
-            else (java.time.temporal.ChronoUnit.DAYS.between(evoWindow.from, evoWindow.till ?: today) + 1).coerceAtLeast(1)
-        val evoStart = evoWindow.from ?: today.minusDays(evoDays - 1)
-        val prevWindow = DateRange(evoStart.minusDays(evoDays), evoStart.minusDays(1))
-        val prev = comparison.buildMonthlyTrend(activityRepository.findAll().filter { it.isRun() && prevWindow.contains(it) })
-        model.addAttribute("evoPrevEasyEf", prev.map { it.easyEf })
-        model.addAttribute("evoPrevIntervalEf", prev.map { it.intervalEf })
+        model.addAttribute("evo", evo(periodRange, periodDays))
         model.addAttribute("version", r.algorithmVersion)
         return "performance"
     }
@@ -172,8 +168,39 @@ class PerformanceController(
 
     @GetMapping("/performance/data")
     @ResponseBody
-    fun data(@RequestParam params: Map<String, String>): PerformanceReport =
-        service.report(params["zones"]?.takeIf { it.isNotBlank() }, PerformanceWindows.from(params))
+    fun data(@RequestParam params: Map<String, String>): PerformanceData {
+        val sel = select(params)
+        val baseWindows = PerformanceWindows.forPeriod(sel.days)
+        val w = PerformanceWindows.from(params, baseWindows)
+        val report = service.report(params["zones"]?.takeIf { it.isNotBlank() }, w)
+        val periodRange = sel.range
+        return PerformanceData(report, PerformancePageBuilder.build(report).charts, evo(periodRange, sel.days))
+    }
+
+    /** The evolution chart and the same-length period before it, for one viewing period. */
+    private fun evo(periodRange: DateRange, periodDays: Int): Map<String, Any?> {
+        val today = java.time.LocalDate.now()
+        val evoWindow = periodRange
+        val evoRuns = activityRepository.findAll().filter { it.isRun() && evoWindow.contains(it) }
+        val evo = comparison.buildMonthlyTrend(evoRuns)
+        val evoDays = if (evoWindow.from == null) periodDays.toLong()
+            else (java.time.temporal.ChronoUnit.DAYS.between(evoWindow.from, evoWindow.till ?: today) + 1).coerceAtLeast(1)
+        val evoStart = evoWindow.from ?: today.minusDays(evoDays - 1)
+        val prevWindow = DateRange(evoStart.minusDays(evoDays), evoStart.minusDays(1))
+        val prev = comparison.buildMonthlyTrend(activityRepository.findAll().filter { it.isRun() && prevWindow.contains(it) })
+        return linkedMapOf(
+            "months" to evo.map { it.month },
+            "easyEf" to evo.map { it.easyEf },
+            "intervalEf" to evo.map { it.intervalEf },
+            "easyRunCount" to evo.map { it.easyRunCount },
+            "intervalRepCount" to evo.map { it.intervalRepCount },
+            "intervalSessionCount" to evo.map { it.intervalSessionCount },
+            "easyIds" to evo.map { it.easyRunIds },
+            "intervalIds" to evo.map { it.intervalSessionIds },
+            "prevEasyEf" to prev.map { it.easyEf },
+            "prevIntervalEf" to prev.map { it.intervalEf },
+        )
+    }
 
     private fun runUrl(id: Long, params: Map<String, String>): String {
         val b = UriComponentsBuilder.fromPath("/performance/run/$id")

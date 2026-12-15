@@ -436,7 +436,7 @@ object LoadPageBuilder {
         return if (c.usual == null) "$base Nog te weinig volledige weken om met je gewone week te vergelijken." else base
     }
 
-    private fun charts(o: LoadOverview, pain: List<PainEntry> = emptyList()): Map<String, Any?> {
+    fun charts(o: LoadOverview, pain: List<PainEntry> = emptyList()): Map<String, Any?> {
         val band = o.acuteBand
         val median = band.median
         val sd = band.sd

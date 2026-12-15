@@ -222,6 +222,8 @@
     <div th:replace="~{fragments :: glossary(${glossary})}"/>
 
     <script th:inline="javascript">
+document.addEventListener('DOMContentLoaded', function () {
+
         (function () {
             if (!window.Chart) return;
             var C = /*[[${p.charts}]]*/ {};
@@ -287,6 +289,8 @@
                 simpleBars('cFreqKm', C.freq.labels, C.freq.km, ok, 'km', '#2f6db0');
             }
         })();
-    </script>
+
+});
+</script>
 </th:block>
 </html>

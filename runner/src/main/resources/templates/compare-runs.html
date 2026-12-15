@@ -358,6 +358,8 @@
         <div th:replace="~{fragments :: glossary(${glossary})}"/>
 
         <script th:inline="javascript">
+document.addEventListener('DOMContentLoaded', function () {
+
             (function () {
                 var C = /*[[${chart}]]*/ null;
                 if (!C || !window.Chart) return;
@@ -461,7 +463,9 @@
                     label: function (c) { return c.dataset.label.split(' · ')[0] + ': ' + Math.round(c.parsed.y) + ' bpm'; }
                 });
             })();
-        </script>
+
+});
+</script>
     </th:block>
 
     <!--/* Row fragments, so the compact layout can show the best five and reuse the same markup for the folded rest. */-->

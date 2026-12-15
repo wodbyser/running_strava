@@ -91,9 +91,10 @@
             <th:block th:replace="~{fragments :: windowForm(${ {'evo'} }, 'evolution')}"/>
         </details>
         <label class="compare-switch"><input type="checkbox" data-rc-compare="evolutionChart"> Vergelijk met de vorige periode</label>
-        <div class="chart-box chart-box--tall">
+        <div class="chart-box chart-box--tall" id="evolutionBox">
             <canvas id="evolutionChart" role="img" aria-label="Lijngrafiek: efficiëntiefactor per maand voor rustige lopen en intervallen, met staven voor het aantal lopen en reps per maand."></canvas>
         </div>
+        <div class="chart-empty" id="evolutionEmpty" hidden>Geen lopen met hartslag in deze periode.</div>
         <div class="legend">
             <span>● rustige lopen (doorlopende lijn) · ▲ intervallen (stippellijn)</span>
             <span>Open punt = weinig data die maand (&lt; 3 rustige lopen of &lt; 2 intervalsessies)</span>
@@ -583,12 +584,13 @@
     <div th:replace="~{fragments :: glossary(${glossary})}"/>
 
     <script th:inline="javascript">
+document.addEventListener('DOMContentLoaded', function () {
+
         /* Every time chart on this page is one building block (improvement plan 3.3): RC.timeChart. The page only
            says what the data is; hover, the tooltip, the click target, the shared markers and the explanation panel
            all come from /js/charts.js, so they are the same on every page. */
         (function () {
             if (!window.RC || !window.RC.timeChart) return;
-            var C = /*[[${p.charts}]]*/ {};
             var DEVIATING = /*[[${deviatingIds}]]*/ [];
             var RACES = /*[[${raceMarkers}]]*/ [];
             var PAIN = /*[[${painMarkers}]]*/ [];
@@ -602,6 +604,7 @@
             function signed(v, digits) { return (v > 0 ? '+' : '') + RC.num(v, digits == null ? 1 : digits); }
             var shared = (RACES.length || PAIN.length) ? { races: RACES, pain: PAIN } : null;
 
+            function draw(C, EVO) {
             /* 1. Efficiëntie: one dot per steady run, the monthly median as the line you read. */
             if (C.efPoints && C.efPoints.length) {
                 var efSeries = [];
@@ -747,20 +750,24 @@
             }
 
             /* 10. Rustig en intervallen per maand, with the same-length period before it as the grey line. */
-            var evoMonths = /*[[${evoMonths}]]*/ [];
-            var evo = document.getElementById('evolutionChart');
-            if (evo && evoMonths.length) {
-                var evoEasyEf = /*[[${evoEasyEf}]]*/ [];
-                var evoIntervalEf = /*[[${evoIntervalEf}]]*/ [];
-                var evoEasyRunCount = /*[[${evoEasyRunCount}]]*/ [];
-                var evoIntervalRepCount = /*[[${evoIntervalRepCount}]]*/ [];
-                var evoIntervalSessionCount = /*[[${evoIntervalSessionCount}]]*/ [];
-                var evoEasyIds = /*[[${evoEasyIds}]]*/ [];
-                var evoIntervalIds = /*[[${evoIntervalIds}]]*/ [];
-                var evoPrevEasyEf = /*[[${evoPrevEasyEf}]]*/ [];
+            var evoMonths = (EVO && EVO.months) || [];
+            var evoCanvas = document.getElementById('evolutionChart');
+            var evoBox = document.getElementById('evolutionBox');
+            var evoEmpty = document.getElementById('evolutionEmpty');
+            if (evoCanvas && evoMonths.length) {
+                if (evoBox) evoBox.hidden = false;
+                if (evoEmpty) evoEmpty.hidden = true;
+                var evoEasyEf = EVO.easyEf || [];
+                var evoIntervalEf = EVO.intervalEf || [];
+                var evoEasyRunCount = EVO.easyRunCount || [];
+                var evoIntervalRepCount = EVO.intervalRepCount || [];
+                var evoIntervalSessionCount = EVO.intervalSessionCount || [];
+                var evoEasyIds = EVO.easyIds || [];
+                var evoIntervalIds = EVO.intervalIds || [];
+                var evoPrevEasyEf = EVO.prevEasyEf || [];
                 var lowEasy = evoEasyRunCount.map(function (n) { return (n || 0) < 3; });
                 var lowInt = evoIntervalSessionCount.map(function (n) { return (n || 0) < 2; });
-                RC.timeChart(evo, {
+                RC.timeChart(evoCanvas, {
                     grain: 'month', labels: evoMonths, dates: evoMonths, yBeginAtZero: false,
                     yTitle: 'Efficiëntiefactor (m/s per bpm) · as begint niet bij 0', yShort: 'EF',
                     y2Title: 'Aantal lopen / reps', y2Short: 'aantal', legend: true,
@@ -784,10 +791,25 @@
                         { label: 'Aantal interval-reps', values: evoIntervalRepCount, color: 'rgba(194,65,12,0.22)', bar: true, axis: 'y2', thick: 18 }
                     ]
                 });
-            } else if (evo) {
-                evo.parentElement.outerHTML = '<div class="chart-empty">Geen lopen met hartslag in deze periode.</div>';
+            } else if (evoCanvas) {
+                if (window.Chart && Chart.getChart) { var old = Chart.getChart(evoCanvas); if (old) old.destroy(); }
+                if (evoBox) { evoBox.hidden = true; evoBox.classList.remove('is-pending'); }
+                if (evoEmpty) evoEmpty.hidden = false;
+            }
+            }
+            var C = /*[[${p.charts}]]*/ {};
+            var EVO = /*[[${evo}]]*/ {};
+            draw(C, EVO);
+            if (window.RC.bindPeriod) {
+                RC.bindPeriod({
+                    form: 'form.filter-row[action="/performance"]',
+                    dataUrl: '/performance/data',
+                    apply: function (json) { draw(json.charts || {}, json.evo || {}); }
+                });
             }
         })();
-    </script>
+
+});
+</script>
 </th:block>
 </html>

@@ -43,7 +43,25 @@ class RaceController(
     private val caps: com.running.tenant.web.TenantCapabilities,
     private val markers: ChartMarkers,
 ) {
-    data class RaceData(val overview: RaceOverview, val history: RaceHistoryReport)
+    data class RaceData(val overview: RaceOverview, val history: RaceHistoryReport, val charts: Map<String, Any?> = emptyMap())
+
+    /** The pace chart window: the period unless the user typed a `chart` window by hand. */
+    private fun raceWindows(params: Map<String, String>, explicit: RaceWindows): RaceWindows {
+        val period = PeriodChoice.normalize(params["period"]?.takeIf { it.isNotBlank() } ?: DEFAULT_PERIOD)
+        val chartSpec = RaceWindowSettings.SPEC_BY_KEY.getValue("chart")
+        val periodFrom = PeriodChoice.range(period, params["from"], params["till"]).from
+        val periodWeeks = periodFrom?.let { (ChronoUnit.DAYS.between(it, LocalDate.now()) / 7 + 1).toInt() } ?: chartSpec.max
+        return if (params["chart"].isNullOrBlank()) explicit.copy(chartWeeks = periodWeeks.coerceIn(chartSpec.min, chartSpec.max)) else explicit
+    }
+
+    /** The preparation evolution window: the period unless the user typed a `progress` window by hand. */
+    private fun prepWindows(params: Map<String, String>, explicit: RaceWindows): RaceWindows {
+        val period = PeriodChoice.normalize(params["period"]?.takeIf { it.isNotBlank() } ?: DEFAULT_PERIOD)
+        val progressSpec = RaceWindowSettings.SPEC_BY_KEY.getValue("progress")
+        val periodFrom = PeriodChoice.range(period, params["from"], params["till"]).from
+        val periodDays = periodFrom?.let { (ChronoUnit.DAYS.between(it, LocalDate.now()) + 1).toInt() } ?: progressSpec.max
+        return if (params["progress"].isNullOrBlank()) explicit.copy(progressDays = periodDays.coerceIn(progressSpec.min, progressSpec.max)) else explicit
+    }
 
     /** The section entry the topbar points at: with a goal race on the calendar, Wedstrijd opens on Voorbereiding. */
     @GetMapping("/race/entry")
@@ -59,10 +77,7 @@ class RaceController(
         // by hand under "Instellingen voor deze berekening" keeps winning.
         val explicit = RaceWindowSettings.from(params)
         val period = PeriodChoice.normalize(params["period"]?.takeIf { it.isNotBlank() } ?: DEFAULT_PERIOD)
-        val chartSpec = RaceWindowSettings.SPEC_BY_KEY.getValue("chart")
-        val periodFrom = PeriodChoice.range(period, params["from"], params["till"]).from
-        val periodWeeks = periodFrom?.let { (ChronoUnit.DAYS.between(it, LocalDate.now()) / 7 + 1).toInt() } ?: chartSpec.max
-        val w = if (params["chart"].isNullOrBlank()) explicit.copy(chartWeeks = periodWeeks.coerceIn(chartSpec.min, chartSpec.max)) else explicit
+        val w = raceWindows(params, explicit)
         val o = service.overview(w)
         val page: RacePage = RacePageBuilder.build(o)
         model.addAttribute("stravaUsed", caps.stravaUsed())
@@ -109,10 +124,7 @@ class RaceController(
         // window under "Instellingen voor deze berekening" keeps winning.
         val explicit = RaceWindowSettings.from(params)
         val period = PeriodChoice.normalize(params["period"]?.takeIf { it.isNotBlank() } ?: DEFAULT_PERIOD)
-        val progressSpec = RaceWindowSettings.SPEC_BY_KEY.getValue("progress")
-        val periodFrom = PeriodChoice.range(period, params["from"], params["till"]).from
-        val periodDays = periodFrom?.let { (ChronoUnit.DAYS.between(it, LocalDate.now()) + 1).toInt() } ?: progressSpec.max
-        val w = if (params["progress"].isNullOrBlank()) explicit.copy(progressDays = periodDays.coerceIn(progressSpec.min, progressSpec.max)) else explicit
+        val w = prepWindows(params, explicit)
         val goalId = params["goal"]?.trim()?.toLongOrNull()
         val o = service.overview(w, goalId)
         val page: PrepPage = PrepPageBuilder.build(o)
@@ -171,8 +183,15 @@ class RaceController(
     @GetMapping("/race/data")
     @ResponseBody
     fun data(@RequestParam params: Map<String, String>): RaceData {
-        val w = RaceWindowSettings.from(params)
-        return RaceData(service.overview(w), service.history(w))
+        val explicit = RaceWindowSettings.from(params)
+        if (params["view"] == "prep") {
+            val w = prepWindows(params, explicit)
+            val o = service.overview(w, params["goal"]?.trim()?.toLongOrNull())
+            return RaceData(o, service.history(w), PrepPageBuilder.build(o).charts)
+        }
+        val w = raceWindows(params, explicit)
+        val o = service.overview(w)
+        return RaceData(o, service.history(w), RacePageBuilder.build(o).charts)
     }
 
     @PostMapping("/race/goal")

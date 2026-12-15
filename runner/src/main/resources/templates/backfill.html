@@ -6,21 +6,52 @@
 
     <section class="card" aria-labelledby="h-progress">
         <h2 id="h-progress">Voortgang</h2>
-        <p class="lead" th:switch="${phase}">
+        <p class="lead" id="backfillPhase" th:switch="${phase}">
             <span th:case="'DONE'">Klaar: alles is opgehaald.</span>
             <span th:case="'PAUSED'">Gepauzeerd. Strava laat per dag maar een beperkt aantal opvragen toe, dus de rest volgt automatisch morgen.</span>
             <span th:case="'FAILED'">Er ging iets mis. Het wordt morgen automatisch opnieuw geprobeerd.</span>
             <span th:case="*">Bezig met ophalen...</span>
         </p>
         <div class="stat-grid">
-            <div class="stat"><span class="label">Activiteiten gevonden</span><span class="value" th:text="${activities}">0</span></div>
-            <div class="stat"><span class="label">Hardlooptrainingen met detail</span><span class="value" th:text="${runsWithDetail} + ' van ' + ${runs}">0 van 0</span></div>
+            <div class="stat"><span class="label">Activiteiten gevonden</span><span class="value" id="backfillActivities" th:text="${activities}">0</span></div>
+            <div class="stat"><span class="label">Hardlooptrainingen met detail</span><span class="value" id="backfillRunsWithDetail" th:text="${runsWithDetail} + ' van ' + ${runs}">0 van 0</span></div>
         </div>
-        <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" th:attr="aria-valuenow=${percent}">
-            <span class="progress-fill" th:style="'width:' + ${percent} + '%'"></span>
+        <div class="progress" id="backfillBar" role="progressbar" aria-valuemin="0" aria-valuemax="100" th:attr="aria-valuenow=${percent}">
+            <span class="progress-fill" id="backfillFill" th:style="'width:' + ${percent} + '%'"></span>
         </div>
         <div class="card-foot"><a class="btn btn-primary" href="/">Naar Vandaag</a></div>
     </section>
-    <script th:if="${active}">setTimeout(function () { location.reload(); }, 10000);</script>
+    <script th:if="${active}">
+        document.addEventListener('DOMContentLoaded', function () {
+            var bars = {
+                DONE: 'Klaar: alles is opgehaald.',
+                PAUSED: 'Gepauzeerd. Strava laat per dag maar een beperkt aantal opvragen toe, dus de rest volgt automatisch morgen.',
+                FAILED: 'Er ging iets mis. Het wordt morgen automatisch opnieuw geprobeerd.',
+                QUEUED: 'Bezig met ophalen...',
+                RUNNING: 'Bezig met ophalen...'
+            };
+            var phase = document.getElementById('backfillPhase');
+            var activities = document.getElementById('backfillActivities');
+            var runs = document.getElementById('backfillRunsWithDetail');
+            var bar = document.getElementById('backfillBar');
+            var fill = document.getElementById('backfillFill');
+            var poll = null;
+            function refresh() {
+                fetch('/backfill/progress', { headers: { 'Accept': 'application/json' } })
+                    .then(function (r) { return r.ok ? r.json() : null; })
+                    .then(function (p) {
+                        if (!p) return;
+                        phase.textContent = bars[p.phase] || bars.RUNNING;
+                        activities.textContent = p.activities;
+                        runs.textContent = p.runsWithDetail + ' van ' + p.runs;
+                        bar.setAttribute('aria-valuenow', p.percent);
+                        fill.style.width = p.percent + '%';
+                        if (!p.active && poll) { clearInterval(poll); poll = null; }
+                    })
+                    .catch(function () {});
+            }
+            poll = setInterval(refresh, 3000);
+        });
+    </script>
 </th:block>
 </html>

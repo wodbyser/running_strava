@@ -582,14 +582,28 @@
         spec = normalize(spec);
         if (!spec.labels && !spec.series.length) return null;
 
-        var handle = { canvas: canvas, spec: spec, chart: null };
+        // Redrawing the same canvas after a period change: stop the old lazy observer and chart first.
+        var previous = canvas.__rcHandle;
+        if (previous) {
+            if (previous.observer) previous.observer.disconnect();
+            if (previous.chart) {
+                try { previous.chart.destroy(); } catch (e) { /* already gone */ }
+                // A chart destroyed by a period change must not stay in the retheme list.
+                var at = (RC.charts || []).indexOf(previous.chart);
+                if (at >= 0) RC.charts.splice(at, 1);
+            }
+            canvas.__rcHandle = null;
+        }
+        var box = canvas.closest ? canvas.closest('.chart-box') : null;
+        if (box) box.classList.add('is-pending');
+
+        var handle = { canvas: canvas, spec: spec, chart: null, observer: null };
         var created = false;
-        var observer = null;
 
         function create() {
             if (created) return;
             created = true;
-            if (observer) { observer.disconnect(); observer = null; }
+            if (handle.observer) { handle.observer.disconnect(); handle.observer = null; }
 
             var datasets = bandDatasets(spec);
             var pointsMode = spec.series.some(function (s) { return s.kind === 'scatter' || s.points; });
@@ -749,6 +763,7 @@
                 }]
             });
             handle.chart = chart;
+            if (box) box.classList.remove('is-pending');
 
             // One switch: the same length before this period, as a grey line behind the current one.
             if (previousSet) {
@@ -766,14 +781,22 @@
             }
         }
 
-        // Only draw what is visible (a ten-chart page must not build ten charts on load).
-        if ('IntersectionObserver' in window && spec.immediate !== true) {
-            observer = new IntersectionObserver(function (entries) {
+        // Only draw what is visible (a ten-chart page must not build ten charts on load). A chart that is
+        // already on screen is built at once; the observer handles charts below the fold or in a closed section.
+        function visibleNow() {
+            var r = canvas.getBoundingClientRect();
+            if (!r.width || !r.height) return false;
+            var h = window.innerHeight || document.documentElement.clientHeight || 0;
+            return r.bottom >= -240 && r.top <= h + 240;
+        }
+        canvas.__rcHandle = handle;
+        if ('IntersectionObserver' in window && spec.immediate !== true && !visibleNow()) {
+            handle.observer = new IntersectionObserver(function (entries) {
                 for (var i = 0; i < entries.length; i++) {
                     if (entries[i].isIntersecting) { create(); return; }
                 }
             }, { rootMargin: '240px 0px' });
-            observer.observe(canvas);
+            handle.observer.observe(canvas);
         } else {
             create();
         }
@@ -782,4 +805,92 @@
 
     /** The period list of a week or month, for a chart that has no run to open. */
     RC.periodUrl = function (from, till, type) { return RC.rangeUrl(from, till, type); };
+
+    /* ---------- period changes without a full reload (improvement plan 3.7) ---------- */
+
+    /**
+     * Turns a period filter form into a small JSON fetch: the page passes its own `apply(json)` which rebuilds the
+     * charts, and the URL is updated with pushState so sharing and the back button keep working. On popstate the
+     * previous URL is fetched and redrawn. If the fetch fails the browser navigates normally, so the page never breaks.
+     *
+     * options: { form, dataUrl, apply(json), ignoreSubmit(event) }
+     */
+    RC.bindPeriod = function (options) {
+        options = options || {};
+        var form = typeof options.form === 'string' ? document.querySelector(options.form) : options.form;
+        if (!form || !window.fetch || !window.history || !window.history.pushState) return;
+        var dataUrl = options.dataUrl || form.getAttribute('action');
+        var pageUrl = form.getAttribute('action') || window.location.pathname;
+        var initialSelect = form.querySelector('select[name="period"]');
+        var initialPeriod = initialSelect ? initialSelect.value : null;
+
+        function collect() {
+            var params = new URLSearchParams();
+            Array.prototype.forEach.call(form.elements, function (el) {
+                if (!el.name || el.disabled || !el.getAttribute) return;
+                if (el.type === 'submit' || el.type === 'button' || el.type === 'file') return;
+                if ((el.type === 'checkbox' || el.type === 'radio') && !el.checked) return;
+                var value = el.value == null ? '' : el.value;
+                if (value === '' && (el.name === 'from' || el.name === 'till')) return;
+                params.set(el.name, value);
+            });
+            return params.toString();
+        }
+
+        function fetchJson(query) {
+            var full = new URLSearchParams(query || '');
+            if (options.extra) Object.keys(options.extra).forEach(function (k) { full.set(k, options.extra[k]); });
+            var qs = full.toString();
+            var sep = dataUrl.indexOf('?') >= 0 ? '&' : '?';
+            var url = dataUrl + (qs ? sep + qs : '');
+            return fetch(url, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+                .then(function (r) {
+                    if (!r.ok) throw new Error('http ' + r.status);
+                    return r.json();
+                });
+        }
+
+        function run(query, push) {
+            form.setAttribute('aria-busy', 'true');
+            fetchJson(query).then(function (json) {
+                options.apply(json, query);
+                form.removeAttribute('aria-busy');
+                if (!push) return;
+                var target = new URL(pageUrl + (query ? '?' + query : ''), window.location.href);
+                if (target.pathname + target.search !== window.location.pathname + window.location.search) {
+                    window.history.pushState({ rcPeriod: true }, '', target.pathname + target.search + target.hash);
+                }
+            }).catch(function () {
+                form.removeAttribute('aria-busy');
+                window.location.href = pageUrl + (query ? '?' + query : '');
+            });
+        }
+
+        function syncForm(params) {
+            var select = form.querySelector('select[name="period"]');
+            if (select) {
+                var value = params.get('period') || initialPeriod;
+                if (value) select.value = value;
+                var targetId = select.getAttribute('data-custom-target');
+                var target = targetId ? document.getElementById(targetId) : null;
+                if (target) target.classList.toggle('is-hidden', select.value !== 'custom');
+            }
+            var from = form.querySelector('input[name="from"]');
+            if (from) from.value = params.get('from') || '';
+            var till = form.querySelector('input[name="till"]');
+            if (till) till.value = params.get('till') || '';
+        }
+
+        form.addEventListener('submit', function (event) {
+            if (options.ignoreSubmit && options.ignoreSubmit(event)) return;
+            event.preventDefault();
+            run(collect(), true);
+        });
+
+        window.addEventListener('popstate', function () {
+            var query = window.location.search.replace(/^\?/, '');
+            syncForm(new URLSearchParams(query));
+            run(query, false);
+        });
+    };
 })();

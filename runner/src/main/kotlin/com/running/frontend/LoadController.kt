@@ -27,7 +27,7 @@ class LoadController(
     private val markers: ChartMarkers,
 ) {
 
-    data class LoadData(val overview: LoadOverview, val response: LoadResponse)
+    data class LoadData(val overview: LoadOverview, val response: LoadResponse, val charts: Map<String, Any?>)
 
     @GetMapping("/load")
     fun overview(model: Model, @RequestParam params: Map<String, String>): String {
@@ -35,10 +35,7 @@ class LoadController(
         // hand under "Instellingen voor deze berekening" keeps winning, so one choice never silently undoes the other.
         val explicit = LoadWindowSettings.from(params)
         val period = PeriodChoice.normalize(params["period"]?.takeIf { it.isNotBlank() } ?: DEFAULT_PERIOD)
-        val chartSpec = LoadWindowSettings.SPEC_BY_KEY.getValue("chart")
-        val range = PeriodChoice.range(period, params["from"], params["till"])
-        val periodDays = range.from?.let { (ChronoUnit.DAYS.between(it, LocalDate.now()) + 1).toInt() } ?: chartSpec.max
-        val w = if (params["chart"].isNullOrBlank()) explicit.copy(chartDays = periodDays.coerceIn(chartSpec.min, chartSpec.max)) else explicit
+        val w = windows(params, explicit, period)
         val o = service.overview(w)
         val pain = o.days.firstOrNull()?.let { painService.between(it.date, o.today) }.orEmpty()
         model.addAttribute("title", "Belasting")
@@ -87,8 +84,18 @@ class LoadController(
     @GetMapping("/load/data")
     @ResponseBody
     fun data(@RequestParam params: Map<String, String>): LoadData {
-        val (o, r) = service.both(LoadWindowSettings.from(params))
-        return LoadData(o, r)
+        val (o, r) = service.both(windows(params, LoadWindowSettings.from(params), null))
+        val pain = o.days.firstOrNull()?.let { painService.between(it.date, o.today) }.orEmpty()
+        return LoadData(o, r, LoadPageBuilder.charts(o, pain))
+    }
+
+    /** The calculation windows for this request: the period sets the chart window unless the user typed `chart`. */
+    private fun windows(params: Map<String, String>, explicit: LoadWindows, periodValue: String?): LoadWindows {
+        val period = periodValue ?: PeriodChoice.normalize(params["period"]?.takeIf { it.isNotBlank() } ?: DEFAULT_PERIOD)
+        val chartSpec = LoadWindowSettings.SPEC_BY_KEY.getValue("chart")
+        val range = PeriodChoice.range(period, params["from"], params["till"])
+        val periodDays = range.from?.let { (ChronoUnit.DAYS.between(it, LocalDate.now()) + 1).toInt() } ?: chartSpec.max
+        return if (params["chart"].isNullOrBlank()) explicit.copy(chartDays = periodDays.coerceIn(chartSpec.min, chartSpec.max)) else explicit
     }
 
     private fun windowModel(model: Model, w: LoadWindows, path: String) {

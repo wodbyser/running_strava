@@ -271,143 +271,157 @@
     <div th:replace="~{fragments :: glossary(${glossary})}"/>
 
     <script th:inline="javascript">
+document.addEventListener('DOMContentLoaded', function () {
+
         /* Every time chart on this page is the one building block RC.timeChart (improvement plan 3.3): the page only
            says what the data is. Hover, tooltip, click target and the race and pain markers come from /js/charts.js. */
         (function () {
             if (!window.RC || !window.RC.timeChart) return;
-            var C = /*[[${p.charts}]]*/ {};
-            var RACES = /*[[${raceMarkers}]]*/ [];
-            var PAIN = /*[[${painMarkers}]]*/ [];
-            var shared = (RACES.length || PAIN.length) ? { races: RACES, pain: PAIN } : null;
-            var NORMAL = '#8aa6a0', HIGH = '#c2410c', LOW = '#d99a1c';
-            function weekUrls(starts) { return starts.map(function (s) { return RC.rangeUrl(s, RC.addDays(s, 6)); }); }
-            function dayUrl(labels, hasRun) {
-                return function (i) { return hasRun(i) ? RC.rangeUrl(labels[i], labels[i]) : '/recovery?date=' + labels[i]; };
-            }
+            function draw(C) {
+                var RACES = /*[[${raceMarkers}]]*/ [];
+                var PAIN = /*[[${painMarkers}]]*/ [];
+                var shared = (RACES.length || PAIN.length) ? { races: RACES, pain: PAIN } : null;
+                var NORMAL = '#8aa6a0', HIGH = '#c2410c', LOW = '#d99a1c';
+                function weekUrls(starts) { return starts.map(function (s) { return RC.rangeUrl(s, RC.addDays(s, 6)); }); }
+                function dayUrl(labels, hasRun) {
+                    return function (i) { return hasRun(i) ? RC.rangeUrl(labels[i], labels[i]) : '/recovery?date=' + labels[i]; };
+                }
 
-            /* 1. Belasting per dag, with the load of the last days, the average week before it and the own norm. */
-            var L = C.load;
-            if (L && document.getElementById('cLoad')) {
-                RC.timeChart('cLoad', {
-                    grain: 'day', labels: L.labels, dates: L.labels, stacked: true, unit: 'punten', digits: 0,
-                    yTitle: 'Belasting per dag (punten)', yShort: 'dag', y2Title: 'Belasting per week (punten)', y2Short: 'week',
-                    names: L.names, markers: shared, hatchGaps: false,
-                    titleFor: function (i) { return RC.dateFull(L.labels[i]) + (L.labels[i] === L.today ? ' (loopt nog)' : ''); },
-                    urlFor: dayUrl(L.labels, function (i) { return !!L.names[i]; }),
-                    band: L.bandHigh == null ? null : {
-                        axis: 'y2', label: 'Eigen norm laatste dagen',
-                        low: L.labels.map(function () { return L.bandLow; }), high: L.labels.map(function () { return L.bandHigh; })
-                    },
-                    series: [
-                        { label: 'Runs', values: L.run, color: 'blue', bar: true },
-                        { label: 'Andere sport', values: L.other, color: '#8a5cc2', bar: true },
-                        { label: 'Geen hartslagdata', values: L.unknown.map(function (u) { return u ? 4 : null; }), color: 'light', bar: true,
-                            unit: '', format: function () { return 'onbekend, geen 0'; } },
-                        { label: 'Laatste ' + L.acuteDays + ' dagen', values: L.acute, color: 'orange', axis: 'y2', width: 2, radius: 0 },
-                        { label: 'Gemiddelde week daarvoor (' + L.chronicDays + ' dagen)', values: L.chronic, color: 'ink', axis: 'y2', width: 2, radius: 0, dash: [6, 3] }
-                    ]
-                });
-            }
-
-            /* 2. Opbouw per week: one bar per week, coloured by how it compares with your own weeks. */
-            var W = C.weeks;
-            if (W && document.getElementById('cWeeks')) {
-                RC.timeChart('cWeeks', {
-                    grain: 'week', labels: W.labels, dates: W.labels, unit: 'punten', digits: 0, markers: shared,
-                    yTitle: 'Belasting per week (punten)', yShort: 'punten', rangeUrls: weekUrls(W.labels),
-                    series: [
-                        { label: 'Belasting per week', values: W.trimp, bar: true,
-                            colors: W.levels.map(function (l) { return l === 'HIGH' ? HIGH : l === 'LOW' ? LOW : l === 'OPEN' ? '#d5dde0' : NORMAL; }) },
-                        { label: 'Gemiddelde van de 4 weken ervoor', values: W.mean4, color: 'ink', dash: [6, 3], width: 2, radius: 0 }
-                    ]
-                });
-                [ ['cKm', W.km, 'blue', 'km', 1], ['cHours', W.hours, 'accent', 'uur', 1], ['cHard', W.hard, 'orange', 'min', 0] ].forEach(function (m) {
-                    if (!document.getElementById(m[0])) return;
-                    RC.timeChart(m[0], {
-                        grain: 'week', labels: W.labels, dates: W.labels, unit: m[3], digits: m[4], legend: false, maxTicks: 6, markers: shared,
-                        rangeUrls: weekUrls(W.labels), series: [{ label: m[3], values: m[1], color: m[2], bar: true }]
+                /* 1. Belasting per dag, with the load of the last days, the average week before it and the own norm. */
+                var L = C.load;
+                if (L && document.getElementById('cLoad')) {
+                    RC.timeChart('cLoad', {
+                        grain: 'day', labels: L.labels, dates: L.labels, stacked: true, unit: 'punten', digits: 0,
+                        yTitle: 'Belasting per dag (punten)', yShort: 'dag', y2Title: 'Belasting per week (punten)', y2Short: 'week',
+                        names: L.names, markers: shared, hatchGaps: false,
+                        titleFor: function (i) { return RC.dateFull(L.labels[i]) + (L.labels[i] === L.today ? ' (loopt nog)' : ''); },
+                        urlFor: dayUrl(L.labels, function (i) { return !!L.names[i]; }),
+                        band: L.bandHigh == null ? null : {
+                            axis: 'y2', label: 'Eigen norm laatste dagen',
+                            low: L.labels.map(function () { return L.bandLow; }), high: L.labels.map(function () { return L.bandHigh; })
+                        },
+                        series: [
+                            { label: 'Runs', values: L.run, color: 'blue', bar: true },
+                            { label: 'Andere sport', values: L.other, color: '#8a5cc2', bar: true },
+                            { label: 'Geen hartslagdata', values: L.unknown.map(function (u) { return u ? 4 : null; }), color: 'light', bar: true,
+                                unit: '', format: function () { return 'onbekend, geen 0'; } },
+                            { label: 'Laatste ' + L.acuteDays + ' dagen', values: L.acute, color: 'orange', axis: 'y2', width: 2, radius: 0 },
+                            { label: 'Gemiddelde week daarvoor (' + L.chronicDays + ' dagen)', values: L.chronic, color: 'ink', axis: 'y2', width: 2, radius: 0, dash: [6, 3] }
+                        ]
                     });
-                });
-            }
+                }
 
-            /* 3. Soorten belasting, each as a percentage of your usual week. */
-            var K = C.components;
-            if (K && document.getElementById('cComponents')) {
-                RC.timeChart('cComponents', {
-                    grain: 'week', labels: K.labels, dates: K.labels, unit: '%', digits: 0, markers: shared,
-                    yTitle: 'Procent van je gewone week', yShort: '%', rangeUrls: weekUrls(K.labels),
-                    series: [
-                        { label: '100 % = je gewone week', values: K.labels.map(function () { return 100; }), color: 'muted', dash: [4, 4], width: 1, radius: 0 },
-                        { label: 'Cardiovasculair', values: K.cardio, color: 'blue', width: 2, radius: 0 },
-                        { label: 'Mechanisch (schatting)', values: K.mechanical, color: 'accent', width: 2, radius: 0, estimate: true },
-                        { label: 'Harde tijd (zone 4-5)', values: K.hard, color: 'orange', width: 2, radius: 0 },
-                        { label: 'Looptijd', values: K.hours, color: 'muted', width: 2, radius: 0 }
-                    ]
-                });
-            }
+                /* 2. Opbouw per week: one bar per week, coloured by how it compares with your own weeks. */
+                var W = C.weeks;
+                if (W && document.getElementById('cWeeks')) {
+                    RC.timeChart('cWeeks', {
+                        grain: 'week', labels: W.labels, dates: W.labels, unit: 'punten', digits: 0, markers: shared,
+                        yTitle: 'Belasting per week (punten)', yShort: 'punten', rangeUrls: weekUrls(W.labels),
+                        series: [
+                            { label: 'Belasting per week', values: W.trimp, bar: true,
+                                colors: W.levels.map(function (l) { return l === 'HIGH' ? HIGH : l === 'LOW' ? LOW : l === 'OPEN' ? '#d5dde0' : NORMAL; }) },
+                            { label: 'Gemiddelde van de 4 weken ervoor', values: W.mean4, color: 'ink', dash: [6, 3], width: 2, radius: 0 }
+                        ]
+                    });
+                    [ ['cKm', W.km, 'blue', 'km', 1], ['cHours', W.hours, 'accent', 'uur', 1], ['cHard', W.hard, 'orange', 'min', 0] ].forEach(function (m) {
+                        if (!document.getElementById(m[0])) return;
+                        RC.timeChart(m[0], {
+                            grain: 'week', labels: W.labels, dates: W.labels, unit: m[3], digits: m[4], legend: false, maxTicks: 6, markers: shared,
+                            rangeUrls: weekUrls(W.labels), series: [{ label: m[3], values: m[1], color: m[2], bar: true }]
+                        });
+                    });
+                }
 
-            /* 4. Belasting en herstel: the same days under one another. Pain logs are the shared dots on the axis. */
-            var T = C.timeline;
-            if (T) {
-                var tlUrl = dayUrl(T.labels, function (i) { return T.load[i] != null && T.load[i] > 0; });
-                RC.timeChart('cTlLoad', {
-                    grain: 'day', labels: T.labels, dates: T.labels, unit: 'punten', digits: 0, legend: false, markers: shared,
-                    yTitle: 'Belasting (punten)', yShort: 'punten', urlFor: tlUrl, names: T.painNames,
-                    series: [{ label: 'Belasting', values: T.load, color: 'blue', bar: true }]
-                });
-                RC.timeChart('cTlDev', {
-                    grain: 'day', labels: T.labels, dates: T.labels, legend: false, markers: shared, yMax: 4, yStep: 1,
-                    yTitle: 'Waarden buiten je norm (van 4)', yShort: 'van 4', urlFor: tlUrl, hatchGaps: false,
-                    series: [{
-                        label: 'Herstelwaarden buiten je norm',
-                        values: T.deviating.map(function (v) { return v === null ? 0.3 : Math.max(v, 0.08); }),
-                        colors: T.deviating.map(function (v, i) { return v === null ? '#c9d1d8' : T.strong[i] ? '#7a1d10' : v === 0 ? '#2f8f5b' : v === 1 ? '#d99a1c' : '#c2410c'; }),
-                        bar: true, unit: '',
-                        format: function (value, raw, i) {
-                            var v = T.deviating[i];
-                            return v === null ? 'te weinig data die ochtend' : v + ' van 4 buiten je norm' + (T.strong[i] ? ' (waarvan een sterk)' : '');
-                        }
-                    }]
-                });
-                RC.timeChart('cTlSleep', {
-                    grain: 'day', labels: T.labels, dates: T.labels, unit: 'min onder je doel', digits: 0, legend: false, markers: shared,
-                    yTitle: 'Minuten onder je slaapdoel', yShort: 'min', urlFor: tlUrl,
-                    series: [{ label: 'Slaaptekort', values: T.sleepShort, color: 'muted', bar: true }]
-                });
-            }
+                /* 3. Soorten belasting, each as a percentage of your usual week. */
+                var K = C.components;
+                if (K && document.getElementById('cComponents')) {
+                    RC.timeChart('cComponents', {
+                        grain: 'week', labels: K.labels, dates: K.labels, unit: '%', digits: 0, markers: shared,
+                        yTitle: 'Procent van je gewone week', yShort: '%', rangeUrls: weekUrls(K.labels),
+                        series: [
+                            { label: '100 % = je gewone week', values: K.labels.map(function () { return 100; }), color: 'muted', dash: [4, 4], width: 1, radius: 0 },
+                            { label: 'Cardiovasculair', values: K.cardio, color: 'blue', width: 2, radius: 0 },
+                            { label: 'Mechanisch (schatting)', values: K.mechanical, color: 'accent', width: 2, radius: 0, estimate: true },
+                            { label: 'Harde tijd (zone 4-5)', values: K.hard, color: 'orange', width: 2, radius: 0 },
+                            { label: 'Looptijd', values: K.hours, color: 'muted', width: 2, radius: 0 }
+                        ]
+                    });
+                }
 
-            /* 5. Afwisseling: weekly load as bars, the monotony of complete weeks as the line. */
-            var m = document.getElementById('cMono');
-            if (m && W) {
-                var wk = W.labels.map(function (l, i) { return i; }).filter(function (i) { return W.complete[i]; });
-                var lab = wk.map(function (i) { return W.labels[i]; });
-                RC.timeChart('cMono', {
-                    grain: 'week', labels: lab, dates: lab, markers: shared, digits: 0,
-                    yTitle: 'Belasting per week (punten)', yShort: 'punten', y2Title: 'Monotonie', y2Short: 'mon.', rangeUrls: weekUrls(lab),
-                    series: [
-                        { label: 'Belasting per week', values: wk.map(function (i) { return W.trimp[i]; }), color: 'rgba(138,166,160,0.55)', bar: true, unit: 'punten' },
-                        { label: 'Monotonie', values: wk.map(function (i) { return W.monotony[i]; }), color: 'orange', axis: 'y2', width: 2.5, radius: 4, hollow: true, digits: 2 }
-                    ]
-                });
-            }
+                /* 4. Belasting en herstel: the same days under one another. Pain logs are the shared dots on the axis. */
+                var T = C.timeline;
+                if (T) {
+                    var tlUrl = dayUrl(T.labels, function (i) { return T.load[i] != null && T.load[i] > 0; });
+                    RC.timeChart('cTlLoad', {
+                        grain: 'day', labels: T.labels, dates: T.labels, unit: 'punten', digits: 0, legend: false, markers: shared,
+                        yTitle: 'Belasting (punten)', yShort: 'punten', urlFor: tlUrl, names: T.painNames,
+                        series: [{ label: 'Belasting', values: T.load, color: 'blue', bar: true }]
+                    });
+                    RC.timeChart('cTlDev', {
+                        grain: 'day', labels: T.labels, dates: T.labels, legend: false, markers: shared, yMax: 4, yStep: 1,
+                        yTitle: 'Waarden buiten je norm (van 4)', yShort: 'van 4', urlFor: tlUrl, hatchGaps: false,
+                        series: [{
+                            label: 'Herstelwaarden buiten je norm',
+                            values: T.deviating.map(function (v) { return v === null ? 0.3 : Math.max(v, 0.08); }),
+                            colors: T.deviating.map(function (v, i) { return v === null ? '#c9d1d8' : T.strong[i] ? '#7a1d10' : v === 0 ? '#2f8f5b' : v === 1 ? '#d99a1c' : '#c2410c'; }),
+                            bar: true, unit: '',
+                            format: function (value, raw, i) {
+                                var v = T.deviating[i];
+                                return v === null ? 'te weinig data die ochtend' : v + ' van 4 buiten je norm' + (T.strong[i] ? ' (waarvan een sterk)' : '');
+                            }
+                        }]
+                    });
+                    RC.timeChart('cTlSleep', {
+                        grain: 'day', labels: T.labels, dates: T.labels, unit: 'min onder je doel', digits: 0, legend: false, markers: shared,
+                        yTitle: 'Minuten onder je slaapdoel', yShort: 'min', urlFor: tlUrl,
+                        series: [{ label: 'Slaaptekort', values: T.sleepShort, color: 'muted', bar: true }]
+                    });
+                }
 
-            /* 6. Fitheid-vermoeidheidsmodel: the first stretch is only the build-up of the model, so it is dotted. */
-            var M = C.model;
-            if (M && document.getElementById('cModel')) {
-                var runIn = M.runInUntil;
-                var modelSeries = [
-                    { label: 'Lange termijn (ongeveer 6 weken)', values: M.fitness, color: 'ink', width: 2, radius: 0, dashUntil: runIn },
-                    { label: 'Korte termijn (ongeveer 1 week)', values: M.fatigue, color: 'orange', width: 2, radius: 0, dashUntil: runIn }
-                ];
-                if (M.show) modelSeries.push({ label: 'Verwachte efficiëntie (% van je mediaan)', values: M.predicted, color: 'accent', axis: 'y2', width: 1.5, radius: 0, dash: [2, 3], estimate: true, digits: 1 });
-                RC.timeChart('cModel', {
-                    grain: 'day', labels: M.labels, dates: M.labels, digits: 1, markers: shared, hatchGaps: false,
-                    yTitle: 'Belasting per dag (gemiddeld)', yShort: 'punten',
-                    titleFor: function (i) { return RC.dateFull(M.labels[i]) + (i <= runIn ? ' (opbouwperiode)' : ''); },
-                    series: modelSeries
+                /* 5. Afwisseling: weekly load as bars, the monotony of complete weeks as the line. */
+                var m = document.getElementById('cMono');
+                if (m && W) {
+                    var wk = W.labels.map(function (l, i) { return i; }).filter(function (i) { return W.complete[i]; });
+                    var lab = wk.map(function (i) { return W.labels[i]; });
+                    RC.timeChart('cMono', {
+                        grain: 'week', labels: lab, dates: lab, markers: shared, digits: 0,
+                        yTitle: 'Belasting per week (punten)', yShort: 'punten', y2Title: 'Monotonie', y2Short: 'mon.', rangeUrls: weekUrls(lab),
+                        series: [
+                            { label: 'Belasting per week', values: wk.map(function (i) { return W.trimp[i]; }), color: 'rgba(138,166,160,0.55)', bar: true, unit: 'punten' },
+                            { label: 'Monotonie', values: wk.map(function (i) { return W.monotony[i]; }), color: 'orange', axis: 'y2', width: 2.5, radius: 4, hollow: true, digits: 2 }
+                        ]
+                    });
+                }
+
+                /* 6. Fitheid-vermoeidheidsmodel: the first stretch is only the build-up of the model, so it is dotted. */
+                var M = C.model;
+                if (M && document.getElementById('cModel')) {
+                    var runIn = M.runInUntil;
+                    var modelSeries = [
+                        { label: 'Lange termijn (ongeveer 6 weken)', values: M.fitness, color: 'ink', width: 2, radius: 0, dashUntil: runIn },
+                        { label: 'Korte termijn (ongeveer 1 week)', values: M.fatigue, color: 'orange', width: 2, radius: 0, dashUntil: runIn }
+                    ];
+                    if (M.show) modelSeries.push({ label: 'Verwachte efficiëntie (% van je mediaan)', values: M.predicted, color: 'accent', axis: 'y2', width: 1.5, radius: 0, dash: [2, 3], estimate: true, digits: 1 });
+                    RC.timeChart('cModel', {
+                        grain: 'day', labels: M.labels, dates: M.labels, digits: 1, markers: shared, hatchGaps: false,
+                        yTitle: 'Belasting per dag (gemiddeld)', yShort: 'punten',
+                        titleFor: function (i) { return RC.dateFull(M.labels[i]) + (i <= runIn ? ' (opbouwperiode)' : ''); },
+                        series: modelSeries
+                    });
+                }
+            }
+            var C = /*[[${p.charts}]]*/ {};
+            draw(C);
+            if (window.RC.bindPeriod) {
+                RC.bindPeriod({
+                    form: 'form.filter-row[action="/load"]',
+                    dataUrl: '/load/data',
+                    apply: function (json) { draw(json.charts || {}); }
                 });
             }
         })();
-    </script>
+
+});
+</script>
 </th:block>
 </html>

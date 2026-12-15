@@ -491,6 +491,8 @@
         </th:block>
 
         <script th:inline="javascript" th:if="${v.hasWeeks}">
+document.addEventListener('DOMContentLoaded', function () {
+
             (function () {
                 if (!window.Chart) return;
                 var c = /*[[${v.chart}]]*/ {};
@@ -608,15 +610,21 @@
                 line('cEasyHr', c.easyHrA, c.easyHrB, 'bpm', 0);
                 line('cIntervalEf', c.intervalEfA, c.intervalEfB, 'm per hartslag', 2);
             })();
-        </script>
+
+});
+</script>
     </th:block>
 
     <script>
+document.addEventListener('DOMContentLoaded', function () {
+
         (function () {
             // A link to #wedstrijden opens the folded race picker.
             var panel = document.getElementById('wedstrijden');
             if (panel && window.location.hash === '#wedstrijden') panel.open = true;
         })();
-    </script>
+
+});
+</script>
 </th:block>
 </html>

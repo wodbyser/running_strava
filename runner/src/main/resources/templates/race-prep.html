@@ -143,16 +143,19 @@
     <div th:replace="~{fragments :: glossary(${glossary})}"/>
 
     <script th:inline="javascript">
+document.addEventListener('DOMContentLoaded', function () {
+
         (function () {
             if (!window.Chart) return;
-            var C = /*[[${p.charts}]]*/ {};
+            var RACES = /*[[${raceMarkers}]]*/ [];
+            var PAIN = /*[[${painMarkers}]]*/ [];
+            function draw(C) {
+            C = C || {};
             if (!C.labels || !C.labels.length) return;
             var canvas = document.getElementById('cEvolution');
             if (!canvas) return;
             function mmss(s) { s = Math.round(s); var m = Math.floor(s / 60), r = s % 60; return m + ':' + (r < 10 ? '0' : '') + r; }
             function pace(v) { return mmss(v) + ' per km'; }
-            var RACES = /*[[${raceMarkers}]]*/ [];
-            var PAIN = /*[[${painMarkers}]]*/ [];
             var series = [
                 { label: 'Wekelijkse voorspelling', values: C.predicted, color: 'blue', width: 2, radius: 0, format: pace },
                 { label: 'Dagelijks vastgelegd', values: C.frozen, color: 'accent', showLine: false, radius: 3, format: pace }
@@ -165,7 +168,20 @@
                 markers: (RACES.length || PAIN.length) ? { races: RACES, pain: PAIN } : null,
                 yTitle: 'Tempo per km (omhoog = sneller)', yShort: 'tempo', series: series
             });
+            }
+            var C = /*[[${p.charts}]]*/ {};
+            draw(C);
+            if (window.RC && RC.bindPeriod) {
+                RC.bindPeriod({
+                    form: 'form.filter-row[action="/race/prep"]',
+                    dataUrl: '/race/data',
+                    extra: { view: 'prep' },
+                    apply: function (json) { draw(json.charts || {}); }
+                });
+            }
         })();
-    </script>
+
+});
+</script>
 </th:block>
 </html>

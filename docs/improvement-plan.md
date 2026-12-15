@@ -1805,6 +1805,19 @@ afgewerkt aanvoelt. Per punt staat waar het zit:
 
 ## 3.7. Grafieken en frontendprestaties verbeteren
 
+**Status: geïmplementeerd (15 december 2026).** Chart.js 4.4.7 en de Barlow-lettertypen komen nu uit `static/`
+(`js/vendor/chart.umd.min.js`, `fonts/*.woff2`, `font-display: swap`), dus geen verzoek meer naar een CDN of Google
+Fonts. `window.RC` en het gedeelde navigatie-, tabel-, help-, datum- en laadgedrag staan in `static/js/rc.js` en
+`static/js/charts.js`, met `defer` geladen en door de browser gecachet; pagina's geven alleen data en een `spec` aan
+`RC.timeChart`. `/backfill` polt `/backfill/progress` elke 3 seconden in plaats van de pagina te herladen. Op
+Belasting, Prestaties, Herstel en Wedstrijd werken de periodekeuze en de grafiek opnieuw zonder volledige herlaadbeurt
+(`RC.bindPeriod`, JSON-route, `pushState`; de terugknop werkt). De overige `new Chart(`-aanroepen (Vergelijken,
+Blokken, Reactie op training, de scatter-grafieken van Terugblik) hebben geen tijdas en blijven bewust gewoon
+Chart.js. Grafieken hebben vaste hoogtes uit
+`--chart-h-sm/md/lg` met een skelet, worden pas gemaakt als ze in beeld komen en gebruiken op een telefoon minder
+ticks, korte aslabels en een legenda onder de grafiek. De assen blijven per grootheid gelijk (tempo in min/km met
+omgekeerde as, afstand in km, datums via `RCDate`). De volledige suite (`:core:test :runner:test`) is groen.
+
 **Middel prioriteit --- Frontend**
 
 Naast interactie moeten grafieken betrouwbaar en snel laden. Een

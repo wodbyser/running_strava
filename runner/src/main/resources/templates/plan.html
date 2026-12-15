@@ -245,6 +245,8 @@
     <div th:replace="~{fragments :: glossary(${glossary})}"/>
 
     <script th:inline="javascript" th:if="${v.hasHistory}">
+document.addEventListener('DOMContentLoaded', function () {
+
         (function () {
             if (!window.Chart) return;
             var C = /*[[${v.chart}]]*/ {};
@@ -260,9 +262,13 @@
                 ]
             });
         })();
-    </script>
+
+});
+</script>
 
     <script>
+document.addEventListener('DOMContentLoaded', function () {
+
         // Per day: the structure editor for interval and tempo (steps with their own pace band), a one-line summary
         // that matches the server's wording, and the plain pace fields for every other kind.
         (function () {
@@ -529,6 +535,8 @@
                 sessionStorage.removeItem(draftKey);
             } catch (e) { /* ignore */ }
         })();
-    </script>
+
+});
+</script>
 </th:block>
 </html>
