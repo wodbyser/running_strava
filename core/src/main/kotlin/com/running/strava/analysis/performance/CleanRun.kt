@@ -36,6 +36,7 @@ data class CleanedRun(
 /** Stream cleaning per design section 2.2. Pure, never assumes a 1 Hz stream. */
 object CleanRun {
     const val MAX_GAP_SECONDS = 30.0
+    const val MAX_STALL_SECONDS = 2.0
     const val MIN_HR = 40
     const val MAX_HR = 230
     const val MIN_SPEED_MS = 0.5
@@ -68,18 +69,33 @@ object CleanRun {
         val rawIntervals = ArrayList<Double>()
         class Kept(val t: Double, val dt: Double, val dd: Double, val hr: Int, val k: Int)
         val kept = ArrayList<Kept>()
+        var carryDt = 0.0
+        var carryDd = 0.0
         for (k in 1 until n) {
             val dt = (time[k] - time[k - 1]).toDouble()
             if (dt > 0) rawIntervals += dt
             val dd = (dist[k] - dist[k - 1]).toDouble()
+            // A GPS stall (a second without distance, running again right after) is not standing still: its time goes
+            // to the next sample, otherwise the pace is computed over less time than the distance was run in.
+            val nextDt = if (k + 1 < n) (time[k + 1] - time[k]).toDouble() else 0.0
+            val gpsStall = dt in 0.0..MAX_STALL_SECONDS && dd / dt < MIN_SPEED_MS && nextDt > 0 &&
+                (dist[k + 1] - dist[k]) / nextDt >= MIN_SPEED_MS
             when {
                 dt <= 0 -> drop("dt<=0")
                 dt > MAX_GAP_SECONDS -> drop("gap")
                 hr[k] < MIN_HR || hr[k] > MAX_HR -> drop("hr-range")
                 dropout[k] -> drop("hr-dropout")
                 dd / dt > BestEffortFinder.MAX_SAMPLE_SPEED_MS -> drop("gps-jump")
+                gpsStall -> {
+                    carryDt += dt
+                    carryDd += dd
+                }
                 dd / dt < MIN_SPEED_MS -> drop("standing")
-                else -> kept += Kept(time[k].toDouble(), dt, dd, hr[k], k)
+                else -> {
+                    kept += Kept(time[k].toDouble(), dt + carryDt, dd + carryDd, hr[k], k)
+                    carryDt = 0.0
+                    carryDd = 0.0
+                }
             }
         }
 

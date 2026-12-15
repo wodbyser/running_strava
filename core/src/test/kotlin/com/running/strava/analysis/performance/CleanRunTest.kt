@@ -55,8 +55,16 @@ class CleanRunTest {
 
     @Test
     fun `standing below 0_5 m per s is dropped, 0_5 is kept`() {
-        assertEquals(1, clean(base(10, 4 to Row(1, 0.4, 150))).dropped["standing"])
+        assertEquals(2, clean(base(10, 4 to Row(1, 0.4, 150), 5 to Row(1, 0.4, 150), 6 to Row(1, 0.4, 150))).dropped["standing"])
         assertEquals(10, clean(base(10, 4 to Row(1, 0.5, 150))).samples.size)
+    }
+
+    @Test
+    fun `a one second GPS stall keeps its time instead of being dropped`() {
+        val c = clean(base(10, 4 to Row(1, 0.0, 150)))
+        assertNull(c.dropped["standing"])
+        assertEquals(9, c.samples.size)
+        assertEquals(10.0, c.validSeconds, 1e-9)
     }
 
     private fun withIdenticalRun(length: Int): List<Row> =

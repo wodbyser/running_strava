@@ -386,7 +386,8 @@ object PlanPageBuilder {
             hasPlan = plan != null,
             isRest = plan?.kind?.isRest == true,
             planName = plan?.kind?.name ?: "",
-            km = plan?.distanceKm?.let { f(it) } ?: "",
+            // An <input type="number"> only accepts a dot; the Dutch comma would show an empty field.
+            km = plan?.distanceKm?.let { "%.1f".format(java.util.Locale.ROOT, it).removeSuffix(".0") } ?: "",
             note = plan?.note ?: "",
             estimate = when {
                 plan == null || plan.kind.isRest -> null

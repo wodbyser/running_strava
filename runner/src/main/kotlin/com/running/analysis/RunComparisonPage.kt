@@ -475,7 +475,7 @@ object RunComparisonPage {
         }
         CompareAspect.DECOUPLING -> "Hoeveel meter per hartslag je in de tweede helft verloor tegenover de eerste. Lager = je hield je efficiëntie beter vast. " +
             "Vuistregel bij coaches: onder 5 %. Onder 0 % verloor je niets; dat telt als even goed, want een sterk negatief cijfer wijst eerder op een trage start dan op een betere run."
-        CompareAspect.EVENNESS -> "Hoeveel je tempo verschilde tussen blokken van 5 minuten na de opwarming. Lager = gelijkmatiger gelopen. Niet voor intervaltrainingen."
+        CompareAspect.EVENNESS -> "Hoeveel je tempo verschilde tussen blokken van 5 minuten na de opwarming (bij een wedstrijd telt de hele run). Lager = gelijkmatiger gelopen. Niet voor intervaltrainingen."
         CompareAspect.REP_SPEED -> "Gemiddeld tempo over alle herkende reps (pauzes niet meegeteld). Alleen eerlijk bij dezelfde opbouw, want kortere reps loop je sneller."
         CompareAspect.REP_EVENNESS -> "De variatiecoëfficiënt van de reptempo's (standaardafwijking / gemiddelde). Lager = gelijkmatiger. " +
             "De app gebruikt per intervaltype eigen grenzen en laat reps van een andere lengte buiten beschouwing."

@@ -232,7 +232,8 @@ class PerformanceService(
     }
 
     private fun compute(a: Activity, laps: List<Lap>, maxHr: Int?): RunAnalysis {
-        val cfg = config
+        // A race is run flat out from the first to the last metre: no warm-up or cool-down to skip.
+        val cfg = if (a.workoutType == 1) config.copy(warmupMinutes = 0) else config
         val stream = activityRepository.findStreams(a.id)
         val elevationPerKm = TerrainClass.elevationPerKm(a)
         val baseline = PersonalBaselines.of(activityRepository, garminRepository, overrides)

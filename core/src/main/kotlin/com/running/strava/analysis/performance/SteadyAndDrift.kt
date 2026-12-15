@@ -123,7 +123,8 @@ object SteadyRun {
             .mapNotNull { Series.avgSpeed(it) }
         val cv = if (blockSpeeds.size >= 2) Stats.cv(blockSpeeds) else null
         // The comparison page and the training rating share this spread; the CV above only decides "steady".
-        val paceSpread = Evenness.spreadPctFromSpeeds(blockSpeeds)
+        // One or two blocks say nothing about evenness (a single block always gives 0.0 %).
+        val paceSpread = if (blockSpeeds.size >= Evenness.MIN_SEGMENTS) Evenness.spreadPctFromSpeeds(blockSpeeds) else null
 
         val failure = when {
             cleaned.coverage < config.minHrCoverage -> SteadyFailure.HR_COVERAGE
