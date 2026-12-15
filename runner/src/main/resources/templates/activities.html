@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
-    <div th:replace="~{fragments :: pageHead('Trainingen', ${total + ' trainingen gevonden'}, null, null)}"/>
+    <div th:replace="~{fragments :: pageHead('Alle trainingen', ${total + ' trainingen gevonden'}, null, null)}"/>
 
     <th:block th:replace="~{fragments :: tabs('trainingen', 'activities')}"/>
     <div class="filter-bar" th:if="${filterIds != null}" role="status">
@@ -91,11 +91,11 @@
                     <td class="num" data-label="Afstand" th:text="${a.distance}">-</td>
                     <td class="num" data-label="Tempo" th:text="${a.pace}">-</td>
                     <td class="num" data-label="HR gem" th:text="${a.avgHr}">-</td>
-                    <td class="num stack-hide" data-label="HR max" th:text="${a.maxHr ?: '-'}">-</td>
-                    <td class="num stack-hide" data-label="Cadans" th:text="${a.cadence ?: '-'}">-</td>
+                    <td class="num stack-hide" data-label="HR max" th:text="${a.maxHr ?: 'geen meting'}" th:classappend="${a.maxHr == null} ? 'no-measure' : ''">-</td>
+                    <td class="num stack-hide" data-label="Cadans" th:text="${a.cadence ?: 'geen meting'}" th:classappend="${a.cadence == null} ? 'no-measure' : ''">-</td>
                     <td class="num stack-hide" data-label="Elevatie" th:text="${a.elevation}">-</td>
                     <td class="num" data-label="Duur" th:text="${a.duration}">-</td>
-                    <td class="num stack-hide" data-label="Suffer" th:text="${a.sufferScore ?: '-'}">-</td>
+                    <td class="num stack-hide" data-label="Suffer" th:text="${a.sufferScore ?: 'geen meting'}" th:classappend="${a.sufferScore == null} ? 'no-measure' : ''">-</td>
                 </tr>
                 <tr th:if="${#lists.isEmpty(activities)}" class="table-empty">
                     <td colspan="12">Geen trainingen voor deze filters. <a href="?">Filters wissen</a></td>

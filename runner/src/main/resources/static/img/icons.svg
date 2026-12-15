@@ -33,4 +33,22 @@
         <path d="M10 3.5c.85 3.2 2.45 4.8 5.65 5.65-3.2.85-4.8 2.45-5.65 5.65-.85-3.2-2.45-4.8-5.65-5.65 3.2-.85 4.8-2.45 5.65-5.65Z"/>
         <path d="M17.75 14.25c.4 1.5 1.15 2.25 2.65 2.65-1.5.4-2.25 1.15-2.65 2.65-.4-1.5-1.15-2.25-2.65-2.65 1.5-.4 2.25-1.15 2.65-2.65Z"/>
     </symbol>
+    <!-- Status: never colour alone (improvement plan 3.6). The flash message and an empty state show the word next to
+         the icon, so a phone in sunlight and a colour-blind reader read the same thing. -->
+    <symbol id="ok" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="8.5"/>
+        <path d="M8 12.25l2.6 2.5L16 9.5"/>
+    </symbol>
+    <symbol id="warn" viewBox="0 0 24 24">
+        <path d="M12 3.75 21 20H3L12 3.75Z"/>
+        <path d="M12 9.5v5M12 17.25v.5"/>
+    </symbol>
+    <symbol id="error" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="8.5"/>
+        <path d="M9 9l6 6M15 9l-6 6"/>
+    </symbol>
+    <symbol id="unknown" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="8.5"/>
+        <path d="M9.5 9.5a2.6 2.6 0 1 1 3.6 2.4c-.7.3-1.1.9-1.1 1.7v.3M12 17.25v.5"/>
+    </symbol>
 </svg>

@@ -117,7 +117,7 @@ class RaceController(
         val o = service.overview(w, goalId)
         val page: PrepPage = PrepPageBuilder.build(o)
         model.addAttribute("stravaUsed", caps.stravaUsed())
-        model.addAttribute("title", "Wedstrijdvoorbereiding")
+        model.addAttribute("title", "Voorbereiding")
         model.addAttribute("intro", RaceText.PREP_INTRO)
         model.addAttribute("safety", RaceText.SAFETY)
         model.addAttribute("p", page)

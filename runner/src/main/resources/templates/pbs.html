@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
-    <div th:replace="~{fragments :: pageHead('Persoonlijke records',
+    <div th:replace="~{fragments :: pageHead('Records',
         'Je snelste stuk over exact 1 km, 5 km, 10 km, halve en hele marathon, uit de GPS-stream van elke run.',
         null, null)}"/>
 
@@ -26,7 +26,7 @@
     </form>
 
     <section class="card" aria-labelledby="h-pbs">
-        <h2 id="h-pbs">Snelste stukken <span class="badge badge-calc" title="Berekend uit de GPS-stream (afstand + tijd). GPS-afstand kan enkele procenten afwijken.">uit GPS-stream</span></h2>
+        <h2 id="h-pbs">Snelste stukken <th:block th:replace="~{fragments :: badge('badge-calc', 'uit GPS-stream', 'Berekend uit de GPS-stream (afstand + tijd). GPS-afstand kan enkele procenten afwijken.')}"/></h2>
         <p class="note mb-2" th:if="${pbInfo != null}"
            th:text="${pbInfo.runsWithStreams} + ' van ' + ${pbInfo.runsConsidered} + ' runs hebben een GPS-stream en tellen mee'
                     + (${pbInfo.runsWithStravaEffortsOnly} > 0 ? ' (+ ' + ${pbInfo.runsWithStravaEffortsOnly} + ' via Strava best efforts)' : '')

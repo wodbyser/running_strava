@@ -46,7 +46,7 @@
     <section class="card" th:if="${v.scenarioTitle != null}" aria-labelledby="h-watals">
         <div class="card-head">
             <h2 id="h-watals" th:text="${v.scenarioTitle}">Wat als je donderdag een interval doet?</h2>
-            <span class="badge badge-est" title="Een aanname, geen meting en geen opgeslagen plan.">wat-als</span>
+            <th:block th:replace="~{fragments :: badge('badge-est', 'wat-als', 'Een aanname, geen meting en geen opgeslagen plan.')}"/>
         </div>
         <p class="lead" th:text="${v.scenarioSub}">De rest van de week is opnieuw beoordeeld.</p>
         <div class="actions">
@@ -88,7 +88,7 @@
     <section class="card" id="dagen" aria-labelledby="h-dagen">
         <div class="card-head">
             <h2 id="h-dagen">Per dag</h2>
-            <span class="badge badge-calc" title="Elke dag is opnieuw gecontroleerd door dezelfde Daily Advisor.">berekend</span>
+            <th:block th:replace="~{fragments :: badge('badge-calc', 'berekend', 'Elke dag is opnieuw gecontroleerd door dezelfde Daily Advisor.')}"/>
         </div>
         <p class="lead" th:text="${v.modeParam == 'RECOMMEND'}
             ? 'Links wat je zelf plande, rechts wat de app aanraadt. Het label zegt of beide hetzelfde zijn.'

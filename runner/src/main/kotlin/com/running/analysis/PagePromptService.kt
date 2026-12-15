@@ -550,7 +550,7 @@ class PagePromptService(
         val days = PainWindowSettings.from(params)
         val p = PainPageBuilder.build(painService.report(days))
         val body = buildString {
-            appendLine("PIJN EN KLACHTEN (bron: het logboek van de gebruiker, naast belasting en herstel van de dagen ervoor)")
+            appendLine("KLACHTEN (bron: het logboek van de gebruiker, naast belasting en herstel van de dagen ervoor)")
             appendLine(p.hero.headline)
             p.hero.sub.takeIf { it.isNotBlank() }?.let { appendLine(it) }
             p.hero.lines.forEach { appendLine("- $it") }
@@ -572,7 +572,7 @@ class PagePromptService(
             appendLine()
             appendLine("De app stelt geen diagnose en voorspelt geen blessure. Pijn of klachten wegen zwaarder dan elke score.")
         }
-        return PromptContext("Pijn en klachten", ai.wrapPagePrompt("Pijn en klachten", body, withRecovery = true), "ai-pijn-en-klachten.txt")
+        return PromptContext("Klachten", ai.wrapPagePrompt("Klachten", body, withRecovery = true), "ai-pijn-en-klachten.txt")
     }
 
     private fun deviations(params: Map<String, String>): PromptContext {

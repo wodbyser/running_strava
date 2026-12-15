@@ -221,21 +221,21 @@ object ComparisonPage {
         return listOf(
             Tile(
                 label = "Rustige lopen",
-                value = PerformanceText.efMetres(b.easyEf),
+                value = PerformanceText.nv(PerformanceText.efMetres(b.easyEf)),
                 sub = "A: " + PerformanceText.efMetres(a.easyEf) + changeSuffix(r.easyEfChangePct),
                 tone = easyTone,
                 tip = "ef",
             ),
             Tile(
                 label = "Intervallen",
-                value = PerformanceText.efMetres(b.intervalEf),
+                value = PerformanceText.nv(PerformanceText.efMetres(b.intervalEf)),
                 sub = "A: " + PerformanceText.efMetres(a.intervalEf) + changeSuffix(r.intervalEfChangePct),
                 tone = intervalTone,
                 tip = "ef",
             ),
             Tile(
                 label = "Afstand",
-                value = km(b.totalDistanceKm),
+                value = PerformanceText.nv(km(b.totalDistanceKm)),
                 sub = "A: " + km(a.totalDistanceKm) + changeSuffix(pctChange(a.totalDistanceKm, b.totalDistanceKm)),
             ),
             Tile(

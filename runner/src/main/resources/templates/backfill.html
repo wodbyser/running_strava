@@ -19,7 +19,7 @@
         <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" th:attr="aria-valuenow=${percent}">
             <span class="progress-fill" th:style="'width:' + ${percent} + '%'"></span>
         </div>
-        <div class="card-foot"><a class="btn btn-primary" href="/">Naar het dashboard</a></div>
+        <div class="card-foot"><a class="btn btn-primary" href="/">Naar Vandaag</a></div>
     </section>
     <script th:if="${active}">setTimeout(function () { location.reload(); }, 10000);</script>
 </th:block>

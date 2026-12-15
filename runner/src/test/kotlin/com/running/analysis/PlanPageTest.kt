@@ -56,7 +56,7 @@ class PlanPageTest {
 
         assertEquals("Je geplande week is 30 % zwaarder dan je gewone week", v.hero.headline)
         assertEquals("hero-warn", v.hero.css)
-        assertTrue(v.hero.lines.any { it == "Gepland: 2 trainingen en 0 rustdagen, samen 34.0 km." })
+        assertTrue(v.hero.lines.any { it == "Gepland: 2 trainingen en 0 rustdagen, samen 34,0 km." })
         assertTrue(v.hero.lines.any { it == "Geschatte belasting: 390 punten, hoger dan 300 in je gewone week." })
         assertEquals("390", v.tiles[2].value)
         assertEquals("voor alle 2 trainingen", v.tiles[2].sub)
@@ -98,7 +98,7 @@ class PlanPageTest {
             ),
         )
         assertEquals("Je week staat gepland", rest.hero.headline)
-        assertEquals("0.0 km", rest.tiles[0].value)
+        assertEquals("0,0 km", rest.tiles[0].value)
         assertEquals("0 trainingen · 1 rustdag", rest.tiles[0].sub)
 
         val past = PlanWeekReport(
@@ -120,8 +120,8 @@ class PlanPageTest {
     fun `a future week has no done numbers yet`() {
         val v = PlanPageBuilder.build(report(listOf(plan(0, PlannedKind.EASY, 10.0, 90.0)), usual = null))
 
-        assertEquals("-", v.tiles[1].value)
+        assertEquals("geen meting", v.tiles[1].value)
         assertEquals("nog te komen", v.tiles[1].sub)
-        assertEquals("-", v.tiles[3].value)
+        assertEquals("geen meting", v.tiles[3].value)
     }
 }

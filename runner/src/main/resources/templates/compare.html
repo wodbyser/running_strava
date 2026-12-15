@@ -68,7 +68,7 @@
             </dl>
             <div class="stat-grid mt-2">
                 <div class="stat" th:each="t : ${v.tiles}" th:classappend="${t.tone.css}">
-                    <span class="label"><span th:text="${t.label}">-</span><th:block th:replace="~{fragments :: help(${t.tip == null ? null : g[t.tip]})}"/></span>
+                    <span class="label"><span th:text="${t.label}">-</span><th:block th:replace="~{fragments :: toneWord(${t.tone})}"/><th:block th:replace="~{fragments :: help(${t.tip == null ? null : g[t.tip]})}"/></span>
                     <span class="value" th:text="${t.value}">-</span>
                     <span class="stat-sub" th:text="${t.sub}">-</span>
                 </div>
@@ -82,7 +82,7 @@
         </div>
 
         <section class="card perf-section" id="grafieken" aria-labelledby="h-grafieken">
-            <h2 id="h-grafieken">Vergelijking in één oogopslag <span class="badge badge-calc" title="Met een vaste formule berekend uit je gemeten data.">berekend</span></h2>
+            <h2 id="h-grafieken">Vergelijking in één oogopslag <th:block th:replace="~{fragments :: badge('badge-calc', 'berekend', 'Met een vaste formule berekend uit je gemeten data.')}"/></h2>
             <p class="lead">
                 Elke grafiek zet periode A (donker) naast periode B (oranje). Bij efficiëntie en tempo betekent
                 een langere balk beter; bij hartslag en omvang zegt de balk alleen hoe hoog het cijfer was.
@@ -148,7 +148,7 @@
         </section>
 
         <section class="card perf-section" id="rustig" aria-labelledby="h-rustig">
-            <h2 id="h-rustig">Rustige / duurlopen <span class="badge badge-calc" title="Met een vaste formule berekend uit je gemeten data.">berekend</span><th:block th:replace="~{fragments :: help(${g['ef']})}"/></h2>
+            <h2 id="h-rustig">Rustige / duurlopen <th:block th:replace="~{fragments :: badge('badge-calc', 'berekend', 'Met een vaste formule berekend uit je gemeten data.')}"/><th:block th:replace="~{fragments :: help(${g['ef']})}"/></h2>
             <p class="lead" th:text="${v.easy.lead}">-</p>
             <div class="cmp-grid">
                 <article class="cmp-card" th:classappend="${v.easy.tone.css}">
@@ -185,7 +185,7 @@
         </section>
 
         <section class="card perf-section" id="interval" aria-labelledby="h-interval">
-            <h2 id="h-interval">Intervaltrainingen <span class="badge badge-est" title="Reps automatisch herkend uit je rondes.">automatisch herkend</span></h2>
+            <h2 id="h-interval">Intervaltrainingen <th:block th:replace="~{fragments :: badge('badge-est', 'automatisch herkend', 'Reps automatisch herkend uit je rondes.')}"/></h2>
             <p class="lead" th:text="${v.interval.lead}">-</p>
             <div class="cmp-grid">
                 <article class="cmp-card" th:classappend="${v.interval.tone.css}">
@@ -222,7 +222,7 @@
         </section>
 
         <section class="card perf-section" id="verloop" aria-labelledby="h-verloop">
-            <h2 id="h-verloop">Verloop per maand <span class="badge badge-calc" title="Met een vaste formule berekend uit je gemeten data.">berekend</span></h2>
+            <h2 id="h-verloop">Verloop per maand <th:block th:replace="~{fragments :: badge('badge-calc', 'berekend', 'Met een vaste formule berekend uit je gemeten data.')}"/></h2>
             <p class="lead">
                 Efficiëntie per maand in meter per hartslag. Een stijgende lijn betekent sneller lopen bij dezelfde
                 hartslag. Maanden zonder genoeg lopen met hartslag ontbreken: de lijn breekt dan, in plaats van een
@@ -303,7 +303,7 @@
                     return secondsPerKm == null ? null : 1000 / secondsPerKm;
                 }
                 function paceTooltip(c) {
-                    return c.raw == null ? c.dataset.label + ': geen data' : c.dataset.label + ': ' + paceTick(c.raw) + ' /km';
+                    return c.raw == null ? c.dataset.label + ': geen meting' : c.dataset.label + ': ' + paceTick(c.raw) + ' /km';
                 }
 
                 var ef = document.getElementById('cEf');
@@ -322,7 +322,7 @@
                             scales: { y: { beginAtZero: false, grace: '12%', title: RC.axisTitle('Meter per hartslag', 'm') } },
                             plugins: {
                                 legend: { position: legendBottom },
-                                tooltip: { callbacks: { label: function (c) { return c.raw == null ? c.dataset.label + ': geen data' : c.dataset.label + ': ' + RC.numFixed(c.raw, 2) + ' m per hartslag'; } } }
+                                tooltip: { callbacks: { label: function (c) { return c.raw == null ? c.dataset.label + ': geen meting' : c.dataset.label + ': ' + RC.numFixed(c.raw, 2) + ' m per hartslag'; } } }
                             }
                         }
                     });
@@ -351,7 +351,7 @@
                             },
                             plugins: {
                                 legend: { position: legendBottom },
-                                tooltip: { callbacks: { label: function (c) { return c.raw == null ? c.dataset.label + ': geen data' : c.dataset.label + ': ' + paceTick(1000 / c.raw) + ' /km'; } } }
+                                tooltip: { callbacks: { label: function (c) { return c.raw == null ? c.dataset.label + ': geen meting' : c.dataset.label + ': ' + paceTick(1000 / c.raw) + ' /km'; } } }
                             }
                         }
                     });
@@ -373,7 +373,7 @@
                             scales: { y: { beginAtZero: false, grace: '12%', title: RC.axisTitle('Hartslag (bpm)', 'bpm') } },
                             plugins: {
                                 legend: { position: legendBottom },
-                                tooltip: { callbacks: { label: function (c) { return c.raw == null ? c.dataset.label + ': geen data' : c.dataset.label + ': ' + Math.round(c.raw) + ' bpm'; } } }
+                                tooltip: { callbacks: { label: function (c) { return c.raw == null ? c.dataset.label + ': geen meting' : c.dataset.label + ': ' + Math.round(c.raw) + ' bpm'; } } }
                             }
                         }
                     });
@@ -392,7 +392,7 @@
                             scales: { y: { beginAtZero: true, title: RC.axisTitle('Kilometer in de periode', 'km') } },
                             plugins: {
                                 legend: { display: false },
-                                tooltip: { callbacks: { label: function (c) { return c.raw == null ? 'geen data' : RC.numFixed(c.raw, 1) + ' km'; } } }
+                                tooltip: { callbacks: { label: function (c) { return c.raw == null ? 'geen meting' : RC.numFixed(c.raw, 1) + ' km'; } } }
                             }
                         }
                     });

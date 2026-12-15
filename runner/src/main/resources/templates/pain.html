@@ -2,7 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
 
-    <div th:replace="~{fragments :: pageHead('Pijn en klachten', ${intro}, 'pain', ~{::headActions})}">
+    <div th:replace="~{fragments :: pageHead('Klachten', ${intro}, 'pain', ~{::headActions})}">
         <th:block th:fragment="headActions">
             <a class="btn btn-secondary btn-sm" href="/load#herstel">Belasting en herstel</a>
             <a class="btn btn-secondary btn-sm" href="#log">Pijn loggen</a>
@@ -34,7 +34,7 @@
     <section class="card perf-section" id="cijfers" aria-labelledby="h-cijfers">
         <div class="card-head">
             <h2 id="h-cijfers">Je log in cijfers</h2>
-            <span class="badge badge-calc" title="Geteld uit de regels die je zelf invulde.">geteld</span>
+            <th:block th:replace="~{fragments :: badge('badge-calc', 'geteld', 'Geteld uit de regels die je zelf invulde.')}"/>
         </div>
         <p class="lead">Wat je zelf opschreef, zonder er iets aan te veranderen. De getallen gaan over <strong>de gekozen periode</strong>; je hele log blijft bewaard.</p>
         <form method="get" action="/pain" class="filter-bar" aria-label="Periode van deze pagina">
@@ -62,7 +62,7 @@
     <section class="card perf-section" id="verloop" aria-labelledby="h-verloop">
         <div class="card-head">
             <h2 id="h-verloop">Pijn naast je belasting</h2>
-            <span class="badge badge-calc" title="Je belasting is berekend uit je hartslag; je log is wat je zelf invulde.">gemengd</span>
+            <th:block th:replace="~{fragments :: badge('badge-calc', 'gemengd', 'Je belasting is berekend uit je hartslag; je log is wat je zelf invulde.')}"/>
         </div>
         <p class="lead">Elke stip is een log; hoger betekent meer pijn (0 tot 10). Daarachter staat je belasting per dag. Zo zie je of een zwaardere week en een log samenvielen. Dat is een <strong>verband</strong>, geen oorzaak.</p>
         <p class="note" th:if="${p.rows.isEmpty()}" th:text="${p.emptyText}">Je hebt nog geen pijn gelogd.</p>

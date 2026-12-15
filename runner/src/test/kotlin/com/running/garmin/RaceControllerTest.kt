@@ -123,7 +123,7 @@ class RaceControllerTest @Autowired constructor(private val mvc: MockMvc) {
     fun `the preparation page renders without any data and never promises or judges`() {
         val html = mvc.perform(get("/race/prep")).andExpect(status().isOk).andReturn().response.contentAsString
         assertTrue(html.contains("Geen medische beoordeling."))
-        assertTrue(html.contains("Wedstrijdvoorbereiding"))
+        assertTrue(html.contains("<h1>Voorbereiding</h1>"))
         assertTrue(html.contains("Nog geen doelwedstrijd"))
         assertTrue(html.contains(RaceAlgorithm.VERSION))
         assertTrue(html.contains("De app geeft geen trainingsschema en belooft geen prestatieverbetering."))

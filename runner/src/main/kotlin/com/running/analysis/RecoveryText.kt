@@ -238,7 +238,7 @@ object RecoveryText {
             h.lastNightAvg == null -> na("HRV nachtgemiddelde", "geen HRV voor deze nacht")
             hrvComponent.basis == ReadinessBasis.GARMIN_RANGE ->
                 RecoveryRow("HRV nachtgemiddelde", "${h.lastNightAvg} ms", garminRangeText(hrvComponent), garminVerdict(hrvComponent), RecoveryTag.MEASURED)
-            else -> metricRows("HRV nachtgemiddelde", "ms", h.metric, h.lastNightAvg?.let { "$it ms" } ?: "-", RecoveryTag.MEASURED, "geen HRV voor deze nacht", w = w).first()
+            else -> metricRows("HRV nachtgemiddelde", "ms", h.metric, h.lastNightAvg?.let { "$it ms" } ?: PerformanceText.NO_MEASUREMENT, RecoveryTag.MEASURED, "geen HRV voor deze nacht", w = w).first()
         }
         hrvRows += listOfNotNull(
             hrvComponent.median?.let { RecoveryRow("HRV: eigen mediaan", "-", referenceText(h.metric.primary, "ms"), "ter vergelijking, weegt niet mee in de conclusie", RecoveryTag.COMPUTED) },
@@ -248,7 +248,7 @@ object RecoveryText {
         hrvRows += listOfNotNull(
             h.weeklyAvg?.let { RecoveryRow("Garmin weekgemiddelde", "$it ms", "-", "-", RecoveryTag.MEASURED) },
             if (h.garminBalancedLow != null && h.garminBalancedUpper != null)
-                RecoveryRow("Garmin-bereik (balanced)", "${h.garminBalancedLow} tot ${h.garminBalancedUpper} ms", "-", h.garminStatus ?: "-", RecoveryTag.MEASURED) else null,
+                RecoveryRow("Garmin-bereik (balanced)", "${h.garminBalancedLow} tot ${h.garminBalancedUpper} ms", "-", h.garminStatus ?: PerformanceText.NO_MEASUREMENT, RecoveryTag.MEASURED) else null,
         )
         sections += RecoverySection("hrv", "HRV (Garmin, nachtgemiddelde)", listOf(ESTIMATE_LEGEND, "De conclusie legt HRV naast Garmins balansbereik van die nacht. Dat bereik past Garmin zelf aan en is een langdurige eigen norm, dus de app heeft er geen 28 dagen eigen geschiedenis voor nodig. Je eigen mediaan staat ernaast als referentie en telt niet mee."), hrvRows)
 
@@ -267,7 +267,7 @@ object RecoveryText {
         val s = r.sleep
         val n = s.night
         val sleepRows = mutableListOf<RecoveryRow>()
-        sleepRows += metricRows("Slaapduur", "min", s.duration, n?.durationSeconds?.let { hmSeconds(it.toLong()) } ?: "-", RecoveryTag.MEASURED, "geen slaapduur voor deze nacht", w = w)
+        sleepRows += metricRows("Slaapduur", "min", s.duration, n?.durationSeconds?.let { hmSeconds(it.toLong()) } ?: PerformanceText.NO_MEASUREMENT, RecoveryTag.MEASURED, "geen slaapduur voor deze nacht", w = w)
         sleepRows += if (n?.awakeSharePercent != null) metricRows("Wakker-aandeel", "%", s.awakeShare, "${f(n.awakeSharePercent!!)} %", RecoveryTag.COMPUTED, "", w = w)
             else listOf(na("Wakker-aandeel", "ontbrekende waarden; aantal keer wakker wordt niet opgeslagen"))
         if (n == null || n.stagesHidden) {
@@ -297,7 +297,7 @@ object RecoveryText {
         sections += RecoverySection("bb", "Body Battery (Garmin-schatting)", listOf("Alleen een patroon, geen oorzaak."), bbRows(r.bodyBattery, w))
 
         val st = r.stress
-        val stressRows = metricRows("Gemiddeld stressniveau", "punten", st.avgLevelMetric, st.avgLevel?.toString() ?: "-", RecoveryTag.MEASURED, "geen stressdata", w = w) +
+        val stressRows = metricRows("Gemiddeld stressniveau", "punten", st.avgLevelMetric, st.avgLevel?.toString() ?: PerformanceText.NO_MEASUREMENT, RecoveryTag.MEASURED, "geen stressdata", w = w) +
             when {
                 st.highSharePercent != null -> metricRows("Aandeel gemiddeld/hoog stress", "%", st.highShareMetric, "${f(st.highSharePercent!!)} %", RecoveryTag.COMPUTED, "", w = w)
                 st.tooShort -> listOf(na("Aandeel gemiddeld/hoog stress", "te weinig meetduur (${f(st.measuredHours ?: 0.0)} u, minimaal 8 u)"))
@@ -306,19 +306,19 @@ object RecoveryText {
         sections += RecoverySection("stress", "Stress (Garmin-schatting)", listOf("Er is geen stressreeks binnen de dag beschikbaar. Geen verband met trainingen getoond."), stressRows)
 
         val recent = r.recentNights.map {
-            "${it.date}: HRV ${it.hrv?.let { v -> "$v ms" } ?: "-"}, rusthartslag ${it.restingHr?.let { v -> "$v bpm" } ?: "-"}, slaap ${it.sleepMinutes?.let { m -> hm(m.toDouble()) } ?: "-"}"
+            "${it.date}: HRV ${it.hrv?.let { v -> "$v ms" } ?: PerformanceText.NO_MEASUREMENT}, rusthartslag ${it.restingHr?.let { v -> "$v bpm" } ?: PerformanceText.NO_MEASUREMENT}, slaap ${it.sleepMinutes?.let { m -> hm(m.toDouble()) } ?: PerformanceText.NO_MEASUREMENT}"
         }
         return RecoveryPage(hero(r, sleepTargetMinutes), r.date, r.isToday, r.algorithmVersion, summaryText(r), sections, recent, SAFETY)
     }
 
     private fun bbRows(b: BodyBatteryResult, w: RecoveryWindows): List<RecoveryRow> {
         val rows = mutableListOf<RecoveryRow>()
-        rows += metricRows("Niveau bij ontwaken", "punten", b.wakeLevelMetric, b.wakeLevel?.toString() ?: "-", RecoveryTag.MEASURED, "geen meetpunt binnen 15 minuten van het ontwaken", w = w)
-        rows += metricRows("Herstel tijdens de slaap", "punten", b.rechargeMetric, b.recharge?.let { signed(it.toDouble()) } ?: "-", RecoveryTag.COMPUTED, "geen meetpunt rond inslapen en ontwaken (binnen 15 minuten)", w = w)
+        rows += metricRows("Niveau bij ontwaken", "punten", b.wakeLevelMetric, b.wakeLevel?.toString() ?: PerformanceText.NO_MEASUREMENT, RecoveryTag.MEASURED, "geen meetpunt binnen 15 minuten van het ontwaken", w = w)
+        rows += metricRows("Herstel tijdens de slaap", "punten", b.rechargeMetric, b.recharge?.let { signed(it.toDouble()) } ?: PerformanceText.NO_MEASUREMENT, RecoveryTag.COMPUTED, "geen meetpunt rond inslapen en ontwaken (binnen 15 minuten)", w = w)
         b.maxValue?.let { rows += RecoveryRow("Dagmaximum", "$it", "-", "-", RecoveryTag.MEASURED) }
         b.minValue?.let { rows += RecoveryRow("Dagminimum", "$it", "-", "-", RecoveryTag.MEASURED) }
-        rows += metricRows("Opgeladen", "punten", b.chargedMetric, b.charged?.toString() ?: "-", RecoveryTag.MEASURED, "geen waarde", w = w)
-        rows += metricRows("Verbruikt", "punten", b.drainedMetric, b.drained?.toString() ?: "-", RecoveryTag.MEASURED, "geen waarde", w = w)
+        rows += metricRows("Opgeladen", "punten", b.chargedMetric, b.charged?.toString() ?: PerformanceText.NO_MEASUREMENT, RecoveryTag.MEASURED, "geen waarde", w = w)
+        rows += metricRows("Verbruikt", "punten", b.drainedMetric, b.drained?.toString() ?: PerformanceText.NO_MEASUREMENT, RecoveryTag.MEASURED, "geen waarde", w = w)
         return rows
     }
 
@@ -353,7 +353,7 @@ object RecoveryText {
         ReadinessKind.RESTING_HR -> r.restingHr.value?.let { "$it bpm" }
         ReadinessKind.SLEEP -> r.sleep.night?.durationSeconds?.let { hmSeconds(it.toLong()) }
         ReadinessKind.BODY_BATTERY -> r.bodyBattery.wakeLevel?.toString()
-    } ?: "-"
+    } ?: PerformanceText.NO_MEASUREMENT
 
     private fun dayNorm(k: ReadinessKind, median: Double): String = when (k) {
         ReadinessKind.HRV -> "${f(median, 0)} ms"
@@ -523,8 +523,8 @@ object RecoveryText {
         rows += if (d.status == BaselineStatus.OK)
             RecoveryRow("Geschat slaaptekort", hmSeconds(d.shortfallSeconds!!), "doel ${hm(sleepTargetMinutes.toDouble())} per nacht, ${d.nightsWithData} nachten met data", "${d.nightsBelowTarget} nacht(en) onder het doel; netto saldo ${if (d.netBalanceSeconds!! < 0) "-" else "+"}${hmSeconds(abs(d.netBalanceSeconds!!))}", RecoveryTag.COMPUTED)
         else na("Geschat slaaptekort", "onvoldoende data (n=${d.nightsWithData} van ${r.windowDays} nachten, minimaal ${d.needed})")
-        val dash = { v: Int? -> v?.toString() ?: "-" }
-        val dayRows = r.days.map { listOf(it.date.toString(), dash(it.hrv), dash(it.restingHr), it.sleepMinutes?.let { m -> hm(m.toDouble()) } ?: "-", dash(it.bodyBatteryWake), dash(it.stressAvg)) }
+        val dash = { v: Int? -> v?.toString() ?: PerformanceText.NO_MEASUREMENT }
+        val dayRows = r.days.map { listOf(it.date.toString(), dash(it.hrv), dash(it.restingHr), it.sleepMinutes?.let { m -> hm(m.toDouble()) } ?: PerformanceText.NO_MEASUREMENT, dash(it.bodyBatteryWake), dash(it.stressAvg)) }
         val unit = { k: ReadinessKind ->
             val pk = when (k) { ReadinessKind.HRV -> PeriodMetricKind.HRV; ReadinessKind.RESTING_HR -> PeriodMetricKind.RESTING_HR; ReadinessKind.SLEEP -> PeriodMetricKind.SLEEP_DURATION; ReadinessKind.BODY_BATTERY -> PeriodMetricKind.BODY_BATTERY_WAKE }
             val m = r.metrics.first { it.kind == pk }

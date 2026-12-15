@@ -167,10 +167,10 @@
                 return { display: !narrow || !!short, text: narrow && short ? short : text, color: RC.css('--ink-2', '#33414e'), font: { size: 12, weight: '600' } };
             },
             narrow: function () { return window.matchMedia('(max-width: 640px)').matches; },
-            fullDate: function (iso) {
-                var d = new Date(iso + 'T00:00:00');
-                return isNaN(d) ? iso : d.toLocaleDateString('nl-BE', { day: 'numeric', month: 'short', year: 'numeric' });
-            },
+            /* Dutch dates all come from /js/dates.js (RCDate): one formatter, always a four-digit year. */
+            fullDate: function (iso) { return RCDate.format(iso, 'day'); },
+            monthYear: function (iso) { return RCDate.format(iso, 'monthYear'); },
+            monthLong: function (iso) { return RCDate.format(iso, 'monthLong'); },
             addDays: function (iso, n) {
                 var d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n);
                 return d.toISOString().split('T')[0];
@@ -197,14 +197,6 @@
                     onHover: function (e, els) { e.native.target.style.cursor = hit(this, e) ? 'pointer' : 'default'; },
                     onClick: function (e) { var u = hit(this, e); if (u) window.location.href = u; }
                 };
-            },
-            monthYear: function (iso) {
-                var d = new Date(iso + 'T00:00:00');
-                return isNaN(d) ? iso : d.toLocaleDateString('nl-BE', { month: 'short', year: '2-digit' });
-            },
-            monthLong: function (iso) {
-                var d = new Date(iso + 'T00:00:00');
-                return isNaN(d) ? iso : d.toLocaleDateString('nl-BE', { month: 'long', year: 'numeric' });
             }
         };
         RC.refreshPalette();
@@ -236,6 +228,7 @@
             Chart.defaults.animation = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? false : Chart.defaults.animation;
         }
     </script>
+    <script th:src="@{/js/dates.js}" src="/js/dates.js"></script>
     <script th:src="@{/js/charts.js}" src="/js/charts.js"></script>
 </head>
 <body th:attr="data-garmin-sync=${garminSyncRunning == true ? 'running' : null}">
@@ -263,7 +256,7 @@
                 <a href="/physiology" th:classappend="${navPath == '/physiology'} ? 'is-active' : ''"
                    th:attr="aria-current=${navPath == '/physiology'} ? 'page' : null">Profiel en zones</a>
                 <a href="/ai" th:classappend="${navPath == '/ai'} ? 'is-active' : ''"
-                   th:attr="aria-current=${navPath == '/ai'} ? 'page' : null">AI-analyse</a>
+                   th:attr="aria-current=${navPath == '/ai'} ? 'page' : null">Vraag AI</a>
                 <a th:if="${@tenantUi.showSettings()}" href="/settings" th:classappend="${#strings.startsWith(navPath, '/settings') or navPath == '/backfill'} ? 'is-active' : ''"
                    th:attr="aria-current=${#strings.startsWith(navPath, '/settings') or navPath == '/backfill'} ? 'page' : null">Instellingen</a>
                 <a th:if="${@tenantUi.showAdmin()}" href="/admin/users" th:classappend="${#strings.startsWith(navPath, '/admin')} ? 'is-active' : ''"
@@ -290,11 +283,15 @@
     </a>
 </nav>
 <div th:if="${flashMessage}" class="flash-wrap">
-    <div class="flash" th:classappend="'flash-' + ${flashType}" role="status">
+    <div class="flash" th:classappend="'flash-' + ${flashType}" role="status"
+         th:with="flashIcon=${flashType == 'success' ? 'ok' : (flashType == 'error' ? 'error' : 'warn')},
+                  flashLabel=${flashType == 'success' ? 'Gelukt' : (flashType == 'error' ? 'Mislukt' : 'Let op')}">
+        <svg class="icon flash-icon" aria-hidden="true" focusable="false"><use th:href="@{'/img/icons.svg#' + ${flashIcon}}"/></svg>
         <div>
+            <span class="sr-only" th:text="${flashLabel} + ': '">Let op: </span>
             <span th:text="${flashMessage}">melding</span>
             <details th:if="${flashErrors != null && !flashErrors.isEmpty()}">
-                <summary>Details fouten</summary>
+                <summary>Wat niet lukte</summary>
                 <ul>
                     <li th:each="err : ${flashErrors}" th:text="${err}"></li>
                 </ul>
@@ -305,12 +302,14 @@
 </div>
 <div th:if="${@garminKeyBanner.expired()}" class="flash-wrap">
     <div class="flash flash-warning" role="status">
-        <span>Je Garmin-sleutel is verlopen of ingetrokken. Je bewaarde gegevens blijven staan, maar er komt niets nieuws binnen tot je een nieuwe sleutel invoert. <a href="/settings">Naar Instellingen</a></span>
+        <svg class="icon flash-icon" aria-hidden="true" focusable="false"><use th:href="@{'/img/icons.svg#warn'}"/></svg>
+        <span><span class="sr-only">Let op: </span>Je Garmin-sleutel is verlopen of ingetrokken. Je bewaarde gegevens blijven staan, maar er komt niets nieuws binnen tot je een nieuwe sleutel invoert. <a href="/settings">Naar Instellingen</a></span>
     </div>
 </div>
 <div th:if="${capabilityNote}" class="flash-wrap">
     <div class="flash flash-warning" role="note">
-        <span th:text="${capabilityNote}">Gedeeltelijk beschikbaar</span>
+        <svg class="icon flash-icon" aria-hidden="true" focusable="false"><use th:href="@{'/img/icons.svg#warn'}"/></svg>
+        <span><span class="sr-only">Let op: </span><span th:text="${capabilityNote}">Gedeeltelijk beschikbaar</span></span>
     </div>
 </div>
 <div class="spinner-overlay" id="loadingSpinner" role="status" aria-live="polite" aria-hidden="true">

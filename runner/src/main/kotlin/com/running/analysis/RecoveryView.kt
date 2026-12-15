@@ -49,7 +49,11 @@ data class MetricCard(
     val battery: BatteryRange? = null,
 )
 
-data class DayCell(val text: String, val css: String)
+/**
+ * One cell of the recovery day table. [mark] is the word next to the colour (improvement plan 3.6): a coloured cell
+ * alone is not readable for everyone, so "afwijkend" and "sterk afwijkend" are written too.
+ */
+data class DayCell(val text: String, val css: String, val mark: String? = null)
 
 data class DayRow(val date: String, val cells: List<DayCell>)
 
@@ -306,7 +310,7 @@ object RecoveryViewBuilder {
     // ---------------------------------------------------------------- shared: day table and charts
 
     private fun cell(p: NormPoint?, fmt: (Double) -> String): DayCell {
-        val v = p?.value ?: return DayCell("-", "cell-none")
+        val v = p?.value ?: return DayCell(PerformanceText.NO_MEASUREMENT, "cell-none")
         val outside = deviationOf(p)?.let { Baseline.outside(it, p.side) }
         val css = when {
             outside == null -> "cell-none"
@@ -314,7 +318,14 @@ object RecoveryViewBuilder {
             outside < Baseline.STRONG_AT -> "cell-warn"
             else -> "cell-alert"
         }
-        return DayCell(fmt(v), css)
+        return DayCell(
+            fmt(v), css,
+            when (css) {
+                "cell-warn" -> "afwijkend"
+                "cell-alert" -> "sterk afwijkend"
+                else -> null
+            },
+        )
     }
 
     /**
@@ -421,7 +432,7 @@ object RecoveryViewBuilder {
         val tiles = r.metrics.map { m ->
             val f = fmt(m.kind)
             if (m.status != BaselineStatus.OK) {
-                PeriodTile(label(m.kind), tip(m.kind), "-", "te weinig dagen met data (${m.n} van ${m.needed})", "", "", false)
+                PeriodTile(label(m.kind), tip(m.kind), "geen meting", "te weinig dagen met data (${m.n} van ${m.needed})", "", "", false)
             } else {
                 val diff = m.difference
                 val change = when {
@@ -442,7 +453,7 @@ object RecoveryViewBuilder {
             "Slaaptekort (doel ${hm(sleepTargetMinutes.toDouble())})", "slaaptekort", hm(d.shortfallSeconds!! / 60.0),
             "${d.nightsBelowTarget} van ${d.nightsWithData} nachten korter dan je doel",
             "netto saldo ${if (d.netBalanceSeconds!! < 0) "-" else "+"}${hm(abs(d.netBalanceSeconds!!) / 60.0)}", "", true,
-        ) else PeriodTile("Slaaptekort", "slaaptekort", "-", "te weinig nachten met data (${d.nightsWithData} van ${d.needed})", "", "", false)
+        ) else PeriodTile("Slaaptekort", "slaaptekort", "geen meting", "te weinig nachten met data (${d.nightsWithData} van ${d.needed})", "", "", false)
 
         val (headers, rows) = dayTable(r.daily, null)
         val title = "Laatste ${r.windowDays} dagen: ${PerfDates.range(r.from, r.to)}"

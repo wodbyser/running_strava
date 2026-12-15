@@ -50,7 +50,7 @@ object CapabilityMatrix {
         PageCapability("/today", "Vandaag", Level.PARTIAL, Level.FULL, stravaNote = "Gedeeltelijk beschikbaar: zonder Garmin mist het advies je herstelmetingen en leunt het op je belasting, planning en pijnjournaal."),
         PageCapability("/pain", "Klachten", Level.FULL, Level.FULL),
         PageCapability("/race", "Wedstrijd", Level.FULL, Level.PARTIAL, garminNote = "Gedeeltelijk beschikbaar: de voorspelling werkt op wedstrijdtijden; tempoplan en specificiteit hebben seconde-data nodig."),
-        PageCapability("/ai", "AI-analyse", Level.FULL, Level.PARTIAL, garminNote = "Gedeeltelijk beschikbaar: de prompt bevat alleen wat Garmin levert (geen rondes, geen hoogtemeters)."),
+        PageCapability("/ai", "Vraag AI", Level.FULL, Level.PARTIAL, garminNote = "Gedeeltelijk beschikbaar: de prompt bevat alleen wat Garmin levert (geen rondes, geen hoogtemeters)."),
         PageCapability("/next-training", "Volgende training", Level.FULL, Level.PARTIAL, garminNote = GARMIN_NO_STREAMS),
         PageCapability("/plan", "Plan bewerken", Level.FULL, Level.FULL),
         PageCapability("/week", "Week", Level.PARTIAL, Level.FULL, stravaNote = "Gedeeltelijk beschikbaar: zonder Garmin mist het advies van vandaag je herstelmetingen. De dagen erna zijn altijd een verwachting, met de zekerheid erbij."),

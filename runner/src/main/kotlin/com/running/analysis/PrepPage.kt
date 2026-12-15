@@ -70,6 +70,9 @@ data class PrepPage(
  * an improvement: the page shows what the data says and what the owner's own history did.
  */
 object PrepPageBuilder {
+    /** A goal is not a measurement: when it is missing the tile says so in its own words (improvement plan 3.6). */
+    private const val NO_GOAL = "nog geen doel"
+
     private val STANDARD = listOf(5000.0, 10000.0, 21097.5, 42195.0)
 
     fun build(o: RaceOverview): PrepPage {
@@ -139,8 +142,8 @@ object PrepPageBuilder {
             event.date.toString(),
             PerfDates.day(event.date),
             daysText,
-            event.targetSeconds?.let { RaceFmt.time(it.toDouble()) } ?: "-",
-            event.targetPaceSecondsPerKm?.let { RaceFmt.pace(it) } ?: "-",
+            event.targetSeconds?.let { RaceFmt.time(it.toDouble()) } ?: NO_GOAL,
+            event.targetPaceSecondsPerKm?.let { RaceFmt.pace(it) } ?: NO_GOAL,
             event.targetSeconds?.let { Format.duration(it) } ?: "",
             event.name,
             status,
@@ -222,23 +225,27 @@ object PrepPageBuilder {
         val prediction = forecast?.prediction
         val tiles = ArrayList<PrepTileView>()
         tiles += if (prediction == null) {
-            PrepTileView("Voorspelling nu", "-", "Te weinig ankers voor een voorspelling", "tone-none", true)
+            PrepTileView("Voorspelling nu", PerformanceText.NO_MEASUREMENT, "Te weinig ankers voor een voorspelling", "tone-none", true)
         } else {
             PrepTileView(
                 "Voorspelling nu", RaceFmt.time(prediction.seconds),
-                "Bandbreedte ${forecast.rangeLowSeconds?.let { RaceFmt.time(it) } ?: "-"} tot ${forecast.rangeHighSeconds?.let { RaceFmt.time(it) } ?: "-"}",
+                if (forecast.rangeLowSeconds != null && forecast.rangeHighSeconds != null) {
+                    "Bandbreedte ${RaceFmt.time(forecast.rangeLowSeconds)} tot ${RaceFmt.time(forecast.rangeHighSeconds)}"
+                } else {
+                    "Zonder bandbreedte: te weinig ankers voor een spreiding"
+                },
                 "tone-none", false,
             )
         }
         val targetSeconds = goal.targetSeconds
         tiles += if (targetSeconds == null) {
-            PrepTileView("Je doel", "-", "Nog geen doeltijd ingevuld", "tone-none", true)
+            PrepTileView("Je doel", NO_GOAL, "Vul een doeltijd in om je doel tegenover de voorspelling te zien", "tone-none", true)
         } else {
             PrepTileView("Je doel", RaceFmt.time(targetSeconds.toDouble()), "${RaceFmt.pace(goal.targetPaceSecondsPerKm)} per km", "tone-none", false)
         }
         val feas = o.focus?.takeIf { it.goal.id == goal.id }?.feasibility
         tiles += if (feas == null) {
-            PrepTileView("Doel tegenover voorspelling", "-", "Vul een doeltijd in en zorg voor een voorspelling", "tone-none", true)
+            PrepTileView("Doel tegenover voorspelling", NO_GOAL, "Vul een doeltijd in en zorg voor een voorspelling", "tone-none", true)
         } else {
             PrepTileView(
                 "Doel tegenover voorspelling",
@@ -257,12 +264,12 @@ object PrepPageBuilder {
             PerfDates.dayLong(goal.date), "tone-none", false,
         )
         tiles += if (o.loadPct == null) {
-            PrepTileView("Belasting laatste 7 dagen", "-", "Te weinig dagen met hartslag om te vergelijken", "tone-none", true)
+            PrepTileView("Belasting laatste 7 dagen", PerformanceText.NO_MEASUREMENT, "Te weinig dagen met hartslag om te vergelijken", "tone-none", true)
         } else {
             PrepTileView("Belasting laatste 7 dagen", "${o.loadPct.roundToInt()} %", "van je gemiddelde week van de laatste 4 weken", "tone-none", false)
         }
         tiles += if (o.daysSinceHard == null) {
-            PrepTileView("Laatste harde sessie", "-", "Geen harde sessie gevonden", "tone-none", true)
+            PrepTileView("Laatste harde sessie", PerformanceText.NO_MEASUREMENT, "Geen harde sessie gevonden", "tone-none", true)
         } else {
             PrepTileView(
                 "Laatste harde sessie",
@@ -366,8 +373,8 @@ object PrepPageBuilder {
                 val error = outcome.errorPct
                 OutcomeRowView(
                     outcome.race.id, PerfDates.day(outcome.race.date), outcome.race.name, RaceFmt.km(outcome.race.distanceMeters),
-                    outcome.predictedSeconds?.let { p -> RaceFmt.time(RacePredictorRound.round(p)) } ?: "-", RaceFmt.time(outcome.actualSeconds),
-                    error?.let { v -> RaceFmt.pct(v) } ?: "-", if (error == null) "" else if (error < 0) "tone-good" else "tone-uncertain",
+                    outcome.predictedSeconds?.let { p -> RaceFmt.time(RacePredictorRound.round(p)) } ?: PerformanceText.NO_MEASUREMENT, RaceFmt.time(outcome.actualSeconds),
+                    error?.let { v -> RaceFmt.pct(v) } ?: PerformanceText.NO_MEASUREMENT, if (error == null) "" else if (error < 0) "tone-good" else "tone-uncertain",
                     if (outcome.predictedSeconds == null) "geen voorspelling vóór deze wedstrijd" else null,
                 )
             }

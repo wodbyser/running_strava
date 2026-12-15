@@ -49,7 +49,7 @@
     <section class="card perf-section" id="tijd" aria-labelledby="h-tijd">
         <div class="card-head">
             <h2 id="h-tijd">Belasting over tijd</h2>
-            <span class="badge badge-calc" title="Met een vaste formule berekend uit je hartslag.">berekend</span>
+            <th:block th:replace="~{fragments :: badge('badge-calc', 'berekend', 'Met een vaste formule berekend uit je hartslag.')}"/>
             <th:block th:replace="~{fragments :: help(${g['belasting']})}"/>
         </div>
         <p class="lead">Elke staaf is de belasting van één dag. De <strong>lijnen</strong> tonen je belasting van de laatste dagen en je gemiddelde week van de weken daarvoor (zonder overlap), de groene band is je eigen norm. Rustdagen zijn 0.</p>

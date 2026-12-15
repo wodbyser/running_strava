@@ -34,8 +34,8 @@
     <section class="card perf-section" id="week" aria-labelledby="h-week">
         <div class="card-head">
             <h2 id="h-week" th:text="${v.weekLabel}">Week van 30 nov 2026</h2>
-            <span class="badge badge-est" th:if="${v.isFutureWeek}" title="Deze week is nog niet begonnen.">nog te komen</span>
-            <span class="badge badge-calc" th:if="${v.isCurrentWeek}" title="Deze week loopt nog.">loopt nog</span>
+            <th:block th:if="${v.isFutureWeek}"><th:block th:replace="~{fragments :: badge('badge-est', 'nog te komen', 'Deze week is nog niet begonnen.')}"/></th:block>
+            <th:block th:if="${v.isCurrentWeek}"><th:block th:replace="~{fragments :: badge('badge-calc', 'loopt nog', 'Deze week loopt nog.')}"/></th:block>
             <div class="week-nav">
                 <a class="btn btn-secondary btn-sm" th:href="@{/plan(week=${v.prevIso})}" aria-label="Vorige week">&larr; Vorige</a>
                 <a class="btn btn-ghost btn-sm" th:unless="${v.isCurrentWeek}" th:href="@{/plan}">Deze week</a>
@@ -173,7 +173,7 @@
 
                 <div class="day-load" th:if="${d.estimate != null}">
                     <span th:text="${d.estimate}">&asymp; 42 punten</span>
-                    <span class="badge badge-est" title="Geschat uit je eigen vergelijkbare trainingen.">schatting</span>
+                    <th:block th:replace="~{fragments :: badge('badge-est', 'schatting', 'Geschat uit je eigen vergelijkbare trainingen.')}"/>
                 </div>
                 <div class="day-load day-load--none" th:if="${d.hasPlan and !d.isRest and d.estimate == null}">
                     Belasting nog niet te schatten

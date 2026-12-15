@@ -421,7 +421,7 @@ object RunComparisonPage {
             Status.NOT_COMPARABLE -> "Niet eerlijk te vergelijken."
             Status.TOO_FEW -> when (a.aspect) {
                 CompareAspect.EFFICIENCY -> "Minstens twee runs met hartslag nodig."
-                CompareAspect.EXECUTION -> "Minstens twee runs met een oordeel van Training beoordelen nodig."
+                CompareAspect.EXECUTION -> "Minstens twee runs met een oordeel uit de Beoordeling nodig."
                 else -> "Te weinig gegevens."
             }
         }
@@ -482,7 +482,7 @@ object RunComparisonPage {
         CompareAspect.REP_FADE -> "De trend van het reptempo over alle vergelijkbare reps samen, niet de laatste tegenover de eerste. " +
             "Lager = je hield beter vol. Onder 0 % versnelde je; dat telt als even goed als gelijk blijven."
         CompareAspect.HRR -> "Hoeveel je hartslag zakte in de 60 seconden na een rep (mediaan). Hoger = sneller herstel. Alleen vergeleken bij dezelfde manier van herstellen."
-        CompareAspect.EXECUTION -> "Het oordeel van Training beoordelen: hoe je de training uitvoerde, gemeten tegen haar eigen soort. Uitvoering klopt > aandachtspunt > wijkt af."
+        CompareAspect.EXECUTION -> "Het oordeel uit de Beoordeling: hoe je de training uitvoerde, gemeten tegen haar eigen soort. Uitvoering klopt > aandachtspunt > wijkt af."
     }
 
     private fun value(a: CompareAspect, v: Double): String = when (a) {

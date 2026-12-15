@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
-    <div th:replace="~{fragments :: pageHead('Wedstrijd', ${intro}, 'race', ~{::headActions})}">
+    <div th:replace="~{fragments :: pageHead('Voorspelling en pacing', ${intro}, 'race', ~{::headActions})}">
         <th:block th:fragment="headActions">
             <form method="get" action="/race" class="filter-row" aria-label="Periode van de grafiek">
                 <th:block th:each="e : ${periodKeep}"><input type="hidden" th:name="${e.key}" th:value="${e.value}"></th:block>
@@ -39,7 +39,7 @@
     <!--/* 3. Predictions */-->
     <section class="card perf-section" id="tijden" aria-labelledby="h-tijden">
         <div class="card-head">
-            <h2 id="h-tijden">Voorspelde tijden <span class="badge badge-est" title="Een model van de app, met onzekerheid.">app-schatting</span><th:block th:replace="~{fragments :: help(${g['riegel']})}"/></h2>
+            <h2 id="h-tijden">Voorspelde tijden <th:block th:replace="~{fragments :: badge('badge-est', 'app-schatting', 'Een model van de app, met onzekerheid.')}"/><th:block th:replace="~{fragments :: help(${g['riegel']})}"/></h2>
         </div>
         <div class="lead">Wat je nu zou kunnen lopen op een rechte, vlakke wedstrijd, uit je eigen <strong>ankers</strong><th:block th:replace="~{fragments :: help(${g['anker']})}"/>. Onder elke tijd staat de <strong>bandbreedte</strong><th:block th:replace="~{fragments :: help(${g['bandbreedte']})}"/> en waarop die steunt. Is er een recente wedstrijd op die afstand of langer, dan werkt die als <strong>plafond</strong><th:block th:replace="~{fragments :: help(${g['plafond']})}"/>: de tijd wordt nooit trager dan die wedstrijd laat zien.</div>
         <details class="calc-settings">
@@ -112,7 +112,7 @@
     <!--/* 4. Pace and plan */-->
     <section class="card perf-section" id="schema" aria-labelledby="h-schema">
         <div class="card-head">
-            <h2 id="h-schema">Tempo en schema <span class="badge badge-est" title="Een plan van de app op basis van je voorspelling of doel.">app-schatting</span></h2>
+            <h2 id="h-schema">Tempo en schema <th:block th:replace="~{fragments :: badge('badge-est', 'app-schatting', 'Een plan van de app op basis van je voorspelling of doel.')}"/></h2>
         </div>
         <p class="lead" th:if="${p.planTitle == null}">Voeg een wedstrijddoel toe om een schema met tussentijden te zien. De tempo's per afstand staan al bij 'Voorspelde tijden'.</p>
         <th:block th:if="${p.planTitle != null}">
@@ -139,7 +139,7 @@
     <!--/* 5. Race form */-->
     <section class="card perf-section" id="vorm" aria-labelledby="h-vorm">
         <div class="card-head">
-            <h2 id="h-vorm">Wedstrijdvorm <span class="badge badge-est" title="Tegensignalen die de app uit je eigen gegevens haalt. Geen advies.">app-schatting</span></h2>
+            <h2 id="h-vorm">Wedstrijdvorm <th:block th:replace="~{fragments :: badge('badge-est', 'app-schatting', 'Tegensignalen die de app uit je eigen gegevens haalt. Geen advies.')}"/></h2>
         </div>
         <p class="lead">Wat pleit <strong>ervoor</strong> en wat <strong>ertegen</strong> dat je goed voorbereid bent? Fitheid en herstel staan apart: het eerste verandert in weken, het tweede in dagen. Er is geen score en geen 'klaar of niet klaar'.</p>
         <details class="calc-settings">

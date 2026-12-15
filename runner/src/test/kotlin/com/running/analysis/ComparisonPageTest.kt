@@ -76,7 +76,7 @@ class ComparisonPageTest {
             listOf(run(1, at("2026-01-01"), 10000.0, 3000, hr = null)),
             listOf(run(2, at("2026-03-01"), 10000.0, 3000, hr = null)),
         )
-        assertEquals("-", v.tiles.first().value)
+        assertEquals("geen meting", v.tiles.first().value)
         assertEquals(Tone.NONE, v.tone)
         assertEquals("Nog te weinig data voor een oordeel", v.headline)
         assertTrue(v.table.isNotEmpty())

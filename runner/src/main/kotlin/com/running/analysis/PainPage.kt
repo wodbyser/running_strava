@@ -131,7 +131,8 @@ object PainPageBuilder {
             val sub = if (r.totalEntries == 0) {
                 "Log een plek, hoe erg het is (0 tot 10) en of het beter wordt. Dan zet de app je klacht naast je belasting en je herstel."
             } else {
-                "Je laatste log is van ${r.lastEver?.let { PerfDates.day(it) } ?: "-"}, buiten deze periode."
+                "Je laatste log valt buiten deze periode" + (r.lastEver?.let { " (${PerfDates.day(it)})" } ?: "") +
+                    ". Kies een langere periode om hem terug te zien."
             }
             return PainHero(
                 css = "hero-na",
@@ -196,14 +197,14 @@ object PainPageBuilder {
         return listOf(
             PainTile(
                 "Laatste log",
-                last?.let { "${it.severity} / 10" } ?: "-",
+                last?.let { "${it.severity} / 10" } ?: PerformanceText.NO_MEASUREMENT,
                 last?.let { "${it.spot.label} · ${PerfDates.day(it.date)}" } ?: "nog niets gelogd",
                 last?.let { PainText.severityTone(it.severity) } ?: "tone-none",
                 "pijnschaal",
             ),
             PainTile(
                 "Hoogste in deze periode",
-                highest?.let { "${it.severity} / 10" } ?: "-",
+                highest?.let { "${it.severity} / 10" } ?: PerformanceText.NO_MEASUREMENT,
                 highest?.let { "${it.spot.label} · ${PerfDates.day(it.date)}" } ?: "nog niets gelogd",
                 highest?.let { PainText.severityTone(it.severity) } ?: "tone-none",
                 null,
@@ -218,7 +219,7 @@ object PainPageBuilder {
             PainTile(
                 "Verandering",
                 when {
-                    change == null -> "-"
+                    change == null -> PerformanceText.NO_MEASUREMENT
                     change == 0 -> "gelijk"
                     change > 0 -> "+$change"
                     else -> "$change"
@@ -272,9 +273,9 @@ object PainPageBuilder {
             severity = entry.severity,
             severityText = "${entry.severity} van 10",
             severityCss = PainText.severityTone(entry.severity),
-            trendText = entry.trend?.label ?: "-",
+            trendText = entry.trend?.label ?: PerformanceText.NO_MEASUREMENT,
             trendCss = PainText.trendTone(entry),
-            whenText = entry.whenItHurts?.label ?: "-",
+            whenText = entry.whenItHurts?.label ?: PerformanceText.NO_MEASUREMENT,
             weekText = weekText(w),
             weekAboveUsual = w?.isAboveUsual == true,
             recoveryText = recoveryText(w),

@@ -487,13 +487,15 @@ small { font-size: var(--fs-xs); color: var(--muted); }
 }
 .stat .value {
     font-family: var(--font-display); font-size: min(var(--fs-tile), 19cqi); font-weight: 600;
-    line-height: 1.1; color: var(--ink); letter-spacing: 0.2px; order: 1; white-space: nowrap;
+    line-height: 1.1; color: var(--ink); letter-spacing: 0.2px; order: 1; white-space: normal;
     font-variant-numeric: tabular-nums;
 }
 .stat .label { font-size: var(--fs-sm); color: var(--ink-2); font-weight: 500; order: 0; display: flex; align-items: center; gap: var(--sp-1); }
 .stat .stat-sub { font-size: var(--fs-xs); color: var(--muted); order: 2; line-height: 1.35; }
 .stat-text .value { font-size: min(var(--fs-xl), 15cqi); white-space: normal; }
 .stat.is-est { border-left: 2px dashed var(--est-line); }
+/* Missing is a word, not a dash (improvement plan 3.6): quiet enough for a dense table, still readable. */
+.no-measure { color: var(--muted); font-weight: 500; font-size: var(--fs-xs); font-variant-numeric: normal; }
 a.stat { text-decoration: none; color: inherit; transition: background-color 0.14s ease, border-color 0.14s ease; }
 a.stat:hover { background: var(--surface-2); border-left-color: var(--accent); }
 .stat-empty .value { color: var(--muted); }
@@ -618,9 +620,12 @@ tr.row-muted td { color: var(--muted); }
 .badge-other { background: #efe9f5; color: var(--s-violet-ink); }
 /* The recognised kind of session under the sport badge in the Trainingen list. */
 .cell-kind { display: block; margin-top: 2px; font-size: var(--fs-2xs); color: var(--muted); }
-/* Estimate marker: dashed border = app estimate / heuristic, never a measurement. */
-.badge-est { background: var(--est-soft); color: var(--est); border: 1px dashed var(--est-line); cursor: help; }
-.badge-calc { background: var(--surface-2); color: var(--ink-2); border: 1px solid var(--line-strong); cursor: help; }
+/* Estimate marker: dashed border = app estimate / heuristic, never a measurement.
+   The --badge-* values let the same badge double as the trigger of its own explanation (see .help-badge). */
+.badge-est { background: var(--est-soft); color: var(--est); border: 1px dashed var(--est-line);
+             --badge-bg: var(--est-soft); --badge-ink: var(--est); --badge-line: var(--est-line); }
+.badge-calc { background: var(--surface-2); color: var(--ink-2); border: 1px solid var(--line-strong);
+              --badge-bg: var(--surface-2); --badge-ink: var(--ink-2); --badge-line: var(--line-strong); }
 .badge-ok { background: var(--ok-soft); color: var(--ok); }
 .badge-bad { background: var(--bad-soft); color: var(--bad); }
 .lap-tag { display: inline-block; padding: 0 0.4rem; border-radius: var(--radius-xs); font-size: var(--fs-2xs); font-weight: 600; border: 1px dashed transparent; white-space: nowrap; }
@@ -752,9 +757,12 @@ input:user-invalid, textarea:user-invalid, select:user-invalid { border-color: v
 .flash-wrap { max-width: 1180px; margin: var(--sp-4) auto 0; padding: 0 var(--sp-5); }
 .flash {
     padding: var(--sp-3) var(--sp-4); border-radius: var(--radius-sm); font-size: var(--fs-sm);
-    display: flex; justify-content: space-between; align-items: flex-start; gap: var(--sp-4);
+    display: flex; justify-content: flex-start; align-items: flex-start; gap: var(--sp-3);
     border: 1px solid; border-left-width: 4px;
 }
+/* Never colour alone: the icon carries the same meaning as the colour (improvement plan 3.6). */
+.flash-icon { flex: none; width: 18px; height: 18px; margin-top: 1px; }
+.flash > div { flex: 1 1 auto; min-width: 0; }
 .flash details { margin-top: var(--sp-2); }
 .flash summary { cursor: pointer; font-weight: 600; font-size: var(--fs-xs); }
 .flash ul { margin: var(--sp-1) 0 0 var(--sp-5); font-size: var(--fs-xs); }
@@ -763,7 +771,7 @@ input:user-invalid, textarea:user-invalid, select:user-invalid { border-color: v
 .flash-error { background: var(--bad-soft); color: var(--bad); border-color: #eeb2ab; }
 .flash-close {
     background: none; border: none; font-size: 1.3rem; line-height: 1; cursor: pointer; color: inherit;
-    opacity: 0.7; min-width: 36px; min-height: 36px; border-radius: var(--radius-sm);
+    opacity: 0.7; min-width: 36px; min-height: 36px; border-radius: var(--radius-sm); margin-left: auto;
 }
 .flash-close:hover { opacity: 1; }
 .callout {
@@ -1008,12 +1016,25 @@ body.ai-open { overflow: hidden; }
 .ai-ask-row .filter-group { flex: 1 1 200px; }
 .ai-ask-row select { width: 100%; }
 
-.ai-skeleton { display: grid; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); }
-.ai-skeleton[hidden] { display: none; }
-.ai-skeleton span { display: block; height: 12px; border-radius: var(--radius-xs); background: var(--line); animation: ai-skeleton-pulse 1.4s ease-in-out infinite; }
-.ai-skeleton span:nth-child(2) { width: 88%; animation-delay: 120ms; }
-.ai-skeleton span:nth-child(3) { width: 64%; animation-delay: 240ms; }
-@keyframes ai-skeleton-pulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+/* ---------- Skeleton: content that loads inside a page (improvement plan 3.6) ----------
+   The shape of the content that is coming, never an empty card. Long server work (sync, backfill, Garmin) keeps the
+   spinner overlay in layout.html; everything that loads inside an open page uses this. */
+.skeleton { display: grid; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); }
+.skeleton[hidden] { display: none; }
+.skeleton span, .skeleton-line {
+    display: block; height: 12px; border-radius: var(--radius-xs); background: var(--line);
+    animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+.skeleton span:nth-child(2) { width: 88%; animation-delay: 120ms; }
+.skeleton span:nth-child(3) { width: 64%; animation-delay: 240ms; }
+/* A skeleton in the shape of a chart or a card with a few lines. */
+.skeleton-chart { height: var(--skeleton-h, 180px); padding: 0; border: 1px solid var(--line); }
+.skeleton-chart span { height: 100%; border-radius: var(--radius-sm); }
+.skeleton-title { width: 42%; height: 16px; margin-bottom: var(--sp-1); }
+@keyframes skeleton-pulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+    .skeleton span, .skeleton-line { animation: none; opacity: 0.8; }
+}
 
 .ai-answer { white-space: normal; }
 .ai-kind + .ai-kind { margin-top: var(--sp-4); padding-top: var(--sp-3); border-top: 1px solid var(--line); }
@@ -1109,6 +1130,21 @@ body.ai-open { overflow: hidden; }
 .help-panel strong { display: block; color: var(--ink); font-weight: 600; margin-bottom: var(--sp-1); }
 .help-panel a { display: inline-flex; align-items: center; min-height: 32px; margin-top: var(--sp-1); font-size: var(--fs-xs); font-weight: 600; }
 
+/* A badge is a control, not a hover (improvement plan 3.6): a tap on the badge opens the same panel as the "?".
+   It reuses .help (behaviour) and .help-panel (look); only the trigger looks like a badge instead of a circle. */
+.help.help-badge > summary {
+    width: auto; height: auto; padding: 0.1rem 0.5rem; border-radius: var(--radius-xs);
+    font: 600 var(--fs-2xs)/1.6 var(--font-body); letter-spacing: 0.01em; white-space: nowrap;
+    background: var(--badge-bg, var(--surface)); color: var(--badge-ink, var(--muted));
+    border: 1px solid var(--badge-line, var(--line-strong));
+}
+.help.help-badge > summary::after { inset: -9px -5px; }
+.help.help-badge > summary:hover, .help.help-badge[open] > summary {
+    background: var(--badge-bg, var(--surface)); color: var(--badge-ink, var(--muted));
+    box-shadow: 0 0 0 2px var(--accent-line);
+}
+.help.help-badge > summary:focus-visible { outline: none; box-shadow: var(--focus); }
+
 /* ---------- Tones: favourable / unfavourable / neutral / uncertain / no data ---------- */
 .tone-good { --tone: var(--ok); --tone-soft: var(--ok-soft); --tone-line: var(--ok-line); }
 .tone-bad { --tone: var(--bad); --tone-soft: var(--bad-soft); --tone-line: var(--bad-line); }
@@ -1132,6 +1168,8 @@ body.ai-open { overflow: hidden; }
     border: 1px solid var(--tone-line, var(--line-strong)); font-size: var(--fs-2xs); font-weight: 600; white-space: nowrap;
 }
 .t-text { color: var(--tone); font-weight: 600; }
+/* The word that goes with the colour (improvement plan 3.6), small enough not to shout. */
+.tone-word { font-size: var(--fs-2xs); font-weight: 600; color: var(--tone); white-space: nowrap; }
 .stat[class*="tone-"] { border-left-color: var(--tone-line); }
 .stat.tone-good .value, .stat.tone-bad .value, .stat.tone-uncertain .value { color: var(--tone); }
 
@@ -1337,6 +1375,8 @@ details.more[open] > summary { margin-bottom: var(--sp-2); }
 .day-table td.cell-warn { background: var(--warn-soft); color: var(--warn); font-weight: 600; }
 .day-table td.cell-alert { background: var(--bad-soft); color: var(--bad); font-weight: 600; }
 .day-table td.cell-none { color: var(--muted); }
+/* Never colour alone (improvement plan 3.6): the mark says what the colour means, also in print and for a colour-blind reader. */
+.cell-mark { margin-left: 2px; font-weight: 700; }
 details.explain.card { padding: var(--sp-4) var(--sp-5); }
 details.explain.card > summary { font-family: var(--font-display); font-size: var(--fs-lg); color: var(--ink); }
 @media (max-width: 640px) {

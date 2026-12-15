@@ -126,9 +126,9 @@ class PerformanceServiceTest {
         assertTrue(r.driftRows.isEmpty())
         assertTrue(r.driftSummary.startsWith("Onvoldoende data"))
         val tiles = PerformancePageBuilder.build(r).drift.tiles
-        assertEquals("-", tiles[0].value)
-        assertEquals("-", tiles[1].value)
-        assertEquals("-", tiles[2].value)
+        assertEquals("geen meting", tiles[0].value)
+        assertEquals("geen meting", tiles[1].value)
+        assertEquals("geen meting", tiles[2].value)
     }
 
     @Test

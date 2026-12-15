@@ -47,7 +47,7 @@ class PatternPageTest {
         val card = p.cards.single()
         assertEquals("Sterk bewijs", card.evidence)
         assertEquals(Tone.GOOD, card.tone)
-        assertTrue(card.conclusion.contains("4.2"), card.conclusion)
+        assertTrue(card.conclusion.contains("4,2"), card.conclusion)
         assertTrue(card.conclusion.contains("sneller"), card.conclusion)
         assertTrue(card.conclusion.startsWith("Je "), card.conclusion)
         assertTrue(card.comparability!!.contains("hartslag"), card.comparability)

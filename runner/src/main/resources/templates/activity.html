@@ -35,12 +35,12 @@
             <h2 id="h-laps">Intervallen / rondes</h2>
             <a th:href="@{'/activity/' + ${a.id} + '/export'}" class="btn btn-secondary btn-sm">Exporteer CSV</a>
         </div>
-        <p class="callout mb-2" th:if="${sessionType != null}">
+        <div class="callout mb-2" th:if="${sessionType != null}">
             Sessietype: <strong th:text="${sessionType}">-</strong>
-            <span class="badge badge-est" title="Heuristiek van de app op basis van tempo per ronde, geen meting.">automatisch herkend</span><br>
+            <th:block th:replace="~{fragments :: badge('badge-est', 'automatisch herkend', 'Heuristiek van de app op basis van tempo per ronde, geen meting.')}"/><br>
             De kolom "Type" wordt door de app afgeleid uit het tempo per ronde (heuristiek) en kan fout zijn, bv. bij
             heuvels, tijdsgebaseerde reps of GPS-fouten.
-        </p>
+        </div>
         <div class="table-wrap">
             <table>
                 <caption class="sr-only">Rondes van deze training</caption>
@@ -53,7 +53,7 @@
                         <th scope="col" class="num">Gem. HR</th>
                         <th scope="col" class="num">Max HR</th>
                         <th scope="col" class="num">Cadans (spm)</th>
-                        <th scope="col">Type <span class="badge badge-est" title="Automatisch herkend door de app">auto</span></th>
+                        <th scope="col">Type <th:block th:replace="~{fragments :: badge('badge-est', 'auto', 'Automatisch herkend door de app')}"/></th>
                     </tr>
                 </thead>
                 <tbody>

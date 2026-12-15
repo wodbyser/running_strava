@@ -34,7 +34,7 @@ object RunComparisonGlossary {
             "De spreiding van je tempo over blokken van 5 minuten na de opwarming: (traagste − snelste) / gemiddelde. " +
                 "Tot ${Evenness.GOOD_PCT.toInt()} % noemt de app een run gelijkmatig, tot ${Evenness.ATTENTION_PCT.toInt()} % een aandachtspunt; " +
                 "daarboven wisselt het tempo sterk. Heuvels, verkeerslichten en bochten verhogen het cijfer ook. Dezelfde maat en grenzen " +
-                "als op Training beoordelen. Bij een intervaltraining horen tempowissels erbij, dus daar vergelijkt de app dit niet.", PAGE,
+                "als op de Beoordeling. Bij een intervaltraining horen tempowissels erbij, dus daar vergelijkt de app dit niet.", PAGE,
         ),
     )
 

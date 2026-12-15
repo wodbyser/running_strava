@@ -82,7 +82,7 @@
 
     <section class="card perf-section" id="efficientie" aria-labelledby="h-efficientie">
         <div class="card-head">
-            <h2 id="h-efficientie">Efficiëntie per rustige run <span class="badge badge-calc" title="Met een vaste formule berekend uit je gemeten data.">berekend</span><th:block th:replace="~{fragments :: help(${g['efficientie']})}"/></h2>
+            <h2 id="h-efficientie">Efficiëntie per rustige run <th:block th:replace="~{fragments :: badge('badge-calc', 'berekend', 'Met een vaste formule berekend uit je gemeten data.')}"/><th:block th:replace="~{fragments :: help(${g['efficientie']})}"/></h2>
         </div>
         <p class="lead">Elk punt is een stabiele run: hoeveel meter je per hartslag aflegde. <strong>Hoger is efficiënter.</strong> De kleur toont de recente periode tegenover de periode ervoor.</p>
         <div class="chart-box" th:if="${!p.chart.isEmpty()}"><canvas id="patternChart" role="img" aria-label="Efficiëntie per stabiele run, recent tegenover ervoor"></canvas></div>

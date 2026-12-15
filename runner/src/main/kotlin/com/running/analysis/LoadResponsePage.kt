@@ -38,8 +38,10 @@ data class ResponsePage(
 object LoadResponsePageBuilder {
     private const val MIN_PLOT_N = 3
 
-    private fun f(v: Double?, d: Int = 1) = if (v == null) "-" else "%.${d}f".format(Locale.ROOT, v)
-    private fun s(v: Double?, d: Int = 1) = if (v == null) "-" else "%+.${d}f".format(Locale.ROOT, v)
+    // Dutch notation (comma, not dot) and never a dash for a value that was not measured (improvement plan 3.6).
+    private val NL: Locale = Locale.forLanguageTag("nl-BE")
+    private fun f(v: Double?, d: Int = 1) = if (v == null) PerformanceText.NO_MEASUREMENT else "%.${d}f".format(NL, v)
+    private fun s(v: Double?, d: Int = 1) = if (v == null) PerformanceText.NO_MEASUREMENT else "%+.${d}f".format(NL, v)
 
     private val ordinal = mapOf(1 to "eerste", 2 to "tweede", 3 to "derde", 4 to "vierde", 5 to "vijfde")
     private fun morning(k: Int) = "${ordinal[k] ?: "${k}e"} ochtend"
@@ -195,7 +197,7 @@ object LoadResponsePageBuilder {
             ResponseRow(
                 listOf("${g.kind.label}${if (g.withOtherActivity > 0) " (${g.withOtherActivity} met andere activiteit)" else ""}", g.days.toString()) +
                     g.changes.map { c -> if (c.n == 0) "geen data" else if (c.evidence == Evidence.INSUFFICIENT) "n = ${c.n}: onvoldoende data" else "${s(c.medianChange)} ${c.metric.unit} · n = ${c.n}${classLabel(c.evidence)}" } +
-                    listOf(g.medianSleepMinutes?.let { "${(it / 60).toInt()}:${"%02d".format((it % 60).toInt())} u" } ?: "-"),
+                    listOf(g.medianSleepMinutes?.let { "${(it / 60).toInt()}:${"%02d".format((it % 60).toInt())} u" } ?: PerformanceText.NO_MEASUREMENT),
             )
         }
         return ResponseSection(
@@ -249,7 +251,7 @@ object LoadResponsePageBuilder {
             ResponseRow(listOf(
                 g.label, "${g.isolated} van ${g.runs}${if (g.enough) "" else " (te weinig)"}",
                 cell(hrv, "ms"), cell(rhr, "bpm"),
-                g.efChangePct?.takeIf { g.efN > 0 }?.let { efCell(it, g.efN) } ?: "-",
+                g.efChangePct?.takeIf { g.efN > 0 }?.let { efCell(it, g.efN) } ?: PerformanceText.NO_MEASUREMENT,
             ))
         }
         val total = r.longRuns.sumOf { it.runs }

@@ -2,13 +2,17 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
     <div th:replace="~{fragments :: pageHead(${pageTitle}, null, null, null)}"/>
-    <section class="card" aria-labelledby="h-unavailable">
-        <h2 id="h-unavailable">Niet beschikbaar voor jouw account</h2>
-        <p th:text="${reason}">Uitleg</p>
-        <p>Je account gebruikt <span th:text="${sourceLabel}">één bron</span>. De rest van de app werkt gewoon met die gegevens.</p>
-        <div class="actions">
-            <a class="btn btn-primary" href="/">Naar het dashboard</a>
-        </div>
-    </section>
+
+    <!--/* One shape for "this page is not part of your account": what is missing, why, and one way back (3.6). */-->
+    <div th:replace="~{fragments :: emptyState(
+        'Niet beschikbaar voor jouw account',
+        ${reason},
+        ~{::unavailableAction})}">
+        <th:block th:fragment="unavailableAction">
+            <a class="btn btn-primary" href="/">Naar Vandaag</a>
+        </th:block>
+    </div>
+
+    <p class="disclaimer">Je account gebruikt <span th:text="${sourceLabel}">één bron</span>. De rest van de app werkt gewoon met die gegevens.</p>
 </th:block>
 </html>

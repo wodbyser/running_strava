@@ -28,7 +28,7 @@
             <li class="run-chip" th:each="r : ${v.runs}" th:classappend="'run-' + ${r.index}">
                 <span class="run-letter" aria-hidden="true" th:text="${r.letter}">A</span>
                 <span class="run-chip-body">
-                    <a class="run-chip-name" th:href="@{/performance/run/{id}(id=${r.id})}" th:text="${r.name}" th:title="'Prestatie-analyse van ' + ${r.name}">-</a>
+                    <a class="run-chip-name" th:href="@{/performance/run/{id}(id=${r.id})}" th:text="${r.name}" th:title="'Analyse van ' + ${r.name}">-</a>
                     <span class="run-chip-meta"><span th:text="${r.date}">-</span> · <span th:text="${r.type}">-</span></span>
                     <span class="run-chip-meta" th:text="${r.meta}">-</span>
                 </span>
@@ -85,7 +85,7 @@
                             <input type="checkbox" name="ids" th:value="${p.id}" th:checked="${p.checked}">
                             <span class="pick-main">
                                 <span class="pick-name" th:text="${p.name}">-</span>
-                                <span class="badge badge-est" th:if="${p.similar}" title="Zelfde soort training, afstand en terrein als je eerste keuze.">lijkt erop</span>
+                                <span class="badge badge-est" th:if="${p.similar}">lijkt erop</span>
                             </span>
                             <span class="pick-meta"><span th:text="${p.date} + ' · ' + ${p.kindLabel}">-</span><span th:text="${p.meta}">-</span></span>
                         </label>
@@ -182,7 +182,7 @@
                     <p><strong>Per onderdeel, geen totaalscore.</strong> Voor elk onderdeel kijkt de app welke run het best was. Liggen twee runs binnen de meetruis, dan delen ze de eerste plaats. De titel noemt de run die het vaakst bij de besten was (alleen of gedeeld); bij een gelijke stand beslist wie het vaakst alleen de beste was. Elk onderdeel weegt even zwaar. GAP wordt getoond maar telt niet apart mee, want het is dezelfde snelheid gecorrigeerd voor hellingen.</p>
                     <p><strong>Meetruis.</strong> Een verschil telt pas boven 1 % voor tempo, 3 % voor meter per hartslag, 1 procentpunt voor ontkoppeling, tempospreiding, spreiding en verval, en 3 bpm voor hartslagherstel. Daaronder zijn runs even goed. Een ontkoppeling of verval onder 0 % telt als 0 %: niets verliezen is het beste wat kan, een sterk negatief cijfer wijst eerder op een trage start.</p>
                     <p><strong>Onder voorbehoud.</strong> Verschillen de runs in soort training, afstand (meer dan 25 %), terrein, ondergrond, temperatuur (meer dan 5 °C) of hartslag (meer dan 10 bpm in het stabiele deel, 5 bpm over de hele run), dan blijft de beste run vermeld maar met een waarschuwing. Reps met een andere opbouw en hartslagherstel met een andere manier van herstellen krijgen geen winnaar.</p>
-                    <p><strong>Waar de cijfers vandaan komen.</strong> Snelheid uit je Strava-samenvatting (bewegingstijd); meter per hartslag, ontkoppeling, tempospreiding, GAP en reps uit dezelfde berekening als de Prestatie-analyse; de uitvoering uit Training beoordelen. Een onderdeel verschijnt alleen als minstens twee runs er een waarde voor hebben.</p>
+                    <p><strong>Waar de cijfers vandaan komen.</strong> Snelheid uit je Strava-samenvatting (bewegingstijd); meter per hartslag, ontkoppeling, tempospreiding, GAP en reps uit dezelfde berekening als de Analyse; de uitvoering uit de Beoordeling. Een onderdeel verschijnt alleen als minstens twee runs er een waarde voor hebben.</p>
                 </div>
             </details>
             </th:block>
@@ -193,7 +193,7 @@
         <section class="card perf-section" id="onderdelen" aria-labelledby="h-aspects">
             <div class="card-head">
                 <h2 id="h-aspects">Per onderdeel</h2>
-                <span class="badge badge-calc" title="Met een vaste formule berekend uit je gemeten data.">berekend</span>
+                <th:block th:replace="~{fragments :: badge('badge-calc', 'berekend', 'Met een vaste formule berekend uit je gemeten data.')}"/>
             </div>
             <div class="lead">Elke run staat op dezelfde as: <strong>hoe verder naar rechts, hoe beter</strong>. De lichtgroene band naast de beste waarde is de meetruis: wie daarin valt, is even goed. <th:block th:replace="~{fragments :: help(${g['meetruis']})}"/> Een gestippelde rand betekent onder voorbehoud. <th:block th:replace="~{fragments :: help(${g['voorbehoud']})}"/></div>
             <div class="aspect-grid">
@@ -240,7 +240,7 @@
         <section class="card perf-section" id="verloop" th:if="${v.hasCurves || v.hasReps}" aria-labelledby="h-curves">
             <div class="card-head">
                 <h2 id="h-curves">Verloop</h2>
-                <span class="badge badge-calc" title="Rechtstreeks uit je detailmetingen, per blok gemiddeld.">berekend</span>
+                <th:block th:replace="~{fragments :: badge('badge-calc', 'berekend', 'Rechtstreeks uit je detailmetingen, per blok gemiddeld.')}"/>
             </div>
             <p class="lead" th:if="${v.hasCurves && !v.dense}">Tempo en hartslag over de afstand, gemiddeld per blok van <span th:text="${v.blockText}">250 m</span>. Pauzes tellen niet mee. Zo zie je waar een run sneller of trager werd en waar je hartslag opliep. Klik op een run in de legende om ze te verbergen.</p>
             <p class="lead" th:if="${v.hasCurves && v.dense}">Tempo en hartslag over de afstand, gemiddeld per blok van <span th:text="${v.blockText}">250 m</span>. Pauzes tellen niet mee. Met <strong th:text="${v.runs.size()}">12</strong> runs worden de lijnen dun gehouden: klik op een run in de legende om alleen die te zien, klik nog eens om alles terug te zetten.</p>
@@ -274,7 +274,7 @@
         <section class="card perf-section" id="zones" th:if="${!v.zoneRows.isEmpty()}" aria-labelledby="h-zones">
             <div class="card-head">
                 <h2 id="h-zones">Tijd in hartslagzones <th:block th:replace="~{fragments :: help(${g['zones']})}"/></h2>
-                <span class="badge badge-calc" title="Uit je hartslagmetingen en je zones.">berekend</span>
+                <th:block th:replace="~{fragments :: badge('badge-calc', 'berekend', 'Uit je hartslagmetingen en je zones.')}"/>
             </div>
             <p class="lead">Hoe hard elke run was. Runs met een andere verdeling zijn een andere training, ook als de afstand gelijk is.</p>
             <div class="zone-rows">

@@ -1725,6 +1725,45 @@ sluit het paneel zonder de vraag te verliezen.
 
 ## 3.6. Kleine maar belangrijke UX-problemen oplossen
 
+**Status: geïmplementeerd (15 december 2026).**
+
+-   **Eén datumfunctie.** `static/js/dates.js` (`RCDate.format`) is de enige plek die een Nederlandse datum schrijft;
+    `RC.fullDate`, `RC.monthYear`, `RC.monthLong`, `RC.dateFull`, `RC.shortDate` en de maandtick op Prestaties komen
+    daaruit. Altijd een viercijferig jaar (`okt 2026`), dezelfde maandnamen als `PerfDates` op de server, en geen
+    `toLocaleDateString` meer in een template. De eigen kopie in `race-history.html` is weg.
+-   **Ontbrekend is geen nul.** Nieuwe `PerformanceText.nv` / `NO_MEASUREMENT`: een tegel of tabelcel zegt
+    "geen meting" (met de reden in de subtitel), een gat in de grafiek blijft een gat (`spanGaps` staat uit) en de
+    tooltip zegt "geen meting" in plaats van een streepje. Doelen zeggen "nog geen doel". In de Herstel-dagtabel is
+    "geen meting" een eigen, rustige celstijl (`.no-measure`) en in de Vergelijken-tabel staat de reden erbij.
+-   **Badges zijn een knop.** `fragments :: badge(css, text, meaning)` rendert een `details.help.help-badge`: een tik
+    op `gemeten`, `berekend` of `app-schatting` opent hetzelfde paneel als de `?`. Vijftig badges in twintig templates
+    zijn omgezet; de gestreepte rand van `badge-est` blijft.
+-   **Niet alleen kleur.** Flashberichten hebben een icoon (`ok`, `warn`, `error`) plus het woord in een `sr-only`
+    label; toontegels krijgen het woord `gunstig`/`ongunstig`/`onzeker` (`fragments :: toneWord`); de Herstel-dagtabel
+    zet een `!` bij een afwijkende cel en de legenda legt hem uit; de Garmin-sleutel- en capaciteitsbanner hebben
+    hetzelfde icoon.
+-   **Geen tweede versie.** Elk blok dat meer dan één pagina nodig heeft is één fragment (`fragments :: help`, `badge`,
+    `tile`, `toneWord`, `emptyState`, `windowForm`, `glossary`, `aiPanel`); een pagina die iets van een andere pagina
+    nodig heeft linkt ernaar in plaats van het over te typen (de evolutiegrafiek woont alleen nog op Prestaties, sinds
+    3.1).
+-   **Eén woordenlijst.** `Klachten`, `Voorbereiding`, `Voorspelling en pacing`, `Terugblik`, `Alle trainingen`,
+    `Records` en `Vraag AI` staan nu zo in navigatie, paginakop, tabs en berichten; "Wedstrijdvoorbereiding",
+    "Pijn en klachten", "Persoonlijke records", "AI-analyse" en "Prestatie-analyse" zijn weg, ook uit de AI-prompts.
+-   **Laden.** Er zijn twee toestanden en niet meer: de spinner-overlay voor alles wat lang duurt (Strava-sync,
+    Garmin-sync, backfill) en een skelet in de vorm van de inhoud voor wat binnen een pagina laadt (de AI-paneelprompt,
+    de uitleg bij een grafiek). Pagina's die de server in één keer vult hebben geen laadtoestand nodig.
+-   **Foutmeldingen.** `FlashText` vertaalt de technische regels van een sync naar wat er gebeurde en wat je kunt doen
+    ("Strava gaf even geen data meer: de limiet is bereikt…") en de flash toont ze onder "Wat niet lukte".
+    `error.html` en `unavailable.html` zijn nu een lege toestand met één actie.
+-   **Afmelden** staat in het profielmenu op elke pagina (alleen zichtbaar als de app een login heeft).
+
+Alle gewijzigde pagina's zijn op 1280 px en 375 px, licht en donker, in de browser bekeken tegen een kopie van de
+echte database; `:core:test` en `:runner:test` zijn groen.
+
+**Bewust niet in dit punt.** De getalnotatie met een komma (zie `ui-guidelines.md` §5) is alleen omgezet op de pagina's
+waar de tekst opnieuw geschreven is (Plan bewerken, Patronen, Reactie op training, Afwijkende trainingen); de overige
+pagina's formatteren nog met `Locale.ROOT` en een punt. Dat is een eigen, veel grotere veegactie.
+
 **Hoge prioriteit --- Frontend**
 
 Naast de grote dashboard- en navigatieverbeteringen moeten concrete

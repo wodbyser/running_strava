@@ -48,23 +48,13 @@
     /** "3 dec 2026" for a day, "week van 30 nov 2026" for a week, "december 2026" for a month. */
     RC.dateFull = function (iso, grain) {
         if (!iso) return '';
-        var raw = String(iso);
-        if (/^\d{4}-\d{2}$/.test(raw)) raw += '-01';
-        var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(raw);
-        var d = new Date(raw.slice(0, 10) + 'T00:00:00');
-        if (!m || isNaN(d)) return String(iso);
-        if (grain === 'month') return d.toLocaleDateString('nl-BE', { month: 'long', year: 'numeric' });
-        var day = d.toLocaleDateString('nl-BE', { day: 'numeric', month: 'long', year: 'numeric' });
-        return grain === 'week' ? 'week van ' + day : day;
+        if (grain === 'month') return RCDate.format(iso, 'monthLong');
+        if (grain === 'week') return RCDate.format(iso, 'weekOf');
+        return RCDate.format(iso, 'dayLong');
     };
 
     /** "3 dec" — a tick label, short enough for a phone. */
-    RC.shortDate = function (iso) {
-        var raw = String(iso || '');
-        if (/^\d{4}-\d{2}$/.test(raw)) raw += '-01';
-        var d = new Date(raw.slice(0, 10) + 'T00:00:00');
-        return isNaN(d) ? String(iso) : d.toLocaleDateString('nl-BE', { day: 'numeric', month: 'short' });
-    };
+    RC.shortDate = function (iso) { return RCDate.format(iso, 'dayShort'); };
 
     var PALETTE = ['#0e6655', '#c2410c', '#2f6db0', '#8a6500', '#5b2f86', '#15202b', '#26764a'];
     var NAMED = {
@@ -409,6 +399,10 @@
 
     function valueText(spec, series, value, raw, index) {
         var digits = series && series.digits != null ? series.digits : (spec.digits == null ? null : spec.digits);
+        // A gap in the line is a gap in the tooltip words too: the run had no measurement, so say that (3.6).
+        if (value == null || value === '' || isNaN(value)) {
+            return series && series.format ? series.format(value, raw, index) : 'geen meting';
+        }
         var text = series && series.format ? series.format(value, raw, index) : RC.num(value, digits);
         var unit = (series && series.unit) || spec.unit || '';
         return text + (unit ? ' ' + unit : '');
@@ -467,7 +461,9 @@
 
         var body = document.createElement('div');
         body.className = 'why-panel-body';
-        body.innerHTML = '<p class="note">Uitleg laden…</p>';
+        // A skeleton in the shape of the explanation while it loads: never an empty panel or a bare "laden…" (3.6).
+        body.innerHTML = '<div class="skeleton" role="status" aria-label="Uitleg laden">' +
+            '<span class="skeleton-title"></span><span></span><span></span><span></span></div>';
         panel.appendChild(body);
 
         var foot = document.createElement('div');

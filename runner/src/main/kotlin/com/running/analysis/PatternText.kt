@@ -251,7 +251,7 @@ object PatternPageBuilder {
     private fun pairBpm(f: PatternFinding, note: String = ""): String {
         val a = f.meanA ?: return ""
         val b = f.meanB ?: return ""
-        return "Gemiddelde hartslag: ${signedBpm(a)} → ${signedBpm(b)}$note. "
+        return "Gemiddelde hartslag: ${bpm(a)} → ${bpm(b)}$note. "
     }
 
     /** Efficiency in metres per heartbeat, the same unit as the performance page. */
@@ -261,7 +261,7 @@ object PatternPageBuilder {
         return "Efficiëntie: ${two(a)} → ${two(b)} m per hartslag. "
     }
 
-    private fun two(v: Double): String = "%.2f".format(ROOT, v)
+    private fun two(v: Double): String = "%.2f".format(NL, v)
 
     private fun periods(f: PatternFinding): String =
         if (f.key == PatternKey.AFTER_REST) "Laatste ${f.windowB.days} dagen."
@@ -310,9 +310,11 @@ object PatternPageBuilder {
         else -> "Meer over je prestaties"
     }
 
-    private fun one(v: Double?): String = if (v == null) "-" else "%.1f".format(ROOT, kotlin.math.abs(v))
-    private fun zero(v: Double?): String = if (v == null) "-" else "%.0f".format(ROOT, kotlin.math.abs(v))
-    private fun signedBpm(v: Double?): String = if (v == null) "-" else "%+.1f bpm".format(ROOT, v)
-    private fun km(v: Double?): String = if (v == null) "-" else "%.1f km".format(ROOT, v)
-    private fun signedPct(v: Double?): String = if (v == null) "-" else "%+.1f %%".format(ROOT, v)
+    // Dutch notation: a comma for decimals, and an average heart rate never carries a "+" (it is not a change).
+    private val NL: Locale = Locale.forLanguageTag("nl-BE")
+    private fun one(v: Double?): String = if (v == null) PerformanceText.NO_MEASUREMENT else "%.1f".format(NL, kotlin.math.abs(v))
+    private fun zero(v: Double?): String = if (v == null) PerformanceText.NO_MEASUREMENT else "%.0f".format(NL, kotlin.math.abs(v))
+    private fun bpm(v: Double?): String = if (v == null) PerformanceText.NO_MEASUREMENT else "%.0f bpm".format(NL, v)
+    private fun km(v: Double?): String = if (v == null) PerformanceText.NO_MEASUREMENT else "%.1f km".format(NL, v)
+    private fun signedPct(v: Double?): String = if (v == null) PerformanceText.NO_MEASUREMENT else "%+.1f %%".format(NL, v)
 }

@@ -196,7 +196,7 @@ object PhysiologyPageBuilder {
     private fun isEmpty(snapshot: PhysiologySnapshot) = snapshot.values().all { it == null }
 
     private fun fact(value: com.running.physiology.ParameterValue): String = when (value.parameter) {
-        PhysiologyParameter.CRITICAL_SPEED -> Physiology.paceText(Physiology.secondsPerKm(value.value))?.plus(" /km") ?: "-"
+        PhysiologyParameter.CRITICAL_SPEED -> Physiology.paceText(Physiology.secondsPerKm(value.value))?.plus(" /km") ?: PerformanceText.NO_MEASUREMENT
         else -> "${value.value.toInt()} bpm"
     }
 

@@ -101,7 +101,7 @@
             <article class="rcard" th:each="c : ${v.cards}" th:id="'m-' + ${c.id}" th:classappend="${c.pill != null} ? ${c.pill.tone.css} : 'tone-none'">
                 <header class="rcard-head">
                     <h3><span th:text="${c.title}">HRV</span><th:block th:replace="~{fragments :: help(${c.tip == null ? null : g[c.tip]})}"/></h3>
-                    <span class="badge" th:classappend="${c.kind.css}" th:title="${c.kind.help}" th:text="${c.kind.text}">gemeten</span>
+                    <th:block th:replace="~{fragments :: badge(${c.kind.css}, ${c.kind.text}, ${c.kind.help})}"/>
                 </header>
                 <div class="rcard-main">
                     <span class="rcard-value" th:text="${c.value}">69 ms</span>
@@ -179,11 +179,13 @@
                     <tbody>
                     <tr th:each="row : ${v.dayRows}">
                         <th scope="row" class="nowrap" th:text="${row.date}">-</th>
-                        <td class="num" th:each="cl : ${row.cells}" th:classappend="${cl.css}" th:text="${cl.text}">-</td>
+                        <td class="num" th:each="cl : ${row.cells}" th:classappend="${cl.css}">
+                            <span th:text="${cl.text}">-</span><th:block th:if="${cl.mark != null}"><span class="cell-mark" aria-hidden="true">!</span><span class="sr-only" th:text="' ' + ${cl.mark}">afwijkend</span></th:block>
+                        </td>
                     </tr>
                     </tbody>
                 </table></div>
-                <p class="note-xs mt-2">Gekleurd vak = anders dan de norm van die dag: bij HRV is dat Garmins balansbereik van die nacht, bij de andere kolommen je eigen norm. Oranje afwijkend, rood sterk afwijkend. Bij rusthartslag en stress telt alleen een waarde boven je norm als afwijkend; lager is juist geen signaal. Bij slaapduur en Body Battery telt alleen een waarde onder je norm; hoger is geen signaal.</p>
+                <p class="note-xs mt-2">Gekleurd vak met <strong>!</strong> = anders dan de norm van die dag: bij HRV is dat Garmins balansbereik van die nacht, bij de andere kolommen je eigen norm. Oranje afwijkend, rood sterk afwijkend. Bij rusthartslag en stress telt alleen een waarde boven je norm als afwijkend; lager is juist geen signaal. Bij slaapduur en Body Battery telt alleen een waarde onder je norm; hoger is geen signaal.</p>
             </th:block>
         </section>
     </th:block>

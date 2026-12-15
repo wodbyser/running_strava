@@ -196,7 +196,7 @@ object RacePageBuilder {
                 g.goal.id, g.goal.name ?: RaceFmt.distanceLabel(g.goal.distanceMeters) + if (g.goal.name != null) " (${RaceFmt.distanceLabel(g.goal.distanceMeters)})" else "",
                 PerfDates.dayLong(g.goal.date),
                 if (g.past) "voorbij" else if (g.daysToGo == 0L) "vandaag" else "nog ${RaceFmt.days(g.daysToGo)}",
-                g.goal.targetSeconds?.let { RaceFmt.time(it.toDouble()) } ?: "-", goalStatus(g), g.past,
+                g.goal.targetSeconds?.let { RaceFmt.time(it.toDouble()) } ?: "nog geen doel", goalStatus(g), g.past,
                 if (g.past && g.matchedRace != null) "Gevonden in je Strava-data: ${g.matchedRace.name}" else null,
             )
         }
@@ -228,7 +228,7 @@ object RacePageBuilder {
             planLines += "Variant 'rustige start': de eerste ${RaceFmt.d1(plan.calmMeters / 1000).removeSuffix(",0")} km ${RaceFmt.d1(plan.calmPct).removeSuffix(",0")} % trager, de rest even wat sneller, met dezelfde eindtijd."
             plan.even.forEachIndexed { i, s ->
                 val c = plan.calm.getOrNull(i)
-                splitRows += SplitRowView(s.label, RaceFmt.time(s.cumulativeSeconds), RaceFmt.pace(s.secondsPerKm), c?.let { RaceFmt.time(it.cumulativeSeconds) } ?: "-", c?.let { RaceFmt.pace(it.secondsPerKm) } ?: "-")
+                splitRows += SplitRowView(s.label, RaceFmt.time(s.cumulativeSeconds), RaceFmt.pace(s.secondsPerKm), c?.let { RaceFmt.time(it.cumulativeSeconds) } ?: PerformanceText.NO_MEASUREMENT, c?.let { RaceFmt.pace(it.secondsPerKm) } ?: PerformanceText.NO_MEASUREMENT)
             }
         }
 
@@ -300,8 +300,8 @@ object RacePageBuilder {
         val e = it.errorPct
         return OutcomeRowView(
             it.race.id, PerfDates.day(it.race.date), it.race.name, RaceFmt.km(it.race.distanceMeters),
-            it.predictedSeconds?.let { p -> RaceFmt.time(RacePredictorRound.round(p)) } ?: "-", RaceFmt.time(it.actualSeconds),
-            e?.let { v -> RaceFmt.pct(v) } ?: "-", if (e == null) "" else if (e < 0) "tone-good" else "tone-uncertain",
+            it.predictedSeconds?.let { p -> RaceFmt.time(RacePredictorRound.round(p)) } ?: PerformanceText.NO_MEASUREMENT, RaceFmt.time(it.actualSeconds),
+            e?.let { v -> RaceFmt.pct(v) } ?: PerformanceText.NO_MEASUREMENT, if (e == null) "" else if (e < 0) "tone-good" else "tone-uncertain",
             if (it.trail) "trail, geen vergelijking met een wegvoorspelling" else if (it.predictedSeconds == null) "geen voorspelling vóór deze wedstrijd" else null,
         )
     }
@@ -457,15 +457,15 @@ object HistoryPageBuilder {
         val races = r.postRaces.map { p ->
             HistoryRaceView(
                 p.race.id, PerfDates.day(p.race.date), p.race.name, RaceFmt.km(p.race.distanceMeters),
-                p.predictedSeconds?.let { RaceFmt.time(RacePredictorRound.round(it)) } ?: "-", RaceFmt.time(p.actualSeconds),
-                RaceFmt.pct(p.diffPct), p.diffSecondsPerKm?.let { "%+.1f s per km".format(Locale.ROOT, it).replace('.', ',') } ?: "-",
+                p.predictedSeconds?.let { RaceFmt.time(RacePredictorRound.round(it)) } ?: PerformanceText.NO_MEASUREMENT, RaceFmt.time(p.actualSeconds),
+                RaceFmt.pct(p.diffPct), p.diffSecondsPerKm?.let { "%+.1f s per km".format(Locale.ROOT, it).replace('.', ',') } ?: PerformanceText.NO_MEASUREMENT,
                 p.diffPct?.let { if (it < 0) "tone-good" else "tone-uncertain" } ?: "tone-none", p.note,
                 p.factors.map { PartView(it.title, "", "", it.detail) },
             )
         }
 
         val taperRows = r.taper.sortedByDescending { it.outcome.race.startEpochSeconds }.map {
-            TaperRowView(it.outcome.race.id, PerfDates.day(it.outcome.race.date), it.outcome.race.name, it.taper.load7Pct?.let { v -> "${v.roundToInt()} %" } ?: "-", it.taper.load14Pct?.let { v -> "${v.roundToInt()} %" } ?: "-", RaceFmt.pct(it.outcome.errorPct))
+            TaperRowView(it.outcome.race.id, PerfDates.day(it.outcome.race.date), it.outcome.race.name, it.taper.load7Pct?.let { v -> "${v.roundToInt()} %" } ?: PerformanceText.NO_MEASUREMENT, it.taper.load14Pct?.let { v -> "${v.roundToInt()} %" } ?: PerformanceText.NO_MEASUREMENT, RaceFmt.pct(it.outcome.errorPct))
         }
         val ts = r.taperSummary
         val tsp = ts.pValue
@@ -480,7 +480,7 @@ object HistoryPageBuilder {
         } else "Te weinig wedstrijden om een verband te zoeken (n = ${ts.n}, minstens ${ts.needed} nodig)."
 
         val prepRows = r.prep.sortedByDescending { it.date }.map {
-            PrepRowView(it.raceId, PerfDates.day(it.date), it.name, RaceFmt.d1(it.avgWeeklyKm), it.avgWeeklyLoad?.let { v -> v.roundToInt().toString() } ?: "-", it.longRuns.toString(), it.hardSessions.toString(), RaceFmt.d1(it.longestRunKm), it.taper7Pct?.let { v -> "${v.roundToInt()} %" } ?: "-", RaceFmt.pct(it.errorPct))
+            PrepRowView(it.raceId, PerfDates.day(it.date), it.name, RaceFmt.d1(it.avgWeeklyKm), it.avgWeeklyLoad?.let { v -> v.roundToInt().toString() } ?: PerformanceText.NO_MEASUREMENT, it.longRuns.toString(), it.hardSessions.toString(), RaceFmt.d1(it.longestRunKm), it.taper7Pct?.let { v -> "${v.roundToInt()} %" } ?: PerformanceText.NO_MEASUREMENT, RaceFmt.pct(it.errorPct))
         }
         val g = r.groups
         val prepText = if (g != null) "Sneller dan voorspeld (n = ${g.faster.n}) tegenover trager dan voorspeld (n = ${g.slower.n}): mediaan ${RaceFmt.d1(g.faster.medians["km"])} tegen ${RaceFmt.d1(g.slower.medians["km"])} km per week. ${Retrospective.NOTE}"

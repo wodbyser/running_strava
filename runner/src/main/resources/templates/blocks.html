@@ -244,7 +244,7 @@
     </section>
 
         <section class="card perf-section" id="opbouw" aria-labelledby="h-opbouw">
-            <h2 id="h-opbouw">Opbouw per week <span class="badge badge-calc" title="Met een vaste formule berekend uit je gemeten data.">berekend</span></h2>
+            <h2 id="h-opbouw">Opbouw per week <th:block th:replace="~{fragments :: badge('badge-calc', 'berekend', 'Met een vaste formule berekend uit je gemeten data.')}"/></h2>
             <p class="lead">
                 Week 1 is de eerste week van het blok, week 2 de week erna, enzovoort. Zo leg je het begin, de opbouw
                 en het einde van de twee blokken boven elkaar, ook als ze op andere data vielen. De tabel eronder toont
@@ -285,12 +285,12 @@
                         <tbody>
                         <tr th:each="w,i : ${v.chart.weeks}">
                             <td class="nowrap" th:text="${w}">Week 1</td>
-                            <td class="num" th:text="${v.chart.weekStartA.get(i.index) == null ? '–' : v.chart.weekStartA.get(i.index)}">-</td>
-                            <td class="num" th:text="${v.chart.weekStartB.get(i.index) == null ? '–' : v.chart.weekStartB.get(i.index)}">-</td>
-                            <td class="num" th:text="${v.chart.kmA.get(i.index) == null ? '–' : #numbers.formatDecimal(v.chart.kmA.get(i.index), 1, 1)}">-</td>
-                            <td class="num" th:text="${v.chart.kmB.get(i.index) == null ? '–' : #numbers.formatDecimal(v.chart.kmB.get(i.index), 1, 1)}">-</td>
-                            <td class="num" th:text="${v.chart.loadA.get(i.index) == null ? '–' : #numbers.formatDecimal(v.chart.loadA.get(i.index), 1, 0)}">-</td>
-                            <td class="num" th:text="${v.chart.loadB.get(i.index) == null ? '–' : #numbers.formatDecimal(v.chart.loadB.get(i.index), 1, 0)}">-</td>
+                            <td class="num" th:text="${v.chart.weekStartA.get(i.index) == null ? 'geen meting' : v.chart.weekStartA.get(i.index)}" th:classappend="${v.chart.weekStartA.get(i.index) == null} ? 'no-measure' : ''">-</td>
+                            <td class="num" th:text="${v.chart.weekStartB.get(i.index) == null ? 'geen meting' : v.chart.weekStartB.get(i.index)}" th:classappend="${v.chart.weekStartB.get(i.index) == null} ? 'no-measure' : ''">-</td>
+                            <td class="num" th:text="${v.chart.kmA.get(i.index) == null ? 'geen meting' : #numbers.formatDecimal(v.chart.kmA.get(i.index), 1, 1)}" th:classappend="${v.chart.kmA.get(i.index) == null} ? 'no-measure' : ''">-</td>
+                            <td class="num" th:text="${v.chart.kmB.get(i.index) == null ? 'geen meting' : #numbers.formatDecimal(v.chart.kmB.get(i.index), 1, 1)}" th:classappend="${v.chart.kmB.get(i.index) == null} ? 'no-measure' : ''">-</td>
+                            <td class="num" th:text="${v.chart.loadA.get(i.index) == null ? 'geen meting' : #numbers.formatDecimal(v.chart.loadA.get(i.index), 1, 0)}" th:classappend="${v.chart.loadA.get(i.index) == null} ? 'no-measure' : ''">-</td>
+                            <td class="num" th:text="${v.chart.loadB.get(i.index) == null ? 'geen meting' : #numbers.formatDecimal(v.chart.loadB.get(i.index), 1, 0)}" th:classappend="${v.chart.loadB.get(i.index) == null} ? 'no-measure' : ''">-</td>
                         </tr>
                         </tbody>
                     </table>
@@ -299,7 +299,7 @@
         </section>
 
         <section class="card perf-section" id="mix" aria-labelledby="h-mix">
-            <h2 id="h-mix">Trainingsmix <span class="badge badge-est" title="Het type training herkent de app uit je rondes en tempo.">automatisch herkend</span></h2>
+            <h2 id="h-mix">Trainingsmix <th:block th:replace="~{fragments :: badge('badge-est', 'automatisch herkend', 'Het type training herkent de app uit je rondes en tempo.')}"/></h2>
             <p class="lead">
                 Waaruit bestond je training? Elke balk is één blok en toont de verdeling van je kilometers over de
                 soorten trainingen. Zo zie je of een blok vooral rustige kilometers had, of juist meer snel werk.
@@ -371,7 +371,7 @@
         </section>
 
         <section class="card perf-section" id="herstel" aria-labelledby="h-herstel">
-            <h2 id="h-herstel">Herstel per week <span class="badge badge-calc" title="Gemeten door je Garmin-horloge, per week samengevat.">gemeten</span></h2>
+            <h2 id="h-herstel">Herstel per week <th:block th:replace="~{fragments :: badge('badge-calc', 'gemeten', 'Gemeten door je Garmin-horloge, per week samengevat.')}"/></h2>
             <p class="lead">
                 Mediaan per week van je nachtelijke HRV en je rusthartslag, en van je slaap en Body Battery.
                 Een hogere HRV en een lagere rusthartslag horen bij beter herstel, maar het zijn jouw eigen schommelingen
@@ -399,7 +399,7 @@
         </section>
 
         <section class="card perf-section" id="prestaties" aria-labelledby="h-prestaties">
-            <h2 id="h-prestaties">Prestaties per week <span class="badge badge-calc" title="Met een vaste formule berekend uit je gemeten data.">berekend</span></h2>
+            <h2 id="h-prestaties">Prestaties per week <th:block th:replace="~{fragments :: badge('badge-calc', 'berekend', 'Met een vaste formule berekend uit je gemeten data.')}"/></h2>
             <p class="lead">
                 De efficiëntie van je rustige lopen in meter per hartslag, met het tempo en de hartslag erbij, en de
                 efficiëntie van je intervallen. Zo zie je of een blok zich opbouwde of wegzakte, niet alleen wat het
@@ -497,7 +497,7 @@
                 var legendPos = RC.narrow() ? 'bottom' : 'top';
 
                 function tooltip(unit, digits) {
-                    return { callbacks: { label: function (x) { return x.raw == null ? x.dataset.label + ': geen data' : x.dataset.label + ': ' + RC.numFixed(x.raw, digits) + (unit ? ' ' + unit : ''); } } };
+                    return { callbacks: { label: function (x) { return x.raw == null ? x.dataset.label + ': geen meting' : x.dataset.label + ': ' + RC.numFixed(x.raw, digits) + (unit ? ' ' + unit : ''); } } };
                 }
 
                 function bars(id, a, b, unit, digits) {
@@ -568,7 +568,7 @@
                     if (!el) return;
                     function speed(v) { return v == null ? null : 1000 / v; }
                     function paceLabel(raw) {
-                        if (raw == null) return 'geen data';
+                        if (raw == null) return 'geen meting';
                         var s = Math.round(1000 / raw);
                         return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' /km';
                     }

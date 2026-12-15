@@ -219,7 +219,7 @@ object LoadPageBuilder {
             if (p?.afterBreak == true) add("na een onderbreking")
             if (w.complete && w.knownDays < 7) add("niet elke dag bekend")
         }.joinToString(", ")
-        val rank = p?.rank?.takeIf { p.changePct != null }?.let { "${(it * 100).roundToInt()} % van je eigen weekwijzigingen was kleiner" } ?: "-"
+        val rank = p?.rank?.takeIf { p.changePct != null }?.let { "${(it * 100).roundToInt()} % van je eigen weekwijzigingen was kleiner" } ?: PerformanceText.NO_MEASUREMENT
         WeekTableRow(
             PerfDates.weekOf(w.weekStart.toString()), if (w.trimp == null) "geen hartslag" else n0(w.trimp), f(w.km, 1), hours(w.seconds), f(w.hardMinutes, 0),
             pct(p?.changePct), rank, r.level.text, ownCss(r.level), flags, if (w.kilojoules == null) "-" else n0(w.kilojoules),
@@ -364,7 +364,7 @@ object LoadPageBuilder {
 
     private fun indexText(v: Double?, usual: Double?): String? = index(v, usual)?.let { "${it.roundToInt()} %" }
 
-    private fun changeText(v: Double?, usual: Double?): String = index(v, usual)?.let { pct(it - 100) } ?: "-"
+    private fun changeText(v: Double?, usual: Double?): String = index(v, usual)?.let { pct(it - 100) } ?: PerformanceText.NO_MEASUREMENT
 
     /** Per-week value of a period total: a 28-day total must be compared with a usual week, not with four of them. */
     private fun perWeek(v: Double, days: Int): Double = if (days > 0) v / (days / 7.0) else v
@@ -387,12 +387,12 @@ object LoadPageBuilder {
         return listOf(
             ComponentRow(
                 "Cardiovasculair", "${n0(p.cardio)} punten", "${n0(perWeek(p.cardio, days))} punten",
-                u?.let { "${n0(it.cardio)} punten" } ?: "-", periodChange(p.cardio, days, u?.cardio),
+                u?.let { "${n0(it.cardio)} punten" } ?: PerformanceText.NO_MEASUREMENT, periodChange(p.cardio, days, u?.cardio),
                 "uit je hartslag (TRIMP), de belasting die je ook in de grafieken ziet",
             ),
             ComponentRow(
                 "Mechanisch (schatting)", "${n0(p.mechanical)} punten", "${n0(perWeek(p.mechanical, days))} punten",
-                u?.let { "${n0(it.mechanical)} punten" } ?: "-", periodChange(p.mechanical, days, u?.mechanical),
+                u?.let { "${n0(it.mechanical)} punten" } ?: PerformanceText.NO_MEASUREMENT, periodChange(p.mechanical, days, u?.mechanical),
                 "${f(p.km, 1)} km en ${n0(p.elevation)} m klimmen, gecorrigeerd voor tempo. Kracht op je benen kan de app niet meten.",
             ),
             ComponentRow(
@@ -402,7 +402,7 @@ object LoadPageBuilder {
             ),
             ComponentRow(
                 "Duur", "${f(p.hours, 1)} uur", "${f(perWeek(p.hours, days), 1)} uur",
-                u?.let { "${f(it.hours, 1)} uur" } ?: "-", periodChange(p.hours, days, u?.hours),
+                u?.let { "${f(it.hours, 1)} uur" } ?: PerformanceText.NO_MEASUREMENT, periodChange(p.hours, days, u?.hours),
                 "totale looptijd van je runs",
             ),
         )
@@ -507,15 +507,15 @@ object LoadPageBuilder {
     fun build(o: LoadOverview, pain: List<PainEntry> = emptyList()): LoadPage {
         val w = o.windows
         val tiles = listOf(
-            LoadTile("Laatste ${w.acuteDays} dagen", o.acute.sum?.let { "${n0(it)} punten" } ?: "-", o.acuteBand.level.text, "belasting", ownCss(o.acuteBand.level)),
+            LoadTile("Laatste ${w.acuteDays} dagen", PerformanceText.nv(o.acute.sum?.let { "${n0(it)} punten" }), o.acuteBand.level.text, "belasting", ownCss(o.acuteBand.level)),
             LoadTile(
                 "Gemiddelde week daarvoor (${w.chronicDays} dagen)",
-                o.chronic.perWeek?.let { "${n0(it)} punten" } ?: "-",
+                o.chronic.perWeek?.let { "${n0(it)} punten" } ?: PerformanceText.NO_MEASUREMENT,
                 "${o.chronic.knownDays} van ${o.chronic.days} dagen bekend, vóór je laatste ${w.acuteDays}",
                 "week-vergelijking", "tone-neutral",
             ),
             LoadTile("Verschil", pct(o.differencePct), "je laatste ${w.acuteDays} dagen tegenover die eerdere weken", "week-vergelijking", "tone-none"),
-            LoadTile("Vandaag (loopt nog)", o.todayLoad?.trimp?.let { "${n0(it)} punten" } ?: "-", "telt niet mee in de vergelijkingen", null, "tone-none"),
+            LoadTile("Vandaag (loopt nog)", PerformanceText.nv(o.todayLoad?.trimp?.let { "${n0(it)} punten" }), "telt niet mee in de vergelijkingen", null, "tone-none"),
         )
         val last = o.weeks.lastOrNull { it.week.complete && it.week.trimp != null }
         val prog = last?.progression

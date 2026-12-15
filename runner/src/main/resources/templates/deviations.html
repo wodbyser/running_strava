@@ -25,7 +25,7 @@
 
     <!--/* Conclusion first: how many trainings deviated, and how many the app could explain (the one shared trend card). */-->
     <div id="conclusie">
-            <div th:replace="~{fragments :: trendConclusion(null, 'Verklaringen · jouw trainingen tegen je eigen gewoonte',
+            <div th:replace="~{fragments :: trendConclusion(null, 'Waarom trainingen afwijken · jouw trainingen tegen je eigen gewoonte',
         'Conclusies van de app op basis van je eigen cijfers, geen meting en geen diagnose.', ${g['afwijking']}, ${p.headline}, ${p.sub}, ~{::deviationExtra})}">
         <th:block th:fragment="deviationExtra">
             <th:block th:replace="~{fragments :: windowForm(${ {'days'} }, 'conclusie')}"/>

@@ -473,17 +473,11 @@ class FrontendController(
     fun sync(ra: RedirectAttributes): String {
         withoutStrava(ra)?.let { return it }
         val result = syncStravaData.execute()
-        val msg = buildString {
-            append("Synchronisatie voltooid. ")
-            append("${result.newActivities} nieuw, ${result.updatedActivities} bijgewerkt (aangepast op Strava), ${result.streamsFetched} streams opgehaald")
-            if (result.errors.isNotEmpty()) {
-                append(", ${result.errors.size} fout(en)")
-            }
-        }
         val type = if (result.errors.isEmpty()) "success" else "warning"
-        ra.addFlashAttribute("flashMessage", msg)
+        ra.addFlashAttribute("flashMessage",
+            FlashText.synced(result.newActivities, result.updatedActivities, result.streamsFetched, result.errors.size))
         ra.addFlashAttribute("flashType", type)
-        ra.addFlashAttribute("flashErrors", result.errors.take(20))
+        ra.addFlashAttribute("flashErrors", FlashText.friendly(result.errors))
         return "redirect:/"
     }
 
@@ -491,16 +485,10 @@ class FrontendController(
     fun fetchAll(ra: RedirectAttributes): String {
         withoutStrava(ra)?.let { return it }
         val result = fetchAllHistoricalData.execute()
-        val msg = buildString {
-            append("Alle data opgehaald: ${result.activitiesFetched} activiteiten")
-            if (result.errors.isNotEmpty()) {
-                append(", ${result.errors.size} fout(en)")
-            }
-        }
         val type = if (result.errors.isEmpty()) "success" else "warning"
-        ra.addFlashAttribute("flashMessage", msg)
+        ra.addFlashAttribute("flashMessage", FlashText.fetchedAll(result.activitiesFetched, result.errors.size))
         ra.addFlashAttribute("flashType", type)
-        ra.addFlashAttribute("flashErrors", result.errors.take(20))
+        ra.addFlashAttribute("flashErrors", FlashText.friendly(result.errors))
         return "redirect:/"
     }
 
@@ -508,16 +496,11 @@ class FrontendController(
     fun fetchRemaining(ra: RedirectAttributes): String {
         withoutStrava(ra)?.let { return it }
         val result = fetchRemainingData.execute()
-        val msg = buildString {
-            append("Ontbrekende data opgehaald: ${result.newActivities} nieuw, ${result.streamsFetched} streams")
-            if (result.errors.isNotEmpty()) {
-                append(", ${result.errors.size} fout(en)")
-            }
-        }
         val type = if (result.errors.isEmpty()) "success" else "warning"
-        ra.addFlashAttribute("flashMessage", msg)
+        ra.addFlashAttribute("flashMessage",
+            FlashText.fetchedRemaining(result.newActivities, result.streamsFetched, result.errors.size))
         ra.addFlashAttribute("flashType", type)
-        ra.addFlashAttribute("flashErrors", result.errors.take(20))
+        ra.addFlashAttribute("flashErrors", FlashText.friendly(result.errors))
         return "redirect:/"
     }
 
@@ -526,15 +509,16 @@ class FrontendController(
         withoutStrava(ra)?.let { return it }
         val r = backfillStreamsData.execute()
         val msg = when {
-            r.missing == 0 && r.errors.isEmpty() -> "Detaildata is al volledig: elke run heeft detailmetingen."
-            r.rateLimited -> "Detaildata aangevuld voor ${r.fetched} van ${r.missing} runs. De Strava-limiet is bereikt; " +
-                "klik over 15 minuten opnieuw om de overige ${r.remaining} runs aan te vullen."
-            r.remaining == 0 -> "Detaildata aangevuld voor alle ${r.fetched} runs."
-            else -> "Detaildata aangevuld voor ${r.fetched} van ${r.missing} runs, ${r.remaining} mislukt."
+            r.missing == 0 && r.errors.isEmpty() -> "Elke training heeft al detailmetingen; er viel niets aan te vullen."
+            r.rateLimited -> "Detailmetingen aangevuld voor ${r.fetched} van ${r.missing} trainingen. Strava gaf even geen " +
+                "data meer (limiet bereikt); klik over 15 minuten opnieuw voor de overige ${r.remaining}."
+            r.remaining == 0 -> "Detailmetingen aangevuld voor alle ${r.fetched} trainingen."
+            else -> "Detailmetingen aangevuld voor ${r.fetched} van ${r.missing} trainingen; ${r.remaining} lukte niet. " +
+                "Bij de volgende poging gaat de app daarmee verder."
         }
         ra.addFlashAttribute("flashMessage", msg)
         ra.addFlashAttribute("flashType", if (r.remaining == 0 && r.errors.isEmpty()) "success" else "warning")
-        ra.addFlashAttribute("flashErrors", r.errors.take(20))
+        ra.addFlashAttribute("flashErrors", FlashText.friendly(r.errors))
         return "redirect:/"
     }
 
@@ -542,16 +526,11 @@ class FrontendController(
     fun backfillLaps(ra: RedirectAttributes): String {
         withoutStrava(ra)?.let { return it }
         val result = backfillLapsData.execute()
-        val msg = buildString {
-            append("Intervallen gecontroleerd: ${result.checked} activiteiten, ${result.updated} bijgewerkt met rondes, ${result.skipped} al in orde")
-            if (result.errors.isNotEmpty()) {
-                append(", ${result.errors.size} fout(en)")
-            }
-        }
         val type = if (result.errors.isEmpty()) "success" else "warning"
-        ra.addFlashAttribute("flashMessage", msg)
+        ra.addFlashAttribute("flashMessage",
+            FlashText.lapsChecked(result.checked, result.updated, result.skipped, result.errors.size))
         ra.addFlashAttribute("flashType", type)
-        ra.addFlashAttribute("flashErrors", result.errors.take(20))
+        ra.addFlashAttribute("flashErrors", FlashText.friendly(result.errors))
         return "redirect:/"
     }
 
@@ -618,7 +597,7 @@ class FrontendController(
 
     @GetMapping("/ai")
     fun aiPrompt(model: Model, @RequestParam(name = "herstel", required = false, defaultValue = "false") herstel: Boolean): String {
-        model.addAttribute("title", "AI-analyse")
+        model.addAttribute("title", "Vraag AI")
         model.addAttribute("promptIntro", "Deze prompt bevat je recente historiek: de laatste ${AiAnalysisService.RECENT_COUNT} loopactiviteiten plus totalen en weekkilometers van de laatste ${AiAnalysisService.SUMMARY_WEEKS} weken.")
         model.addAttribute("prompt", aiAnalysisService.buildAiPrompt(herstel))
         model.addAttribute("includesRecovery", herstel)

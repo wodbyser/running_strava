@@ -226,7 +226,7 @@
             if (!window.Chart) return;
             var C = /*[[${p.charts}]]*/ {};
             var palette = ['#2f6db0', '#0e6655', '#8a6500', '#c2410c', '#5b2f86', '#15202b'];
-            function fmt(v, d) { return v === null || v === undefined ? '-' : RC.numFixed(v, d === undefined ? 1 : d); }
+            function fmt(v, d) { return v === null || v === undefined ? 'geen meting' : RC.numFixed(v, d === undefined ? 1 : d); }
 
             var grid = document.getElementById('respGrid');
             if (grid && C.response) {
@@ -245,8 +245,10 @@
                         scales: { y: { ticks: { callback: function (v) { return RC.num(v); } }, title: RC.axisTitle('Afwijking van je norm (SD)', 'SD'), grid: { color: function (c) { return c && c.tick && c.tick.value === 0 ? RC.css('--muted', '#5b6875') : RC.css('--line', '#e1e6ea'); } } } },
                         plugins: { legend: { display: i === 0, labels: { boxWidth: 10 } }, tooltip: { callbacks: { label: function (c) {
                             var s = c.dataset._s, k = c.dataIndex;
-                            if (s.z[k] === null) return s.label + ': geen data';
-                            return s.label + ': ' + (s.diff[k] >= 0 ? '+' : '') + fmt(s.diff[k]) + ' ' + m.unit + ' (' + fmt(s.z[k], 2) + ' SD, marge ' + fmt(s.lo[k], 2) + ' tot ' + fmt(s.hi[k], 2) + '), n = ' + s.n[k] + ', ' + s.evidence[k];
+                            if (s.z[k] === null) return s.label + ': geen meting';
+                            var diff = s.diff[k] === null || s.diff[k] === undefined ? 'geen meting' : (s.diff[k] >= 0 ? '+' : '') + fmt(s.diff[k]);
+                            var band = s.lo[k] === null || s.lo[k] === undefined || s.hi[k] === null || s.hi[k] === undefined ? '' : ', marge ' + fmt(s.lo[k], 2) + ' tot ' + fmt(s.hi[k], 2);
+                            return s.label + ': ' + diff + ' ' + m.unit + ' (' + fmt(s.z[k], 2) + ' SD' + band + '), n = ' + s.n[k] + ', ' + s.evidence[k];
                         } } } } } });
                 });
             }
@@ -265,7 +267,7 @@
                 var ymin = all.length ? Math.min(0, Math.min.apply(null, all)) - pad : -1, ymax = all.length ? Math.max(0, Math.max.apply(null, all)) + pad : 1;
                 new Chart(el, { type: 'bar', data: { labels: labels, datasets: [{ data: median, backgroundColor: cols }] }, plugins: [whisk], options: { maintainAspectRatio: false,
                     scales: { x: { ticks: { callback: function (v) { var s = labels[v] || ''; return s.length > 18 ? s.slice(0, 17) + '…' : s; } } }, y: { min: ymin, max: ymax, title: RC.axisTitle('Verandering (' + unit + ')', unit) } },
-                    plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { var i = c.dataIndex; return median[i] === null ? 'geen data' : (median[i] >= 0 ? '+' : '') + fmt(median[i]) + ' ' + unit + ' (marge ' + fmt(lo[i]) + ' tot ' + fmt(hi[i]) + '), n = ' + n[i] + ', ' + evidence[i]; } } } } } });
+                    plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { var i = c.dataIndex; if (median[i] === null) return 'geen meting'; var band = lo[i] === null || hi[i] === null ? '' : ' (marge ' + fmt(lo[i]) + ' tot ' + fmt(hi[i]) + ')'; return (median[i] >= 0 ? '+' : '') + fmt(median[i]) + ' ' + unit + band + ', n = ' + n[i] + ', ' + evidence[i]; } } } } } });
             }
             if (C.rest) C.rest.forEach(function (m, i) { rangeBars('cRest' + i, m.labels, m.median, m.lo, m.hi, m.n, m.verdict, m.evidence, m.unit); });
 
@@ -273,7 +275,7 @@
                 var el = document.getElementById(id); if (!el) return;
                 new Chart(el, { type: 'bar', data: { labels: labels, datasets: [{ data: data, backgroundColor: enough.map(function (e) { return e ? color : color + '55'; }) }] }, options: { maintainAspectRatio: false,
                     scales: { y: { title: RC.axisTitle(unit, unit) } },
-                    plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { return c.raw === null ? 'geen data' : (c.raw >= 0 ? '+' : '') + fmt(c.raw) + ' ' + unit + (enough[c.dataIndex] ? '' : ' (te weinig runs voor een oordeel)'); } } } } } });
+                    plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { return c.raw === null ? 'geen meting' : (c.raw >= 0 ? '+' : '') + fmt(c.raw) + ' ' + unit + (enough[c.dataIndex] ? '' : ' (te weinig runs voor een oordeel)'); } } } } } });
             }
             if (C['long']) {
                 simpleBars('cLongHrv', C['long'].labels, C['long'].hrv, C['long'].enough, 'ms', '#2f6db0');

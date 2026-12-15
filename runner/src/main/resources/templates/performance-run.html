@@ -21,7 +21,7 @@
     </section>
 
     <section class="card" aria-labelledby="h-metrics">
-        <h2 id="h-metrics">Metingen van de run <span class="badge badge-calc" title="Met een vaste formule berekend uit je gemeten data.">berekend</span></h2>
+        <h2 id="h-metrics">Metingen van de run <th:block th:replace="~{fragments :: badge('badge-calc', 'berekend', 'Met een vaste formule berekend uit je gemeten data.')}"/></h2>
         <div class="lead">Wat elke waarde betekent, en hoe ze zich verhoudt tot je eigen stabiele runs van de laatste <span th:text="${days}">90</span> dagen. De meeste waarden bestaan alleen voor <strong>stabiele runs</strong> <th:block th:replace="~{fragments :: help(${g['stabiele-run']})}"/></div>
         <form method="get" th:action="@{/performance/run/{id}(id=${a.id})} + '#h-metrics'" class="window-form" aria-label="Periode voor je eigen mediaan">
             <input type="hidden" name="zones" th:if="${zonesParam != ''}" th:value="${zonesParam}">
@@ -58,7 +58,7 @@
     </section>
 
     <section class="card" th:if="${!v.reps.isEmpty()}" aria-labelledby="h-int">
-        <h2 id="h-int">Intervallen <span class="badge badge-est" title="Reps worden automatisch herkend uit je rondes.">automatisch herkend</span><th:block th:replace="~{fragments :: help(${g['opbouw']})}"/></h2>
+        <h2 id="h-int">Intervallen <th:block th:replace="~{fragments :: badge('badge-est', 'automatisch herkend', 'Reps worden automatisch herkend uit je rondes.')}"/><th:block th:replace="~{fragments :: help(${g['opbouw']})}"/></h2>
         <p class="lead" th:text="${v.intervalSignature != null} ? ('Herkende opbouw: ' + ${v.intervalSignature} + '. Wordt vergeleken met andere trainingen met dezelfde opbouw.') : 'Reps van verschillende lengte (gemengd): niet vergeleken met andere trainingen.'">-</p>
         <div class="table-wrap"><table>
             <thead><tr><th>Rep</th><th class="num">Afstand</th><th class="num">Tijd</th><th class="num">Tempo</th><th class="num">Gem. hartslag</th><th class="num">Rust erna</th><th>Hartslagherstel na 60 s <th:block th:replace="~{fragments :: help(${g['hrr']})}"/></th></tr></thead>
@@ -78,7 +78,7 @@
 
     <section class="card" aria-labelledby="h-cmp">
         <div class="card-head cmp-head">
-            <h2 id="h-cmp">Vergelijkbare runs <span class="badge badge-est" title="Een selectie van de app.">app-schatting</span></h2>
+            <h2 id="h-cmp">Vergelijkbare runs <th:block th:replace="~{fragments :: badge('badge-est', 'app-schatting', 'Een selectie van de app.')}"/></h2>
             <div class="seg" role="group" aria-label="Sorteer vergelijkbare runs">
                 <a th:href="${cmpSortUrls['similarity']}" th:attr="aria-current=${v.cmpSort.name() == 'SIMILARITY'} ? 'page' : null">Gelijkenis</a>
                 <a th:href="${cmpSortUrls['date']}" th:attr="aria-current=${v.cmpSort.name() == 'DATE'} ? 'page' : null">Datum</a>

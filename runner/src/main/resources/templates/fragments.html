@@ -8,7 +8,7 @@
 <!--/* Paginakop: title, one line of context, and on the right the page's own controls in one row.
        meta = plain text; actions = fragment with the period form or other controls (null = none);
        promptPage = the key the AI panel asks for (fragments :: aiPanel, improvement plan 3.5). Null means no
-       "Vraag AI": the prompt for the whole history lives in the profile menu as AI-analyse, so a page without
+       "Vraag AI": the prompt for the whole history lives in the profile menu as "Vraag AI", so a page without
        its own context never shows the button (pages that pass 'none' are the same as null). */-->
 <header th:fragment="pageHead(title, meta, promptPage, actions)" class="page-head">
     <div class="page-head-main">
@@ -33,7 +33,7 @@
     <section class="card hero" th:classappend="${tone}" aria-labelledby="h-conclusion">
         <div class="hero-top">
             <h2 id="h-conclusion" class="hero-label" th:text="${headline}">-</h2>
-            <span class="badge" th:classappend="'badge-' + ${badge}" th:title="${badgeTitle}" th:text="${badgeText}">berekend</span>
+            <th:block th:replace="~{fragments :: badge(${'badge-' + badge}, ${badgeText}, ${badgeTitle})}"/>
             <span class="pill" th:if="${pill != null}" th:classappend="${pillCss}" th:text="${pill}">-</span>
         </div>
         <p class="hero-sub" th:if="${sub != null}" th:text="${sub}">-</p>
@@ -69,7 +69,7 @@
         <div class="trend-head">
             <h2 id="h-conclusion" class="sr-only">Conclusie</h2>
             <span class="note" th:if="${note != null}" th:text="${note}">-</span>
-            <span class="badge badge-est" th:title="${badgeTitle}">app-schatting</span>
+            <th:block th:replace="~{fragments :: badge('badge-est', 'app-schatting', ${badgeTitle})}"/>
             <th:block th:if="${help != null}" th:replace="~{fragments :: help(${help})}"/>
         </div>
         <p class="trend-headline" th:text="${headline}">-</p>
@@ -104,7 +104,7 @@
          th:if="${(items != null and !#lists.isEmpty(items)) or extra != null}">
     <div class="card-head">
         <h2 id="h-grenzen">Wat de app niet weet</h2>
-        <span class="badge badge-est" title="Ontbrekende of onbruikbare gegevens. Ze worden nooit als nul geteld.">onbekend</span>
+        <th:block th:replace="~{fragments :: badge('badge-est', 'onbekend', 'Ontbrekende of onbruikbare gegevens. Ze worden nooit als nul geteld.')}"/>
     </div>
     <p class="lead">Ontbrekende gegevens worden nooit als nul geteld. Waar de app iets niet kan zien of niet kan beoordelen, zegt ze dat hier.</p>
     <ul class="plain" th:if="${items != null and !#lists.isEmpty(items)}">
@@ -323,7 +323,7 @@
        /performance/run/{id}/why. why = RunWhyView, runId = the training the link at the bottom opens. */-->
 <div th:fragment="whyCard(why, runId)" class="why-card" th:if="${why != null}">
     <div class="card-head">
-        <h2 id="h-why-title">Waarom deze training afweek <span class="badge badge-est" title="Conclusies van de app op basis van je eigen cijfers, geen meting en geen diagnose.">app-schatting</span></h2>
+        <h2 id="h-why-title">Waarom deze training afweek <th:block th:replace="~{fragments :: badge('badge-est', 'app-schatting', 'Conclusies van de app op basis van je eigen cijfers, geen meting en geen diagnose.')}"/></h2>
     </div>
     <p class="lead" th:text="${why.headline}">-</p>
     <p class="note-xs" th:text="${why.scope}">-</p>
@@ -370,6 +370,28 @@
     <p class="note-xs" th:if="${runId != null}"><a th:href="@{/activity/{id}(id=${runId})}">Open de training &rarr;</a></p>
 </div>
 
+<!--/* A badge is a control, not a hover (improvement plan 3.6): a tap opens the same panel as the "?".
+       css = badge-est | badge-calc; text = the word in the badge; meaning = one plain sentence about what kind of
+       number this is (without a meaning it stays a plain badge). A badge whose meaning is already written next to it
+       remains a plain <span class="badge">. */-->
+<th:block th:fragment="badge(css, text, meaning)">
+    <details class="help help-badge" th:if="${meaning != null and meaning != ''}">
+        <summary class="badge" th:classappend="${css}" th:text="${text}"
+                 th:attr="aria-label='Uitleg bij ' + ${text}">berekend</summary>
+        <div class="help-panel" role="note">
+            <strong th:text="${text}">berekend</strong>
+            <span th:text="${meaning}">Wat dit cijfer is.</span>
+        </div>
+    </details>
+    <span class="badge" th:unless="${meaning != null and meaning != ''}" th:classappend="${css}" th:text="${text}">berekend</span>
+</th:block>
+
+<!--/* A tone never stands alone (improvement plan 3.6): next to the colour, the word. NEUTRAL/NONE render nothing,
+       because "geen oordeel" is already said in the sentence around it. */-->
+<span th:fragment="toneWord(tone)" class="tone-word"
+      th:if="${tone != null and (tone.name() == 'GOOD' or tone.name() == 'BAD' or tone.name() == 'UNCERTAIN')}"
+      th:text="${tone.name() == 'GOOD' ? 'gunstig' : (tone.name() == 'BAD' ? 'ongunstig' : 'onzeker')}">gunstig</span>
+
 <!--/* "?" button with a plain-language explanation. term = PerformanceGlossary Term (null renders nothing). */-->
 <details class="help" th:fragment="help(term)" th:if="${term != null}">
     <summary th:attr="aria-label='Uitleg: ' + ${term.title}" th:title="'Uitleg: ' + ${term.title}">?</summary>
@@ -408,7 +430,7 @@
     <section class="card perf-section" id="vandaag" aria-labelledby="h-vandaag">
         <div class="card-head">
             <h2 id="h-vandaag">Welke training past vandaag?</h2>
-            <span class="badge badge-est" title="Tegensignalen die de app uit je eigen gegevens haalt. Geen advies.">app-schatting</span>
+            <th:block th:replace="~{fragments :: badge('badge-est', 'app-schatting', 'Tegensignalen die de app uit je eigen gegevens haalt. Geen advies.')}"/>
             <th:block th:replace="~{fragments :: help(${term})}"/>
         </div>
         <p class="lead">Per soort training zie je wat <strong>ervoor</strong> en wat <strong>ertegen</strong> pleit in je gegevens. Er is geen score en geen 'klaar of niet klaar': pijn, ziekte en je eigen gevoel wegen zwaarder.</p>
@@ -526,7 +548,7 @@
                     <h3 id="aiPromptLabel">Prompt voor deze pagina</h3>
                     <span class="ai-panel-state" id="aiPromptState" role="status" aria-live="polite">laden…</span>
                 </div>
-                <div class="ai-skeleton" id="aiPromptSkeleton" aria-hidden="true">
+                <div class="skeleton" id="aiPromptSkeleton" aria-hidden="true">
                     <span></span><span></span><span></span>
                 </div>
                 <p class="ai-error" id="aiPromptError" role="alert" hidden></p>
@@ -567,7 +589,7 @@
                     een ander en vraag opnieuw. De app bewaart de prompt en het antwoord niet.
                 </p>
                 <p class="callout" th:unless="${aiEnabled}" data-testid="ai-panel-not-configured">
-                    AI beantwoorden is niet ingesteld. Kopieer de prompt en gebruik een externe chatbot, of open AI-analyse in
+                    AI beantwoorden is niet ingesteld. Kopieer de prompt en gebruik een externe chatbot, of open Vraag AI in
                     het profielmenu.
                 </p>
 

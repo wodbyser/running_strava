@@ -146,9 +146,10 @@ touch a page, use these names:
 
 ## 5. Dates and numbers
 
-- Never show ISO dates (`2026-10-26`) in the UI. Use `PerfDates`: `26 okt 2026`, `vrijdag 30 oktober 2026`,
-  `okt 2026`, `week van 20 apr 2026`, ranges `3 okt – 30 okt 2026`. In charts: `RC.fullDate`, and always a four-digit
-  year (`okt 2026`, not `okt 26`; `RC.monthYear` and the copy in `race-history.html` still need that fix).
+- Never show ISO dates (`2026-10-26`) in the UI. Use `PerfDates` on the server: `26 okt 2026`, `vrijdag 30 oktober
+  2026`, `okt 2026`, `week van 20 apr 2026`, ranges `3 okt – 30 okt 2026`. In the browser every date comes from
+  `static/js/dates.js` (`RCDate.format`, used by `RC.fullDate`, `RC.monthYear`, `RC.monthLong`, `RC.dateFull`,
+  `RC.shortDate`), always with a four-digit year (`okt 2026`, not `okt 26`). No `toLocaleDateString` in a template.
 - **Dutch number notation**: decimal comma, dot for thousands, a space before the unit: `12,4 km`, `1.840 hm`,
   `5:12 /km`, `+3,5 %`. The code is not consistent yet (some pages format with `Locale.ROOT` and a dot); a page you touch
   moves to the comma. Machine values (form fields, JSON, URLs) keep the dot.
@@ -289,7 +290,11 @@ Every component is designed in all its states, not only with data.
 - Contrast at least WCAG AA for text in light and dark; muted text included.
 - Every chart has a text alternative: the conclusion above it, and the folded table under it.
 - Every form field has a visible label; hints as `.field-hint`, not as placeholder only.
-- Information never depends on hover alone: a badge or `?` opens on tap as well.
+- Information never depends on hover alone: a badge or `?` opens on tap as well. The badges `gemeten`, `berekend` and
+  `app-schatting` are `fragments :: badge(css, text, meaning)`, which is a `details.help.help-badge` — the same panel
+  as the `?`, never a `title` tooltip.
+- A status is never colour alone: the word is next to it (`fragments :: toneWord`, a flash icon plus its `sr-only`
+  label, the `!` in the recovery day table with its legend).
 
 ## 14. On a phone (≤ 640px)
 

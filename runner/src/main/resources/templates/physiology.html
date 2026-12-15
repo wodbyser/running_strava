@@ -32,7 +32,7 @@
     <section class="card perf-section" id="parameters" aria-labelledby="h-parameters">
         <div class="card-head">
             <h2 id="h-parameters">Parameters</h2>
-            <span class="badge badge-calc" title="Per waarde zie je de bron, de datum, de betrouwbaarheid en of ze automatisch of handmatig is.">per waarde</span>
+            <th:block th:replace="~{fragments :: badge('badge-calc', 'per waarde', 'Per waarde zie je de bron, de datum, de betrouwbaarheid en of ze automatisch of handmatig is.')}"/>
         </div>
         <p class="lead">
             Elke waarde heeft een bron en een datum. Klopt een automatische waarde niet, stel ze dan hier zelf in:
@@ -85,7 +85,7 @@
     <section class="card perf-section" id="hartslagzones" aria-labelledby="h-hartslagzones">
         <div class="card-head">
             <h2 id="h-hartslagzones">Hartslagzones</h2>
-            <span class="badge badge-calc" title="De zones zijn afgeleid uit je max-HR en rusthartslag of overgenomen uit Garmin.">afgeleid</span>
+            <th:block th:replace="~{fragments :: badge('badge-calc', 'afgeleid', 'De zones zijn afgeleid uit je max-HR en rusthartslag of overgenomen uit Garmin.')}"/>
         </div>
         <p class="lead">
             Vijf zones, van herstel tot VO2max. De methode hieronder bepaalt hoe de grenzen berekend worden;
@@ -130,7 +130,7 @@
     <section class="card perf-section" id="tempozones" aria-labelledby="h-tempozones">
         <div class="card-head">
             <h2 id="h-tempozones">Tempozones</h2>
-            <span class="badge badge-est" title="De zones zijn een model van de app op basis van je kritische snelheid, geen gemeten drempel.">app-schatting</span>
+            <th:block th:replace="~{fragments :: badge('badge-est', 'app-schatting', 'De zones zijn een model van de app op basis van je kritische snelheid, geen gemeten drempel.')}"/>
         </div>
         <p class="lead">
             Zes tempoblokken, afgeleid van je kritische snelheid. <strong>100 % van je kritische snelheid is de drempelzone</strong>;
@@ -167,7 +167,7 @@
     <!--/* The running profile and week volume of the old /coach page (improvement plan 3.2). */-->
     <section class="card perf-section" id="loopprofiel" aria-labelledby="h-loopprofiel" th:if="${runnerProfile != null}">
         <div class="card-head">
-            <h2 id="h-loopprofiel">Loopprofiel <span class="badge badge-est" title="Type en niveau zijn vaste drempels van de app, geen wetenschappelijke classificatie.">app-classificatie</span></h2>
+            <h2 id="h-loopprofiel">Loopprofiel <th:block th:replace="~{fragments :: badge('badge-est', 'app-classificatie', 'Type en niveau zijn vaste drempels van de app, geen wetenschappelijke classificatie.')}"/></h2>
         </div>
         <p class="lead" th:utext="${runnerProfile.description}">Profiel</p>
         <div class="stat-grid">

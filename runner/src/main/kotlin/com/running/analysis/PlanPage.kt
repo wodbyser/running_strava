@@ -98,10 +98,12 @@ data class WeeklyPlanView(
 
 /** Turns one plan report into everything the template needs. All Dutch text and formatting lives here, not in the template. */
 object PlanPageBuilder {
-    private fun f(v: Double?, d: Int = 1) = if (v == null) "-" else "%.${d}f".format(Locale.ROOT, v)
-    private fun km(v: Double?, d: Int = 1) = if (v == null) "-" else "${f(v, d)} km"
-    private fun pts(v: Double?): String = if (v == null) "-" else v.roundToInt().toString()
-    private fun pctText(v: Double?) = if (v == null) "-" else "${abs(v).roundToInt()} %"
+    private val NL: Locale = Locale.forLanguageTag("nl-BE")
+    private fun f(v: Double?, d: Int = 1) = if (v == null) PerformanceText.NO_MEASUREMENT else "%.${d}f".format(NL, v)
+    // A week that was not measured says so; it is never a dash and never a zero (improvement plan 3.6).
+    private fun km(v: Double?, d: Int = 1) = if (v == null) PerformanceText.NO_MEASUREMENT else "${f(v, d)} km"
+    private fun pts(v: Double?): String = if (v == null) PerformanceText.NO_MEASUREMENT else v.roundToInt().toString()
+    private fun pctText(v: Double?) = if (v == null) PerformanceText.NO_MEASUREMENT else "${abs(v).roundToInt()} %"
 
     fun statusCss(status: PlanStatus): String = when (status) {
         PlanStatus.DONE -> "tone-good"
@@ -269,8 +271,8 @@ object PlanPageBuilder {
                     sub = sub,
                     facts = listOf(
                         "Gepland" to km(totals.plannedKm),
-                        "Belasting" to (totals.plannedLoad?.let { "${pts(it)} punten" } ?: "-"),
-                        "Gewone week" to (usualLoad?.let { "${pts(it)} punten" } ?: "-"),
+                        "Belasting" to (totals.plannedLoad?.let { "${pts(it)} punten" } ?: PerformanceText.NO_MEASUREMENT),
+                        "Gewone week" to (usualLoad?.let { "${pts(it)} punten" } ?: PerformanceText.NO_MEASUREMENT),
                         "Gelopen" to km(totals.doneKm),
                     ),
                     lines = lines,
@@ -284,7 +286,7 @@ object PlanPageBuilder {
         val tiles = listOf(
             WeeklyPlanTile(
                 "Gepland",
-                if (noPlan) "-" else km(totals.plannedKm),
+                if (noPlan) PerformanceText.NO_MEASUREMENT else km(totals.plannedKm),
                 if (noPlan) "nog niets gepland" else listOfNotNull(
                     "$trainingPlans ${if (trainingPlans == 1) "training" else "trainingen"}",
                     if (restPlans > 0) "$restPlans ${if (restPlans == 1) "rustdag" else "rustdagen"}" else null,
@@ -293,14 +295,14 @@ object PlanPageBuilder {
             ),
             WeeklyPlanTile(
                 "Gelopen",
-                if (futureWeek) "-" else km(totals.doneKm),
+                if (futureWeek) PerformanceText.NO_MEASUREMENT else km(totals.doneKm),
                 if (futureWeek) "nog te komen" else
                     "${totals.doneCount} ${if (totals.doneCount == 1) "training" else "trainingen"}" +
                         if (currentWeek) " tot nu toe" else "",
                 null, "tone-neutral", false,
             ),
             WeeklyPlanTile(
-                "Belasting gepland", pts(totals.plannedLoad),
+                "Belasting gepland", totals.plannedLoad?.let { pts(it) } ?: PerformanceText.NO_MEASUREMENT,
                 when {
                     trainingPlans == 0 -> "geen trainingen gepland"
                     totals.plannedLoadCount >= trainingPlans -> "voor alle $trainingPlans trainingen"
@@ -312,10 +314,17 @@ object PlanPageBuilder {
             ),
             WeeklyPlanTile(
                 "Belasting gelopen",
-                if (futureWeek) "-" else pts(totals.doneLoad),
-                if (futureWeek) "nog te komen"
-                else if (totals.doneCount == 0) "nog geen trainingen"
-                else "${totals.doneLoadCount} van ${totals.doneCount} trainingen met hartslag",
+                when {
+                    futureWeek || totals.doneCount == 0 -> PerformanceText.NO_MEASUREMENT
+                    totals.doneLoadCount == 0 || totals.doneLoad == null -> PerformanceText.NO_MEASUREMENT
+                    else -> pts(totals.doneLoad)
+                },
+                when {
+                    futureWeek -> "nog te komen"
+                    totals.doneCount == 0 -> "nog geen trainingen"
+                    totals.doneLoadCount == 0 -> "geen van de ${totals.doneCount} trainingen had hartslag"
+                    else -> "${totals.doneLoadCount} van ${totals.doneCount} trainingen met hartslag"
+                },
                 "Berekend uit je hartslag met dezelfde formule als op Belasting.",
                 "tone-neutral", false,
             ),
@@ -436,8 +445,8 @@ object PlanPageBuilder {
             url = "/plan?week=${s.weekStart}",
             plannedKm = if (s.hasPlan) km(s.totals.plannedKm) else "-",
             doneKm = if (future || done == 0) "-" else km(s.totals.doneKm),
-            plannedLoad = if (s.hasPlan) pts(s.totals.plannedLoad) else "-",
-            doneLoad = if (future || s.totals.doneLoad == null) "-" else pts(s.totals.doneLoad),
+            plannedLoad = if (s.hasPlan) pts(s.totals.plannedLoad) else PerformanceText.NO_MEASUREMENT,
+            doneLoad = if (future || s.totals.doneLoad == null) PerformanceText.NO_MEASUREMENT else pts(s.totals.doneLoad),
             sessions = sessions,
             isCurrent = current,
         )

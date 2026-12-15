@@ -34,7 +34,7 @@
     <section class="card perf-section" id="waarom" aria-labelledby="h-waarom">
         <div class="card-head">
             <h2 id="h-waarom">Waarom deze aanbeveling?</h2>
-            <span class="badge badge-calc" title="Elke regel komt uit een berekening op je eigen gegevens.">berekend</span>
+            <th:block th:replace="~{fragments :: badge('badge-calc', 'berekend', 'Elke regel komt uit een berekening op je eigen gegevens.')}"/>
         </div>
         <p class="lead">De bovenste regel besliste. De andere regels ondersteunen of nuanceren het advies.</p>
         <p class="note" th:if="${p.reasons.isEmpty()}">Nog te weinig gegevens om dit te onderbouwen.</p>
@@ -50,7 +50,7 @@
     <section class="card perf-section" id="drie" aria-labelledby="h-drie">
         <div class="card-head">
             <h2 id="h-drie">Gepland, aanbevolen en gedaan</h2>
-            <span class="badge badge-calc" title="Drie aparte gegevens: wat je zelf plande, wat de app aanraadt en wat je liep.">berekend</span>
+            <th:block th:replace="~{fragments :: badge('badge-calc', 'berekend', 'Drie aparte gegevens: wat je zelf plande, wat de app aanraadt en wat je liep.')}"/>
         </div>
         <p class="lead">Deze drie hoeven niet overeen te komen. Een afwijking is geen fout: het advies kijkt naar je herstel van vandaag, je planning naar je week.</p>
         <div class="stat-grid">

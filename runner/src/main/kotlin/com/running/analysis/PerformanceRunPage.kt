@@ -87,7 +87,7 @@ object RunPageBuilder {
             Tile("Gemiddelde hartslag", Format.hr(a.avgHr)),
             Tile("Sessietype", PerformanceText.typeText(a.sessionType), "automatisch herkend", "sessietype", estimate = true),
             Tile("Stabiele run?", if (a.steady) "ja" else "nee", a.steadyFailure?.text ?: "telt mee voor de trends", "stabiele-run", if (a.steady) Tone.GOOD else Tone.NONE),
-            Tile("Hartslagdekking", if (a.hasStream) "%.0f %%".format(ROOT, a.coverage * 100) else "-", if (a.hasStream) "minimum 90 % voor hartslaganalyses" else "geen detailmetingen", "hartslagdekking",
+            Tile("Hartslagdekking", PerformanceText.nv(if (a.hasStream) "%.0f %%".format(ROOT, a.coverage * 100) else "-"), if (a.hasStream) "minimum 90 % voor hartslaganalyses" else "geen detailmetingen", "hartslagdekking",
                 if (!a.hasStream) Tone.NONE else if (a.coverage >= 0.9) Tone.GOOD else Tone.UNCERTAIN),
             Tile("Terrein", a.terrain.text, "%.1f hoogtemeter per km".format(ROOT, a.elevationPerKm), "terrein"),
         )
@@ -96,19 +96,19 @@ object RunPageBuilder {
         val metrics = buildList {
             add(Metric(
                 "Efficiëntie (EF) van het stabiele deel", "ef",
-                ef?.let { PerformanceText.efMetres(it.ef) + " per hartslag" } ?: "-", ef != null,
+                ef?.let { PerformanceText.efMetres(it.ef) + " per hartslag" } ?: PerformanceText.NO_MEASUREMENT, ef != null,
                 "Hoeveel meter je per hartslag aflegde, gemeten na de eerste 10 minuten (${ef?.let { "%.0f minuten".format(ROOT, it.windowMinutes) } ?: "het stabiele deel"}). Hoger = efficiënter.",
                 if (ef == null) notSteady else t?.efSameStratum?.let { "Jouw mediaan bij vergelijkbare hartslag (laatste ${t.days} dagen): ${PerformanceText.efMetres(it)} over ${t.nEf} runs." },
             ))
             add(Metric(
                 "Efficiëntie op hellingsgecorrigeerd tempo", "gap",
-                ef?.efGap?.let { PerformanceText.efMetres(it) + " per hartslag" } ?: "-", ef?.efGap != null,
+                ef?.efGap?.let { PerformanceText.efMetres(it) + " per hartslag" } ?: PerformanceText.NO_MEASUREMENT, ef?.efGap != null,
                 "Dezelfde efficiëntie, maar met het tempo omgerekend naar vlak terrein (GAP). Haalt het effect van heuvels weg.",
                 if (ef == null) notSteady else if (ef.efGap == null) "Niet beschikbaar: geen bruikbare hellingsdata." else null,
             ))
             add(Metric(
                 "GAP (hellingsgecorrigeerd tempo)", "gap",
-                a.gap?.gapSpeed?.let { Format.pace(it) } ?: "-", a.gap?.gapSpeed != null,
+                a.gap?.gapSpeed?.let { Format.pace(it) } ?: PerformanceText.NO_MEASUREMENT, a.gap?.gapSpeed != null,
                 "Het tempo dat je met dezelfde inspanning op vlak terrein zou lopen. Bergop telt sneller, bergaf trager. Je echte gemiddelde tempo was $pace.",
                 if (a.gap?.gapSpeed == null) "Niet beschikbaar: ${a.gap?.reason ?: if (a.hasStream) "te weinig bruikbare hartslag- of hellingsdata" else "geen detailmetingen"}." else null,
             ))
@@ -125,7 +125,7 @@ object RunPageBuilder {
             ))
             add(Metric(
                 "Ontkoppeling", "ontkoppeling",
-                d?.let { PerformanceText.pct(it.decouplingPct) } ?: "-", d != null,
+                d?.let { PerformanceText.pct(it.decouplingPct) } ?: PerformanceText.NO_MEASUREMENT, d != null,
                 "Hoeveel minder meter per hartslag je in de tweede helft had. 0 % = even efficiënt tot het einde. Vuistregel bij coaches: onder 5 % (niet gevalideerd).",
                 if (d == null) notSteady else listOfNotNull(
                     if (d.decouplingPct > DECOUPLING_RULE) "Boven de vuistregel van 5 %." else "Onder de vuistregel van 5 %.",
@@ -137,7 +137,7 @@ object RunPageBuilder {
             val durBaseline = dur?.baseline?.let { " (${it.text})" } ?: ""
             add(Metric(
                 "Efficiëntie na een uur", "duurzaamheid",
-                durChange?.let { "%.0f %% van het basisblok".format(ROOT, 100 + it) } ?: "-", durChange != null,
+                durChange?.let { "%.0f %% van het basisblok".format(ROOT, 100 + it) } ?: PerformanceText.NO_MEASUREMENT, durChange != null,
                 "Je EF in het blok vanaf minuut 60, als percentage van het basisblok$durBaseline. 100 % = je bleef even efficiënt. " +
                     "Het basisblok is minuut 20-30 wanneer de run lang genoeg is en de hartslag betrouwbaar; anders minuut 10-20.",
                 when {
@@ -154,7 +154,7 @@ object RunPageBuilder {
             ))
             add(Metric(
                 "Tempospreiding", "stabiele-run",
-                a.evennessPct?.let { "%.1f %%".format(ROOT, it) } ?: "-", a.evennessPct != null,
+                a.evennessPct?.let { "%.1f %%".format(ROOT, it) } ?: PerformanceText.NO_MEASUREMENT, a.evennessPct != null,
                 "De spreiding van je tempo over blokken van 5 minuten: (traagste − snelste) / gemiddelde. Dezelfde maat als op de vergelijkingspagina.",
                 if (a.evennessPct == null) "Niet beschikbaar: te weinig detailmetingen." else null,
             ))
@@ -172,7 +172,7 @@ object RunPageBuilder {
         val reps = a.intervals?.reps.orEmpty().map { rep ->
             RepRow(
                 rep.number, "%.0f m".format(ROOT, rep.distanceMeters), Format.duration(rep.seconds), Format.pace(rep.speed), Format.hr(rep.avgHr),
-                rep.recoverySeconds?.let { Format.duration(it) } ?: "-",
+                rep.recoverySeconds?.let { Format.duration(it) } ?: PerformanceText.NO_MEASUREMENT,
                 rep.hrr?.let { "%.0f bpm (%s)".format(ROOT, it.hrr60, it.protocol.text) } ?: "- (${rep.hrrNote ?: "niet gemeten"})",
             )
         }
@@ -211,8 +211,8 @@ object RunPageBuilder {
     private fun row(p: RunProfile, m: ComparableRuns.Match?, shown: List<Criterion>, name: String, self: Boolean, sport: String) = CmpRow(
         id = p.activityId, date = PerfDates.day(p.date), iso = p.date.toString(),
         distanceMeters = p.distanceMeters, sport = sport, name = name, km = Format.km(p.distanceMeters), pace = Format.pace(p.speed),
-        gap = p.gapSpeed?.let { Format.pace(it) } ?: "-", hr = Format.hr(p.avgHr), ef = PerformanceText.efMetres(p.efWindow),
-        drift = p.driftPct?.let { "%+.1f %%".format(ROOT, it) } ?: "-",
+        gap = p.gapSpeed?.let { Format.pace(it) } ?: PerformanceText.NO_MEASUREMENT, hr = Format.hr(p.avgHr), ef = PerformanceText.efMetres(p.efWindow),
+        drift = p.driftPct?.let { "%+.1f %%".format(ROOT, it) } ?: PerformanceText.NO_MEASUREMENT,
         cells = shown.map { k ->
             when (m?.criteria?.get(k)) {
                 null -> CriterionCell("", "crit-self", "")

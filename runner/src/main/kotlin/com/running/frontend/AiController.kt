@@ -63,14 +63,14 @@ class AiController(
     ): ResponseEntity<AiPromptResponse> {
         val known = PromptPage.of(page)
             ?: return ResponseEntity.badRequest()
-                .body(AiPromptResponse(error = "Deze pagina heeft geen AI-prompt. Open het profielmenu voor AI-analyse."))
+                .body(AiPromptResponse(error = "Deze pagina heeft geen AI-prompt. Open het profielmenu voor Vraag AI."))
         val context = try {
             pagePrompts.build(known, params)
         } catch (e: Exception) {
             log.warn("Prompt for page {} failed: {}", known.key, e.javaClass.simpleName)
             null
         } ?: return ResponseEntity.badRequest()
-            .body(AiPromptResponse(error = "Voor deze pagina is nu geen prompt beschikbaar. Probeer het opnieuw of open AI-analyse in het profielmenu."))
+            .body(AiPromptResponse(error = "Voor deze pagina is nu geen prompt beschikbaar. Probeer het opnieuw of open Vraag AI in het profielmenu."))
         return ResponseEntity.ok(
             AiPromptResponse(
                 title = context.title,

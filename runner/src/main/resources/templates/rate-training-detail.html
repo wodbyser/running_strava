@@ -78,7 +78,7 @@
     <section class="card" aria-labelledby="h-analysis">
         <div class="card-head">
             <h2 id="h-analysis">Automatische analyse</h2>
-            <span class="badge badge-est" title="Conclusies van de app uit je rondes, plan, vergelijkbare trainingen en Garmin. Geen meting en geen medisch oordeel.">app-schatting</span>
+            <th:block th:replace="~{fragments :: badge('badge-est', 'app-schatting', 'Conclusies van de app uit je rondes, plan, vergelijkbare trainingen en Garmin. Geen meting en geen medisch oordeel.')}"/>
         </div>
         <p class="lead">
             Zes vaste vragen na elke training: volgde je je plan, was de inspanning zoals gepland, waren de herhalingen consistent,
@@ -102,7 +102,7 @@
         <div class="card-head">
             <h2 id="h-morning">Herstel de volgende ochtend</h2>
             <span class="pill" th:classappend="${v.morning.tone.css}" th:text="${v.morning.headline}">Binnen je eigen norm</span>
-            <span class="badge badge-est" title="Garmin-metingen vergeleken met je eigen norm. Kleur is afstand tot je norm, niet goed of slecht.">app-schatting</span>
+            <th:block th:replace="~{fragments :: badge('badge-est', 'app-schatting', 'Garmin-metingen vergeleken met je eigen norm. Kleur is afstand tot je norm, niet goed of slecht.')}"/>
         </div>
         <p class="lead">
             Hoe je lichaam reageerde op de eerste ochtend na de training, naast je eigen norm van de 28 dagen ervoor.

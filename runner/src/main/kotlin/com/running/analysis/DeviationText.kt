@@ -48,7 +48,7 @@ data class RunWhyView(
 )
 
 object DeviationText {
-    const val TITLE = "Verklaringen"
+    const val TITLE = "Afdwijkende trainingen"
     const val INTRO =
         "Sommige trainingen wijken af van wat je gewoonlijk doet: een lagere efficiëntie, een hogere hartslag bij hetzelfde tempo, " +
             "een onverwacht trager tempo of minder constante intervallen. Deze pagina zoekt per afwijkende training wat de app " +

@@ -337,9 +337,9 @@ object BlocksPage {
     private fun diff(a: Double?, b: Double?, unit: String, d: Int = 1): String? =
         if (a == null || b == null) null else "%+.${d}f %s".format(java.util.Locale.ROOT, b - a, unit)
 
-    private fun pctText(a: Double?, b: Double?): String = pctChange(a, b)?.let { "%+.0f %%".format(java.util.Locale.ROOT, it) } ?: "-"
+    private fun pctText(a: Double?, b: Double?): String = pctChange(a, b)?.let { "%+.0f %%".format(java.util.Locale.ROOT, it) } ?: PerformanceText.NO_MEASUREMENT
 
-    private fun absText(a: Double?, b: Double?, unit: String, d: Int = 1) = diff(a, b, unit, d) ?: "-"
+    private fun absText(a: Double?, b: Double?, unit: String, d: Int = 1) = diff(a, b, unit, d) ?: PerformanceText.NO_MEASUREMENT
 
     private fun tiles(r: BlockResult): List<Tile> {
         val a = r.a

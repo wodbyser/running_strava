@@ -82,7 +82,7 @@
     <section class="card perf-section" id="evolution" aria-labelledby="h-evolution">
         <div class="card-head">
             <div>
-                <h2 id="h-evolution">Rustig en intervallen per maand <span class="badge badge-est" title="Efficiëntiefactor op automatisch herkende trainingstypes: een trend-indicator, geen meting.">indicatie</span></h2>
+                <h2 id="h-evolution">Rustig en intervallen per maand <th:block th:replace="~{fragments :: badge('badge-est', 'indicatie', 'Efficiëntiefactor op automatisch herkende trainingstypes: een trend-indicator, geen meting.')}"/></h2>
                 <p class="note">Efficiëntiefactor per maand: hoger = sneller bij dezelfde hartslag. Klik op een punt of staaf om de trainingen van die maand te zien.</p>
             </div>
         </div>
@@ -116,7 +116,7 @@
     <!--/* 2. Aerobe efficiëntie */-->
     <section class="card perf-section" id="ef" aria-labelledby="h-ef">
         <div class="card-head">
-            <h2 id="h-ef">Aerobe efficiëntie <span class="badge badge-calc" title="Met een vaste formule berekend uit je gemeten data.">berekend</span><th:block th:replace="~{fragments :: help(${g['ef']})}"/></h2>
+            <h2 id="h-ef">Aerobe efficiëntie <th:block th:replace="~{fragments :: badge('badge-calc', 'berekend', 'Met een vaste formule berekend uit je gemeten data.')}"/><th:block th:replace="~{fragments :: help(${g['ef']})}"/></h2>
         </div>
         <p class="lead">Hoeveel <strong>meter je per hartslag</strong> aflegt tijdens rustige, stabiele runs. Stijgt dit over weken, dan loop je even snel met minder hartslag: je aerobe basis wordt sterker.</p>
 
@@ -174,7 +174,7 @@
     <!--/* 3. Kritische snelheid */-->
     <section class="card perf-section" id="cs" aria-labelledby="h-cs">
         <div class="card-head">
-            <h2 id="h-cs">Kritische snelheid <span class="badge badge-est" title="Een model van de app, met onzekerheid.">app-schatting</span><th:block th:replace="~{fragments :: help(${g['cs']})}"/></h2>
+            <h2 id="h-cs">Kritische snelheid <th:block th:replace="~{fragments :: badge('badge-est', 'app-schatting', 'Een model van de app, met onzekerheid.')}"/><th:block th:replace="~{fragments :: help(${g['cs']})}"/></h2>
         </div>
         <p class="lead">Een schatting van het snelste tempo dat je lang kunt volhouden (ongeveer je tempo voor 30 tot 60 minuten voluit), berekend uit je snelste 1, 3, 5 en 10 km van de laatste <span th:text="${w.csDays}">90</span> dagen.</p>
         <details class="calc-settings">
@@ -213,7 +213,7 @@
     <!--/* 4. Intervallen */-->
     <section class="card perf-section" id="intervals" aria-labelledby="h-intervals">
         <div class="card-head">
-            <h2 id="h-intervals">Intervaltrainingen <span class="badge badge-est" title="Reps worden automatisch herkend uit je rondes.">automatisch herkend</span></h2>
+            <h2 id="h-intervals">Intervaltrainingen <th:block th:replace="~{fragments :: badge('badge-est', 'automatisch herkend', 'Reps worden automatisch herkend uit je rondes.')}"/></h2>
         </div>
         <p class="lead">Word je sneller op dezelfde intervaltraining? Reps worden herkend uit je rondes (laps). Alleen trainingen met dezelfde opbouw worden met elkaar vergeleken.</p>
         <p class="note" th:if="${p.intervals.rows.isEmpty()}">Nog geen intervaltrainingen herkend.</p>
@@ -280,7 +280,7 @@
     <!--/* 5. Drift en ontkoppeling */-->
     <section class="card perf-section" id="drift" aria-labelledby="h-drift">
         <div class="card-head">
-            <h2 id="h-drift">Hartslagdrift en ontkoppeling <span class="badge badge-calc" title="Met een vaste formule berekend uit je gemeten data.">berekend</span></h2>
+            <h2 id="h-drift">Hartslagdrift en ontkoppeling <th:block th:replace="~{fragments :: badge('badge-calc', 'berekend', 'Met een vaste formule berekend uit je gemeten data.')}"/></h2>
         </div>
         <p class="lead">Blijft je hartslag rustig tot het einde van een stabiele run, of loopt hij op? Hoe kleiner deze waarden, hoe beter je lichaam het tempo volhoudt. Stabiele runs van de laatste <span th:text="${w.driftDays}">90</span> dagen.</p>
         <details class="calc-settings">
@@ -289,7 +289,7 @@
         </details>
         <div class="stat-grid">
             <div class="stat" th:each="t : ${p.drift.tiles}" th:classappend="${t.tone.css}">
-                <span class="label"><span th:text="${t.label}">-</span><th:block th:replace="~{fragments :: help(${t.tip == null ? null : g[t.tip]})}"/></span>
+                <span class="label"><span th:text="${t.label}">-</span><th:block th:replace="~{fragments :: toneWord(${t.tone})}"/><th:block th:replace="~{fragments :: help(${t.tip == null ? null : g[t.tip]})}"/></span>
                 <span class="value" th:text="${t.value}">-</span>
                 <span class="stat-sub" th:text="${t.sub}">-</span>
             </div>
@@ -329,7 +329,7 @@
     <!--/* 6. Duurzaamheid */-->
     <section class="card perf-section" id="durability" aria-labelledby="h-durability">
         <div class="card-head">
-            <h2 id="h-durability">Duurzaamheid op lange stabiele runs <span class="badge badge-calc" title="Met een vaste formule berekend uit je gemeten data.">berekend</span><th:block th:replace="~{fragments :: help(${g['duurzaamheid']})}"/></h2>
+            <h2 id="h-durability">Duurzaamheid op lange stabiele runs <th:block th:replace="~{fragments :: badge('badge-calc', 'berekend', 'Met een vaste formule berekend uit je gemeten data.')}"/><th:block th:replace="~{fragments :: help(${g['duurzaamheid']})}"/></h2>
         </div>
         <p class="lead">Blijf je even efficiënt naarmate een lange run vordert? Per blok van 10 minuten: je efficiëntie als percentage van het basisblok. <strong>Hoe dichter bij 100 %, hoe beter</strong> je het volhoudt. Het basisblok is minuut 20-30 wanneer de run lang genoeg is en de hartslag betrouwbaar; anders minuut 10-20. Alleen stabiele runs van minstens 75 minuten.</p>
         <details class="calc-settings">
@@ -338,7 +338,7 @@
         </details>
         <div class="stat-grid">
             <div class="stat" th:each="t : ${p.durability.tiles}" th:classappend="${t.tone.css}">
-                <span class="label"><span th:text="${t.label}">-</span></span>
+                <span class="label"><span th:text="${t.label}">-</span><th:block th:replace="~{fragments :: toneWord(${t.tone})}"/></span>
                 <span class="value" th:text="${t.value}">-</span>
                 <span class="stat-sub" th:text="${t.sub}">-</span>
             </div>
@@ -367,7 +367,7 @@
     <!--/* 7. Lange runs */-->
     <section class="card perf-section" id="longruns" aria-labelledby="h-longruns">
         <div class="card-head">
-            <h2 id="h-longruns">Lange runs: einde tegenover begin <span class="badge badge-calc" title="Met een vaste formule berekend uit je gemeten data.">berekend</span><th:block th:replace="~{fragments :: help(${g['lange-run']})}"/></h2>
+            <h2 id="h-longruns">Lange runs: einde tegenover begin <th:block th:replace="~{fragments :: badge('badge-calc', 'berekend', 'Met een vaste formule berekend uit je gemeten data.')}"/><th:block th:replace="~{fragments :: help(${g['lange-run']})}"/></h2>
         </div>
         <p class="lead">Hoe verschilt het laatste derde van je lange runs van het eerste derde? Een lagere efficiëntie of een veel hogere hartslag op het einde wijst op vermoeidheid. Ook niet-stabiele lange runs tellen mee.</p>
         <details class="calc-settings">
@@ -376,7 +376,7 @@
         </details>
         <div class="stat-grid">
             <div class="stat" th:each="t : ${p.longRuns.tiles}" th:classappend="${t.tone.css}">
-                <span class="label"><span th:text="${t.label}">-</span><th:block th:replace="~{fragments :: help(${t.tip == null ? null : g[t.tip]})}"/></span>
+                <span class="label"><span th:text="${t.label}">-</span><th:block th:replace="~{fragments :: toneWord(${t.tone})}"/><th:block th:replace="~{fragments :: help(${t.tip == null ? null : g[t.tip]})}"/></span>
                 <span class="value" th:text="${t.value}">-</span>
                 <span class="stat-sub" th:text="${t.sub}">-</span>
             </div>
@@ -449,7 +449,7 @@
     <!--/* 9. Intensiteitsverdeling */-->
     <section class="card perf-section" id="intensity" aria-labelledby="h-intensity" th:if="${!p.charts['intLabels'].isEmpty() || !p.charts['mixLabels'].isEmpty()}">
         <div class="card-head">
-            <h2 id="h-intensity">Intensiteit en soort trainingen <span class="badge badge-est" title="Een groepering van de app.">app-schatting</span><th:block th:replace="~{fragments :: help(${g['intensiteit']})}"/></h2>
+            <h2 id="h-intensity">Intensiteit en soort trainingen <th:block th:replace="~{fragments :: badge('badge-est', 'app-schatting', 'Een groepering van de app.')}"/><th:block th:replace="~{fragments :: help(${g['intensiteit']})}"/></h2>
         </div>
         <p class="lead">Welk deel van je looptijd was makkelijk, matig of zwaar, per maand? En welke soort trainingen deed je, per blok van 4 weken?</p>
         <details class="calc-settings">
@@ -473,7 +473,7 @@
     <!--/* 10. Regelmaat */-->
     <section class="card perf-section" id="consistency" aria-labelledby="h-consistency">
         <div class="card-head">
-            <h2 id="h-consistency">Regelmaat <span class="badge badge-calc" title="Geteld uit je runs.">berekend</span></h2>
+            <h2 id="h-consistency">Regelmaat <th:block th:replace="~{fragments :: badge('badge-calc', 'berekend', 'Geteld uit je runs.')}"/></h2>
         </div>
         <p class="lead">Hoe constant train je? Alleen volledige weken (maandag tot zondag) tellen; de lopende week niet.</p>
         <details class="calc-settings">
@@ -512,7 +512,7 @@
     <!--/* 11. Vermogen */-->
     <section class="card perf-section" id="power" aria-labelledby="h-power">
         <div class="card-head">
-            <h2 id="h-power">Loopvermogen <span class="badge badge-calc" title="Gemeten door je horloge of voetsensor.">gemeten door je apparaat</span><th:block th:replace="~{fragments :: help(${g['vermogen']})}"/></h2>
+            <h2 id="h-power">Loopvermogen <th:block th:replace="~{fragments :: badge('badge-calc', 'gemeten door je apparaat', 'Gemeten door je horloge of voetsensor.')}"/><th:block th:replace="~{fragments :: help(${g['vermogen']})}"/></h2>
         </div>
         <details class="calc-settings">
             <summary>Instellingen voor deze berekening</summary>
@@ -594,10 +594,10 @@
             var PAIN = /*[[${painMarkers}]]*/ [];
             var palette = ['#0e6655', '#c2410c', '#2f6db0', '#8a6500', '#5b2f86', '#15202b'];
             var zoneCols = ['#2f6db0', '#26764a', '#8a6500', '#c2410c', '#a8261b'];
-            var MONTHS = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
 
             function ts(iso) { return new Date(iso + 'T12:00:00').getTime(); }
-            function monthTick(v) { var d = new Date(v); return MONTHS[d.getMonth()] + ' ' + String(d.getFullYear()).slice(2); }
+            /* A month on the x-axis, always with the full year: one formatter for the whole app (dates.js). */
+            function monthTick(v) { return RC.monthYear(new Date(v).toISOString().slice(0, 10)); }
             function paceTick(v) { v = Math.round(v); return Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0'); }
             function signed(v, digits) { return (v > 0 ? '+' : '') + RC.num(v, digits == null ? 1 : digits); }
             var shared = (RACES.length || PAIN.length) ? { races: RACES, pain: PAIN } : null;
