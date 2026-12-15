@@ -65,6 +65,30 @@ class AiControllerTest @Autowired constructor(private val mvc: MockMvc) {
     }
 
     @Test
+    fun `the prompt route refuses an unknown page with a Dutch explanation`() {
+        mvc.perform(get("/ai/prompt").param("page", "bestaat-niet"))
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.error").exists())
+    }
+
+    @Test
+    fun `the prompt route refuses a training page without an id`() {
+        mvc.perform(get("/ai/prompt").param("page", "activity"))
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.error").exists())
+    }
+
+    @Test
+    fun `the prompt route returns the page's own prompt as JSON`() {
+        mvc.perform(get("/ai/prompt").param("page", "patterns"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.title").value("Patronen"))
+            .andExpect(jsonPath("$.prompt").exists())
+            .andExpect(jsonPath("$.downloadName").exists())
+            .andExpect(jsonPath("$.aiEnabled").value(true))
+    }
+
+    @Test
     fun `a successful call returns the answer, the model and the provider`() {
         given(chat.complete("Hallo", "test/model:free")).willReturn(AiCompletion("Een rustig antwoord.", "test/model:free"))
 

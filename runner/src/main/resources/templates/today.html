@@ -6,7 +6,7 @@
 
     <div th:replace="~{fragments :: pageHead('Vandaag',
         'Wat je vandaag het beste doet, en waarom. De app bepaalt de training uit je eigen gegevens; een AI-chatbot kan er alleen uitleg bij geven.',
-        '/today/prompt', ~{::headActions})}">
+        'today', ~{::headActions})}">
         <th:block th:fragment="headActions">
             <a class="btn btn-secondary btn-sm" href="/plan">Plan bewerken</a>
         </th:block>

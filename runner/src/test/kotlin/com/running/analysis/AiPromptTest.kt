@@ -37,6 +37,11 @@ class AiPromptTest {
         assertTrue(p.contains("<werkwijze>"), "guardrails block")
         assertTrue(p.contains("niet bepaalbaar uit deze data"))
         assertTrue(p.contains("[gemeten]") && p.contains("[berekend]") && p.contains("[app-schatting]"))
+        assertTrue(
+            p.contains("Gemeten feiten") && p.contains("Statistische verbanden") &&
+                p.contains("Mogelijke verklaringen") && p.contains("Speculatie"),
+            "every prompt asks for the four kinds of statements (improvement plan 3.5)",
+        )
         assertFalse(p.contains("rpm"), "cadence must never be labelled rpm")
         assertFalse(p.contains("NaN"))
         assertFalse(Regex("""\d+\.\d bpm""").containsMatchIn(p), "HR must be whole bpm")
@@ -110,6 +115,25 @@ class AiPromptTest {
         assertTrue(p.contains("minimum voor een oordeel: 3"))
         assertTrue(p.contains("km/week over 3.0 weken"))  // 21 days inclusive
         assertFalse(p.contains("150 bpm"))
+    }
+
+    @Test
+    fun `a page prompt is wrapped in the same blocks and names the page`() {
+        val (s, _) = service()
+        val p = s.wrapPagePrompt("Belasting", "Kerncijfers: acuut 120.", withRecovery = true)
+        assertCommonBlocks(p)
+        assertTrue(p.contains("pagina \"Belasting\""))
+        assertTrue(p.contains("<paginacontext>") && p.contains("</paginacontext>"))
+        assertTrue(p.contains("Kerncijfers: acuut 120."))
+        assertTrue(p.contains("<vraag>"), "the panel appends its question between <vraag> tags")
+    }
+
+    @Test
+    fun `every page key resolves and unknown keys do not`() {
+        assertEquals(PromptPage.LOAD, PromptPage.of("load"))
+        assertEquals(PromptPage.ACTIVITY, PromptPage.of(" Activity "))
+        assertNull(PromptPage.of("bestaat-niet"))
+        assertNull(PromptPage.of(null))
     }
 
     @Test

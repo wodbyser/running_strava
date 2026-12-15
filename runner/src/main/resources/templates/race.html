@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
-    <div th:replace="~{fragments :: pageHead('Wedstrijd', ${intro}, null, ~{::headActions})}">
+    <div th:replace="~{fragments :: pageHead('Wedstrijd', ${intro}, 'race', ~{::headActions})}">
         <th:block th:fragment="headActions">
             <form method="get" action="/race" class="filter-row" aria-label="Periode van de grafiek">
                 <th:block th:each="e : ${periodKeep}"><input type="hidden" th:name="${e.key}" th:value="${e.value}"></th:block>

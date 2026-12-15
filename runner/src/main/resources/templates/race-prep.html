@@ -2,7 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
     <!--/* One period for the evolution chart (improvement plan 3.3) sits in the page head: how many days it shows. */-->
-    <div th:replace="~{fragments :: pageHead('Wedstrijdvoorbereiding', ${intro}, null, ~{::headActions})}">
+    <div th:replace="~{fragments :: pageHead('Wedstrijdvoorbereiding', ${intro}, 'race', ~{::headActions})}">
         <th:block th:fragment="headActions">
             <form method="get" action="/race/prep" class="filter-row" aria-label="Periode van de grafiek" th:if="${p.hasGoal}">
                 <th:block th:each="e : ${periodKeep}"><input type="hidden" th:name="${e.key}" th:value="${e.value}"></th:block>

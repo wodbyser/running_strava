@@ -2,7 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
 
-    <div th:replace="~{fragments :: pageHead('Pijn en klachten', ${intro}, null, ~{::headActions})}">
+    <div th:replace="~{fragments :: pageHead('Pijn en klachten', ${intro}, 'pain', ~{::headActions})}">
         <th:block th:fragment="headActions">
             <a class="btn btn-secondary btn-sm" href="/load#herstel">Belasting en herstel</a>
             <a class="btn btn-secondary btn-sm" href="#log">Pijn loggen</a>

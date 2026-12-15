@@ -4,7 +4,7 @@
 
     <div th:replace="~{fragments :: pageHead('Periodes vergelijken',
         'Loop je sneller bij dezelfde hartslag dan vroeger? Zet twee periodes naast elkaar. Je ziet eerst de conclusie en de grafieken; alle cijfers staan in de tabel onder de grafieken. Efficiëntie (EF) is een trend-indicator, geen conditiemeting: terrein, warmte, vermoeidheid en de kwaliteit van je hartslagmeting spelen mee.',
-        null, ~{::headActions})}">
+        'comparePeriods', ~{::headActions})}">
         <th:block th:fragment="headActions"><th:block th:replace="~{fragments :: compareViews('periods')}"/></th:block>
     </div>
 
@@ -77,9 +77,6 @@
                 Rustige lopen en intervallen staan in <strong>meter per hartslag</strong>: hoeveel meter je per
                 hartslag aflegt. Hoger is efficiënter. Bij de andere maten is hoger niet automatisch beter.
             </p>
-            <div class="card-foot">
-                <a th:href="@{/compare/prompt(fromA=${fromA},tillA=${tillA},fromB=${fromB},tillB=${tillB})}" class="btn btn-secondary btn-sm">AI-prompt voor deze vergelijking</a>
-            </div>
             </th:block>
         </div>
         </div>

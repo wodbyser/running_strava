@@ -4,7 +4,7 @@
 
     <div th:replace="~{fragments :: pageHead('Trainingen vergelijken',
         'Zet 2 tot ' + ${maxRuns} + ' runs naast elkaar en zie per onderdeel welke het best was: snelheid, conditie (meter per hartslag), hoe je je hartslag en tempo vasthield, je reps en de uitvoering. Er is geen totaalscore; verschillen die kleiner zijn dan de meetruis tellen niet.',
-        null, ~{::headActions})}">
+        'compareRuns', ~{::headActions})}">
         <th:block th:fragment="headActions"><th:block th:replace="~{fragments :: compareViews('runs')}"/></th:block>
     </div>
 
@@ -187,9 +187,6 @@
             </details>
             </th:block>
         </div>
-        </div>
-        <div class="card-foot" th:if="${promptUrl != null}">
-            <a th:href="${promptUrl}" class="btn btn-secondary btn-sm">AI-prompt voor deze vergelijking</a>
         </div>
 
         <!--/* ============================== aspects ============================== */-->

@@ -4,7 +4,7 @@
 
     <div th:replace="~{fragments :: pageHead('Week',
         'Hoe de app je week nu zou indelen, met per dag dezelfde Daily Advisor als op de pagina van vandaag. Alles wordt opnieuw berekend uit je gegevens: er wordt niets vastgelegd.',
-        ${v.promptUrl}, ~{::headActions})}">
+        'week', ~{::headActions})}">
         <th:block th:fragment="headActions">
             <nav class="week-stepper" aria-label="Week kiezen">
                 <a th:href="@{${v.prevUrl}}" aria-label="Vorige week" title="Vorige week"><svg class="icon" aria-hidden="true" focusable="false"><use th:href="@{'/img/icons.svg#' + 'chevron-left'}"/></svg></a>

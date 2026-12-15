@@ -1,9 +1,19 @@
 # In-app AI answer (LangChain4j + OpenRouter)
 
-The prompt pages (`/ai`, `/today/prompt`, `/next-training/prompt`, `/rate-training/prompt`, `/compare/prompt`,
-`/compare-runs/prompt`) build a large prompt in the app. Until now the only way to use it was to copy it into an
-external chatbot. This feature adds a second card on the same page that sends the existing prompt to a configured
-LLM and shows the answer next to it. The prompt text itself is unchanged.
+The app builds a large prompt per page. Every analysis page has one **Vraag AI** button in its page head; that
+button opens a side panel (a full-width sheet from the bottom on a phone) with the page's own prompt, a question
+field and the buttons Kopiëren, Downloaden and (only with `AI_API_KEY`) Beantwoorden. The panel sends the existing
+prompt to the configured LLM and shows the answer next to it. The prompt text is unchanged.
+
+**Kopiëren is the main route**, not Beantwoorden: the free models on OpenRouter are busy most of the time, so the
+panel copies the prompt plus the question (`<vraag>…</vraag>`) as one block for any external chatbot. Downloaden
+writes the same text. Beantwoorden is the extra, styled as a secondary action.
+
+The panel loads the prompt only when it opens (`GET /ai/prompt?page=…`), so no page gets slower. The context follows
+the page: a training brings that training, the load and recovery around its date, the zones and comparable earlier
+trainings; Belasting brings the load; Herstel the Garmin recovery; Prestaties the trend analysis; Patronen the six
+patterns; Wedstrijd the forecasts, goals and pacing plan; and Pain and Afwijkingen their own journal. `/ai` stays the
+prompt for the whole history and lives in the profile menu as **AI-analyse**.
 
 ## Chosen provider and model
 
@@ -125,8 +135,9 @@ Together, HuggingFace, Cohere.
 - The app does not log prompts or answers. On a failure it logs only the failure kind and the Java exception class.
 - The API key is server-side only. It never appears in HTML, JSON, JavaScript, logs or error messages.
 - OpenRouter does not log prompts/completions by default (you can check your account's privacy setting).
-- **Recovery prompts contain health data** (HRV, resting heart rate, sleep, Body Battery, stress). The page shows an
-  extra callout when that data is included. Sending it is a deliberate click by the user, never automatic.
+- **Recovery prompts contain health data** (HRV, resting heart rate, sleep, Body Battery, stress). Herstel, Pijn and
+  the training page include it; the panel explains that next to the answer button. Sending it is a deliberate click
+  by the user, never automatic.
 
 ## Timeouts, retries and limits
 
@@ -136,6 +147,38 @@ Together, HuggingFace, Cohere.
 - Per browser session: at most `max-requests-per-hour` (10) calls in a rolling hour, and only one call in flight.
 - A prompt longer than `max-prompt-chars` (60,000) is refused before any network call; the page tells the user to
   copy it to an external chatbot instead.
+
+## The panel's one prompt route
+
+`GET /ai/prompt?page=<key>&…`, JSON. The page key comes from the button (`data-ai-page`); the query string of the page
+itself is sent along, so periods, weeks and filters are respected. A training adds `activityId`; the next-training
+form is read from the form itself even before it is submitted.
+
+| Key | Page |
+|---|---|
+| `today` | Vandaag |
+| `week` | Week |
+| `plan` | Plan bewerken |
+| `nextTraining` | Volgende training |
+| `activity` | Overzicht, Analyse en Beoordeling van één training |
+| `load`, `loadResponse` | Belasting, Reactie op training |
+| `recovery` | Herstel |
+| `performance` | Prestaties |
+| `patterns` | Patronen |
+| `race` | Wedstrijd, Voorbereiding en Terugblik |
+| `pain` | Pijn en klachten |
+| `deviations` | Afwijkende trainingen |
+| `compareRuns`, `comparePeriods`, `blocks` | De drie weergaven van Vergelijken |
+
+The response is `{"title", "prompt", "downloadName", "aiEnabled"}`; an unknown page or a training without an id is a
+400 with a Dutch `error`. The panel downloads the text itself, so there is no download route per page.
+
+Every prompt ends with one fixed instruction: split the answer into **Gemeten feiten**, **Statistische verbanden**,
+**Mogelijke verklaringen** and **Speculatie**. The panel shows those four headings when the model uses them.
+
+The old prompt routes (`/today/prompt`, `/week/prompt`, `/next-training/prompt`, `/rate-training/prompt`,
+`/compare/prompt`, `/compare-runs/prompt`) and their `/download` variants still work for old links and bookmarks, but
+no page links to them any more.
 
 ## Endpoint
 
@@ -174,13 +217,22 @@ configured default or on the server-side free list. There is no GET variant.
 
 ## Verify manually
 
-1. Without a key: start the dev profile and open `/ai`. The page looks as before plus the
-   "AI is niet ingesteld" note; copy and download still work.
-2. With a key: open `/ai`, click **Vraag het aan de AI**. You should see the spinner, an elapsed counter, then the
-   Dutch answer, and a **Kopieer antwoord** button that works independently of **Kopieer prompt**.
-3. The **Model** dropdown lists the provider's free models with the default first. Pick another one, ask again and
+1. Open a page with a **Vraag AI** button (Belasting, Herstel, Prestaties, Patronen, Wedstrijd, Plan, Week, Vandaag,
+   the three Vergelijken views or a training). The panel opens, shows the skeleton, then "prompt klaar" and the
+   prompt in monospace. Closing and reopening the same page keeps the question; the page itself loads exactly as
+   before (the prompt is fetched only on open).
+2. Check the prompt follows the page: change the period on Prestaties or open a different training and the text
+   changes. Check Escape and a click next to the panel both close it.
+3. Without a key: copy and download work, and the panel explains that answering is not configured. `/ai` in the
+   profile menu still works as before.
+4. Type a question and click **Kopiëren**: the clipboard holds the prompt plus `<vraag>…</vraag>`. Downloaden saves
+   the same text.
+5. With a key: click **Beantwoorden**. You should see the spinner with an elapsed counter, then the Dutch answer;
+   when the model uses the four headings they appear as headings. Open the network tab to check `POST /ai/answer`
+   gets the prompt plus `<vraag>…</vraag>`. A 429 or an empty answer is normal for a busy free model; then Kopiëren
+   is the way out, and the panel says so.
+6. The **Model** dropdown lists the provider's free models with the default first. Pick another one, ask again and
    check in the network tab that `model=` in the POST body is that id. A paid id pasted by hand must give a 400.
-4. Click again while a call is running: nothing extra is sent.
-5. Temporarily use a wrong key: the card shows a clear Dutch error and the page source contains no key.
-6. Check `/today/prompt`, `/next-training/prompt`, `/rate-training/prompt`, `/compare/prompt` and `/compare-runs/prompt`: the same
-   card appears because they share `templates/ai.html`.
+7. Click again while a call is running: nothing extra is sent. Temporarily use a wrong key: the panel shows a clear
+   Dutch error and the page source contains no key.
+8. The old routes above still answer and still download, although no page links to them.

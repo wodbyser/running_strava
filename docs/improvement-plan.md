@@ -1551,7 +1551,7 @@ Voortgang, gebruik van de bouwsteen en de testopzet staan in
 ## 3.4. Maak iedere pagina consistenter
 
 **Status: geïmplementeerd (14 december 2026).** Alle pagina's staan nu op één set bouwstenen in `fragments.html`:
-`pageHead` (met `promptUrl='none'` op pagina's zonder AI-vraag), `tabs`, `runHeader`, `conclusion`,
+`pageHead` (met `promptPage='none'` op pagina's zonder AI-vraag), `tabs`, `runHeader`, `conclusion`,
 `trendConclusion` (compacte variant voor de analysepagina's), `tile`, `limits`, `emptyState` en `glossary`.
 `recoveryHero` is alleen nog de wrapper om `conclusion` op Herstel. De dashboardtegels heten nu `.tile*` in plaats
 van `.dash-tile*`, en `.filter-bar--flat` is de vaste strook voor dag- en periodekeuzes tussen de tabs en de
@@ -1642,6 +1642,23 @@ eigen conclusiekaart, lege toestand of "wat de app niet weet"-blok heeft.
 ## 3.5. Maak de AI-pagina veel contextbewuster
 
 **Middel prioriteit --- Frontend**
+
+**Status: geïmplementeerd (15 december 2026).** Elke analysepagina heeft één knop **Vraag AI** in de paginakop
+(`pageHead` en `runHeader` met een `promptPage`-sleutel) die het paneel `fragments :: aiPanel` opent: rechts op een
+groot scherm, een sheet van onderaan op een telefoon. Het paneel haalt de prompt pas bij openen op via
+`GET /ai/prompt?page=…&…` (JSON met titel, tekst en downloadnaam) en toont die in monospace; Kopiëren is de
+hoofdknop en neemt de getypte vraag mee tussen `<vraag>` en `</vraag>`. Beantwoorden gebruikt `POST /ai/answer`
+ongewijzigd (gratis modellen, uurlimiet, één aanvraag, 60.000 tekens, sleutel blijft op de server) en is secundair,
+want de gratis modellen zijn vaak druk. De context volgt de pagina via `analysis/PagePromptService`: de bestaande
+bouwers voor Vandaag, Week, Volgende training, één training en de drie Vergelijken-weergaven, plus nieuwe voor
+Belasting, Reactie op training, Herstel, Prestaties, Patronen, Wedstrijd, Pijn, Afwijkingen, Plan en Blokken; op een
+training gaan de training zelf, de trainingen ervoor, de belasting van de vier weken ervoor, het herstel rond die
+datum, de zones en vergelijkbare eerdere trainingen mee. Elke prompt vraagt om de vier soorten uitspraken (Gemeten
+feiten, Statistische verbanden, Mogelijke verklaringen, Speculatie) en het paneel toont die koppen. Elke stap heeft
+een eigen toestand (laden · prompt klaar · bezig met verstreken tijd · antwoord · fout met reden en vervolgstap);
+Escape of een klik ernaast sluit het paneel en de vraag blijft staan. `/ai` blijft de prompt voor de hele historiek
+via het profielmenu; de oude prompt- en downloadroutes werken nog maar geen enkele pagina linkt er nog naar. In de
+browser bekeken op 1280 px en 375 px, licht en donker; `:core:test` en `:runner:test` draaien groen.
 
 Je hebt al een AI-functie. Ik zou die niet vervangen, maar beter
 integreren.

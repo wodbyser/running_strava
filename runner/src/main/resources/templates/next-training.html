@@ -3,15 +3,15 @@
 <th:block th:fragment="content">
 
     <div th:replace="~{fragments :: pageHead('Volgende training',
-        'Vul de details in van je geplande training (bv. uit je Runna-schema) en genereer een AI-prompt die, samen met je recente trainingshistoriek (incl. intervalstatistieken), concreet advies geeft over tempo, hartslagzones en aanpak om deze training optimaal uit te voeren richting je doel.',
-        '/next-training/prompt', null)}"/>
+        'Vul de details in van je geplande training (bv. uit je Runna-schema) en open Vraag AI: samen met je recente trainingshistoriek (incl. intervalstatistieken) geeft de prompt concreet advies over tempo, hartslagzones en aanpak om deze training optimaal uit te voeren richting je doel.',
+        'nextTraining', null)}"/>
 
     <th:block th:replace="~{fragments :: tabs('planning', 'week')}"/>
 
     <th:block th:replace="~{fragments :: todayFit(${todayTypes}, ${todayNote}, ${g['tegensignaal']})}"/>
     <p class="note-xs mb-2">Dit is dezelfde kaart als op <a href="/load#vandaag">Belasting</a>. Daar zie je ook je belasting over tijd, je herstel en je vermoeidheidssignalen. Wil je een hele week plannen? Gebruik <a href="/plan">Plan bewerken</a>.</p>
 
-    <form method="get" action="/next-training/prompt" class="card" aria-labelledby="h-plan">
+    <form method="get" action="/next-training" class="card" aria-labelledby="h-plan" data-ai-context>
         <fieldset class="form-section">
         <legend id="h-plan">Geplande training</legend>
         <div class="filter-row">
@@ -71,8 +71,8 @@
         </div>
 
         <div class="card-foot">
-            <button type="submit" class="btn btn-primary">Prompt genereren</button>
-            <span class="field-hint">Alle velden zijn optioneel; hoe meer je invult, hoe gerichter het advies.</span>
+            <button type="submit" class="btn btn-secondary">Toepassen</button>
+            <span class="field-hint">Alle velden zijn optioneel. Met <strong>Vraag AI</strong> gaan deze gegevens mee in de prompt; hoe meer je invult, hoe gerichter het advies.</span>
         </div>
     </form>
 </th:block>

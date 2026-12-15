@@ -92,8 +92,7 @@ class LoadControllerTest @Autowired constructor(private val mvc: MockMvc) {
         assertTrue(html.contains("id=\"vandaag\""))
         assertTrue(html.contains("Nog onvoldoende data om dit te tonen."))
         assertTrue(html.contains("href=\"/load#vandaag\""))
-        // The card comes first: before the planning form and before the prompt button.
+        // The card comes first: before the planning form.
         assertTrue(html.indexOf("id=\"vandaag\"") < html.indexOf("id=\"distanceKm\""))
-        assertTrue(html.indexOf("id=\"vandaag\"") < html.indexOf("Prompt genereren"))
     }
 }

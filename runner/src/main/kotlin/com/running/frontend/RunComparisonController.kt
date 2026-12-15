@@ -85,7 +85,6 @@ class RunComparisonController(
         val glossary = RunComparisonGlossary.all
         model.addAttribute("glossary", glossary)
         model.addAttribute("g", RunComparisonGlossary.terms)
-        model.addAttribute("promptUrl", view?.let { "/compare-runs/prompt?ids=" + shownIds.joinToString(",") })
         return "compare-runs"
     }
 

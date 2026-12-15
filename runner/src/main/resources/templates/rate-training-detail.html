@@ -2,7 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
 
-    <th:block th:replace="~{fragments :: runHeader(${runHeader}, 'rate', @{/rate-training/prompt(activityId=${activityId})})}"/>
+    <th:block th:replace="~{fragments :: runHeader(${runHeader}, 'rate', 'activity')}"/>
 
     <!--/* ============================== conclusion ============================== */-->
     <div th:replace="~{fragments :: conclusion(${v.hero.levelCss}, 'est', 'app-schatting',

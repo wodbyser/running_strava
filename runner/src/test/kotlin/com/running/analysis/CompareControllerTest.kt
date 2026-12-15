@@ -78,13 +78,15 @@ class CompareControllerTest @Autowired constructor(
     }
 
     @Test
-    fun `the prompt page contains the chosen runs and the compare page links to it`() {
+    fun `the prompt page keeps the chosen runs and the compare page asks the panel instead`() {
         val a = Fixtures.run(901, at("2026-05-01"), 10000.0, 3000, 150.0, maxHr = 190.0)
         val b = Fixtures.run(902, at("2026-05-08"), 10000.0, 3060, 150.0, maxHr = 190.0)
         activityRepository.saveAll(listOf(a, b))
 
+        // The old route stays for old links and bookmarks, but the page no longer links to it (plan 3.5).
         val page = mvc.perform(get("/compare-runs?ids=901,902")).andExpect(status().isOk).andReturn().response.contentAsString
-        assertTrue(page.contains("/compare-runs/prompt?ids=901,902"))
+        assertFalse(page.contains("/compare-runs/prompt"))
+        assertTrue(page.contains("data-ai-page=\"compareRuns\""))
 
         val html = mvc.perform(get("/compare-runs/prompt?ids=901,902")).andExpect(status().isOk).andReturn().response.contentAsString
         assertTrue(html.contains("VERGELIJKING VAN 2 TRAININGEN"))

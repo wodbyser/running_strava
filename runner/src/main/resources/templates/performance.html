@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
-    <div th:replace="~{fragments :: pageHead('Prestaties', ${intro}, null, ~{::headActions})}">
+    <div th:replace="~{fragments :: pageHead('Prestaties', ${intro}, 'performance', ~{::headActions})}">
         <th:block th:fragment="headActions">
             <div class="page-action-group">
                 <span class="field-label">Zones <th:block th:replace="~{fragments :: help(${g['zones']})}"/></span>

@@ -7,19 +7,21 @@
 
 <!--/* Paginakop: title, one line of context, and on the right the page's own controls in one row.
        meta = plain text; actions = fragment with the period form or other controls (null = none);
-       promptUrl = the page's own prompt route. Null means no "Vraag AI": the prompt for the whole history
-       lives in the profile menu as AI-analyse, so a page without its own prompt never shows the link
-       (pages that pass 'none' are the same as null). */-->
-<header th:fragment="pageHead(title, meta, promptUrl, actions)" class="page-head">
+       promptPage = the key the AI panel asks for (fragments :: aiPanel, improvement plan 3.5). Null means no
+       "Vraag AI": the prompt for the whole history lives in the profile menu as AI-analyse, so a page without
+       its own context never shows the button (pages that pass 'none' are the same as null). */-->
+<header th:fragment="pageHead(title, meta, promptPage, actions)" class="page-head">
     <div class="page-head-main">
         <h1 th:text="${title}">Titel</h1>
         <p class="page-meta" th:if="${meta != null}" th:text="${meta}">-</p>
     </div>
-    <div class="page-actions" th:if="${actions != null or (promptUrl != null and promptUrl != 'none')}">
+    <div class="page-actions" th:if="${actions != null or (promptPage != null and promptPage != 'none')}">
         <th:block th:if="${actions != null}"><th:block th:replace="${actions}"/></th:block>
-        <a class="btn btn-ghost btn-sm" th:if="${promptUrl != null and promptUrl != 'none'}" th:href="${promptUrl}"
-           title="Bekijk de AI-prompt voor deze pagina"><svg class="icon" aria-hidden="true" focusable="false"
-           ><use th:href="@{'/img/icons.svg#' + 'ai'}"/></svg>Vraag AI</a>
+        <button type="button" class="btn btn-ghost btn-sm" data-ai-open
+                th:if="${promptPage != null and promptPage != 'none'}" th:attr="data-ai-page=${promptPage}"
+                title="Stel je vraag met de context van deze pagina">
+            <svg class="icon" aria-hidden="true" focusable="false"><use th:href="@{'/img/icons.svg#' + 'ai'}"/></svg>Vraag AI
+        </button>
     </div>
 </header>
 
@@ -161,8 +163,9 @@
 
 <!--/* The one header for a single training (improvement plan 3.2): name, date, key numbers and the tabs
        Overzicht · Analyse · Beoordeling. h = RunHeader; active = 'overview' | 'analyse' | 'rate';
-       promptUrl = the page's own prompt route (null = no "Vraag AI", see pageHead). */-->
-<th:block th:fragment="runHeader(h, active, promptUrl)">
+       promptPage = the page's AI context key (null = no "Vraag AI", see pageHead). A training always asks for
+       'activity' with its own id, so the panel gets exactly this training. */-->
+<th:block th:fragment="runHeader(h, active, promptPage)">
     <a class="back-link" th:href="@{/activities}">&larr; Alle trainingen</a>
     <div class="page-head">
         <div class="page-head-main">
@@ -174,9 +177,12 @@
         </div>
         <div class="page-actions">
             <a class="btn btn-secondary btn-sm" th:if="${h.stravaUrl != null}" th:href="${h.stravaUrl}" target="_blank" rel="noopener">Bekijk op Strava &rarr;<span class="sr-only"> (opent in nieuw tabblad)</span></a>
-            <a class="btn btn-ghost btn-sm" th:if="${promptUrl != null and promptUrl != 'none'}" th:href="${promptUrl}"
-               title="Bekijk de AI-prompt voor deze training"><svg class="icon" aria-hidden="true" focusable="false"
-               ><use th:href="@{'/img/icons.svg#' + 'ai'}"/></svg>Vraag AI</a>
+            <button type="button" class="btn btn-ghost btn-sm" data-ai-open data-ai-page="activity"
+                    th:if="${promptPage != null and promptPage != 'none'}"
+                    th:attr="data-ai-params=${'activityId=' + h.id}"
+                    title="Stel je vraag over deze training, met de context van deze pagina">
+                <svg class="icon" aria-hidden="true" focusable="false"><use th:href="@{'/img/icons.svg#' + 'ai'}"/></svg>Vraag AI
+            </button>
         </div>
     </div>
     <div class="run-facts" th:if="${!#lists.isEmpty(h.facts)}">
@@ -499,6 +505,86 @@
         <p class="note-xs" th:if="${usesGarmin}" th:text="${garminSyncLine}">-</p>
     </section>
 </th:block>
+
+<!--/* ============================== "Vraag AI" side panel (improvement plan 3.5) ==============================
+       One panel for every page, opened by any [data-ai-open] button. It loads the page's own prompt only when it
+       opens (GET /ai/prompt), so no page gets slower. The prompt is monospace; the answer uses the normal app
+       typography and the four kinds of statements the prompt asks for. Escape or a click outside closes it; the
+       question stays in the field. */-->
+<dialog th:fragment="aiPanel" id="aiPanel" class="ai-panel" aria-labelledby="aiPanelTitle">
+    <div class="ai-panel-inner">
+        <header class="ai-panel-head">
+            <div class="ai-panel-title">
+                <h2 id="aiPanelTitle">Vraag AI</h2>
+                <p class="ai-panel-page" id="aiPanelPage" hidden></p>
+            </div>
+            <button type="button" class="ai-panel-close" id="aiPanelClose" aria-label="Paneel sluiten">&times;</button>
+        </header>
+        <div class="ai-panel-body">
+            <section class="ai-panel-block" aria-labelledby="aiPromptLabel">
+                <div class="ai-panel-block-head">
+                    <h3 id="aiPromptLabel">Prompt voor deze pagina</h3>
+                    <span class="ai-panel-state" id="aiPromptState" role="status" aria-live="polite">laden…</span>
+                </div>
+                <div class="ai-skeleton" id="aiPromptSkeleton" aria-hidden="true">
+                    <span></span><span></span><span></span>
+                </div>
+                <p class="ai-error" id="aiPromptError" role="alert" hidden></p>
+                <label for="aiPromptText" class="sr-only">Prompt voor deze pagina</label>
+                <textarea id="aiPromptText" class="prompt-box ai-prompt" readonly hidden></textarea>
+                <div class="actions ai-prompt-actions" id="aiPromptActions" hidden>
+                    <button type="button" class="btn btn-primary btn-sm" id="aiCopyPrompt">Kopiëren</button>
+                    <button type="button" class="btn btn-secondary btn-sm" id="aiDownloadPrompt">Downloaden</button>
+                    <span class="sr-only" id="aiCopyStatus" role="status"></span>
+                </div>
+                <p class="field-hint">
+                    Kopieer de prompt en plak hem in je eigen chatbot (ChatGPT, Claude, Gemini). Je vraag hieronder gaat mee.
+                </p>
+            </section>
+
+            <section class="ai-panel-block" aria-labelledby="aiQuestionLabel">
+                <div class="ai-panel-block-head">
+                    <h3 id="aiQuestionLabel">Je vraag</h3>
+                    <span class="note-xs">optioneel</span>
+                </div>
+                <label for="aiQuestion" class="sr-only">Je vraag over deze pagina</label>
+                <textarea id="aiQuestion" class="ai-question" rows="3"
+                          placeholder="Bijvoorbeeld: waarom liep deze training zo zwaar?"></textarea>
+
+                <div class="ai-ask-row" th:if="${aiEnabled}">
+                    <span class="filter-group">
+                        <label for="aiPanelModel">Model</label>
+                        <select id="aiPanelModel">
+                            <option th:each="m : ${aiModels}" th:value="${m.id}" th:text="${m.label}"
+                                    th:selected="${m.id == aiModel}">particle-ai/particle-1:free</option>
+                        </select>
+                    </span>
+                    <button type="button" class="btn btn-secondary btn-sm" id="aiAsk" disabled>Beantwoorden</button>
+                </div>
+                <p class="field-hint" th:if="${aiEnabled}">
+                    Of laat de app zelf antwoorden via <span id="aiPanelProvider" th:text="${aiProvider}">OpenRouter</span>; dat
+                    lukt niet altijd, want de gratis modellen zijn vaak druk. Zegt de fout dat een model even vol zit, kies dan
+                    een ander en vraag opnieuw. De app bewaart de prompt en het antwoord niet.
+                </p>
+                <p class="callout" th:unless="${aiEnabled}" data-testid="ai-panel-not-configured">
+                    AI beantwoorden is niet ingesteld. Kopieer de prompt en gebruik een externe chatbot, of open AI-analyse in
+                    het profielmenu.
+                </p>
+
+                <div class="ai-status" id="aiStatus" role="status" aria-live="polite" hidden>
+                    <span class="spinner spinner-sm" aria-hidden="true"></span>
+                    <span>Bezig met antwoorden…</span>
+                    <span id="aiElapsed" class="note-xs">0 s</span>
+                </div>
+                <p class="ai-error" id="aiError" role="alert" hidden></p>
+                <div class="ai-answer" id="aiAnswer" hidden></div>
+            </section>
+        </div>
+        <footer class="ai-panel-foot">
+            <p class="note-xs">Een AI-antwoord is een interpretatie, geen meting, diagnose of medisch advies.</p>
+        </footer>
+    </div>
+</dialog>
 
 </body>
 </html>

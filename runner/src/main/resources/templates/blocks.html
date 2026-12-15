@@ -4,7 +4,7 @@
 
     <div th:replace="~{fragments :: pageHead('Blokken vergelijken',
         'Wat deed je in de weken voor je vorige wedstrijd, en wat nu? Zet twee trainingsblokken naast elkaar: hoeveel je liep, hoe zwaar het was, hoe je lichaam herstelde en hoe je conditie zich ontwikkelde.',
-        null, ~{::headActions})}">
+        'blocks', ~{::headActions})}">
         <th:block th:fragment="headActions"><th:block th:replace="~{fragments :: compareViews('blocks')}"/></th:block>
     </div>
 

@@ -2,7 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
 
-    <div th:replace="~{fragments :: pageHead('Plan bewerken', ${intro}, null, ~{::headActions})}">
+    <div th:replace="~{fragments :: pageHead('Plan bewerken', ${intro}, 'plan', ~{::headActions})}">
         <th:block th:fragment="headActions">
             <a class="btn btn-secondary btn-sm" href="/next-training">Advies voor één training</a>
         </th:block>

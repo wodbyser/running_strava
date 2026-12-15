@@ -140,9 +140,43 @@ class AiAnalysisService(
             appendLine("- De automatisch herkende opbouw kan fout zijn; de naam van de activiteit is vaak een extra aanwijzing.")
         }
         appendLine("- Onderscheid in je antwoord wat rechtstreeks uit de data volgt en wat algemene trainingsrichtlijnen of je eigen inschatting zijn.")
+        appendLine("- Verdeel je antwoord in vier soorten uitspraken, elk onder een eigen kop:")
+        appendLine("  'Gemeten feiten' (wat rechtstreeks in de data staat), 'Statistische verbanden' (wat uit de cijfers volgt, met hoe")
+        appendLine("  sterk het verband is en hoeveel data erachter zit), 'Mogelijke verklaringen' (wat de data niet kan bewijzen en wat je")
+        appendLine("  zou moeten meten om het zeker te weten) en 'Speculatie' (algemene kennis of aannames die niet uit deze data volgen).")
+        appendLine("  Laat een kop weg als er niets onder valt en verplaats niets tussen de koppen om het antwoord sterker te maken.")
         appendLine("- Geef voorspellingen en streeftempo's als bereik, niet tot op de seconde.")
         appendLine("</werkwijze>")
     }
+
+    /**
+     * Wraps the context of one page (the side panel, improvement plan 3.5) in the same definitions and guardrails as
+     * every other prompt. The user's own question is appended by the panel between `<vraag>` and `</vraag>`.
+     */
+    fun wrapPagePrompt(
+        pageTitle: String,
+        body: String,
+        withLaps: Boolean = false,
+        withEf: Boolean = false,
+        withRecovery: Boolean = false,
+        withTemperature: Boolean = false,
+    ): String = """
+        |Je bent een ervaren hardloopcoach. De gebruiker zit op de pagina "$pageTitle" van de Running Coach-app en stelt
+        |een vraag over precies deze pagina. De gegevens van die pagina staan hieronder; de vraag staat onderaan tussen
+        |<vraag> en </vraag>. Ontbreekt die vraag, geef dan zelf een korte duiding van wat opvalt en wat de eerstvolgende
+        |logische stap is.
+        |
+        |Werkwijze:
+        |- Beantwoord de vraag met de gegevens van deze pagina. Verwijs naar de cijfers die er staan en verzin niets bij.
+        |- Gebruikt de gebruiker een ander woord voor iets op de pagina, leg dan kort het verband met de term van de app.
+        |- Dit is geen medische beoordeling.
+        |
+        |${definitionsBlock(withLaps = withLaps, withEf = withEf)}
+        |${guardrailsBlock(withLaps = withLaps, withRecovery = withRecovery, withTemperature = withTemperature)}
+        |<paginacontext>
+        |$body
+        |</paginacontext>
+    """.trimMargin()
 
     // ---------------------------------------------------------------- training context
 

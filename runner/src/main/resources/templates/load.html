@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
-    <div th:replace="~{fragments :: pageHead('Belasting', ${intro}, null, ~{::headActions})}">
+    <div th:replace="~{fragments :: pageHead('Belasting', ${intro}, 'load', ~{::headActions})}">
         <th:block th:fragment="headActions">
             <nav class="seg" aria-label="Pagina kiezen">
                 <a href="/load" aria-current="page">Belasting</a>

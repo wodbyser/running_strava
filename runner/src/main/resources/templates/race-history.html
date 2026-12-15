@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
-    <div th:replace="~{fragments :: pageHead('Terugblik op wedstrijden', ${intro}, null, null)}"/>
+    <div th:replace="~{fragments :: pageHead('Terugblik op wedstrijden', ${intro}, 'race', null)}"/>
 
     <th:block th:replace="~{fragments :: tabs('wedstrijd', 'history')}"/>
 

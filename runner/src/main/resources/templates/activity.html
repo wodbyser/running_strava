@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
-    <th:block th:replace="~{fragments :: runHeader(${runHeader}, 'overview', null)}"/>
+    <th:block th:replace="~{fragments :: runHeader(${runHeader}, 'overview', 'activity')}"/>
 
     <section class="card" aria-label="Kerncijfers">
         <div class="tiles">

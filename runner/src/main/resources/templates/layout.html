@@ -332,6 +332,8 @@
     </span>
     <span th:text="'Berekend uit je eigen ' + ${@tenantCaps.sourceText()} + '. Geen medisch advies.'">Berekend uit je eigen Strava- en Garmin-gegevens. Geen medisch advies.</span>
 </footer>
+<div th:replace="~{fragments :: aiPanel}"/>
+<script th:src="@{/js/ai-panel.js}" src="/js/ai-panel.js"></script>
 <script>
     (function () {
         // Profile menu: one popover, closed by a click outside or Escape (improvement plan 3.2).
