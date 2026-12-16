@@ -4,6 +4,7 @@ import com.running.evidence.Conclusions
 import com.running.evidence.EffectDirection
 import com.running.evidence.Evidence
 import com.running.evidence.EvidenceStats
+import com.running.strava.analysis.Format
 import com.running.strava.analysis.performance.ComparableRuns
 import com.running.strava.analysis.performance.Stats
 import com.running.strava.analysis.performance.TerrainClass
@@ -482,7 +483,7 @@ object PatternDetector {
     }
 
     /** Kilometres for a message the app shows as-is, e.g. "7.4 km". */
-    private fun km(meters: Double): String = "%.1f km".format(java.util.Locale.ROOT, meters / 1000.0)
+    private fun km(meters: Double): String = Format.km(meters, 1)
 
     private fun empty(key: PatternKey, s: Split, a: List<PatternRun>, b: List<PatternRun>, guard: Guard, unit: PatternUnit): PatternFinding =
         PatternFinding(

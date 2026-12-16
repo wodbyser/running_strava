@@ -38,9 +38,55 @@ object WorkoutType {
 
 /**
  * Single source of truth for number formatting shown to the user or put in AI prompts.
- * All values are rounded (never truncated) so the same input always renders the same way.
+ * All values are rounded (never truncated) so the same input always renders the same way, and every
+ * user-facing number uses Dutch notation: a decimal comma, a dot for thousands and a space before the unit.
+ * Machine-readable values (JSON, CSV, form fields, URLs) never go through this object; they stay locale-independent.
  */
 object Format {
+
+    /** Dutch locale for every human-readable number: 3,2 · 1.234 · +3,2 %. */
+    val NL: Locale = Locale.forLanguageTag("nl-BE")
+
+    /**
+     * Dutch decimal number, optionally signed, grouped and followed by a unit. Missing, NaN and infinite
+     * values become "-". With [trim] trailing zeroes after the decimal comma are dropped ("2,0" -> "2").
+     */
+    fun decimal(
+        value: Double?,
+        decimals: Int = 1,
+        signed: Boolean = false,
+        unit: String? = null,
+        trim: Boolean = false,
+    ): String {
+        if (value == null || value.isNaN() || value.isInfinite()) return "-"
+        val v = if (value == 0.0) 0.0 else value
+        val pattern = "%" + (if (signed) "+" else "") + ",." + decimals + "f"
+        var text = String.format(NL, pattern, v)
+        // Java prints "-0" when a small negative number rounds to zero; show a plain zero instead.
+        if (v < 0 && text.startsWith("-")) {
+            val magnitude = text.substring(1)
+            if (magnitude.all { it == '0' || it == ',' || it == '.' }) text = if (signed) "+$magnitude" else magnitude
+        }
+        if (trim && decimals > 0 && ',' in text) {
+            text = text.trimEnd('0').trimEnd(',')
+        }
+        return if (unit.isNullOrEmpty()) text else "$text $unit"
+    }
+
+    /** A whole number with Dutch thousands separators: 1.234. Missing becomes "-". */
+    fun integer(value: Number?, signed: Boolean = false, unit: String? = null): String {
+        if (value == null) return "-"
+        val v = value.toDouble()
+        if (v.isNaN() || v.isInfinite()) return "-"
+        val pattern = "%" + (if (signed) "+" else "") + ",d" + if (unit.isNullOrEmpty()) "" else " $unit"
+        return String.format(NL, pattern, Math.round(v))
+    }
+
+    /** Percentage in Dutch notation: 3,2 % (or 3,2% with [space] off). */
+    fun percent(value: Double?, decimals: Int = 1, signed: Boolean = false, space: Boolean = true): String {
+        if (value == null || value.isNaN() || value.isInfinite()) return "-"
+        return decimal(value, decimals, signed) + if (space) " %" else "%"
+    }
 
     /** Pace in min/km from a speed in m/s, rounded to the nearest second, e.g. 4.68 m/s -> "3:34 /km". */
     fun pace(speedMs: Double?, unit: Boolean = true): String {
@@ -68,14 +114,30 @@ object Format {
         else "$m:${s.toString().padStart(2, '0')}"
     }
 
-    /** Heart rate as a whole number of bpm, or "-" when missing. */
+    /** Heart rate as a whole number of bpm, or "-" when missing. No decimal is shown when it is not measured. */
     fun hr(bpm: Number?, unit: Boolean = true): String {
         if (bpm == null || bpm.toDouble().isNaN()) return "-"
         return "${bpm.toDouble().roundToInt()}" + if (unit) " bpm" else ""
     }
 
-    /** Distance in km with 2 decimals. */
-    fun km(meters: Number, decimals: Int = 2): String = "%.${decimals}f km".format(Locale.ROOT, meters.toDouble() / 1000)
+    /** Distance in km with 2 decimals by default: 10,5 km. */
+    fun km(meters: Number, decimals: Int = 2): String = decimal(meters.toDouble() / 1000, decimals, unit = "km")
+
+    /** Distance already expressed in km, e.g. weekly volume or a race distance from a plan. */
+    fun kmValue(km: Double?, decimals: Int = 1, trim: Boolean = false, unit: Boolean = true): String =
+        decimal(km, decimals, unit = if (unit) "km" else null, trim = trim)
+
+    /** Temperature in degrees Celsius: 12,4 °C. */
+    fun temperature(celsius: Double?, decimals: Int = 1): String = decimal(celsius, decimals, unit = "°C")
+
+    /** Efficiency factor as a decimal number: 0,021. */
+    fun ef(value: Double?, decimals: Int = 4): String = decimal(value, decimals)
+
+    /** Efficiency factor in metres per heartbeat: 21,34 m. Easier to read than 0,021. */
+    fun efMetres(ef: Double?, decimals: Int = 2): String = decimal(ef?.times(60), decimals, unit = "m")
+
+    /** Training load: a whole number unless a caller explicitly asks for decimals. */
+    fun load(value: Double?, decimals: Int = 0): String = decimal(value, decimals)
 
     private val DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ROOT)
 

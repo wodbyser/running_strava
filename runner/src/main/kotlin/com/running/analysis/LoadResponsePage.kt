@@ -5,7 +5,7 @@ import com.running.evidence.Evidence
 import com.running.evidence.EvidenceStats
 import com.running.evidence.EvidenceText
 import com.running.load.*
-import java.util.Locale
+import com.running.strava.analysis.Format
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
@@ -40,9 +40,8 @@ object LoadResponsePageBuilder {
     private const val MIN_PLOT_N = 3
 
     // Dutch notation (comma, not dot) and never a dash for a value that was not measured (improvement plan 3.6).
-    private val NL: Locale = Locale.forLanguageTag("nl-BE")
-    private fun f(v: Double?, d: Int = 1) = if (v == null) PerformanceText.NO_MEASUREMENT else "%.${d}f".format(NL, v)
-    private fun s(v: Double?, d: Int = 1) = if (v == null) PerformanceText.NO_MEASUREMENT else "%+.${d}f".format(NL, v)
+    private fun f(v: Double?, d: Int = 1) = if (v == null) PerformanceText.NO_MEASUREMENT else Format.decimal(v, d)
+    private fun s(v: Double?, d: Int = 1) = if (v == null) PerformanceText.NO_MEASUREMENT else Format.decimal(v, d, signed = true)
 
     private val ordinal = mapOf(1 to "eerste", 2 to "tweede", 3 to "derde", 4 to "vierde", 5 to "vijfde")
     private fun morning(k: Int) = "${ordinal[k] ?: "${k}e"} ochtend"

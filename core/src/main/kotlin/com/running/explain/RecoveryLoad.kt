@@ -9,6 +9,7 @@ import com.running.load.RecoveryTime
 import com.running.load.ResponseMetric
 import com.running.load.SessionClass
 import com.running.load.Verdict
+import com.running.strava.analysis.Format
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -78,8 +79,7 @@ data class RelevantLoad(
  *   few, the general physiological explanation still stands and the app says the personal history was not enough.
  */
 object AcuteLoadAssessor {
-    private val ROOT = Locale.ROOT
-    private val NL = Locale.forLanguageTag("nl-BE")
+    private val NL = Format.NL
     private val dateFormat = DateTimeFormatter.ofPattern("EEEE d MMMM", NL)
 
     fun baseline(loads: List<DeviationLoad>, before: LocalDate, config: ExplainConfig): LoadBaseline {
@@ -130,7 +130,7 @@ object AcuteLoadAssessor {
                 ExplanationClass.UNDETERMINED, Factor.ACUTE_LOAD,
                 "De afwijkende herstelwaarden%s passen niet bij het gebruikelijke patroon van een mogelijke herstelreactie " +
                     "(lagere HRV, hogere rusthartslag, lagere slaapduur of lagere Body Battery), dus de app koppelt de inspanning " +
-                    "er niet aan.".format(ROOT, if (names.isEmpty()) "" else " ($names)"),
+                    "er niet aan.".format(NL, if (names.isEmpty()) "" else " ($names)"),
             )
             return possible to undetermined
         }
@@ -417,26 +417,24 @@ object AcuteLoadAssessor {
     }
 
     private fun capitalize(text: String): String =
-        text.replaceFirstChar { if (it.isLowerCase()) it.titlecase(ROOT) else it.toString() }
+        text.replaceFirstChar { if (it.isLowerCase()) it.titlecase(NL) else it.toString() }
 
-    private fun km(meters: Double): String = "%.1f km".format(ROOT, meters / 1000.0).replace('.', ',')
+    private fun km(meters: Double): String = Format.km(meters, 1)
 
     private fun duration(seconds: Int): String {
         if (seconds >= 3600) {
-            return "%d:%02d:%02d".format(ROOT, seconds / 3600, (seconds % 3600) / 60, seconds % 60)
+            return "%d:%02d:%02d".format(NL, seconds / 3600, (seconds % 3600) / 60, seconds % 60)
         }
-        return "%d:%02d".format(ROOT, seconds / 60, seconds % 60)
+        return "%d:%02d".format(NL, seconds / 60, seconds % 60)
     }
 
     private fun pace(speed: Double): String {
         if (speed <= 0) return "-"
         val seconds = (1000.0 / speed).roundToInt().coerceAtLeast(0)
-        return "%d:%02d/km".format(ROOT, seconds / 60, seconds % 60)
+        return "%d:%02d/km".format(NL, seconds / 60, seconds % 60)
     }
 
-    private fun hr(value: Double): String = if (abs(value - value.roundToInt()) < 0.05) value.roundToInt().toString() else "%.1f".format(ROOT, value)
+    private fun hr(value: Double): String = Format.decimal(value, 1, trim = true)
 
-    private fun num(value: Double): String =
-        if (abs(value - value.roundToInt()) < 0.05) value.roundToInt().toString()
-        else "%.1f".format(ROOT, value).replace('.', ',')
+    private fun num(value: Double): String = Format.decimal(value, 1, trim = true)
 }

@@ -7,7 +7,7 @@ import com.running.pain.PainSummary
 import com.running.pain.PainTrend
 import com.running.pain.PainWeek
 import com.running.pain.PainWhen
-import java.util.Locale
+import com.running.strava.analysis.Format
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -60,10 +60,10 @@ data class PainPage(
 object PainPageBuilder {
     private const val RECENT_DAYS = 14L
 
-    private fun f(v: Double?, d: Int = 1) = if (v == null) "-" else "%.${d}f".format(Locale.ROOT, v)
-    private fun n0(v: Double?) = if (v == null) "-" else v.roundToInt().toString()
-    private fun hours(seconds: Int) = "%.1f u".format(Locale.ROOT, seconds / 3600.0)
-    private fun signedPct(v: Double?) = if (v == null) "-" else "${if (v >= 0) "+" else "-"}${abs(v).roundToInt()} %"
+    private fun f(v: Double?, d: Int = 1) = Format.decimal(v, d)
+    private fun n0(v: Double?) = if (v == null) "-" else Format.integer(v)
+    private fun hours(seconds: Int) = Format.decimal(seconds / 3600.0, 1, unit = "u")
+    private fun signedPct(v: Double?) = Format.percent(v, 0, signed = true)
 
     private fun spotCounts(s: PainSummary) = s.spots.joinToString(", ") { (spot, n) -> "${spot.label} $n keer" }
 

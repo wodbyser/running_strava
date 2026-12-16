@@ -16,8 +16,8 @@ import com.running.garmin.recovery.RecoveryReport
 import com.running.garmin.recovery.RecoveryWindows
 import com.running.garmin.recovery.RestingHrSource
 import com.running.garmin.recovery.SustainedDirection
+import com.running.strava.analysis.Format
 import java.time.LocalDate
-import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -71,11 +71,10 @@ data class RecoveryView(
 
 /** Builds the redesigned Herstel page: cards, charts with the own-norm band, and a colour-coded day table. */
 object RecoveryViewBuilder {
-    private val nl = Locale.forLanguageTag("nl-BE")
-    private fun num(v: Double): String = if (abs(v - v.roundToInt()) < 0.05) "%.0f".format(nl, v) else "%.1f".format(nl, v)
-    private fun pct(v: Double) = "%.0f %%".format(nl, v)
+    private fun num(v: Double): String = Format.decimal(v, 1, trim = true)
+    private fun pct(v: Double) = Format.percent(v, 0)
     private fun hm(minutes: Double): String { val m = minutes.roundToInt(); return "${m / 60}:${(m % 60).toString().padStart(2, '0')} u" }
-    private fun signed(v: Double) = "%+.1f".format(nl, v)
+    private fun signed(v: Double) = Format.decimal(v, 1, signed = true)
     private val DAYS = listOf("ma", "di", "wo", "do", "vr", "za", "zo")
 
     private fun shortDay(d: LocalDate) = "${DAYS[d.dayOfWeek.value - 1]} ${PerfDates.dayShort(d)}"
@@ -234,7 +233,7 @@ object RecoveryViewBuilder {
                 n?.deepSharePercent?.let { "Diepe slaap" to "${pct(it)} van de slaap (indicatief ${s.deepReferenceLowPercent}-${s.deepReferenceHighPercent} %)" },
                 n?.awakeSharePercent?.let { "Wakker in bed" to pct(it) },
                 if (reg.status == BaselineStatus.OK) "Regelmaat (${w.regularityNights} nachten)" to
-                    "inslapen schommelt ±${"%.0f".format(nl, reg.startSdMinutes)} min, opstaan ±${"%.0f".format(nl, reg.endSdMinutes)} min" else null,
+                    "inslapen schommelt ±${Format.decimal(reg.startSdMinutes, 0, unit = "min")}, opstaan ±${Format.decimal(reg.endSdMinutes, 0, unit = "min")}" else null,
             ),
             norms(s.duration, ::hm),
             when {
@@ -263,7 +262,7 @@ object RecoveryViewBuilder {
             null,
             listOfNotNull(
                 d.netBalanceSeconds?.let { "Netto saldo" to (if (it < 0) "-" else "+") + hm(abs(it) / 60.0) },
-                d.target?.let { "Gemiddeld tekort" to "${"%.0f".format(nl, it.averageShortfallMinutes)} min per nacht" },
+                d.target?.let { "Gemiddeld tekort" to "${Format.decimal(it.averageShortfallMinutes, 0)} min per nacht" },
             ),
             note = "Lange nachten compenseren korte nachten niet; dutjes tellen niet mee.",
             nights = last7.map { p ->
@@ -294,7 +293,7 @@ object RecoveryViewBuilder {
             listOfNotNull(
                 when {
                     st.highSharePercent != null -> "Tijd met gemiddelde of hoge stress" to pct(st.highSharePercent!!) + (pill(st.highShareMetric)?.let { p -> " (${p.text})" } ?: "")
-                    st.tooShort -> "Tijd met gemiddelde of hoge stress" to "te weinig meettijd (${"%.0f".format(nl, st.measuredHours ?: 0.0)} u)"
+                    st.tooShort -> "Tijd met gemiddelde of hoge stress" to "te weinig meettijd (${Format.decimal(st.measuredHours ?: 0.0, 0, unit = "u")})"
                     else -> null
                 },
             ),

@@ -93,8 +93,8 @@ class AiAnalysisService(
         appendLine("- Datums en weken: lokale datum van de activiteit; een week loopt van maandag t/m zondag.")
         appendLine("Automatische herkenning van de opbouw $TAG_ESTIMATE:")
         appendLine("- Werkt enkel op gemiddelde snelheid (en HR) per ronde/lap, niet op GPS- of HR-stromen. Zonder laps: geen herkenning.")
-        appendLine("- 'interval/rep' = minstens 2 afzonderlijke, duidelijk snellere rondes (snelheid ca. >= 1.15x die van de rustige rondes) met rustigere rondes ertussen.")
-        appendLine("  Bij kleiner snelheidsverschil (>= 1.08x) enkel als de HR van die rondes minstens 8 bpm hoger ligt, of (zonder HR) als de activiteit op Strava als 'workout' gemarkeerd is.")
+        appendLine("- 'interval/rep' = minstens 2 afzonderlijke, duidelijk snellere rondes (snelheid ca. >= 1,15x die van de rustige rondes) met rustigere rondes ertussen.")
+        appendLine("  Bij kleiner snelheidsverschil (>= 1,08x) enkel als de HR van die rondes minstens 8 bpm hoger ligt, of (zonder HR) als de activiteit op Strava als 'workout' gemarkeerd is.")
         appendLine("  Aaneengesloten rep-rondes tellen als 1 rep (bv. een 2 km-rep die het horloge in 2x 1 km splitste).")
         appendLine("  Bij een Strava 'lange duurloop' tellen snellere rondes enkel als rep als de HR dat bevestigt.")
         appendLine("- 'herstel' = rustige jog/wandel-ronde tussen reps; 'float' = matig tempo tussen reps, sneller dan rustig maar trager dan de reps.")
@@ -104,7 +104,7 @@ class AiAnalysisService(
         if (!withLaps) appendLine("- In deze prompt staan GEEN individuele laps: de herkende opbouw kan je hier dus niet zelf controleren.")
         if (withEf) {
             appendLine("Efficiëntiefactor (EF) $TAG_COMPUTED:")
-            appendLine("- EF = snelheid (m/s) gedeeld door hartslag (bpm); x60 = meter per hartslag (EF 0.022 is ca. 1.3 m per hartslag). Gepoold: totale afstand / som(HR x tijd), enkel over sessies of reps met HR.")
+            appendLine("- EF = snelheid (m/s) gedeeld door hartslag (bpm); x60 = meter per hartslag (EF 0,022 is ca. 1,3 m per hartslag). Gepoold: totale afstand / som(HR x tijd), enkel over sessies of reps met HR.")
             appendLine("- Hogere EF = sneller bij dezelfde hartslag. EF is gevoelig voor warmte, terrein, vermoeidheid, cardiac drift en HR-meetfouten;")
             appendLine("  interval-EF hangt bovendien af van de replengte (HR loopt achter op korte reps). Het is een trendindicator, geen fitheidsmeting.")
         }
@@ -202,15 +202,15 @@ class AiAnalysisService(
                 appendLine("${index + 1}. ${Format.date(ActivityTime.localDate(activity))}")
                 appendLine("   Type: ${activity.type}" + raceSuffix(activity) + if (activity.isTrainer) " (loopband: tempo/afstand onbetrouwbaar)" else "")
                 appendLine("   Naam (door gebruiker): ${activity.name}")
-                appendLine("   Afstand: ${"%.2f".format(Locale.ROOT, activity.distance / 1000)} km")
+                appendLine("   Afstand: ${Format.km(activity.distance)}")
                 appendLine("   Bewegingstijd: ${Format.duration(activity.movingTime)}")
                 appendLine("   Gem. tempo: ${Format.pace(activity.speedMs())}")
                 appendLine("   Gem. HR: ${activity.averageHeartrate?.let { Format.hr(it) } ?: "onbekend (geen HR)"}")
                 activity.maxHeartrate?.let { appendLine("   Max HR: ${Format.hr(it)}") }
-                Cadence.toSpm(activity.averageCadence, activity.type)?.let { appendLine("   Gem. cadans: ${"%.0f".format(Locale.ROOT, it)} spm") }
-                activity.averageWatts?.let { appendLine("   Gem. vermogen: ${"%.0f".format(Locale.ROOT, it)} W") }
+                Cadence.toSpm(activity.averageCadence, activity.type)?.let { appendLine("   Gem. cadans: ${Format.decimal(it, 0, unit = "spm")}") }
+                activity.averageWatts?.let { appendLine("   Gem. vermogen: ${Format.decimal(it.toDouble(), 0, unit = "W")}") }
                 if (activity.source == "GARMIN") appendLine("   Hoogtemeters: onbekend (niet beschikbaar uit Garmin)")
-                else appendLine("   Hoogtemeters: ${"%.0f".format(Locale.ROOT, activity.totalElevationGain)} m")
+                else appendLine("   Hoogtemeters: ${Format.decimal(activity.totalElevationGain.toDouble(), 0, unit = "m")}")
                 val laps = lapsByActivity[activity.id].orEmpty()
                 val structure = WorkoutStructure.describe(laps, activity.workoutType, TerrainClass.elevationPerKm(activity), PersonalBaselines.of(activityRepository, garminRepository, overrides))
                 when {
@@ -229,17 +229,17 @@ class AiAnalysisService(
             appendLine("## 2. Totalen laatste $SUMMARY_WEEKS weken $TAG_COMPUTED (${Format.date(windowStart)} t/m ${Format.date(today)}; overlapt met de lijst hierboven)")
             appendLine()
             appendLine("Aantal runs: ${inWindow.size}")
-            appendLine("Totale afstand: ${"%.1f".format(Locale.ROOT, agg.totalDistanceMeters / 1000)} km")
+            appendLine("Totale afstand: ${Format.kmValue(agg.totalDistanceMeters / 1000, 1)}")
             appendLine("Totale bewegingstijd: ${Format.duration(agg.totalMovingTimeSeconds)}")
             appendLine("Gem. tempo (totale afstand / totale bewegingstijd): ${Format.pace(agg.avgSpeedMs)}")
             appendLine("Gem. HR (tijdgewogen, over ${agg.hrCount} van ${inWindow.size} runs met HR): ${Format.hr(agg.avgHr)}")
             if (firstRun.isAfter(windowStart)) appendLine("Let op: de historiek begint pas op ${Format.date(firstRun)}; eerdere weken hebben geen data.")
 
             appendLine()
-            appendLine("## 3. Wekelijkse kilometers laatste $SUMMARY_WEEKS weken $TAG_COMPUTED (week = maandag-datum; 0.0 = geen runs; huidige week kan onvolledig zijn)")
+            appendLine("## 3. Wekelijkse kilometers laatste $SUMMARY_WEEKS weken $TAG_COMPUTED (week = maandag-datum; 0,0 = geen runs; huidige week kan onvolledig zijn)")
             appendLine()
             WeeklyVolume.compute(inWindow, windowStart, today).forEach { (week, km) ->
-                appendLine("  ${Format.date(week)}: ${"%.1f".format(Locale.ROOT, km)} km")
+                appendLine("  ${Format.date(week)}: ${Format.kmValue(km, 1)}")
             }
 
             appendLine()
@@ -313,7 +313,7 @@ class AiAnalysisService(
 
         val details = buildString {
             appendLine("(Door de gebruiker ingevuld.)")
-            appendLine("Geplande training: ${params.distanceKm?.let { "%.1f km".format(Locale.ROOT, it) } ?: "afstand niet opgegeven"}")
+            appendLine("Geplande training: ${params.distanceKm?.let { Format.kmValue(it, 1) } ?: "afstand niet opgegeven"}")
             params.trainingType?.takeIf { it.isNotBlank() }?.let { appendLine("Type training (uit schema): $it") }
             params.goalRace?.takeIf { it.isNotBlank() }?.let { appendLine("Doelwedstrijd: $it") }
             params.raceDate?.takeIf { it.isNotBlank() }?.let { appendLine("Datum doelwedstrijd: ${Format.date(it)}") }
@@ -441,7 +441,7 @@ class AiAnalysisService(
             "- Afstand: " + (
                 if (s.kmLow != null && s.kmHigh != null) {
                     val bound = if (s.totalsAreLowerBound) " (ondergrens: ${s.daysWithoutEstimate} dag zonder schatting)" else ""
-                    "${"%.1f".format(Locale.ROOT, s.kmLow).replace('.', ',')}–${"%.1f".format(Locale.ROOT, s.kmHigh).replace('.', ',')} km$bound"
+                    "${Format.decimal(s.kmLow, 1)}–${Format.kmValue(s.kmHigh, 1)}$bound"
                 } else "onbekend"
                 ),
         )
@@ -450,7 +450,7 @@ class AiAnalysisService(
             appendLine("- Wedstrijd: ${s.raceDates.joinToString(", ") { PerfDates.dayLong(it) }}.")
         }
         appendLine("- Zekerheid: ${plan.confidence.label}.")
-        appendLine("- Je eigen plan: ${"%.1f".format(Locale.ROOT, s.plannedKm).replace('.', ',')} km in deze periode.")
+        appendLine("- Je eigen plan: ${Format.kmValue(s.plannedKm, 1)} in deze periode.")
         appendLine()
         appendLine("Per dag (bron en advies zijn $TAG_COMPUTED; uitgevoerde trainingen zijn $TAG_MEASURED):")
         plan.dayPlans.forEach { day ->
@@ -462,12 +462,12 @@ class AiAnalysisService(
                 day.advice?.summary?.let { append(" · $it") }
                 if (day.done.isNotEmpty()) {
                     append(" · gedaan: ")
-                    append(day.done.joinToString(", ") { "${it.name} (${"%.1f".format(Locale.ROOT, it.distanceMeters / 1000).replace('.', ',')} km)" })
+                    append(day.done.joinToString(", ") { "${it.name} (${Format.km(it.distanceMeters)})" })
                 }
             }
             appendLine(head)
             day.plan?.let { p ->
-                appendLine("  Eigen plan: ${p.kind.label.lowercase()}" + (p.distanceKm?.let { " (${"%.1f".format(Locale.ROOT, it).replace('.', ',')} km)" } ?: ""))
+                appendLine("  Eigen plan: ${p.kind.label.lowercase()}" + (p.distanceKm?.let { " (${Format.kmValue(it, 1)})" } ?: ""))
             }
             day.advice?.reasons?.firstOrNull { it.tone == com.running.coach.ReasonTone.KEY }?.let { r ->
                 appendLine("  Waarom: ${r.title} — ${r.detail}")
@@ -498,14 +498,14 @@ class AiAnalysisService(
             appendLine("Datum: ${Format.date(local.toLocalDate())} (lokale starttijd ${local.toLocalTime().withSecond(0).withNano(0)})")
             appendLine("Naam (door gebruiker): ${activity.name}")
             appendLine("Type: ${activity.type}" + raceSuffix(activity) + if (activity.isTrainer) " (loopband: tempo/afstand onbetrouwbaar)" else "")
-            appendLine("Afstand: ${"%.2f".format(Locale.ROOT, activity.distance / 1000)} km")
+            appendLine("Afstand: ${Format.km(activity.distance)}")
             appendLine("Bewegingstijd: ${Format.duration(activity.movingTime)} (totale tijd ${Format.duration(activity.elapsedTime)})")
             appendLine("Gem. tempo: ${Format.pace(activity.speedMs())}")
             appendLine("Gem. HR: ${activity.averageHeartrate?.let { Format.hr(it) } ?: "onbekend (geen HR)"}")
             activity.maxHeartrate?.let { appendLine("Max HR: ${Format.hr(it)}") }
-            Cadence.toSpm(activity.averageCadence, activity.type)?.let { appendLine("Gem. cadans: ${"%.0f".format(Locale.ROOT, it)} spm") }
-            activity.averageWatts?.let { appendLine("Gem. vermogen: ${"%.0f".format(Locale.ROOT, it)} W") }
-            appendLine("Hoogtemeters: ${"%.0f".format(Locale.ROOT, activity.totalElevationGain)} m")
+            Cadence.toSpm(activity.averageCadence, activity.type)?.let { appendLine("Gem. cadans: ${Format.decimal(it, 0, unit = "spm")}") }
+            activity.averageWatts?.let { appendLine("Gem. vermogen: ${Format.decimal(it.toDouble(), 0, unit = "W")}") }
+            appendLine("Hoogtemeters: ${Format.decimal(activity.totalElevationGain.toDouble(), 0, unit = "m")}")
             activity.sufferScore?.let { appendLine("Suffer score: $it (Strava-berekening op basis van HR; geen app-waarde)") }
 
             if (laps.size > 1) {
@@ -518,7 +518,7 @@ class AiAnalysisService(
                 appendLine("Rondes/laps (${laps.size}): afstand, tijd, tempo en HR zijn $TAG_MEASURED; de rol na '->' is een $TAG_ESTIMATE:")
                 laps.forEachIndexed { i, lap ->
                     appendLine(
-                        "  Lap ${lap.lapIndex}: ${"%.0f".format(Locale.ROOT, lap.distance)} m in ${Format.duration(lap.movingTime)}, " +
+                        "  Lap ${lap.lapIndex}: ${Format.decimal(lap.distance.toDouble(), 0, unit = "m")} in ${Format.duration(lap.movingTime)}, " +
                             "${Format.pace(lap.speedMs())}, " +
                             (lap.averageHeartrate?.let { "gem. HR ${Format.hr(it)}" } ?: "HR onbekend") +
                             (lap.maxHeartrate?.let { ", max HR ${Format.hr(it)}" } ?: "") +
@@ -619,8 +619,8 @@ class AiAnalysisService(
                 val weeks = weeksIn(p.from, p.till)
                 appendLine("## ${p.label}")
                 appendLine("Aantal runs (alle loopactiviteiten): ${p.activityCount}")
-                appendLine("Totale afstand: ${"%.1f".format(Locale.ROOT, p.totalDistanceKm)} km" +
-                    (weeks?.let { " (gem. ${"%.1f".format(Locale.ROOT, p.totalDistanceKm / it)} km/week over ${"%.1f".format(Locale.ROOT, it)} weken)" } ?: ""))
+                appendLine("Totale afstand: ${Format.kmValue(p.totalDistanceKm, 1)}" +
+                    (weeks?.let { " (gem. ${Format.kmValue(p.totalDistanceKm / it, 1)}/week over ${Format.decimal(it, 1, unit = "weken")})" } ?: ""))
                 appendLine("Totale bewegingstijd: ${Format.duration(p.totalTimeHours * 3600)}")
                 appendLine()
                 appendLine("Rustige lopen met HR: ${p.easyRunCount} (minimum voor een oordeel: ${EfVerdict.MIN_EASY_RUNS})")
@@ -629,15 +629,15 @@ class AiAnalysisService(
                 appendLine("  Gem. HR: ${Format.hr(p.easyAvgHr)}")
                 appendLine("  EF: ${EfficiencyFactor.format(p.easyEf)}" + (p.easyEfSd?.let { " (spreiding tussen losse runs: SD ${EfficiencyFactor.format(it)})" } ?: ""))
                 appendLine()
-                appendLine("Intervaltrainingen met HR: ${p.intervalSessionCount} sessies (minimum voor een oordeel: ${EfVerdict.MIN_INTERVAL_SESSIONS}), ${p.intervalRepCount} reps van >= ${LapClassifier.MIN_REP_SECONDS} s, gem. repduur ${p.intervalAvgRepSeconds?.let { "%.0f s".format(Locale.ROOT, it) } ?: "-"}")
+                appendLine("Intervaltrainingen met HR: ${p.intervalSessionCount} sessies (minimum voor een oordeel: ${EfVerdict.MIN_INTERVAL_SESSIONS}), ${p.intervalRepCount} reps van >= ${LapClassifier.MIN_REP_SECONDS} s, gem. repduur ${p.intervalAvgRepSeconds?.let { Format.decimal(it, 0, unit = "s") } ?: "-"}")
                 appendLine("  Gem. tempo per rep: ${p.intervalAvgPace}")
                 appendLine("  Gem. HR per rep: ${Format.hr(p.intervalAvgHr)}")
                 appendLine("  EF: ${EfficiencyFactor.format(p.intervalEf)}" + (p.intervalEfSd?.let { " (spreiding tussen losse sessies: SD ${EfficiencyFactor.format(it)})" } ?: ""))
                 appendLine()
             }
             appendLine("## Verandering ${result.periodA.label} -> ${result.periodB.label} $TAG_COMPUTED")
-            appendLine("EF rustige lopen: ${result.easyEfChangePct?.let { "%+.1f%%".format(Locale.ROOT, it) } ?: "onbekend"}")
-            appendLine("EF intervallen: ${result.intervalEfChangePct?.let { "%+.1f%%".format(Locale.ROOT, it) } ?: "onbekend"}")
+            appendLine("EF rustige lopen: ${result.easyEfChangePct?.let { Format.percent(it, 1, signed = true, space = false) } ?: "onbekend"}")
+            appendLine("EF intervallen: ${result.intervalEfChangePct?.let { Format.percent(it, 1, signed = true, space = false) } ?: "onbekend"}")
             appendLine()
             appendLine("## Indicatie van de app $TAG_ESTIMATE")
             appendLine("Regel: per sessie een tweezijdige Welch t-test met de juiste vrijheidsgraden. Sterk bewijs pas bij minstens ${Conclusions.STRONG_MIN_PER_SIDE} sessies per periode, een verschil van meer dan ±${EfVerdict.THRESHOLD_PCT.toInt()} % en een significante toets; anders een indicatie. Een significant verschil binnen ±${EfVerdict.THRESHOLD_PCT.toInt()} % heet 'klein verschil, onder de drempel': meetbaar, maar geen verbetering of achteruitgang. Zonder significante toets binnen die band is het 'geen verschil aangetoond', niet 'bewezen gelijk'. Onder het minimum aantal sessies = onvoldoende data.")
@@ -746,18 +746,18 @@ class AiAnalysisService(
         appendLine("Datum: ${Format.date(local.toLocalDate())} (lokale starttijd ${local.toLocalTime().withSecond(0).withNano(0)})")
         appendLine("Type (Strava): ${a.type}" + raceSuffix(a) + if (a.isTrainer) " (loopband: tempo/afstand onbetrouwbaar)" else "")
         appendLine("Sessiesoort $TAG_ESTIMATE: ${RunComparisonPage.typeLabel(r.sessionType)}")
-        appendLine("Afstand: ${"%.2f".format(Locale.ROOT, a.distance / 1000)} km")
+        appendLine("Afstand: ${Format.km(a.distance)}")
         appendLine("Bewegingstijd: ${Format.duration(a.movingTime)} (totale tijd ${Format.duration(a.elapsedTime)})")
         appendLine("Gem. tempo: ${Format.pace(a.speedMs())}")
         appendLine("Gem. HR: ${a.averageHeartrate?.let { Format.hr(it) } ?: "onbekend (geen HR)"}")
         a.maxHeartrate?.let { appendLine("Max HR: ${Format.hr(it)}") }
-        Cadence.toSpm(a.averageCadence, a.type)?.let { appendLine("Gem. cadans: ${"%.0f".format(Locale.ROOT, it)} spm") }
-        a.averageWatts?.let { appendLine("Gem. vermogen: ${"%.0f".format(Locale.ROOT, it)} W") }
+        Cadence.toSpm(a.averageCadence, a.type)?.let { appendLine("Gem. cadans: ${Format.decimal(it, 0, unit = "spm")}") }
+        a.averageWatts?.let { appendLine("Gem. vermogen: ${Format.decimal(it.toDouble(), 0, unit = "W")}") }
         appendLine(
-            "Hoogtemeters: ${"%.0f".format(Locale.ROOT, a.totalElevationGain)} m " +
-                "(${"%.0f".format(Locale.ROOT, TerrainClass.elevationPerKm(a))} m/km, ${TerrainClass.of(a).text})",
+            "Hoogtemeters: ${Format.decimal(a.totalElevationGain.toDouble(), 0, unit = "m")} " +
+                "(${Format.decimal(TerrainClass.elevationPerKm(a), 0, unit = "m/km")}, ${TerrainClass.of(a).text})",
         )
-        r.tempC?.let { appendLine("Temperatuur: ${"%.1f".format(Locale.ROOT, it)} °C $TAG_MEASURED (Garmin)") }
+        r.tempC?.let { appendLine("Temperatuur: ${Format.temperature(it, 1)} $TAG_MEASURED (Garmin)") }
         a.sufferScore?.let { appendLine("Suffer score: $it (Strava-berekening op basis van HR; geen app-waarde)") }
         entry.assessment?.let {
             appendLine("Uitvoering $TAG_ESTIMATE: ${assessmentLevelText(it.level)} (zekerheid ${confidenceText(it.confidence)})")
@@ -779,7 +779,7 @@ class AiAnalysisService(
             appendLine(
                 "- EF van het stabiele deel (na de opwarming): ${EfficiencyFactor.format(ef.ef)} " +
                     "= ${PerformanceText.efMetres(ef.ef)} per hartslag, gem. HR ${Format.hr(ef.avgHr)}, " +
-                    "over ${"%.0f".format(Locale.ROOT, ef.windowMinutes)} min",
+                    "over ${Format.decimal(ef.windowMinutes, 0, unit = "min")}",
             )
             analysisLines++
         }
@@ -795,30 +795,30 @@ class AiAnalysisService(
         r.drift?.let { d ->
             if (d.driftAvailable) {
                 appendLine(
-                    "- Ontkoppeling (efficiëntieverlies tweede helft): ${"%+.1f".format(Locale.ROOT, d.decouplingPct)} % " +
-                        "(HR ${Format.hr(d.hr1)} -> ${Format.hr(d.hr2)}, tempo-ratio ${"%.2f".format(Locale.ROOT, d.speedRatio)})",
+                    "- Ontkoppeling (efficiëntieverlies tweede helft): ${Format.percent(d.decouplingPct, 1, signed = true)} " +
+                        "(HR ${Format.hr(d.hr1)} -> ${Format.hr(d.hr2)}, tempo-ratio ${Format.decimal(d.speedRatio, 2)})",
                 )
             } else {
                 appendLine(
                     "- Ontkoppeling: niet betrouwbaar, want het tempo wisselde te veel tussen de helften " +
-                        "(tempo-ratio ${"%.2f".format(Locale.ROOT, d.speedRatio)})",
+                        "(tempo-ratio ${Format.decimal(d.speedRatio, 2)})",
                 )
             }
             analysisLines++
         }
         r.evennessPct?.let {
-            appendLine("- Tempospreiding tussen 5-minutenblokken: ${"%.1f".format(Locale.ROOT, it)} %")
+            appendLine("- Tempospreiding tussen 5-minutenblokken: ${Format.percent(it, 1)}")
             analysisLines++
         }
         entry.compared.interval?.let { i ->
             appendLine("- Intervalopbouw: ${i.signature ?: "gemengd of ladder"} (${i.repCount} reps, ${i.comparableRepCount} vergelijkbaar, type ${i.typeLabel ?: "onbekend"})")
             appendLine("- Tempo van de reps: ${Format.pace(i.repSpeed)}")
-            i.repEvennessPct?.let { appendLine("- Variatie tussen de reps (variatiecoëfficiënt): ${"%.1f".format(Locale.ROOT, it)} %") }
-            i.fadePct?.let { appendLine("- Verval over de reps (trend over alle vergelijkbare reps): ${"%+.1f".format(Locale.ROOT, it)} %") }
-            i.hrTrendBpm?.let { appendLine("- Hartslagverloop over de reps (trend): ${"%+.0f".format(Locale.ROOT, it)} bpm") }
+            i.repEvennessPct?.let { appendLine("- Variatie tussen de reps (variatiecoëfficiënt): ${Format.percent(it, 1)}") }
+            i.fadePct?.let { appendLine("- Verval over de reps (trend over alle vergelijkbare reps): ${Format.percent(it, 1, signed = true)}") }
+            i.hrTrendBpm?.let { appendLine("- Hartslagverloop over de reps (trend): ${Format.decimal(it, 0, signed = true, unit = "bpm")}") }
             val recoveryTrend = i.recoveryTrendSeconds
             if (i.recoveryVaries && recoveryTrend != null) {
-                appendLine("- Pauzes tussen de reps: ${"%+.0f".format(Locale.ROOT, recoveryTrend)} s over de reeks (ze werden dus ${if (recoveryTrend < 0) "korter" else "langer"})")
+                appendLine("- Pauzes tussen de reps: ${Format.decimal(recoveryTrend, 0, signed = true, unit = "s")} over de reeks (ze werden dus ${if (recoveryTrend < 0) "korter" else "langer"})")
             }
             appendLine(
                 if (i.hrr60 != null) {
@@ -839,10 +839,10 @@ class AiAnalysisService(
             appendLine("Reps $TAG_MEASURED met per rep het herstel erna en het hartslagherstel (rol en herstelwijze $TAG_ESTIMATE):")
             reps.forEach { rep ->
                 appendLine(
-                    "  Rep ${rep.number}: ${"%.0f".format(Locale.ROOT, rep.distanceMeters)} m in ${Format.duration(rep.seconds)}, " +
+                    "  Rep ${rep.number}: ${Format.decimal(rep.distanceMeters.toDouble(), 0, unit = "m")} in ${Format.duration(rep.seconds)}, " +
                         "${Format.pace(rep.speed)}, gem. HR ${rep.avgHr?.let { Format.hr(it) } ?: "onbekend"}, " +
                         "max HR ${rep.maxHr?.let { Format.hr(it) } ?: "onbekend"}" +
-                        (rep.cadenceSpm?.let { ", cadans ${"%.0f".format(Locale.ROOT, it)} spm" } ?: "") +
+                        (rep.cadenceSpm?.let { ", cadans ${Format.decimal(it, 0, unit = "spm")}" } ?: "") +
                         (rep.recoverySeconds?.let { ", herstel erna ${Format.duration(it)}" } ?: "") +
                         (rep.hrr?.let { ", HRR60 ${Format.hr(it.hrr60)} (${it.protocol.text})" } ?: ", HRR60 onbekend"),
                 )
@@ -855,10 +855,10 @@ class AiAnalysisService(
             appendLine("Rondes/laps (${laps.size}): afstand, tijd, tempo en HR zijn $TAG_MEASURED; de rol na '->' is $TAG_ESTIMATE:")
             laps.forEachIndexed { i, lap ->
                 appendLine(
-                    "  Lap ${lap.lapIndex}: ${"%.0f".format(Locale.ROOT, lap.distance)} m in ${Format.duration(lap.movingTime)}, " +
+                    "  Lap ${lap.lapIndex}: ${Format.decimal(lap.distance.toDouble(), 0, unit = "m")} in ${Format.duration(lap.movingTime)}, " +
                         "${Format.pace(lap.speedMs())}, gem. HR ${lap.averageHeartrate?.let { Format.hr(it) } ?: "onbekend"}, " +
                         "max HR ${lap.maxHeartrate?.let { Format.hr(it) } ?: "onbekend"}" +
-                        (Cadence.toSpm(lap.averageCadence, a.type)?.let { ", cadans ${"%.0f".format(Locale.ROOT, it)} spm" } ?: "") +
+                        (Cadence.toSpm(lap.averageCadence, a.type)?.let { ", cadans ${Format.decimal(it, 0, unit = "spm")}" } ?: "") +
                         " -> ${labels[i]}",
                 )
             }
@@ -889,7 +889,7 @@ class AiAnalysisService(
                 else -> "${zoneSet.floors[z - 2]}-${zoneSet.floors[z - 1] - 1} bpm"
             }
             val pct = seconds[z - 1] / total * 100
-            appendLine("- Zone $z ($range): ${Format.duration(seconds[z - 1])} (${"%.0f".format(Locale.ROOT, pct)} %)")
+            appendLine("- Zone $z ($range): ${Format.duration(seconds[z - 1])} (${Format.percent(pct, 0)})")
         }
     }
 

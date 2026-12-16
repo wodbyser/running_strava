@@ -111,9 +111,9 @@
 
                 <div class="stage-wrap" th:if="${!c.stages.isEmpty()}">
                     <div class="stage-bar" role="img" aria-label="Verdeling van de nacht over de slaapfasen; zie de legende">
-                        <span th:each="st : ${c.stages}" th:class="${st.css}" th:style="'flex:' + ${#numbers.formatDecimal(st.pct, 1, 'POINT', 2, 'POINT')}" th:title="${st.label} + ' ' + ${#numbers.formatDecimal(st.pct, 1, 0)} + ' %'"></span>
+                        <span th:each="st : ${c.stages}" th:class="${st.css}" th:style="'flex:' + ${#numbers.formatDecimal(st.pct, 1, 'POINT', 2, 'POINT')}" th:title="${st.label} + ' ' + ${#numbers.formatDecimal(st.pct, 1, 'POINT', 0, 'COMMA')} + ' %'"></span>
                     </div>
-                    <div class="stage-legend"><span th:each="st : ${c.stages}"><span class="legend-dot" th:classappend="${st.css}"></span><span th:text="${st.label} + ' ' + ${#numbers.formatDecimal(st.pct, 1, 0)} + ' %'">Diep</span></span></div>
+                    <div class="stage-legend"><span th:each="st : ${c.stages}"><span class="legend-dot" th:classappend="${st.css}"></span><span th:text="${st.label} + ' ' + ${#numbers.formatDecimal(st.pct, 1, 'POINT', 0, 'COMMA')} + ' %'">Diep</span></span></div>
                 </div>
 
                 <div class="night-bars" th:if="${!c.nights.isEmpty()}" role="img" aria-label="Slaap van de laatste 7 nachten tegenover je doel; oranje = korter dan je doel">

@@ -1,6 +1,7 @@
 package com.running.race
 
 import com.running.load.LoadStats
+import com.running.strava.analysis.Format
 import kotlin.math.abs
 
 /** First and second half of a race from the stream (same distance, elapsed time). */
@@ -55,7 +56,8 @@ object PacePlan {
     /** First 1 km of a 5 km race, first 3 km of anything longer. */
     fun calmMeters(distanceMeters: Double) = if (distanceMeters <= 5_100.0) 1000.0 else 3000.0
 
-    private fun km(m: Double): String = if (abs(m - Math.round(m / 1000.0) * 1000.0) < 0.5) "${Math.round(m / 1000.0)}" else "%.1f".format(java.util.Locale.ROOT, m / 1000).replace('.', ',')
+    private fun km(m: Double): String =
+        if (abs(m - Math.round(m / 1000.0) * 1000.0) < 0.5) "${Math.round(m / 1000.0)}" else Format.decimal(m / 1000.0, 1)
 
     private fun build(distanceMeters: Double, timeAt: (Double) -> Double): List<Split> {
         val step = stepMeters(distanceMeters)

@@ -16,7 +16,7 @@ import java.time.LocalDate
 class DeviationPageTest {
     private val day = LocalDate.of(2026, 12, 5)
 
-    private fun measurement(kind: DeviationKind = DeviationKind.PACE, text: String = "24.9 % trager dan je gebruikelijke tempo.") =
+    private fun measurement(kind: DeviationKind = DeviationKind.PACE, text: String = "24,9 % trager dan je gebruikelijke tempo.") =
         DeviationMeasurement(
             kind = kind, unit = DeviationUnit.PERCENT, value = 2.4, reference = 3.2, changePct = -24.9,
             text = text, comparables = 8,

@@ -48,10 +48,10 @@
         <p class="callout" th:if="${v.zoneShares == null}">Niet beschikbaar: geen hartslagzones of minder dan 90 % hartslagdekking.</p>
         <th:block th:if="${v.zoneShares != null}">
             <div class="zone-bar" role="img" aria-label="Verdeling van de looptijd over de hartslagzones; zie de legende hieronder">
-                <div th:each="z : ${v.zoneShares}" th:if="${z.pct > 0}" th:class="'zone-bg-' + ${z.zone}" th:style="'flex:' + ${#numbers.formatDecimal(z.pct, 1, 'POINT', 2, 'POINT')}" th:text="${z.pct >= 6} ? ${#numbers.formatDecimal(z.pct, 1, 0)} + '%' : ''" th:title="'Zone ' + ${z.zone} + ': ' + ${z.minutes}">-</div>
+                <div th:each="z : ${v.zoneShares}" th:if="${z.pct > 0}" th:class="'zone-bg-' + ${z.zone}" th:style="'flex:' + ${#numbers.formatDecimal(z.pct, 1, 'POINT', 2, 'POINT')}" th:text="${z.pct >= 6} ? ${#numbers.formatDecimal(z.pct, 1, 'POINT', 0, 'COMMA')} + '%' : ''" th:title="'Zone ' + ${z.zone} + ': ' + ${z.minutes}">-</div>
             </div>
             <div class="zone-legend">
-                <div th:each="z : ${v.zoneShares}"><strong><span class="zone-chip" th:classappend="'zone-bg-' + ${z.zone}"></span><span th:text="'Zone ' + ${z.zone} + ': ' + ${z.minutes}">-</span></strong><span th:text="${z.range} + ' · ' + ${#numbers.formatDecimal(z.pct, 1, 0)} + ' %'">-</span></div>
+                <div th:each="z : ${v.zoneShares}"><strong><span class="zone-chip" th:classappend="'zone-bg-' + ${z.zone}"></span><span th:text="'Zone ' + ${z.zone} + ': ' + ${z.minutes}">-</span></strong><span th:text="${z.range} + ' · ' + ${#numbers.formatDecimal(z.pct, 1, 'POINT', 0, 'COMMA')} + ' %'">-</span></div>
             </div>
         </th:block>
         <p class="note-xs mt-2" th:text="${v.zoneNote}">-</p>

@@ -5,7 +5,7 @@ import com.running.coach.AdviceReason
 import com.running.coach.AdviceTone
 import com.running.coach.DailyAdvice
 import com.running.coach.ReasonTone
-import java.util.Locale
+import com.running.strava.analysis.Format
 
 /** One line under "Waarom deze aanbeveling?". [css] marks the tone so the stylesheet can colour it. */
 data class AdviceReasonView(val title: String, val detail: String, val css: String)
@@ -138,7 +138,7 @@ object DailyAdvicePageBuilder {
             meters >= 42_000 -> "marathon"
             meters >= 21_000 -> "halve marathon"
             meters >= 1_000 -> one(meters / 1000.0) + " km"
-            else -> "%.0f m".format(Locale.ROOT, meters)
+            else -> Format.decimal(meters, 0, unit = "m")
         }
         return if (name.isNullOrBlank()) label else "$name ($label)"
     }
@@ -150,7 +150,7 @@ object DailyAdvicePageBuilder {
         else -> "over $d dagen"
     }
 
-    private fun one(v: Double) = "%.1f".format(Locale.ROOT, v).replace('.', ',')
+    private fun one(v: Double) = Format.decimal(v, 1)
 
     /** Shown under "Hoe komt dit advies tot stand?". No new rule, only the order that `DailyAdvisor` really uses. */
     private val METHOD = listOf(

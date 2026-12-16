@@ -305,8 +305,8 @@ object DashboardPageBuilder {
         val diff = o?.differencePct
         val sub = when {
             sum == null -> "belasting nog niet te berekenen"
-            diff == null -> "${sum.roundToInt()} punten in ${o?.windows?.acuteDays ?: 7} dagen"
-            else -> "${sum.roundToInt()} punten, ${abs(diff).roundToInt()} % ${if (diff >= 0) "boven" else "onder"} je gemiddelde week"
+            diff == null -> "${number(sum)} punten in ${o?.windows?.acuteDays ?: 7} dagen"
+            else -> "${number(sum)} punten, ${Format.percent(abs(diff), 0)} ${if (diff >= 0) "boven" else "onder"} je gemiddelde week"
         }
         val day = i.snapshot?.days.orEmpty()
         val values = dayValues(range, day.minOfOrNull { it.date }, i.today) { d -> day.firstOrNull { it.date == d }?.trimp }
@@ -577,10 +577,9 @@ object DashboardPageBuilder {
         return (0 until days step step).map { value(start.plusDays(it.toLong())) }
     }
 
-    private fun number(v: Double): String =
-        "%,d".format(ROOT, v.roundToInt()).replace(',', '.')
+    private fun number(v: Double): String = Format.integer(v.roundToInt())
 
-    private fun one(v: Double): String = "%.1f".format(ROOT, v).replace('.', ',')
+    private fun one(v: Double): String = Format.decimal(v, 1)
 
     /** SVG coordinates always use a dot and two decimals, whatever the machine's locale says. */
     private fun coord(v: Double): String = "%.2f".format(ROOT, v)

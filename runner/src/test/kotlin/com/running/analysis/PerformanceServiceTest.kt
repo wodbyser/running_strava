@@ -115,10 +115,10 @@ class PerformanceServiceTest {
         assertTrue(skipped.isNotEmpty(), "the speed-up runs are steady but have no usable drift")
         assertTrue(skipped.all { it.drift.decouplingPct < -5.0 })
         // decoupling summary equals the median of the same population as the drift: about 0, not the -9 of the mixed set
-        assertTrue(r.driftSummary.contains("ontkoppeling 0.0 %"), r.driftSummary)
+        assertTrue(r.driftSummary.contains("ontkoppeling 0,0 %"), r.driftSummary)
         assertTrue(r.driftSummary.contains("over 5 stabiele runs"), r.driftSummary)
         val tiles = PerformancePageBuilder.build(r).drift.tiles
-        assertEquals("0.0 %", tiles[1].value)
+        assertEquals("0,0 %", tiles[1].value)
     }
 
     @Test

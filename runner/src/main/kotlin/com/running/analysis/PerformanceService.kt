@@ -1,5 +1,7 @@
 package com.running.analysis
 
+import com.running.strava.analysis.Format
+
 import com.running.tenant.TenantKey
 import com.running.config.GarminProperties
 import com.running.garmin.spi.GarminRepository
@@ -334,8 +336,8 @@ class PerformanceService(
         val driftMedian = Stats.median(driftOk.map { it.drift.driftPct })
         val decouplingMedian = Stats.median(driftOk.map { it.drift.decouplingPct })
         val driftSummary = if (driftOk.size >= cfg.minRunsDrift && driftMedian != null && decouplingMedian != null) {
-            "Mediaan over ${driftOk.size} stabiele runs (${w.driftDays} dagen): drift ${"%.1f".format(java.util.Locale.ROOT, driftMedian)} %, " +
-                "ontkoppeling ${"%.1f".format(java.util.Locale.ROOT, decouplingMedian)} %."
+            "Mediaan over ${driftOk.size} stabiele runs (${w.driftDays} dagen): drift ${Format.decimal(driftMedian, 1)} %, " +
+                "ontkoppeling ${Format.decimal(decouplingMedian, 1)} %."
         } else "Onvoldoende data voor een samenvatting (n = ${driftOk.size} runs met bruikbare drift, minimum ${cfg.minRunsDrift})."
 
         // critical speed: a fit counts only when the walk-forward check passes (R2 alone is not enough)
@@ -375,7 +377,7 @@ class PerformanceService(
             baselines == listOf(DurabilityProfile.Baseline.EARLY) -> "minuut 10-20"
             else -> "minuut 20-30 wanneer betrouwbaar, anders minuut 10-20"
         }
-        val durSummary = if (durB.size >= cfg.minRunsDurability) "Mediaan EF-verandering op minuut 60 tegenover het basisblok ($baselineText): ${"%.1f".format(java.util.Locale.ROOT, Stats.median(durB)!!)} % (n = ${durB.size}, ${w.durabilityDays} dagen)."
+        val durSummary = if (durB.size >= cfg.minRunsDurability) "Mediaan EF-verandering op minuut 60 tegenover het basisblok ($baselineText): ${Format.decimal(Stats.median(durB), 1)} % (n = ${durB.size}, ${w.durabilityDays} dagen)."
         else "Onvoldoende data voor een samenvatting (n = ${durB.size} runs van minstens ${cfg.minDurabilityMinutes} min, minimum ${cfg.minRunsDurability})."
 
         // Long run definition: always against the median of the last 90 days, so the chosen window does not change which runs count.
@@ -385,7 +387,7 @@ class PerformanceService(
             .map { LongRunRow(it.id, it.date, it.validSeconds / 60, it.thirds!!, it.name) }.sortedByDescending { it.date }
         val lrB = longRows.filter { inLast(it.date, w.longRunDays.toLong()) }
         val longSummary = if (lrB.size >= cfg.minLongRunsList) {
-            val m = { f: (LongRun.Thirds) -> Double -> "%.1f".format(java.util.Locale.ROOT, Stats.median(lrB.map { f(it.thirds) })!!) }
+            val m = { f: (LongRun.Thirds) -> Double -> Format.decimal(Stats.median(lrB.map { f(it.thirds) }), 1) }
             "Mediaan over ${lrB.size} lange runs (${w.longRunDays} dagen): tempo ${m { it.speedChangePct }} %, HR ${m { it.hrChangeBpm }} bpm, EF ${m { it.efChangePct }} %." +
                 if (lrB.size >= cfg.minLongRunsTrend) "" else " (een trend vraagt ${cfg.minLongRunsTrend} lange runs)"
         } else "Onvoldoende data voor een samenvatting (n = ${lrB.size} lange runs, minimum ${cfg.minLongRunsList})."
@@ -440,7 +442,7 @@ class PerformanceService(
         val a = if (ef90 != null) FitnessView.Indicator(
             "ef", "Aerobe efficiëntie (stabiele runs)", ef90.direction, FitnessView.Favourable.WHEN_HIGHER,
             "hogere EF = meer afstand per hartslag", ef90.nA, ef90.nB,
-            (ef90.changePct?.let { "${"%+.1f".format(java.util.Locale.ROOT, it)} % meter per hartslag; " } ?: "") +
+            (ef90.changePct?.let { "${Format.percent(it, 1, signed = true)} meter per hartslag; " } ?: "") +
                 "${ef90.nB} runs recent, ${ef90.nA} ervoor (${ef90.stratum.text})",
         ) else FitnessView.Indicator("ef", "Aerobe efficiëntie (stabiele runs)", Direction.INSUFFICIENT, FitnessView.Favourable.WHEN_HIGHER, "hogere EF = meer afstand per hartslag", 0, 0, "geen hartslagzones beschikbaar")
 
@@ -456,13 +458,13 @@ class PerformanceService(
                 change > 0 -> Direction.HIGHER
                 else -> Direction.LOWER
             }
-            FitnessView.Indicator("cs", "Geschatte kritische snelheid", dir, FitnessView.Favourable.WHEN_HIGHER, "hogere snelheid = sneller bij een inspanning van 3 tot 30 minuten", 1, 1, "${"%+.1f".format(java.util.Locale.ROOT, change)} % tegenover de schatting van $days dagen geleden")
+            FitnessView.Indicator("cs", "Geschatte kritische snelheid", dir, FitnessView.Favourable.WHEN_HIGHER, "hogere snelheid = sneller bij een inspanning van 3 tot 30 minuten", 1, 1, "${Format.percent(change, 1, signed = true)} tegenover de schatting van $days dagen geleden")
         } else FitnessView.Indicator("cs", "Geschatte kritische snelheid", Direction.INSUFFICIENT, FitnessView.Favourable.WHEN_HIGHER, "hogere snelheid = sneller bij een inspanning van 3 tot 30 minuten", 0, 0, "nog geen twee betrouwbaar gevalideerde schattingen (nu en $days dagen geleden)")
 
         fun diff(label: String, key: String, fav: FitnessView.Favourable, meaning: String, unit: String, va: List<Double>, vb: List<Double>, min: Int, thr: Double): FitnessView.Indicator {
             val r = DifferenceTrend.evaluate(va, vb, min, thr)
             return FitnessView.Indicator(key, label, r.direction, fav, meaning, r.nA, r.nB,
-                (r.difference?.let { "${"%+.1f".format(java.util.Locale.ROOT, it)} $unit; " } ?: "") + "${r.nB} runs recent, ${r.nA} ervoor (minimum $min per periode)")
+                (r.difference?.let { "${Format.decimal(it, 1, signed = true)} $unit; " } ?: "") + "${r.nB} runs recent, ${r.nA} ervoor (minimum $min per periode)")
         }
         val c = diff("Hartslagdrift (stabiele runs)", "drift", FitnessView.Favourable.WHEN_LOWER, "lagere drift = minder HR-stijging", "procentpunt",
             driftAll.filter { inPrev(it.date) && it.drift!!.driftAvailable }.map { it.drift!!.driftPct },

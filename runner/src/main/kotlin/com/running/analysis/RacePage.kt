@@ -6,15 +6,14 @@ import com.running.strava.analysis.Format
 import com.running.strava.analysis.WeeklyVolume
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
-import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
 object RaceFmt {
-    fun d1(v: Double?) = if (v == null) "-" else "%.1f".format(Locale.ROOT, v).replace('.', ',')
-    fun d2(v: Double?) = if (v == null) "-" else "%.2f".format(Locale.ROOT, v).replace('.', ',')
-    fun d3(v: Double?) = if (v == null) "-" else "%.3f".format(Locale.ROOT, v).replace('.', ',')
-    fun pct(v: Double?) = if (v == null) "-" else "%+.1f %%".format(Locale.ROOT, v).replace('.', ',')
+    fun d1(v: Double?) = Format.decimal(v, 1)
+    fun d2(v: Double?) = Format.decimal(v, 2)
+    fun d3(v: Double?) = Format.decimal(v, 3)
+    fun pct(v: Double?) = Format.percent(v, 1, signed = true)
     fun time(s: Double?) = if (s == null) "-" else Format.duration(s)
     fun pace(secondsPerKm: Double?) = Format.paceFromSeconds(secondsPerKm, false)
     fun km(m: Double) = d1(m / 1000) + " km"
@@ -24,7 +23,7 @@ object RaceFmt {
         abs(m - 10000.0) < 1 -> "10 km"
         abs(m - 21097.5) < 1 -> "Halve marathon"
         abs(m - 42195.0) < 1 -> "Marathon"
-        else -> d1(m / 1000).removeSuffix(",0") + " km"
+        else -> Format.decimal(m / 1000, 1, trim = true) + " km"
     }
 
     fun days(n: Long) = if (n == 1L) "1 dag" else "$n dagen"
@@ -358,7 +357,7 @@ object RacePageBuilder {
     private fun weekCheck(w: RaceWeekView): WeekCheckView {
         val lines = ArrayList<String>()
         lines += "Nog ${RaceFmt.days(w.daysToGo)} tot ${w.goal.name ?: RaceFmt.distanceLabel(w.goal.distanceMeters)} (${PerfDates.dayLong(w.goal.date)})."
-        w.loadPct?.let { lines += "Je belasting van de laatste 7 dagen is ${it.roundToInt()} % van je gemiddelde week van de 4 weken daarvoor." } ?: lines.add("Belasting van de laatste 7 dagen niet te berekenen (te weinig dagen met hartslag).")
+        w.loadPct?.let { lines += "Je belasting van de laatste 7 dagen is ${Format.percent(it, 0)} van je gemiddelde week van de 4 weken daarvoor." } ?: lines.add("Belasting van de laatste 7 dagen niet te berekenen (te weinig dagen met hartslag).")
         if (w.signalsActive != null) lines += "${w.signalsActive} van 6 vermoeidheidssignalen actief" + (if (w.signalNames.isNotEmpty()) ": ${w.signalNames.joinToString(", ")}" else "") + "."
         w.daysSinceHard?.let { lines += "Laatste harde sessie: ${if (it == 0) "vandaag" else "$it ${if (it == 1) "dag" else "dagen"} geleden"}." }
         w.sleepTargetShortfallMinutes?.let { lines += "Slaap vannacht: ${it.roundToInt()} minuten onder je doel van 7:30." }
@@ -458,14 +457,14 @@ object HistoryPageBuilder {
             HistoryRaceView(
                 p.race.id, PerfDates.day(p.race.date), p.race.name, RaceFmt.km(p.race.distanceMeters),
                 p.predictedSeconds?.let { RaceFmt.time(RacePredictorRound.round(it)) } ?: PerformanceText.NO_MEASUREMENT, RaceFmt.time(p.actualSeconds),
-                RaceFmt.pct(p.diffPct), p.diffSecondsPerKm?.let { "%+.1f s per km".format(Locale.ROOT, it).replace('.', ',') } ?: PerformanceText.NO_MEASUREMENT,
+                RaceFmt.pct(p.diffPct), p.diffSecondsPerKm?.let { Format.decimal(it, 1, signed = true, unit = "s per km") } ?: PerformanceText.NO_MEASUREMENT,
                 p.diffPct?.let { if (it < 0) "tone-good" else "tone-uncertain" } ?: "tone-none", p.note,
                 p.factors.map { PartView(it.title, "", "", it.detail) },
             )
         }
 
         val taperRows = r.taper.sortedByDescending { it.outcome.race.startEpochSeconds }.map {
-            TaperRowView(it.outcome.race.id, PerfDates.day(it.outcome.race.date), it.outcome.race.name, it.taper.load7Pct?.let { v -> "${v.roundToInt()} %" } ?: PerformanceText.NO_MEASUREMENT, it.taper.load14Pct?.let { v -> "${v.roundToInt()} %" } ?: PerformanceText.NO_MEASUREMENT, RaceFmt.pct(it.outcome.errorPct))
+            TaperRowView(it.outcome.race.id, PerfDates.day(it.outcome.race.date), it.outcome.race.name, it.taper.load7Pct?.let { v -> Format.percent(v, 0) } ?: PerformanceText.NO_MEASUREMENT, it.taper.load14Pct?.let { v -> Format.percent(v, 0) } ?: PerformanceText.NO_MEASUREMENT, RaceFmt.pct(it.outcome.errorPct))
         }
         val ts = r.taperSummary
         val tsp = ts.pValue
@@ -480,7 +479,7 @@ object HistoryPageBuilder {
         } else "Te weinig wedstrijden om een verband te zoeken (n = ${ts.n}, minstens ${ts.needed} nodig)."
 
         val prepRows = r.prep.sortedByDescending { it.date }.map {
-            PrepRowView(it.raceId, PerfDates.day(it.date), it.name, RaceFmt.d1(it.avgWeeklyKm), it.avgWeeklyLoad?.let { v -> v.roundToInt().toString() } ?: PerformanceText.NO_MEASUREMENT, it.longRuns.toString(), it.hardSessions.toString(), RaceFmt.d1(it.longestRunKm), it.taper7Pct?.let { v -> "${v.roundToInt()} %" } ?: PerformanceText.NO_MEASUREMENT, RaceFmt.pct(it.errorPct))
+            PrepRowView(it.raceId, PerfDates.day(it.date), it.name, RaceFmt.d1(it.avgWeeklyKm), it.avgWeeklyLoad?.let { v -> Format.load(v) } ?: PerformanceText.NO_MEASUREMENT, it.longRuns.toString(), it.hardSessions.toString(), RaceFmt.d1(it.longestRunKm), it.taper7Pct?.let { v -> Format.percent(v, 0) } ?: PerformanceText.NO_MEASUREMENT, RaceFmt.pct(it.errorPct))
         }
         val g = r.groups
         val prepText = if (g != null) "Sneller dan voorspeld (n = ${g.faster.n}) tegenover trager dan voorspeld (n = ${g.slower.n}): mediaan ${RaceFmt.d1(g.faster.medians["km"])} tegen ${RaceFmt.d1(g.slower.medians["km"])} km per week. ${Retrospective.NOTE}"

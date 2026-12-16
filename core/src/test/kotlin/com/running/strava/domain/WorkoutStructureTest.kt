@@ -95,14 +95,14 @@ class WorkoutStructureTest {
         assertEquals(2000.0, s.warmup.distance)
         assertEquals(4, s.sets.single().reps.laps.size)
         val text = WorkoutStructure.describe(GoldenLaps.tempoWithStrides)!!
-        assertTrue(text.contains("tempoblok 5.00 km in 22m30s @ 4:30 /km"), text)
+        assertTrue(text.contains("tempoblok 5,00 km in 22m30s @ 4:30 /km"), text)
     }
 
     @Test
     fun `tempo run is described as easy - tempo - easy without warm-up claims`() {
         val text = WorkoutStructure.describe(GoldenLaps.tempo)!!
         // 5 km in 270+270+270+268+272 = 1350 s = 22m30s -> 4:30 /km
-        assertEquals("rustig 2.00 km @ 5:45 /km, gem. HR 138 | tempoblok 5.00 km in 22m30s @ 4:30 /km, gem. HR 170 | rustig 1.00 km @ 5:50 /km, gem. HR 150", text)
+        assertEquals("rustig 2,00 km @ 5:45 /km, gem. HR 138 | tempoblok 5,00 km in 22m30s @ 4:30 /km, gem. HR 170 | rustig 1,00 km @ 5:50 /km, gem. HR 150", text)
     }
 
     @Test

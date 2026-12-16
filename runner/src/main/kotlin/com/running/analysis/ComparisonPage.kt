@@ -389,15 +389,15 @@ object ComparisonPage {
 
     private fun km(value: Double): String = Format.km(value * 1000, 1)
 
-    private fun hours(value: Double): String = "%.1f u".format(Locale.ROOT, value)
+    private fun hours(value: Double): String = Format.decimal(value, 1, unit = "u")
 
-    private fun seconds(value: Double?): String = if (value == null) "-" else "%.0f\u00A0s".format(Locale.ROOT, value)
+    private fun seconds(value: Double?): String = if (value == null) "-" else Format.decimal(value, 0) + "\u00A0s"
 
-    private fun signed(value: Int): String = if (value == 0) "0" else "%+d".format(Locale.ROOT, value)
+    private fun signed(value: Int): String = if (value == 0) "0" else Format.integer(value, signed = true)
 
     /** Number and unit stay together when a narrow table column wraps (non-breaking space). */
     private fun signedDecimals(value: Double, unit: String, decimals: Int): String =
-        "%+.${decimals}f\u00A0%s".format(Locale.ROOT, value, unit)
+        Format.decimal(value, decimals, signed = true, unit = unit).replace(' ', '\u00A0')
 
     private fun changeText(changePct: Double?): String = if (changePct == null) "-" else PerformanceText.pct(changePct)
 
@@ -417,10 +417,10 @@ object ComparisonPage {
     }
 
     private fun bpmDiff(a: Double?, b: Double?): String =
-        if (a == null || b == null) "-" else "%+.0f\u00A0bpm".format(Locale.ROOT, b - a)
+        if (a == null || b == null) "-" else Format.decimal(b - a, 0, signed = true) + "\u00A0bpm"
 
     private fun secondsDiff(a: Double?, b: Double?): String =
-        if (a == null || b == null) "-" else "%+.0f\u00A0s".format(Locale.ROOT, b - a)
+        if (a == null || b == null) "-" else Format.decimal(b - a, 0, signed = true) + "\u00A0s"
 
     private fun intervalDetail(p: PeriodStats): String {
         if (p.intervalSessionCount == 0) return "geen sessies met hartslag"

@@ -266,7 +266,7 @@ object PrepPageBuilder {
         tiles += if (o.loadPct == null) {
             PrepTileView("Belasting laatste 7 dagen", PerformanceText.NO_MEASUREMENT, "Te weinig dagen met hartslag om te vergelijken", "tone-none", true)
         } else {
-            PrepTileView("Belasting laatste 7 dagen", "${o.loadPct.roundToInt()} %", "van je gemiddelde week van de 4 weken daarvoor", "tone-none", false)
+            PrepTileView("Belasting laatste 7 dagen", Format.percent(o.loadPct, 0), "van je gemiddelde week van de 4 weken daarvoor", "tone-none", false)
         }
         tiles += if (o.daysSinceHard == null) {
             PrepTileView("Laatste harde sessie", PerformanceText.NO_MEASUREMENT, "Geen harde sessie gevonden", "tone-none", true)
@@ -363,7 +363,7 @@ object PrepPageBuilder {
         val rounded = Math.round(weeks * 10) / 10.0
         if (abs(rounded - 1.0) < 0.001) return "1 week"
         return if (abs(rounded - Math.round(rounded)) < 0.05) "${Math.round(rounded)} weken"
-        else "%.1f weken".format(Locale.ROOT, rounded).replace('.', ',')
+        else Format.decimal(rounded, 1, unit = "weken")
     }
 
     private fun comparableRaces(o: RaceOverview, goal: RaceGoal): List<OutcomeRowView> =

@@ -7,6 +7,7 @@ import com.running.load.ClassRecovery
 import com.running.load.MorningAfter
 import com.running.load.MorningVerdict
 import com.running.load.ResponseMetric
+import com.running.strava.analysis.Format
 import com.running.strava.analysis.performance.TerrainClass
 import com.running.strava.domain.SessionType
 import java.time.LocalDate
@@ -287,7 +288,7 @@ data class DeviationReport(
 )
 
 object DeviationDetector {
-    private val ROOT = Locale.ROOT
+    private val NL = Format.NL
 
     /**
      * Explains one run against the owner's earlier runs. [history] may contain every run the app knows; only eligible
@@ -357,7 +358,7 @@ object DeviationDetector {
                 reference = efMedian!!,
                 changePct = efDelta,
                 text = "%s minder meter per hartslag dan je mediaan bij dezelfde hartslag (%s tegenover %s, n = %d).".format(
-                    ROOT, pct(-efDelta), efNum(target.steadyEf), efNum(efMedian), efPool.size,
+                    NL, pct(-efDelta), efNum(target.steadyEf), efNum(efMedian), efPool.size,
                 ),
                 comparables = efPool.size,
                 comparableIds = efPool.map { it.activityId },
@@ -371,7 +372,7 @@ object DeviationDetector {
                 reference = hrMedian!!,
                 changePct = null,
                 text = "%s bpm hogere hartslag bij hetzelfde tempo dan je mediaan (%s tegenover %s bpm, n = %d).".format(
-                    ROOT, bpm(hrDelta), bpm(target.steadyHr), bpm(hrMedian), hrPool.size,
+                    NL, bpm(hrDelta), bpm(target.steadyHr), bpm(hrMedian), hrPool.size,
                 ),
                 comparables = hrPool.size,
                 comparableIds = hrPool.map { it.activityId },
@@ -385,7 +386,7 @@ object DeviationDetector {
                 reference = paceMedian!!,
                 changePct = paceDelta,
                 text = "%s trager dan je gebruikelijke tempo voor deze training (%s tegenover %s per km, n = %d).".format(
-                    ROOT, pct(-paceDelta), pace(targetSpeed), pace(paceMedian), pacePool.size,
+                    NL, pct(-paceDelta), pace(targetSpeed), pace(paceMedian), pacePool.size,
                 ),
                 comparables = pacePool.size,
                 comparableIds = pacePool.map { it.activityId },
@@ -399,7 +400,7 @@ object DeviationDetector {
                 reference = intervalMedian!!,
                 changePct = null,
                 text = "De tempo's van je reps spreken %s meer dan in vergelijkbare trainingen (%s tegenover %s %%, n = %d).".format(
-                    ROOT, pp(intervalDelta), pp(target.interval.repPaceCvPct!!), pp(intervalMedian), intervalPool.size,
+                    NL, pp(intervalDelta), pp(target.interval.repPaceCvPct!!), pp(intervalMedian), intervalPool.size,
                 ),
                 comparables = intervalPool.size,
                 comparableIds = intervalPool.map { it.activityId },
@@ -444,7 +445,7 @@ object DeviationDetector {
                 possible += Explanation(
                     ExplanationClass.POSSIBLE, Factor.SURFACE,
                     "Deze training was op %s; je vergelijkbare trainingen zijn op %s. Ondergrond beïnvloedt tempo en hartslag, dus de cijfers zijn niet één-op-één vergelijkbaar.".format(
-                        ROOT, target.surface.text, usualSurface!!.text,
+                        NL, target.surface.text, usualSurface!!.text,
                     ),
                 )
             }
@@ -452,7 +453,7 @@ object DeviationDetector {
             if (terrainDiffers || terrainClassDiffers) {
                 val usual = usualTerrain ?: 0.0
                 val sentence = "Deze training had %s hoogtemeters per km tegenover %s in je vergelijkbare trainingen.".format(
-                    ROOT, m(target.elevationPerKm), m(usual),
+                    NL, m(target.elevationPerKm), m(usual),
                 )
                 val gapEfNormal = hasEf && gapEfNormal(target, efPool, config)
                 val gapPaceNormal = hasPace && gapPaceNormal(target, pacePool, config)
@@ -480,7 +481,7 @@ object DeviationDetector {
                 possible += Explanation(
                     ExplanationClass.POSSIBLE, Factor.TEMPERATURE,
                     "Het was %s °C warmer dan in je vergelijkbare trainingen (%s tegenover %s °C). Warmte verhoogt je hartslag bij hetzelfde tempo.".format(
-                        ROOT, t(tempDiff), t(target.tempC!!), t(usualTemp!!),
+                        NL, t(tempDiff), t(target.tempC!!), t(usualTemp!!),
                     ),
                 )
             }
@@ -493,7 +494,7 @@ object DeviationDetector {
                     possible += Explanation(
                         ExplanationClass.POSSIBLE, Factor.DURATION,
                         "Deze training duurde %s minuten, je vergelijkbare trainingen %s. Op een andere duur hoort een ander tempo en een andere efficiëntie.".format(
-                            ROOT, mins(target.movingSeconds / 60.0), mins(usualSeconds / 60.0),
+                            NL, mins(target.movingSeconds / 60.0), mins(usualSeconds / 60.0),
                         ),
                     )
                 }
@@ -504,7 +505,7 @@ object DeviationDetector {
                 possible += Explanation(
                     ExplanationClass.POSSIBLE, Factor.LOAD,
                     "Je deed %s eerder een zware training%s. Vermoeidheid daarvan kan je hartslag opdrijven en je tempo drukken.".format(
-                        ROOT, if (days == 0) "diezelfde dag" else if (days == 1) "1 dag" else "$days dagen",
+                        NL, if (days == 0) "diezelfde dag" else if (days == 1) "1 dag" else "$days dagen",
                         context.hardName?.let { " ($it)" } ?: "",
                     ),
                 )
@@ -515,7 +516,7 @@ object DeviationDetector {
                     possible += Explanation(
                         ExplanationClass.POSSIBLE, Factor.LOAD,
                         "Je belasting van de zeven dagen ervoor lag %s boven je gebruikelijke week. Een hoge belasting kan prestaties drukken.".format(
-                            ROOT, pct(excess),
+                            NL, pct(excess),
                         ),
                     )
                 }
@@ -527,7 +528,7 @@ object DeviationDetector {
                 possible += Explanation(
                     ExplanationClass.POSSIBLE, Factor.RECOVERY_BEFORE,
                     "Op de ochtend van deze training %s %s af van je eigen norm%s. Onvolledig herstel kan meespelen.".format(
-                        ROOT, recoveryVerb(before.deviating), recoverySubject(before.deviating, before.judged),
+                        NL, recoveryVerb(before.deviating), recoverySubject(before.deviating, before.judged),
                         if (names.isEmpty()) "" else " (" + names.joinToString(", ") + ")",
                     ),
                 )
@@ -558,19 +559,19 @@ object DeviationDetector {
             if (target.steadyEf != null && efPool.size < config.minComparables) unknown += Explanation(
                 ExplanationClass.UNDETERMINED, Factor.COMPARABLES,
                 "Te weinig stabiele runs met dezelfde hartslag om de efficiëntie te vergelijken (n = %d, minstens %d nodig).".format(
-                    ROOT, efPool.size, config.minComparables,
+                    NL, efPool.size, config.minComparables,
                 ),
             )
             if (steady && hrPool.size < config.minComparables) unknown += Explanation(
                 ExplanationClass.UNDETERMINED, Factor.COMPARABLES,
                 "Te weinig stabiele runs op hetzelfde tempo om de hartslag te vergelijken (n = %d, minstens %d nodig).".format(
-                    ROOT, hrPool.size, config.minComparables,
+                    NL, hrPool.size, config.minComparables,
                 ),
             )
             if (target.sessionType != SessionType.INTERVAL && target.movingSeconds >= 600 && pacePool.size < config.minComparables) unknown += Explanation(
                 ExplanationClass.UNDETERMINED, Factor.COMPARABLES,
                 "Te weinig eerdere trainingen van hetzelfde type en ongeveer dezelfde afstand om het tempo te vergelijken (n = %d, minstens %d nodig).".format(
-                    ROOT, pacePool.size, config.minComparables,
+                    NL, pacePool.size, config.minComparables,
                 ),
             )
         }
@@ -584,7 +585,7 @@ object DeviationDetector {
                 unknown += Explanation(
                     ExplanationClass.UNDETERMINED, Factor.INTERVAL_STRUCTURE,
                     "Te weinig eerdere trainingen met dezelfde intervalopbouw (n = %d, minstens %d nodig).".format(
-                        ROOT, intervalPool.size, config.minIntervalComparables,
+                        NL, intervalPool.size, config.minIntervalComparables,
                     ),
                 )
             }
@@ -631,8 +632,8 @@ object DeviationDetector {
         }
         val scope = when {
             !judged -> "Te weinig vergelijkbare trainingen of metingen om iets te zeggen."
-            deviations.isNotEmpty() -> "Vergeleken met %d eerdere trainingen uit je eigen historiek (maximaal %d dagen terug).".format(ROOT, comparable, config.baselineDays)
-            else -> "Vergeleken met %d eerdere trainingen uit je eigen historiek (maximaal %d dagen terug).".format(ROOT, comparable, config.baselineDays)
+            deviations.isNotEmpty() -> "Vergeleken met %d eerdere trainingen uit je eigen historiek (maximaal %d dagen terug).".format(NL, comparable, config.baselineDays)
+            else -> "Vergeleken met %d eerdere trainingen uit je eigen historiek (maximaal %d dagen terug).".format(NL, comparable, config.baselineDays)
         }
         return RunExplanation(
             version = DeviationAlgorithm.VERSION,
@@ -727,12 +728,12 @@ object DeviationDetector {
         return if (n % 2 == 1) s[n / 2] else (s[n / 2 - 1] + s[n / 2]) / 2.0
     }
 
-    private fun pct(value: Double): String = "%.1f %%".format(ROOT, value)
-    private fun pp(value: Double): String = "%.1f".format(ROOT, value)
-    private fun bpm(value: Double): String = "%.1f".format(ROOT, value)
-    private fun m(value: Double): String = "%.0f".format(ROOT, value)
-    private fun t(value: Double): String = "%.0f".format(ROOT, value)
-    private fun mins(value: Double): String = "%.0f".format(ROOT, value)
+    private fun pct(value: Double): String = Format.percent(value, 1)
+    private fun pp(value: Double): String = Format.decimal(value, 1)
+    private fun bpm(value: Double): String = Format.decimal(value, 1)
+    private fun m(value: Double): String = Format.decimal(value, 0)
+    private fun t(value: Double): String = Format.decimal(value, 0)
+    private fun mins(value: Double): String = Format.decimal(value, 0)
 
     /** "1 van de 4 herstelwaarden" / "2 van de 4 herstelwaarden", with the matching verb, so one value reads as Dutch. */
     private fun recoverySubject(deviating: Int, judged: Int): String = "$deviating van de $judged herstelwaarden"
@@ -747,7 +748,7 @@ object DeviationDetector {
             val m = mornings.first()
             val names = recoveryNames(m)
             "%s %s de ochtend erna af van je eigen norm%s.".format(
-                ROOT, recoverySubject(m.deviating, m.judged), recoveryVerb(m.deviating),
+                NL, recoverySubject(m.deviating, m.judged), recoveryVerb(m.deviating),
                 if (names.isEmpty()) "" else " (" + names.joinToString(", ") + ")",
             )
         } else {
@@ -761,7 +762,7 @@ object DeviationDetector {
                     "Op de ochtend van ${m.morning.format(NL_DATE)} ${recoveryVerb(m.deviating)} " +
                         "${recoverySubject(m.deviating, m.judged)} af van je eigen norm%s."
                 }
-                sentence.format(ROOT, if (names.isEmpty()) "" else " (" + names.joinToString(", ") + ")")
+                sentence.format(NL, if (names.isEmpty()) "" else " (" + names.joinToString(", ") + ")")
             }
         }
         val hasBattery = mornings.any { m ->
@@ -779,11 +780,11 @@ object DeviationDetector {
         m.metrics.filter { it.band == DeviationBand.DEVIATING || it.band == DeviationBand.STRONG }.map { it.metric.label }
 
     /** EF in metres per heartbeat, the unit the Prestaties page shows. */
-    private fun efNum(value: Double): String = "%.2f m".format(ROOT, value * 60.0)
+    private fun efNum(value: Double): String = Format.efMetres(value, 2)
 
     private fun pace(speed: Double): String {
         if (speed <= 0) return "-"
         val seconds = (1000.0 / speed).toInt()
-        return "%d:%02d".format(ROOT, seconds / 60, seconds % 60)
+        return "%d:%02d".format(NL, seconds / 60, seconds % 60)
     }
 }

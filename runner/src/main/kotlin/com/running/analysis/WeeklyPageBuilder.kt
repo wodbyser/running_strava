@@ -15,8 +15,8 @@ import com.running.plan.PlanStatus
 import com.running.plan.PlannedKind
 import com.running.plan.PlannedSession
 import java.time.DayOfWeek
+import com.running.strava.analysis.Format
 import java.time.LocalDate
-import java.util.Locale
 
 /** One stat under the conclusion of the week. */
 data class WeekStat(
@@ -392,6 +392,6 @@ object WeeklyPageBuilder {
     private fun query(plan: WeeklyPlan, week: LocalDate = plan.startDate, days: Int, mode: WeeklyMode): String =
         "week=$week&days=$days&mode=${mode.name}"
 
-    private fun one(value: Double): String = "%.1f".format(Locale.ROOT, value).replace('.', ',')
+    private fun one(value: Double): String = Format.decimal(value, 1)
 }
 

@@ -202,7 +202,7 @@ object BlocksPage {
         else -> "${abs(pct).roundToInt()}\u00A0% minder $noun"
     }
 
-    private fun signed(pct: Double) = "%+.0f %%".format(java.util.Locale.ROOT, pct)
+    private fun signed(pct: Double) = Format.percent(pct, 0, signed = true)
 
     private fun headline(a: BlockStats, b: BlockStats): String {
         val km = amount(pctChange(a.kmPerWeek, b.kmPerWeek), "kilometer per week")
@@ -338,9 +338,9 @@ object BlocksPage {
     private fun metric(m: BlockMetric, unit: String, d: Int = 0) = if (m.median == null) "-" else "${num(m.median, d)} $unit".trim()
 
     private fun diff(a: Double?, b: Double?, unit: String, d: Int = 1): String? =
-        if (a == null || b == null) null else "%+.${d}f %s".format(java.util.Locale.ROOT, b - a, unit)
+        if (a == null || b == null) null else Format.decimal(b - a, d, signed = true, unit = unit)
 
-    private fun pctText(a: Double?, b: Double?): String = pctChange(a, b)?.let { "%+.0f %%".format(java.util.Locale.ROOT, it) } ?: PerformanceText.NO_MEASUREMENT
+    private fun pctText(a: Double?, b: Double?): String = pctChange(a, b)?.let { Format.percent(it, 0, signed = true) } ?: PerformanceText.NO_MEASUREMENT
 
     private fun absText(a: Double?, b: Double?, unit: String, d: Int = 1) = diff(a, b, unit, d) ?: PerformanceText.NO_MEASUREMENT
 
@@ -362,15 +362,15 @@ object BlocksPage {
         val fa = r.fitness.periodA
         val fb = r.fitness.periodB
         return listOf(
-            Row("Trainingen", a.runs.toString(), b.runs.toString(), "%+d".format(b.runs - a.runs), groupStart = true),
+            Row("Trainingen", a.runs.toString(), b.runs.toString(), Format.integer(b.runs - a.runs, signed = true), groupStart = true),
             Row("Kilometer totaal", num(a.km), num(b.km), absText(a.km, b.km, "km")),
             Row("Kilometer per week", num(a.kmPerWeek), num(b.kmPerWeek), pctText(a.kmPerWeek, b.kmPerWeek)),
             Row("Uren lopen", num(a.hours), num(b.hours), absText(a.hours, b.hours, "u")),
             Row("Langste run", num(a.longestRunKm).let { if (it == "-") it else "$it km" }, num(b.longestRunKm).let { if (it == "-") it else "$it km" }, absText(a.longestRunKm, b.longestRunKm, "km")),
-            Row("Lange duurlopen", a.longRuns.toString(), b.longRuns.toString(), "%+d".format(b.longRuns - a.longRuns)),
-            Row("Zware trainingen", a.hardSessions.toString(), b.hardSessions.toString(), "%+d".format(b.hardSessions - a.hardSessions),
+            Row("Lange duurlopen", a.longRuns.toString(), b.longRuns.toString(), Format.integer(b.longRuns - a.longRuns, signed = true)),
+            Row("Zware trainingen", a.hardSessions.toString(), b.hardSessions.toString(), Format.integer(b.hardSessions - a.hardSessions, signed = true),
                 note = "Tempo, interval, wedstrijd, of zwaarder dan 90 % van je eigen recente trainingen."),
-            Row("Dagen zonder run", a.restDays.toString(), b.restDays.toString(), "%+d".format(b.restDays - a.restDays)),
+            Row("Dagen zonder run", a.restDays.toString(), b.restDays.toString(), Format.integer(b.restDays - a.restDays, signed = true)),
             Row("Belasting per week", num(a.loadPerWeek, 0), num(b.loadPerWeek, 0), pctText(a.loadPerWeek, b.loadPerWeek), groupStart = true,
                 note = "Hartslaggebaseerd (TRIMP), eigen berekening van de app."),
             Row("HRV (nachtgemiddelde)", metric(a.hrv, "ms"), metric(b.hrv, "ms"), absText(a.hrv.median, b.hrv.median, "ms", 0), groupStart = true,

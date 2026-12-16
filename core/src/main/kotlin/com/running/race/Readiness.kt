@@ -1,6 +1,7 @@
 package com.running.race
 
 import com.running.load.ReadinessLevel
+import com.running.strava.analysis.Format
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
@@ -58,7 +59,7 @@ object RaceReadiness {
             RPart("trend", "Voorspelling tegenover ${i.trendWeeks} weken geleden", RStance.UNKNOWN, "geen voorspelling nu of toen")
         } else {
             val change = (now / before - 1) * 100
-            val text = "%+.1f %%".format(java.util.Locale.ROOT, change).replace('.', ',')
+            val text = Format.percent(change, 1, signed = true)
             if (change <= TREND_LIMIT_PCT) RPart("trend", "Voorspelling tegenover ${i.trendWeeks} weken geleden", RStance.FOR, "$text (sneller of gelijk, binnen ${TREND_LIMIT_PCT.toInt()} %)")
             else RPart("trend", "Voorspelling tegenover ${i.trendWeeks} weken geleden", RStance.AGAINST, "$text (trager dan ${TREND_LIMIT_PCT.toInt()} %)")
         }
@@ -77,8 +78,8 @@ object RaceReadiness {
                 val longest = i.longestRunMeters
                 parts += when {
                     longest == null -> RPart("longest", "Langste run (laatste ${i.specificWeeks} weken)", RStance.UNKNOWN, "geen run in deze periode")
-                    longest >= dist * cfg.longestRunShare -> RPart("longest", "Langste run (laatste ${i.specificWeeks} weken)", RStance.FOR, "%.1f km, minstens %d %% van de wedstrijd".format(java.util.Locale.ROOT, longest / 1000, Math.round(cfg.longestRunShare * 100)).replace('.', ','))
-                    else -> RPart("longest", "Langste run (laatste ${i.specificWeeks} weken)", RStance.AGAINST, "%.1f km, onder %d %% van de wedstrijd".format(java.util.Locale.ROOT, longest / 1000, Math.round(cfg.longestRunShare * 100)).replace('.', ','))
+                    longest >= dist * cfg.longestRunShare -> RPart("longest", "Langste run (laatste ${i.specificWeeks} weken)", RStance.FOR, "${Format.kmValue(longest / 1000, 1)}, minstens ${Math.round(cfg.longestRunShare * 100)} % van de wedstrijd")
+                    else -> RPart("longest", "Langste run (laatste ${i.specificWeeks} weken)", RStance.AGAINST, "${Format.kmValue(longest / 1000, 1)}, onder ${Math.round(cfg.longestRunShare * 100)} % van de wedstrijd")
                 }
             }
         }

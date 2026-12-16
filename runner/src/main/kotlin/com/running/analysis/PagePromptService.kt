@@ -12,7 +12,6 @@ import com.running.strava.domain.Activity
 import com.running.strava.spi.ActivityRepository
 import org.springframework.stereotype.Service
 import java.time.LocalDate
-import java.util.Locale
 import kotlin.math.abs
 
 /**
@@ -605,5 +604,5 @@ class PagePromptService(
     private fun date(value: String?): LocalDate? =
         value?.trim()?.takeIf { it.isNotEmpty() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
 
-    private fun Double.round1(): String = "%.1f".format(Locale.ROOT, this).replace('.', ',')
+    private fun Double.round1(): String = Format.decimal(this, 1)
 }

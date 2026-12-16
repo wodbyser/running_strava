@@ -2,7 +2,6 @@ package com.running.analysis
 
 import com.running.strava.analysis.Format
 import java.time.LocalDate
-import java.util.Locale
 
 /**
  * The one goal-race card, shown on Wedstrijd and on Voorbereiding (improvement plan 3.2). Both pages used to render the
@@ -79,10 +78,10 @@ object RaceGoalCardBuilder {
     }
 
     private fun standardDistance(meters: Double): String = when {
-        STANDARD.any { kotlin.math.abs(it - meters) < 1.0 } -> "%.0f".format(Locale.ROOT, meters)
+        STANDARD.any { kotlin.math.abs(it - meters) < 1.0 } -> Format.decimal(meters, 0)
         else -> "custom"
     }
 
     private fun customKm(meters: Double): String =
-        if (STANDARD.any { kotlin.math.abs(it - meters) < 1.0 }) "" else "%.2f".format(Locale.ROOT, meters / 1000)
+        if (STANDARD.any { kotlin.math.abs(it - meters) < 1.0 }) "" else Format.decimal(meters / 1000, 2)
 }

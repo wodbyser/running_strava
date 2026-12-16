@@ -12,9 +12,9 @@ import com.running.plan.PlannedKind
 import com.running.plan.PlannedSession
 import com.running.race.RPart
 import com.running.race.RStance
+import com.running.strava.analysis.Format
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
-import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -105,7 +105,7 @@ data class AdviceAlternative(
     val summary: String
         get() = listOfNotNull(kind.label, distanceText, durationText).joinToString(" · ")
 
-    private fun one(v: Double) = "%.1f".format(Locale.ROOT, v).replace('.', ',')
+    private fun one(v: Double) = Format.decimal(v, 1)
 }
 
 enum class ReasonTone {
@@ -231,7 +231,7 @@ data class DailyAdvice(
     val summary: String?
         get() = listOfNotNull(distanceText, durationText).joinToString(" · ").ifBlank { null }
 
-    private fun one(v: Double) = "%.1f".format(Locale.ROOT, v).replace('.', ',')
+    private fun one(v: Double) = Format.decimal(v, 1)
 }
 
 /**
@@ -707,7 +707,7 @@ object DailyAdvisor {
             )
         }
         val cmp = i.loadDifferencePct?.let {
-            " Dat is ${abs(it).roundToInt()} % ${if (it >= 0) "boven" else "onder"} je gemiddelde week van de ${i.chronicDays} dagen daarvoor."
+            " Dat is ${Format.percent(abs(it), 0)} ${if (it >= 0) "boven" else "onder"} je gemiddelde week van de ${i.chronicDays} dagen daarvoor."
         }.orEmpty()
         val tone = when (i.loadLevel) {
             OwnLevel.HIGH -> ReasonTone.CAUTION
@@ -716,7 +716,7 @@ object DailyAdvisor {
         }
         return AdviceReason(
             "Belasting",
-            "Je belasting van de laatste ${i.acuteDays} dagen is ${i.loadLevel.text} (${load.roundToInt()} punten).$cmp",
+            "Je belasting van de laatste ${i.acuteDays} dagen is ${i.loadLevel.text} (${Format.integer(load)} punten).$cmp",
             tone,
         )
     }
@@ -991,7 +991,7 @@ object DailyAdvisor {
     }
 
     private fun plannedText(plan: PlannedSession): String {
-        val km = plan.plannedDistanceKm?.let { " (" + "%.1f".format(Locale.ROOT, it).replace('.', ',') + " km)" }.orEmpty()
+        val km = plan.plannedDistanceKm?.let { " (" + Format.kmValue(it, 1) + ")" }.orEmpty()
         val details = PlanDescription.details(plan)?.let { " · $it" }.orEmpty()
         return PlanDescription.label(plan) + details + km
     }
@@ -1006,11 +1006,11 @@ object DailyAdvisor {
         abs(meters - 10_000.0) < 1 -> "10 km"
         abs(meters - 21_097.5) < 1 -> "halve marathon"
         abs(meters - 42_195.0) < 1 -> "marathon"
-        meters >= 1000 -> "%.1f km".format(Locale.ROOT, meters / 1000).replace('.', ',')
-        else -> "%.0f m".format(Locale.ROOT, meters)
+        meters >= 1000 -> Format.kmValue(meters / 1000, 1)
+        else -> Format.decimal(meters, 0, unit = "m")
     }
 
-    private fun one(v: Double) = "%.1f".format(Locale.ROOT, v).replace('.', ',')
+    private fun one(v: Double) = Format.decimal(v, 1)
 
     private fun round1(v: Double) = (v * 10).roundToInt() / 10.0
 

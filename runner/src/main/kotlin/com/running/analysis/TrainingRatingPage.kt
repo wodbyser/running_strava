@@ -22,7 +22,6 @@ import com.running.strava.analysis.performance.TerrainClass
 import com.running.strava.analysis.speedMs
 import com.running.strava.domain.Activity
 import com.running.strava.domain.SessionType
-import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -115,16 +114,14 @@ data class MorningView(
  */
 object TrainingRatingPageBuilder {
 
-    private val ROOT = Locale.ROOT
-
-    private fun f(v: Double, digits: Int = 1) = "%.${digits}f".format(ROOT, v)
-    private fun pct(v: Double, digits: Int = 1) = "${f(v, digits)} %"
-    private fun signedPct(v: Double, digits: Int = 1) = "%+.${digits}f %%".format(ROOT, v)
+    private fun f(v: Double, digits: Int = 1) = Format.decimal(v, digits)
+    private fun pct(v: Double, digits: Int = 1) = Format.percent(v, digits)
+    private fun signedPct(v: Double, digits: Int = 1) = Format.percent(v, digits, signed = true)
     private fun pace(seconds: Double?) = Format.paceFromSeconds(seconds)
 
     /** Pace range with one shared unit: "5:18 – 5:30 /km". */
     private fun paceRange(from: Double?, to: Double?) = "${Format.paceFromSeconds(from, unit = false)} – ${pace(to)}"
-    private fun km(meters: Double, digits: Int = 2) = "%.${digits}f km".format(ROOT, meters / 1000)
+    private fun km(meters: Double, digits: Int = 2) = Format.km(meters, digits)
     private fun meters(m: Double) = "${(m / 10).roundToInt() * 10} m"
 
     private fun tone(t: RatingTone) = when (t) {
@@ -213,7 +210,7 @@ object TrainingRatingPageBuilder {
         "Duur" to Format.duration(a.movingTime),
         "Gem. tempo" to Format.pace(a.speedMs()),
         "Gem. HR" to Format.hr(a.averageHeartrate),
-        "Hoogtemeters" to "%.0f m".format(ROOT, a.totalElevationGain),
+        "Hoogtemeters" to Format.decimal(a.totalElevationGain.toDouble(), 0, unit = "m"),
     )
 
     private fun headline(a: Activity, r: TrainingAssessment.Result): String {
@@ -488,7 +485,7 @@ object TrainingRatingPageBuilder {
                 tone(decouplingTone(s.halves)), estimate = true, tip = "ontkoppeling",
             ),
             RatingPointView(
-                "Terrein", "%.0f m/km".format(ROOT, r.elevationPerKm),
+                "Terrein", Format.decimal(r.elevationPerKm, 0, unit = "m/km"),
                 TerrainClass.of(r.elevationPerKm).text, Tone.NONE,
             ),
         )
@@ -536,13 +533,13 @@ object TrainingRatingPageBuilder {
         if (avg == null) return "geen hartslagband"
         val parts = mutableListOf<String>()
         if (max != null) parts += "max ${Format.hr(max, unit = false)}"
-        if (maxEstimate != null) parts += "${f(avg / maxEstimate * 100, 0)} % van je geschatte max (${maxEstimate})"
+        if (maxEstimate != null) parts += "${Format.percent(avg / maxEstimate * 100, 0)} van je geschatte max (${maxEstimate})"
         else parts += "geen betrouwbare max-HR-schatting"
         return parts.joinToString(" · ")
     }
 
-    private fun signedBpm(v: Double) = "%+.0f bpm".format(ROOT, v)
-    private fun signedSeconds(v: Double) = "%+.0f s".format(ROOT, v)
+    private fun signedBpm(v: Double) = Format.decimal(v, 0, signed = true, unit = "bpm")
+    private fun signedSeconds(v: Double) = Format.decimal(v, 0, signed = true, unit = "s")
 
     private fun repNote(i: TrainingAssessment.Interval): String = buildString {
         append("De app herkent ${i.repCount} reps")
@@ -968,7 +965,7 @@ object TrainingRatingPageBuilder {
         return if (parts.isEmpty()) "geen norm" else parts.joinToString(" · ")
     }
 
-    private fun signed(value: Double, unit: String) = "%+.0f %s".format(ROOT, value, unit)
+    private fun signed(value: Double, unit: String) = Format.decimal(value, 0, signed = true, unit = unit)
 
     // ---------------------------------------------------------------- load
 

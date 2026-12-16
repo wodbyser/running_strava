@@ -321,7 +321,7 @@ class FrontendController(
         detail["date"] = PerfDates.dayTime(ActivityTime.local(a).toLocalDateTime()) + " (lokale tijd)"
         detail["type"] = displayType(a.type)
         detail["typeClass"] = typeClass(a.type)
-        detail["distance"] = "%.2f km".format(Locale.ROOT, a.distance / 1000)
+        detail["distance"] = Format.km(a.distance)
         detail["pace"] = Format.pace(a.speedMs())
         detail["duration"] = Format.duration(a.movingTime)
         detail["elapsed"] = Format.duration(a.elapsedTime)
@@ -329,12 +329,12 @@ class FrontendController(
         detail["maxHr"] = Format.hr(a.maxHeartrate)
         detail["cadence"] = Cadence.formatSpm(a.averageCadence, a.type)
         detail["isRun"] = a.isRun()
-        detail["elevation"] = if (a.source == "GARMIN") "-" else "%.0f m".format(Locale.ROOT, a.totalElevationGain)
+        detail["elevation"] = if (a.source == "GARMIN") "-" else Format.decimal(a.totalElevationGain.toDouble(), 0, unit = "m")
         // max_speed is m/s: fastest instantaneous pace (Strava, GPS-sensitive)
         detail["maxSpeed"] = Format.pace(a.maxSpeed.toDouble())
-        detail["avgWatts"] = a.averageWatts?.let { "%.0f W".format(Locale.ROOT, it) } ?: "-"
-        detail["maxWatts"] = a.maxWatts?.let { "%.0f W".format(Locale.ROOT, it) } ?: "-"
-        detail["calories"] = a.calories?.let { "%.0f".format(Locale.ROOT, it) } ?: "-"
+        detail["avgWatts"] = a.averageWatts?.let { Format.decimal(it.toDouble(), 0, unit = "W") } ?: "-"
+        detail["maxWatts"] = a.maxWatts?.let { Format.decimal(it.toDouble(), 0, unit = "W") } ?: "-"
+        detail["calories"] = a.calories?.let { Format.decimal(it.toDouble(), 0) } ?: "-"
         detail["sufferScore"] = a.sufferScore?.toString() ?: "-"
         detail["description"] = a.description?.take(500) ?: "-"
         detail["stravaUrl"] = "https://www.strava.com/activities/${a.id}"
@@ -408,7 +408,7 @@ class FrontendController(
         return laps.mapIndexed { i, lap ->
             LapRow(
                 index = i + 1,
-                distance = "%.0f m".format(Locale.ROOT, lap.distance),
+                distance = Format.decimal(lap.distance.toDouble(), 0, unit = "m"),
                 duration = Format.duration(lap.movingTime),
                 pace = Format.pace(lap.speedMs()),
                 avgHr = Format.hr(lap.averageHeartrate, unit = false),
@@ -946,12 +946,12 @@ class FrontendController(
         type = displayType(a.type),
         typeClass = typeClass(a.type),
         kind = kind?.let { RunComparisonPage.typeLabel(it) },
-        distance = "%.2f km".format(Locale.ROOT, a.distance / 1000),
+        distance = Format.km(a.distance),
         pace = Format.pace(a.speedMs()),
         avgHr = Format.hr(a.averageHeartrate, unit = false),
         maxHr = a.maxHeartrate?.let { Format.hr(it, unit = false) },
-        cadence = Cadence.toSpm(a.averageCadence, a.type)?.let { "%.0f".format(Locale.ROOT, it) },
-        elevation = "%.0f m".format(Locale.ROOT, a.totalElevationGain),
+        cadence = Cadence.toSpm(a.averageCadence, a.type)?.let { Format.decimal(it, 0) },
+        elevation = Format.decimal(a.totalElevationGain.toDouble(), 0, unit = "m"),
         duration = Format.duration(a.movingTime),
         sufferScore = a.sufferScore?.toString(),
     )

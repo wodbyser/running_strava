@@ -55,8 +55,8 @@ object EfficiencyFactor {
         return if (t > 0) u.sumOf { it.distanceMeters } / t else null
     }
 
-    /** EF shown with 3 significant digits, e.g. 0.0214. */
-    fun format(ef: Double?): String = if (ef == null) "-" else "%.3g".format(java.util.Locale.ROOT, ef)
+    /** EF shown in Dutch notation with four decimals, e.g. 0,0214. */
+    fun format(ef: Double?): String = Format.ef(ef)
 }
 
 /**

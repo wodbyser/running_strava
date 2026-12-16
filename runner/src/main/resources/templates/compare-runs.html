@@ -281,7 +281,7 @@
                 <div class="zone-row" th:each="z : ${v.zoneRows}" th:classappend="'run-' + ${z.run.index}">
                     <span class="run-letter" th:text="${z.run.letter}" th:title="${z.run.name}">A</span>
                     <div class="zone-bar" th:if="${z.shares != null}" role="img" th:attr="aria-label=${z.aria}">
-                        <div th:each="s : ${z.shares}" th:if="${s.pct > 0}" th:class="'zone-bg-' + ${s.zone}" th:style="'flex:' + ${#numbers.formatDecimal(s.pct, 1, 'POINT', 2, 'POINT')}" th:text="${s.pct >= 8} ? ${#numbers.formatDecimal(s.pct, 1, 0)} + '%' : ''" th:title="'Zone ' + ${s.zone} + ': ' + ${s.minutes} + ' (' + ${#numbers.formatDecimal(s.pct, 1, 0)} + ' %)'">-</div>
+                        <div th:each="s : ${z.shares}" th:if="${s.pct > 0}" th:class="'zone-bg-' + ${s.zone}" th:style="'flex:' + ${#numbers.formatDecimal(s.pct, 1, 'POINT', 2, 'POINT')}" th:text="${s.pct >= 8} ? ${#numbers.formatDecimal(s.pct, 1, 'POINT', 0, 'COMMA')} + '%' : ''" th:title="'Zone ' + ${s.zone} + ': ' + ${s.minutes} + ' (' + ${#numbers.formatDecimal(s.pct, 1, 'POINT', 0, 'COMMA')} + ' %)'">-</div>
                     </div>
                     <p class="note-xs" th:if="${z.shares == null}" th:text="${z.note}">-</p>
                 </div>
@@ -432,13 +432,13 @@ document.addEventListener('DOMContentLoaded', function () {
                 lineChart('cPace', sets('curve', 1), {
                     x: kmAxis,
                     y: { reverse: true, max: paceCap(paces), title: RC.axisTitle('Tempo (min/km)', 'min/km'), ticks: { callback: function (v) { return mmss(v); } } },
-                    title: function (items) { return items.length ? 'Na ' + items[0].parsed.x.toFixed(2).replace(/\.?0+$/, '') + ' km' : ''; },
+                    title: function (items) { return items.length ? 'Na ' + RC.num(items[0].parsed.x, 2) + ' km' : ''; },
                     label: function (c) { return c.dataset.label.split(' · ')[0] + ': ' + mmss(c.parsed.y) + ' /km'; }
                 });
                 lineChart('cHr', sets('curve', 2), {
                     x: kmAxis,
                     y: { grace: '5%', title: RC.axisTitle('Hartslag (bpm)', 'bpm') },
-                    title: function (items) { return items.length ? 'Na ' + items[0].parsed.x.toFixed(2).replace(/\.?0+$/, '') + ' km' : ''; },
+                    title: function (items) { return items.length ? 'Na ' + RC.num(items[0].parsed.x, 2) + ' km' : ''; },
                     label: function (c) { return c.dataset.label.split(' · ')[0] + ': ' + Math.round(c.parsed.y) + ' bpm'; }
                 });
                 var repOpts = { pointRadius: many ? 2 : (narrow ? 3 : 4), pointHoverRadius: 6, tension: 0 };

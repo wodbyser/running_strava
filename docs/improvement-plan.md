@@ -14,8 +14,6 @@ staat, wat ontbreekt en wat er moet gebeuren.
 | GAP-gecorrigeerde EF in de vergelijkingen | De trend op Prestaties, de periodevergelijking en de runvergelijking rekenen nog met gewone EF. GAP-EF bestaat en wordt per run en in Verklaringen gebruikt | 1.6 |
 | Trainingskalender | Er is een weekplanner (`/plan`, `/week`), geen maandkalender. "Verplaatst" bestaat bewust niet | 2.5 |
 | Hoogteverschillen in de wedstrijdpacing | Het pacingplan en de split-analyse zijn vlak; GAP bestaat wel | §4 |
-| Getalnotatie met een komma | Alleen omgezet op de pagina's die opnieuw geschreven zijn; `Locale.ROOT` staat nog op ruim honderd plekken in `runner` | 3.6 |
-| Controle op de echte geschiedenis | Alleen 2.6 staat nog open: de belastingtegel toonde een overlappende vergelijkingsbasis. De fix staat in de code en is getest, maar nog niet op de draaiende app uitgerold | 2.6 |
 
 De checklist in hoofdstuk 5 volgt dezelfde stand.
 
@@ -1863,7 +1861,7 @@ sluit het paneel zonder de vraag te verliezen.
 
 ## 3.6. Kleine maar belangrijke UX-problemen oplossen
 
-**Status: geïmplementeerd (15 december 2026).**
+**Status: geïmplementeerd (15 december 2026; Nederlandse getalnotatie afgerond 16 december 2026).**
 
 -   **Eén datumfunctie.** `static/js/dates.js` (`RCDate.format`) is de enige plek die een Nederlandse datum schrijft;
     `RC.fullDate`, `RC.monthYear`, `RC.monthLong`, `RC.dateFull`, `RC.shortDate` en de maandtick op Prestaties komen
@@ -1894,13 +1892,23 @@ sluit het paneel zonder de vraag te verliezen.
     ("Strava gaf even geen data meer: de limiet is bereikt…") en de flash toont ze onder "Wat niet lukte".
     `error.html` en `unavailable.html` zijn nu een lege toestand met één actie.
 -   **Afmelden** staat in het profielmenu op elke pagina (alleen zichtbaar als de app een login heeft).
+-   **Getalnotatie met een komma** (16 december 2026, zie `ui-guidelines.md` §5). Alle zichtbare getallen lopen door
+    één formatter, `Format` in `core` (`Units.kt`): decimalen met een komma, duizendtallen met een punt, procenten met
+    een spatie vóór `%`, en afstand, tempo, hartslag, temperatuur, EF, belasting en duur krijgen daar hun eenheid.
+    Ontbrekend of ongeldig wordt `-`; een klein negatief getal dat naar nul afrondt, toont geen minteken. Toegepast op
+    het dashboard, trainingsdetail, Prestaties, Herstel, Belasting, Wedstrijd, Vergelijken, Patronen, Afwijkingen,
+    Planning, Week, Rust/blokken, Klachten, Fysiologie, de AI-context en -prompts, grafieken/tooltips, tabellen en
+    flashberichten. De templates gebruiken `#numbers.formatDecimal(..., 'POINT', n, 'COMMA')`; alleen CSS- en
+    SVG-coördinaten houden een punt. Technische waarden blijven bewust een punt: JSON, CSV, export, URL's, formulier-
+    en `input type=number`-waarden, en `DateTimeFormatter`-patronen. Aantal `Locale.ROOT`-regels: `runner` van 122
+    naar 16, `core` van 30 naar 1 (alle 17 overgebleven regels zijn technisch, plus de veiligheidsnet-regel in
+    `Application`). Nieuwe tests: `FormatTest` (core) en `DutchNumberFormattingTest` (runner) naast de bijgewerkte
+    verwachtingen. `:core:test` (758 tests) en `:runner:test` (477 tests) zijn groen. De 25 belangrijkste pagina's zijn
+    op 1280 en 375 px, licht en donker, in de browser gecontroleerd op een kopie van de echte database op poort 8091:
+    geen JS-fouten of horizontale overloop, en elk zichtbaar decimaal gebruikt een komma.
 
 Alle gewijzigde pagina's zijn op 1280 px en 375 px, licht en donker, in de browser bekeken tegen een kopie van de
 echte database; `:core:test` en `:runner:test` zijn groen.
-
-**Bewust niet in dit punt.** De getalnotatie met een komma (zie `ui-guidelines.md` §5) is alleen omgezet op de pagina's
-waar de tekst opnieuw geschreven is (Plan bewerken, Patronen, Reactie op training, Afwijkende trainingen); de overige
-pagina's formatteren nog met `Locale.ROOT` en een punt. Dat is een eigen, veel grotere veegactie.
 
 **Hoge prioriteit --- Frontend**
 
@@ -2364,7 +2372,7 @@ met onderaan wat er precies ontbreekt.*
 -   [x] Vergelijkingspagina's samenvoegen (13 december 2026, zie 3.2).
 -   [x] Grafieken interactiever maken (13 december 2026, zie 3.3; laadtijd en robuustheid 15 december 2026, zie 3.7).
 -   [x] Terminologie en badges uniformiseren (15 december 2026, zie 3.6).
--   [ ] Getalnotatie met een komma op alle pagina's (3.6, "Bewust niet": alleen de herschreven pagina's).
+-   [x] Getalnotatie met een komma op alle pagina's (16 december 2026, zie 3.6).
 
 ## Fase 4 --- Nieuwe functionaliteiten
 

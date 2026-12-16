@@ -1,7 +1,6 @@
 package com.running.strava.domain
 
 import com.running.strava.analysis.Format
-import java.util.Locale
 import com.running.strava.analysis.speedMs
 import kotlin.math.abs
 
@@ -248,7 +247,7 @@ object WorkoutStructure {
     /** Kept for callers that need a pace string; delegates to the shared rounded formatter. */
     fun pace(speedMs: Double, unit: Boolean = true): String = Format.pace(speedMs, unit)
 
-    private fun km(b: Block) = "%.2f km".format(Locale.ROOT, b.distance / 1000)
+    private fun km(b: Block) = Format.km(b.distance)
     private fun hr(b: Block) = b.avgHr?.let { ", gem. HR ${Format.hr(it, unit = false)}" } ?: ""
     private fun duration(sec: Int) = if (sec >= 60) "${sec / 60}m${(sec % 60).toString().padStart(2, '0')}s" else "${sec}s"
 

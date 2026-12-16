@@ -1,5 +1,6 @@
 package com.running.race
 
+import com.running.strava.analysis.Format
 import com.running.strava.analysis.RacePredictor
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -25,7 +26,7 @@ data class RaceModel(
             else -> "standaard Riegel (1,06)"
         }
 
-    val exponentText: String get() = "%.3f".format(java.util.Locale.ROOT, exponent).replace('.', ',')
+    val exponentText: String get() = Format.decimal(exponent, 3)
 
     val predictor: RacePredictor.Model get() = RacePredictor.Model(exponent, weighting, halfLifeDays)
 

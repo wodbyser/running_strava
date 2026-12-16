@@ -6,7 +6,7 @@ import com.running.load.*
 import com.running.pain.PainAnalysis
 import com.running.pain.PainEntry
 import com.running.pain.PainTrend
-import java.util.Locale
+import com.running.strava.analysis.Format
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -84,10 +84,10 @@ object LoadPageBuilder {
     /** Same window as the pain page: pain logged in the last two weeks always shows on the load page. */
     const val PAIN_RECENT_DAYS = 14
 
-    private fun f(v: Double?, d: Int = 1) = if (v == null) "-" else "%.${d}f".format(Locale.ROOT, v)
-    private fun n0(v: Double?) = if (v == null) "-" else v.roundToInt().toString()
-    private fun pct(v: Double?) = if (v == null) "-" else "%+.0f %%".format(Locale.ROOT, v)
-    private fun hours(sec: Int) = "%.1f u".format(Locale.ROOT, sec / 3600.0)
+    private fun f(v: Double?, d: Int = 1) = Format.decimal(v, d)
+    private fun n0(v: Double?) = if (v == null) "-" else Format.integer(v)
+    private fun pct(v: Double?) = Format.percent(v, 0, signed = true)
+    private fun hours(sec: Int) = Format.decimal(sec / 3600.0, 1, unit = "u")
 
     private fun kindName(k: String) = when (k) {
         "HRV" -> "HRV"

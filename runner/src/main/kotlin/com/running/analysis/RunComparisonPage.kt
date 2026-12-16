@@ -14,7 +14,6 @@ import com.running.strava.analysis.performance.RunComparison.Level
 import com.running.strava.analysis.performance.RunComparison.Status
 import com.running.strava.analysis.performance.SteadyFailure
 import com.running.strava.domain.SessionType
-import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -150,7 +149,6 @@ data class RunComparisonView(
  * looks bigger than it is.
  */
 object RunComparisonPage {
-    private val ROOT = Locale.ROOT
     val LETTERS = listOf("A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T")
 
     /**
@@ -170,7 +168,7 @@ object RunComparisonPage {
     /** The hero names at most three runs per highlight; the rest becomes "+N". */
     private const val HIGHLIGHT_RUNS = 3
 
-    private fun f(v: Double, d: Int = 1) = "%.${d}f".format(ROOT, v)
+    private fun f(v: Double, d: Int = 1) = Format.decimal(v, d)
 
     fun build(c: Comparison, ids: List<Long>): RunComparisonView {
         val runs = c.entries.mapIndexed { i, e -> runChip(e, i, ids) }
@@ -219,7 +217,7 @@ object RunComparisonPage {
             hasCurves = curves.size >= RunComparison.MIN_RUNS,
             hasHrCurves = curves.count { e -> e.curve.any { it.hr != null } } >= RunComparison.MIN_RUNS,
             hasReps = repRuns.size >= RunComparison.MIN_RUNS,
-            blockText = "%.0f m".format(ROOT, c.blockMeters),
+            blockText = Format.decimal(c.blockMeters.toDouble(), 0, unit = "m"),
             chart = chart,
             table = table,
             hiddenRows = hidden,
@@ -488,8 +486,8 @@ object RunComparisonPage {
     private fun value(a: CompareAspect, v: Double): String = when (a) {
         CompareAspect.SPEED, CompareAspect.GAP, CompareAspect.REP_SPEED -> Format.pace(v)
         CompareAspect.EFFICIENCY -> PerformanceText.efMetres(v) + " per hartslag"
-        CompareAspect.DECOUPLING, CompareAspect.REP_FADE -> "%+.1f %%".format(ROOT, v)
-        CompareAspect.EVENNESS, CompareAspect.REP_EVENNESS -> "${f(v)} %"
+        CompareAspect.DECOUPLING, CompareAspect.REP_FADE -> Format.percent(v, 1, signed = true)
+        CompareAspect.EVENNESS, CompareAspect.REP_EVENNESS -> Format.percent(v, 1)
         CompareAspect.HRR -> "${v.roundToInt()} bpm"
         CompareAspect.EXECUTION -> executionText(v)
     }
@@ -539,11 +537,11 @@ object RunComparisonPage {
         CompareAspect.EFFICIENCY -> {
             val m = (v - ref) * 60
             val pct = (v - ref) / ref * 100
-            "${"%.2f".format(ROOT, abs(m))} m ${if (m < 0) "minder" else "meer"} per hartslag (${f(abs(pct), 0)} %)"
+            "${Format.decimal(abs(m), 2, unit = "m")} ${if (m < 0) "minder" else "meer"} per hartslag (${Format.percent(abs(pct), 0)})"
         }
         CompareAspect.DECOUPLING, CompareAspect.EVENNESS, CompareAspect.REP_EVENNESS, CompareAspect.REP_FADE ->
             "${f(abs(v - ref))} procentpunt ${if (v > ref) "hoger" else "lager"}"
-        CompareAspect.HRR -> "%.0f bpm %s".format(ROOT, abs(v - ref), if (v < ref) "minder" else "meer")
+        CompareAspect.HRR -> "${Format.decimal(abs(v - ref), 0, unit = "bpm")} ${if (v < ref) "minder" else "meer"}"
         CompareAspect.EXECUTION -> ""
     }
 
@@ -750,7 +748,7 @@ object RunComparisonPage {
         val total = secs.sum()
         return secs.mapIndexed { i, s ->
             val range = if (i == 4) "vanaf ${set.floors[4]} bpm" else if (i == 0) "tot ${set.floors[1] - 1} bpm" else "${set.floors[i]}-${set.floors[i + 1] - 1} bpm"
-            ZoneShare(i + 1, if (total > 0) s / total * 100 else 0.0, "%.0f min".format(ROOT, s / 60), range)
+            ZoneShare(i + 1, if (total > 0) s / total * 100 else 0.0, Format.decimal(s / 60, 0, unit = "min"), range)
         }
     }
 
@@ -768,20 +766,20 @@ object RunComparisonPage {
             CmpTableRow("GAP", "gap", e.map { Format.pace(it.analysis.gap?.gapSpeed) }, bests(CompareAspect.GAP)),
             CmpTableRow("Gemiddelde hartslag", null, e.map { Format.hr(it.analysis.avgHr) }, none, groupStart = true),
             CmpTableRow("Max. hartslag", null, e.map { Format.hr(it.activity.maxHeartrate) }, none),
-            CmpTableRow("Hartslagdekking", null, e.map { if (it.analysis.hasStream) "%.0f %%".format(ROOT, it.analysis.coverage * 100) else "-" }, none),
+            CmpTableRow("Hartslagdekking", null, e.map { if (it.analysis.hasStream) Format.percent(it.analysis.coverage * 100, 0) else "-" }, none),
             CmpTableRow("Terrein", "terrein", e.map { "${it.analysis.terrain.text} (${f(it.analysis.elevationPerKm)} m/km)" }, none),
             CmpTableRow("Temperatuur", null, e.map { it.analysis.tempC?.let { t -> "${t.roundToInt()} °C" } ?: "-" }, none),
             CmpTableRow("Meter per hartslag, stabiel deel", "ef", e.map { PerformanceText.efMetres(it.analysis.ef?.ef) },
                 if (res.aspect(CompareAspect.EFFICIENCY).wholeRun) none else bests(CompareAspect.EFFICIENCY), groupStart = true),
             CmpTableRow("Meter per hartslag, hele run", "ef", e.map { PerformanceText.efMetres(it.compared.wholeEf) },
                 if (res.aspect(CompareAspect.EFFICIENCY).wholeRun) bests(CompareAspect.EFFICIENCY) else none),
-            CmpTableRow("Ontkoppeling", "ontkoppeling", e.map { it.analysis.drift?.let { d -> "%+.1f %%".format(ROOT, d.decouplingPct) } ?: "-" }, bests(CompareAspect.DECOUPLING)),
-            CmpTableRow("Hartslagdrift", "drift", e.map { it.analysis.drift?.takeIf { d -> d.driftAvailable }?.let { d -> "%+.1f %%".format(ROOT, d.driftPct) } ?: "-" }, none),
-            CmpTableRow("Tempospreiding", "tempospreiding", e.map { if (it.compared.sessionType == SessionType.INTERVAL) "-" else it.analysis.evennessPct?.let { v -> "${f(v)} %" } ?: "-" }, bests(CompareAspect.EVENNESS)),
+            CmpTableRow("Ontkoppeling", "ontkoppeling", e.map { it.analysis.drift?.let { d -> Format.percent(d.decouplingPct, 1, signed = true) } ?: "-" }, bests(CompareAspect.DECOUPLING)),
+            CmpTableRow("Hartslagdrift", "drift", e.map { it.analysis.drift?.takeIf { d -> d.driftAvailable }?.let { d -> Format.percent(d.driftPct, 1, signed = true) } ?: "-" }, none),
+            CmpTableRow("Tempospreiding", "tempospreiding", e.map { if (it.compared.sessionType == SessionType.INTERVAL) "-" else it.analysis.evennessPct?.let { v -> Format.percent(v, 1) } ?: "-" }, bests(CompareAspect.EVENNESS)),
             CmpTableRow("Opbouw reps", "opbouw", e.map { it.analysis.intervals?.let { s -> s.signature ?: "gemengd (${s.reps.size} reps)" } ?: "-" }, none, groupStart = true),
             CmpTableRow("Tempo van de reps", null, e.map { Format.pace(it.compared.interval?.repSpeed) }, bests(CompareAspect.REP_SPEED)),
-            CmpTableRow("Variatie reps (CV)", "spreiding", e.map { it.compared.interval?.repEvennessPct?.let { v -> "${f(v)} %" } ?: "-" }, bests(CompareAspect.REP_EVENNESS)),
-            CmpTableRow("Verval", "verval", e.map { it.compared.interval?.fadePct?.let { p -> "%+.1f %%".format(ROOT, p) } ?: "-" }, bests(CompareAspect.REP_FADE)),
+            CmpTableRow("Variatie reps (CV)", "spreiding", e.map { it.compared.interval?.repEvennessPct?.let { v -> Format.percent(v, 1) } ?: "-" }, bests(CompareAspect.REP_EVENNESS)),
+            CmpTableRow("Verval", "verval", e.map { it.compared.interval?.fadePct?.let { p -> Format.percent(p, 1, signed = true) } ?: "-" }, bests(CompareAspect.REP_FADE)),
             CmpTableRow("Hartslagherstel na 60 s", "hrr", e.map { it.compared.interval?.let { i -> i.hrr60?.let { h -> "${h.roundToInt()} bpm (${i.hrrProtocol?.text ?: ""})" } } ?: "-" }, bests(CompareAspect.HRR)),
             CmpTableRow("Uitvoering", "uitvoering", e.map { it.assessment?.level?.let { l -> when (l) {
                 RatingLevel.SOUND -> "uitvoering klopt"

@@ -5,7 +5,6 @@ import com.running.strava.analysis.ActivityTime
 import com.running.strava.analysis.Format
 import com.running.strava.analysis.speedMs
 import com.running.strava.domain.Activity
-import java.util.Locale
 
 /**
  * The one header for the three pages that show a single training (improvement plan 3.2): Overzicht, Analyse and
@@ -33,7 +32,7 @@ object RunHeaders {
 
     fun of(a: Activity, active: String, analyse: Boolean, rate: Boolean, withFacts: Boolean = true, stravaUrl: String? = null): RunHeader {
         val facts = if (!withFacts) emptyList() else buildList {
-            if (a.distance > 0) add("Afstand" to "%.2f km".format(Locale.ROOT, a.distance / 1000))
+            if (a.distance > 0) add("Afstand" to Format.km(a.distance))
             if (a.averageSpeed > 0) add("Tempo" to Format.pace(a.speedMs()))
             if (a.movingTime > 0) add("Duur" to Format.duration(a.movingTime))
             a.averageHeartrate?.let { add("Gem. HR" to Format.hr(it)) }

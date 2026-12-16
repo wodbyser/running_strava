@@ -77,7 +77,7 @@ class DeviationServiceTest {
         assertNotNull(e)
         val load = e!!.possible.filter { it.factor == Factor.LOAD }
         assertEquals(1, load.size)
-        assertTrue(load.single().text.contains("20.0 %"), load.single().text)
+        assertTrue(load.single().text.contains("20,0 %"), load.single().text)
     }
 
     @Test

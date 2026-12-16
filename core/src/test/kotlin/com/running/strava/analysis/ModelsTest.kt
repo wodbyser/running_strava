@@ -22,7 +22,7 @@ class ModelsTest {
         // speed of the same population: 15000 / 4500 = 3.3333 (the HR-less fast run is excluded)
         assertEquals(15000.0 / 4500.0, EfficiencyFactor.avgSpeed(samples)!!, 1e-12)
         assertNull(EfficiencyFactor.pooled(listOf(Sample(1000.0, 300.0, null))))
-        assertEquals("0.0227", EfficiencyFactor.format(15000.0 / 660000.0))
+        assertEquals("0,0227", EfficiencyFactor.format(15000.0 / 660000.0))
     }
 
     @Test

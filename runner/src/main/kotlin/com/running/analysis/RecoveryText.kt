@@ -18,12 +18,12 @@ import com.running.garmin.recovery.ReadinessKind
 import com.running.garmin.recovery.ReadinessSummary
 import com.running.garmin.recovery.RecoveryPattern
 import com.running.garmin.recovery.SleepAnalysis
+import com.running.strava.analysis.Format
 import com.running.garmin.recovery.RecoveryReport
 import com.running.garmin.recovery.RecoveryWindows
 import com.running.garmin.recovery.RestingHrSource
 import com.running.garmin.recovery.SustainedDirection
 import java.time.LocalDate
-import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -94,9 +94,8 @@ object RecoveryText {
         "Slaapfasen, Body Battery, stress en HRV zijn Garmin-schattingen, geen klinische metingen. " +
             "Eenheid en berekening van de HRV-waarde zijn niet bevestigd."
 
-    private val nl = Locale.forLanguageTag("nl-BE")
-    private fun f(v: Double, digits: Int = 1) = String.format(nl, "%.${digits}f", v)
-    private fun signed(v: Double) = String.format(nl, "%+.1f", v)
+    private fun f(v: Double, digits: Int = 1) = Format.decimal(v, digits)
+    private fun signed(v: Double) = Format.decimal(v, 1, signed = true)
     private fun hm(minutes: Double): String { val m = minutes.roundToInt(); return "${m / 60}:${(m % 60).toString().padStart(2, '0')} u" }
     private fun hmSeconds(s: Long): String = hm(s / 60.0)
 

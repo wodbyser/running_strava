@@ -1,5 +1,7 @@
 package com.running.strava.analysis.performance
 
+import com.running.strava.analysis.Format
+
 /** #25 durability and #26 long run fatigue. Both cut a run into 10 minute blocks / thirds after the warm-up. */
 object DurabilityProfile {
     const val BLOCK_SECONDS = 600.0
@@ -37,9 +39,9 @@ object DurabilityProfile {
         /** Concrete reasons the late baseline is not used, in plain Dutch. Empty when the data are reliable. */
         val notes: List<String>
             get() = buildList {
-                if (coverage < 0.90) add("hartslagdekking ${"%.0f".format(java.util.Locale.ROOT, coverage * 100)} % (minimum 90 %)")
-                if (dropoutShare > MAX_HR_DROPOUT_SHARE) add("${"%.0f".format(java.util.Locale.ROOT, dropoutShare * 100)} % van de hartslagmetingen viel weg")
-                if (cold) add("koude run (mediaan ${"%.0f".format(java.util.Locale.ROOT, medianTempC!!)} °C); je hartslag kan lager liggen")
+                if (coverage < 0.90) add("hartslagdekking ${Format.percent(coverage * 100, 0)} (minimum 90 %)")
+                if (dropoutShare > MAX_HR_DROPOUT_SHARE) add("${Format.percent(dropoutShare * 100, 0)} van de hartslagmetingen viel weg")
+                if (cold) add("koude run (mediaan ${Format.temperature(medianTempC, 0)}); je hartslag kan lager liggen")
             }
     }
 
@@ -110,8 +112,8 @@ object DurabilityProfile {
         preferLateBaseline: Boolean = true,
     ): Run {
         if (clean.validSeconds < minValidSeconds) {
-            val minutes = "%.0f".format(java.util.Locale.ROOT, clean.validSeconds / 60)
-            val needed = "%.0f".format(java.util.Locale.ROOT, minValidSeconds / 60)
+            val minutes = Format.decimal(clean.validSeconds / 60, 0)
+            val needed = Format.decimal(minValidSeconds / 60, 0)
             return Run(
                 false, emptyList(), emptyList(), null, skip = Skip.TOO_SHORT,
                 reason = "Deze run duurde $minutes min (geldig gemeten); minimaal $needed min nodig voor een betrouwbare duurzaamheidsanalyse.",

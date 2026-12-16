@@ -10,7 +10,7 @@ import com.running.plan.PlanWeekReport
 import com.running.plan.PlanWeekSummary
 import com.running.plan.PlannedForm
 import com.running.plan.PlannedKind
-import java.util.Locale
+import com.running.strava.analysis.Format
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -98,12 +98,11 @@ data class WeeklyPlanView(
 
 /** Turns one plan report into everything the template needs. All Dutch text and formatting lives here, not in the template. */
 object PlanPageBuilder {
-    private val NL: Locale = Locale.forLanguageTag("nl-BE")
-    private fun f(v: Double?, d: Int = 1) = if (v == null) PerformanceText.NO_MEASUREMENT else "%.${d}f".format(NL, v)
+    private fun f(v: Double?, d: Int = 1) = if (v == null) PerformanceText.NO_MEASUREMENT else Format.decimal(v, d)
     // A week that was not measured says so; it is never a dash and never a zero (improvement plan 3.6).
-    private fun km(v: Double?, d: Int = 1) = if (v == null) PerformanceText.NO_MEASUREMENT else "${f(v, d)} km"
-    private fun pts(v: Double?): String = if (v == null) PerformanceText.NO_MEASUREMENT else v.roundToInt().toString()
-    private fun pctText(v: Double?) = if (v == null) PerformanceText.NO_MEASUREMENT else "${abs(v).roundToInt()} %"
+    private fun km(v: Double?, d: Int = 1) = if (v == null) PerformanceText.NO_MEASUREMENT else Format.decimal(v, d, unit = "km")
+    private fun pts(v: Double?): String = if (v == null) PerformanceText.NO_MEASUREMENT else Format.load(v)
+    private fun pctText(v: Double?) = if (v == null) PerformanceText.NO_MEASUREMENT else Format.percent(abs(v), 0)
 
     fun statusCss(status: PlanStatus): String = when (status) {
         PlanStatus.DONE -> "tone-good"

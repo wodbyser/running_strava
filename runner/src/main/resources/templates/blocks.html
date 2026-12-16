@@ -287,10 +287,10 @@
                             <td class="nowrap" th:text="${w}">Week 1</td>
                             <td class="num" th:text="${v.chart.weekStartA.get(i.index) == null ? 'geen meting' : v.chart.weekStartA.get(i.index)}" th:classappend="${v.chart.weekStartA.get(i.index) == null} ? 'no-measure' : ''">-</td>
                             <td class="num" th:text="${v.chart.weekStartB.get(i.index) == null ? 'geen meting' : v.chart.weekStartB.get(i.index)}" th:classappend="${v.chart.weekStartB.get(i.index) == null} ? 'no-measure' : ''">-</td>
-                            <td class="num" th:text="${v.chart.kmA.get(i.index) == null ? 'geen meting' : #numbers.formatDecimal(v.chart.kmA.get(i.index), 1, 1)}" th:classappend="${v.chart.kmA.get(i.index) == null} ? 'no-measure' : ''">-</td>
-                            <td class="num" th:text="${v.chart.kmB.get(i.index) == null ? 'geen meting' : #numbers.formatDecimal(v.chart.kmB.get(i.index), 1, 1)}" th:classappend="${v.chart.kmB.get(i.index) == null} ? 'no-measure' : ''">-</td>
-                            <td class="num" th:text="${v.chart.loadA.get(i.index) == null ? 'geen meting' : #numbers.formatDecimal(v.chart.loadA.get(i.index), 1, 0)}" th:classappend="${v.chart.loadA.get(i.index) == null} ? 'no-measure' : ''">-</td>
-                            <td class="num" th:text="${v.chart.loadB.get(i.index) == null ? 'geen meting' : #numbers.formatDecimal(v.chart.loadB.get(i.index), 1, 0)}" th:classappend="${v.chart.loadB.get(i.index) == null} ? 'no-measure' : ''">-</td>
+                            <td class="num" th:text="${v.chart.kmA.get(i.index) == null ? 'geen meting' : #numbers.formatDecimal(v.chart.kmA.get(i.index), 1, 'POINT', 1, 'COMMA')}" th:classappend="${v.chart.kmA.get(i.index) == null} ? 'no-measure' : ''">-</td>
+                            <td class="num" th:text="${v.chart.kmB.get(i.index) == null ? 'geen meting' : #numbers.formatDecimal(v.chart.kmB.get(i.index), 1, 'POINT', 1, 'COMMA')}" th:classappend="${v.chart.kmB.get(i.index) == null} ? 'no-measure' : ''">-</td>
+                            <td class="num" th:text="${v.chart.loadA.get(i.index) == null ? 'geen meting' : #numbers.formatDecimal(v.chart.loadA.get(i.index), 1, 'POINT', 0, 'COMMA')}" th:classappend="${v.chart.loadA.get(i.index) == null} ? 'no-measure' : ''">-</td>
+                            <td class="num" th:text="${v.chart.loadB.get(i.index) == null ? 'geen meting' : #numbers.formatDecimal(v.chart.loadB.get(i.index), 1, 'POINT', 0, 'COMMA')}" th:classappend="${v.chart.loadB.get(i.index) == null} ? 'no-measure' : ''">-</td>
                         </tr>
                         </tbody>
                     </table>

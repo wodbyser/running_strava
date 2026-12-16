@@ -175,7 +175,7 @@ class AnalysisServicesTest {
         // The fixture records 84 steps per foot per minute, so a full stride is 168 spm.
         assertEquals("168 spm", profile.avgCadence)
         assertEquals(20, profile.totalRuns)
-        assertEquals("160.0 km", profile.totalDistance)
+        assertEquals("160,0 km", profile.totalDistance)
         assertTrue(profile.description.isNotBlank())
     }
 }

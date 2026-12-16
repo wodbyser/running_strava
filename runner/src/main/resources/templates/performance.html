@@ -422,10 +422,10 @@
             <th:block th:if="${p.zones.recentLabel != ''}">
                 <p class="note mb-2" th:text="${p.zones.recentLabel}">-</p>
                 <div class="zone-bar" role="img" aria-label="Verdeling van je looptijd over de zones in de laatste 4 weken; zie de legende hieronder">
-                    <div th:each="z : ${p.zones.recentShares}" th:if="${z.pct > 0}" th:class="'zone-bg-' + ${z.zone}" th:style="'flex:' + ${#numbers.formatDecimal(z.pct, 1, 'POINT', 2, 'POINT')}" th:text="${z.pct >= 6} ? ${#numbers.formatDecimal(z.pct, 1, 0)} + '%' : ''" th:title="'Zone ' + ${z.zone} + ': ' + ${z.minutes}">-</div>
+                    <div th:each="z : ${p.zones.recentShares}" th:if="${z.pct > 0}" th:class="'zone-bg-' + ${z.zone}" th:style="'flex:' + ${#numbers.formatDecimal(z.pct, 1, 'POINT', 2, 'POINT')}" th:text="${z.pct >= 6} ? ${#numbers.formatDecimal(z.pct, 1, 'POINT', 0, 'COMMA')} + '%' : ''" th:title="'Zone ' + ${z.zone} + ': ' + ${z.minutes}">-</div>
                 </div>
                 <div class="zone-legend mb-2">
-                    <div th:each="z : ${p.zones.recentShares}"><strong><span class="zone-chip" th:classappend="'zone-bg-' + ${z.zone}"></span><span th:text="'Zone ' + ${z.zone} + ': ' + ${#numbers.formatDecimal(z.pct, 1, 0)} + ' %'">-</span></strong><span th:text="${z.range} + ' · ' + ${z.minutes}">-</span></div>
+                    <div th:each="z : ${p.zones.recentShares}"><strong><span class="zone-chip" th:classappend="'zone-bg-' + ${z.zone}"></span><span th:text="'Zone ' + ${z.zone} + ': ' + ${#numbers.formatDecimal(z.pct, 1, 'POINT', 0, 'COMMA')} + ' %'">-</span></strong><span th:text="${z.range} + ' · ' + ${z.minutes}">-</span></div>
                 </div>
             </th:block>
             <p class="note-xs mt-2">Klik op een staaf om de runs van die week te zien.</p>

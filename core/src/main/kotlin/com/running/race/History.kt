@@ -7,6 +7,7 @@ import com.running.load.LoadSession
 import com.running.load.LoadStats
 import com.running.load.Rolling
 import com.running.load.SessionClass
+import com.running.strava.analysis.Format
 import java.time.LocalDate
 import kotlin.math.abs
 
@@ -61,7 +62,7 @@ object PostRaceAnalysis {
     const val NOTE = "Verband, geen oorzaak. Dit zijn gegevens naast je tijd, niet de reden ervan."
     private val NOMINAL = listOf(5000.0, 10000.0, 21097.5, 42195.0)
 
-    private fun f(v: Double, d: Int = 1) = "%.${d}f".format(java.util.Locale.ROOT, v).replace('.', ',')
+    private fun f(v: Double, d: Int = 1) = Format.decimal(v, d)
 
     fun analyze(c: PostRaceContext): PostRace {
         val r = c.outcome.race

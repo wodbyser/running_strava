@@ -42,7 +42,7 @@ class TrainingRatingPageTest {
         val v = view(activity, steadyLaps())
 
         assertEquals("Uitvoering klopt", v.hero.levelLabel)
-        assertEquals("Duurloop van 10.00 km, gelijkmatig", v.hero.headline)
+        assertEquals("Duurloop van 10,00 km, gelijkmatig", v.hero.headline)
         assertEquals("Datum" to "15 nov 2026", v.hero.facts.first())
         assertEquals(5, v.hero.points.size)
         assertEquals("Gelijkmatigheid", v.hero.points.first().label)

@@ -3,6 +3,7 @@ package com.running.plan
 import com.running.load.LoadSession
 import com.running.load.SessionClass
 import com.running.load.WeekLoad
+import com.running.strava.analysis.Format
 import java.time.LocalDate
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -248,7 +249,7 @@ object PlanDescription {
         return when {
             rounded < 1000 -> "$rounded m"
             rounded % 1000 == 0 -> "${rounded / 1000} km"
-            else -> "%.1f".format(Locale.ROOT, rounded / 1000.0).replace('.', ',') + " km"
+            else -> Format.decimal(rounded / 1000.0, 1, unit = "km")
         }
     }
 

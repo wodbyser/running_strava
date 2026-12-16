@@ -2,6 +2,7 @@ package com.running.strava.analysis.performance
 
 import com.running.strava.analysis.BestEffortFinder
 import com.running.strava.analysis.EfVerdict
+import com.running.strava.analysis.Format
 import com.running.strava.domain.ActivityStream
 import java.time.LocalDate
 import kotlin.math.abs
@@ -208,13 +209,13 @@ object CriticalSpeed {
         if (ratio < MIN_DURATION_RATIO) return Outcome.Abstain("duurverhouding van de ankers onder $MIN_DURATION_RATIO", anchors)
         val (cs, dp, r2) = regress(anchors) ?: return Outcome.Abstain("regressie niet mogelijk", anchors)
         if (cs <= 0) return Outcome.Abstain("geen positieve kritische snelheid", anchors)
-        if (r2 < MIN_R2) return Outcome.Abstain("model past slecht (R2 ${"%.3f".format(java.util.Locale.ROOT, r2)} onder $MIN_R2)", anchors)
+        if (r2 < MIN_R2) return Outcome.Abstain("model past slecht (R2 ${Format.decimal(r2, 3)} onder $MIN_R2)", anchors)
         val loo = anchors.indices.mapNotNull { i -> regress(anchors.filterIndexed { j, _ -> j != i })?.first }
         val range = (loo.minOrNull() ?: cs) to (loo.maxOrNull() ?: cs)
         val lo = min(range.first, cs)
         val hi = max(range.second, cs)
         val fit = Fit(cs, dp, r2, anchors, lo to hi)
-        if (fit.rangePct > MAX_RANGE_PCT) return Outcome.Abstain("schatting te onzeker (bereik ${"%.1f".format(java.util.Locale.ROOT, fit.rangePct)} % van CS)", anchors)
+        if (fit.rangePct > MAX_RANGE_PCT) return Outcome.Abstain("schatting te onzeker (bereik ${Format.decimal(fit.rangePct, 1)} % van CS)", anchors)
         return Outcome.Ok(fit)
     }
 
@@ -269,8 +270,8 @@ object CriticalSpeed {
         if (anchors.size < MIN_ANCHORS) return result(false, "te weinig ankers (${anchors.size}, minstens $MIN_ANCHORS nodig)")
         if (distances < MIN_ANCHORS) return result(false, "te weinig verschillende afstanden ($distances, minstens $MIN_ANCHORS nodig)")
         if (ratio < MIN_DURATION_RATIO) {
-            return result(false, "de ankers liggen te dicht bij elkaar in duur (langste stuk ${"%.1f".format(java.util.Locale.ROOT, ratio)} keer het kortste, " +
-                "minstens ${"%.1f".format(java.util.Locale.ROOT, MIN_DURATION_RATIO)} nodig)")
+            return result(false, "de ankers liggen te dicht bij elkaar in duur (langste stuk ${Format.decimal(ratio, 1)} keer het kortste, " +
+                "minstens ${Format.decimal(MIN_DURATION_RATIO, 1)} nodig)")
         }
         if (!validation.measured) {
             return result(false, "te weinig eerdere inspanningen om de schatting te controleren " +
@@ -278,8 +279,8 @@ object CriticalSpeed {
         }
         val median = validation.medianAbsErrorPct!!
         if (median > MAX_WALK_FORWARD_MEDIAN_PCT) {
-            return result(false, "de voorspellingsfout is te groot (mediaan ${"%.2f".format(java.util.Locale.ROOT, median)} % " +
-                "boven $MAX_WALK_FORWARD_MEDIAN_PCT %)")
+            return result(false, "de voorspellingsfout is te groot (mediaan ${Format.decimal(median, 2)} % " +
+                "boven ${Format.decimal(MAX_WALK_FORWARD_MEDIAN_PCT, 1)} %)")
         }
         return result(true, null)
     }

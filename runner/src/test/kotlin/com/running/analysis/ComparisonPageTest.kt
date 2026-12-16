@@ -29,12 +29,12 @@ class ComparisonPageTest {
 
         // A: 50000 m / (140 bpm * 18000 s); B: 50000 / (140 * 16500). x60 = metres per heartbeat.
         val efB = 50000.0 / (140 * 16500) * 60
-        assertEquals("%.2f m".format(java.util.Locale.ROOT, efB), v.tiles.first().value)
+        assertEquals(com.running.strava.analysis.Format.efMetres(efB / 60.0, 2), v.tiles.first().value)
         assertEquals(efB, v.chart.easyEfB!!, 1e-9)
         assertEquals("Rustige lopen efficiënter bij dezelfde hartslag", v.headline)
 
         val row = v.table.first { it.label == "Efficiëntie rustig" }
-        assertEquals("+9.1 %", row.diff)
+        assertEquals("+9,1 %", row.diff)
         assertEquals(Tone.GOOD, row.tone)
         // The table starts each block with a stronger line.
         assertTrue(v.table.count { it.groupStart } >= 3)

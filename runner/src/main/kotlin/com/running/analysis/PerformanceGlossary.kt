@@ -16,7 +16,7 @@ object PerformanceGlossary {
         ),
         Term(
             "ef", "Aerobe efficiëntie (EF)",
-            "Hoeveel meter je aflegt per hartslag. 1.25 m betekent: elke hartslag brengt je gemiddeld 1,25 meter vooruit. " +
+            "Hoeveel meter je aflegt per hartslag. 1,25 m betekent: elke hartslag brengt je gemiddeld 1,25 meter vooruit. " +
                 "Loop je even snel met een lagere hartslag, of sneller met dezelfde hartslag, dan stijgt de EF. Een stijgende EF over weken wijst op een " +
                 "sterkere aerobe basis. De app meet de EF alleen over het stabiele deel van een stabiele run (na de eerste 10 minuten).",
         ),
@@ -102,7 +102,7 @@ object PerformanceGlossary {
             "De app toetst de schatting achteraf: ze voorspelt elke latere snelste inspanning met alleen de gegevens van vóór die dag. " +
                 "De voorspellingsfout is het verschil tussen die voorspelling en je werkelijke tijd, in procent. " +
                 "De mediaan is maatgevend: één uitschieter vertekent het gemiddelde. Een kleine fout (mediaan hooguit " +
-                "${"%.0f".format(java.util.Locale.ROOT, com.running.strava.analysis.performance.CriticalSpeed.MAX_WALK_FORWARD_MEDIAN_PCT)} %) " +
+                "${com.running.strava.analysis.Format.decimal(com.running.strava.analysis.performance.CriticalSpeed.MAX_WALK_FORWARD_MEDIAN_PCT, 0)} %) " +
                 "betekent dat de schatting bruikbaar is voor analyses; een grote fout of te weinig eerdere inspanningen betekent dat ze niet gebruikt wordt. " +
                 "Een hoge R² alleen is daarvoor geen bewijs.",
         ),

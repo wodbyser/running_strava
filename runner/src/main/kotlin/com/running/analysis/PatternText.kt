@@ -8,7 +8,6 @@ import com.running.patterns.PatternKey
 import com.running.patterns.PatternReport
 import com.running.patterns.PatternUnit
 import com.running.strava.analysis.Format
-import java.util.Locale
 
 /** One detected pattern as the page shows it. The numbers stay in [PatternFinding]; only the wording is built here. */
 data class PatternCard(
@@ -106,8 +105,6 @@ object PatternGlossary {
 
 /** Builds the pattern page: conclusion first, then the six cards, then the method. */
 object PatternPageBuilder {
-    private val ROOT = Locale.ROOT
-
     fun build(r: PatternReport): PatternPage {
         val cards = r.findings.map { card(it) }
         val strong = r.findings.count { it.detected && it.evidence == Evidence.STRONG }
@@ -284,7 +281,7 @@ object PatternPageBuilder {
         return "Efficiëntie: ${two(a)} → ${two(b)} m per hartslag. "
     }
 
-    private fun two(v: Double): String = "%.2f".format(NL, v)
+    private fun two(v: Double): String = Format.decimal(v, 2)
 
     private fun periods(f: PatternFinding): String =
         if (f.key == PatternKey.AFTER_REST) "Laatste ${f.windowB.days} dagen."
@@ -334,10 +331,9 @@ object PatternPageBuilder {
     }
 
     // Dutch notation: a comma for decimals, and an average heart rate never carries a "+" (it is not a change).
-    private val NL: Locale = Locale.forLanguageTag("nl-BE")
-    private fun one(v: Double?): String = if (v == null) PerformanceText.NO_MEASUREMENT else "%.1f".format(NL, kotlin.math.abs(v))
-    private fun zero(v: Double?): String = if (v == null) PerformanceText.NO_MEASUREMENT else "%.0f".format(NL, kotlin.math.abs(v))
-    private fun bpm(v: Double?): String = if (v == null) PerformanceText.NO_MEASUREMENT else "%.0f bpm".format(NL, v)
-    private fun km(v: Double?): String = if (v == null) PerformanceText.NO_MEASUREMENT else "%.1f km".format(NL, v)
-    private fun signedPct(v: Double?): String = if (v == null) PerformanceText.NO_MEASUREMENT else "%+.1f %%".format(NL, v)
+    private fun one(v: Double?): String = if (v == null) PerformanceText.NO_MEASUREMENT else Format.decimal(kotlin.math.abs(v), 1)
+    private fun zero(v: Double?): String = if (v == null) PerformanceText.NO_MEASUREMENT else Format.decimal(kotlin.math.abs(v), 0)
+    private fun bpm(v: Double?): String = if (v == null) PerformanceText.NO_MEASUREMENT else Format.decimal(v, 0, unit = "bpm")
+    private fun km(v: Double?): String = if (v == null) PerformanceText.NO_MEASUREMENT else Format.kmValue(v, 1)
+    private fun signedPct(v: Double?): String = if (v == null) PerformanceText.NO_MEASUREMENT else Format.percent(v, 1, signed = true)
 }

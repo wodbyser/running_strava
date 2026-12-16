@@ -181,10 +181,10 @@ class PlanService(
         val rawSlow = input.paceSlow?.trim().orEmpty()
         if (!keep) {
             if (rawFast.isNotBlank() && PlanTargetPace.parse(rawFast) == null) {
-                return Parsed(input.date, null, "Het snelle tempo van $day begrijp ik niet. Gebruik bv. 4:00 of 4.30 (min/km).")
+                return Parsed(input.date, null, "Het snelle tempo van $day begrijp ik niet. Gebruik bv. 4:00 of 4,30 (min/km).")
             }
             if (rawSlow.isNotBlank() && PlanTargetPace.parse(rawSlow) == null) {
-                return Parsed(input.date, null, "Het rustige tempo van $day begrijp ik niet. Gebruik bv. 4:20 of 4.30 (min/km).")
+                return Parsed(input.date, null, "Het rustige tempo van $day begrijp ik niet. Gebruik bv. 4:20 of 4,30 (min/km).")
             }
         }
         val fast = if (keep) null else PlanTargetPace.parse(rawFast)

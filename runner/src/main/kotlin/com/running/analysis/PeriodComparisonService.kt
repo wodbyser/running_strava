@@ -3,7 +3,6 @@ package com.running.analysis
 import com.running.garmin.spi.GarminRepository
 import com.running.strava.analysis.performance.TerrainClass
 import com.running.strava.analysis.ActivityTime
-import java.util.Locale
 import java.time.ZonedDateTime
 import com.running.strava.analysis.DateRange
 import com.running.strava.analysis.EfVerdict
@@ -244,7 +243,7 @@ class PeriodComparisonService(
     }
 
     private fun describe(kind: String, r: EfVerdict.Result, minN: Int): String {
-        val pct = r.changePct?.let { (if (it > 0) "+" else "") + "%.1f".format(Locale.ROOT, it) + "%" }
+        val pct = r.changePct?.let { Format.percent(it, 1, signed = true) }
         return when (r.status) {
             EfVerdict.Status.INSUFFICIENT_DATA ->
                 "$kind: onvoldoende data voor een oordeel (${r.nA} vs ${r.nB} sessies met HR; minimum $minN per periode)" +
@@ -265,7 +264,7 @@ class PeriodComparisonService(
         val repA = a.intervalAvgRepSeconds
         val repB = b.intervalAvgRepSeconds
         if (repA != null && repB != null && abs(repA - repB) / maxOf(repA, repB) > 0.2) {
-            parts += "Let op: de gemiddelde repduur verschilt sterk (${"%.0f".format(Locale.ROOT, repA)} s vs ${"%.0f".format(Locale.ROOT, repB)} s); " +
+            parts += "Let op: de gemiddelde repduur verschilt sterk (${Format.decimal(repA, 0, unit = "s")} vs ${Format.decimal(repB, 0, unit = "s")}); " +
                 "interval-EF hangt af van de replengte, dus die vergelijking is weinig betrouwbaar"
         }
         return "Indicatie van de app (EF is gevoelig voor terrein, warmte, vermoeidheid en HR-meting). " + parts.joinToString(". ") + "."

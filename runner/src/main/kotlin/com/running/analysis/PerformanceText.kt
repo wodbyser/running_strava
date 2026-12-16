@@ -68,8 +68,8 @@ object PerformanceText {
     const val INTRO = "Hoe evolueert je loopconditie? Deze pagina zoekt trends in je Strava-data over weken en maanden, niet in één run. " +
         "Klik op een ? voor uitleg bij een begrip."
 
-    fun f(v: Double?, d: Int = 1) = if (v == null) "-" else "%.${d}f".format(Locale.ROOT, v)
-    fun pct(v: Double?) = if (v == null) "-" else "%+.1f %%".format(Locale.ROOT, v)
+    fun f(v: Double?, d: Int = 1) = Format.decimal(v, d)
+    fun pct(v: Double?) = Format.percent(v, 1, signed = true)
 
     /** Missing is never a zero or a dash (improvement plan 3.6): a tile says "geen meting", its sub says why. */
     const val NO_MEASUREMENT = "geen meting"
@@ -77,7 +77,7 @@ object PerformanceText {
     fun pace(speed: Double?) = Format.pace(speed)
 
     /** EF in metres per heartbeat: (m/s) / (beats/min) x 60. Easier to read than 0.0209. */
-    fun efMetres(ef: Double?) = if (ef == null) "-" else "%.2f m".format(Locale.ROOT, ef * 60)
+    fun efMetres(ef: Double?) = Format.efMetres(ef, 2)
 
     fun statusText(s: EfVerdict.Status) = when (s) {
         EfVerdict.Status.IMPROVED -> "sterk bewijs: verbeterd"
@@ -238,7 +238,6 @@ data class PerformancePage(
 
 /** Builds the overview page model: plain-language texts, tones and chart data from a [PerformanceReport]. */
 object PerformancePageBuilder {
-    private val ROOT = Locale.ROOT
     private const val NO_DATA = "Onvoldoende data voor een samenvatting"
 
     /** Missing is never a dash here either: one word, the same as in [PerformanceText.nv]. */
@@ -263,7 +262,7 @@ object PerformancePageBuilder {
             recent = r.recent.take(20).map { a ->
                 RecentRow(
                     a.a.id, PerfDates.day(a.a.date), a.a.name, PerformanceText.typeText(a.a.sessionType), a.a.steady, a.a.steadyFailure?.text,
-                    if (a.a.hasStream) "%.0f %%".format(ROOT, a.a.coverage * 100) else "geen detaildata",
+                    if (a.a.hasStream) Format.percent(a.a.coverage * 100, 0) else "geen detaildata",
                 )
             },
             charts = charts,
@@ -399,7 +398,7 @@ object PerformancePageBuilder {
         val last4 = r.weeks.takeLast(4)
         val totals = (0 until 5).map { z -> last4.sumOf { it.minutes[z] } }
         val sum = totals.sum()
-        val shares = (0 until 5).map { z -> ZoneShare(z + 1, if (sum > 0) totals[z] / sum * 100 else 0.0, "%.0f min".format(ROOT, totals[z]), ranges[z]) }
+        val shares = (0 until 5).map { z -> ZoneShare(z + 1, if (sum > 0) totals[z] / sum * 100 else 0.0, Format.decimal(totals[z], 0, unit = "min"), ranges[z]) }
         charts["zoneLabels"] = r.weeks.map { PerfDates.shortIso(it.label) }
         charts["zoneStarts"] = r.weeks.map { it.label }
         charts["zoneTitles"] = r.weeks.map { PerfDates.weekOf(it.label) + " (${it.runs} runs)" }
@@ -410,9 +409,9 @@ object PerformancePageBuilder {
             note = r.zoneNote,
             sourceText = if (set.source == ZoneSource.GARMIN) "Garmin-zones" else "app-zones (schatting)",
             recentShares = shares,
-            recentLabel = if (last4.isEmpty()) "" else "Laatste 4 weken met data (${PerfDates.dayShort(LocalDate.parse(last4.first().label))} – ${PerfDates.day(LocalDate.parse(last4.last().label).plusDays(6))}), ${"%.0f".format(ROOT, sum)} minuten",
+            recentLabel = if (last4.isEmpty()) "" else "Laatste 4 weken met data (${PerfDates.dayShort(LocalDate.parse(last4.first().label))} – ${PerfDates.day(LocalDate.parse(last4.last().label).plusDays(6))}), ${Format.decimal(sum, 0, unit = "minuten")}",
             rows = r.weeks.reversed().map { w ->
-                listOf(PerfDates.weekOf(w.label), w.runs.toString(), "%.0f".format(ROOT, w.totalMinutes)) + w.minutes.map { "%.0f".format(ROOT, it) }
+                listOf(PerfDates.weekOf(w.label), w.runs.toString(), Format.decimal(w.totalMinutes, 0)) + w.minutes.map { Format.decimal(it, 0) }
             },
         )
     }
@@ -425,8 +424,8 @@ object PerformancePageBuilder {
         val medDrift = Stats.median(ok.map { it.drift.driftPct })
         val medDec = Stats.median(ok.map { it.drift.decouplingPct })
         val tiles = listOf(
-            Tile("Mediaan hartslagdrift", nv(medDrift?.let { "%.1f %%".format(ROOT, it) }), "over ${ok.size} runs met gelijk tempo", "drift"),
-            Tile("Mediaan ontkoppeling", nv(medDec?.let { "%.1f %%".format(ROOT, it) }), "over ${ok.size} van ${r.driftRows.size} stabiele runs", "ontkoppeling"),
+            Tile("Mediaan hartslagdrift", nv(medDrift?.let { Format.percent(it, 1) }), "over ${ok.size} runs met gelijk tempo", "drift"),
+            Tile("Mediaan ontkoppeling", nv(medDec?.let { Format.percent(it, 1) }), "over ${ok.size} van ${r.driftRows.size} stabiele runs", "ontkoppeling"),
             Tile("Runs onder 5 % ontkoppeling", nv(if (ok.isEmpty()) "-" else "${ok.count { it.drift.decouplingPct < 5.0 }} van ${ok.size}"), "vuistregel, niet gevalideerd", "ontkoppeling"),
         )
         val chrono = r.driftRows.sortedBy { it.date }
@@ -442,8 +441,8 @@ object PerformancePageBuilder {
             tiles, summary,
             r.driftRows.map { d ->
                 DriftTableRow(
-                    d.id, PerfDates.day(d.date), d.name, "%.0f min".format(ROOT, d.minutes),
-                    if (d.drift.driftAvailable) "${PerformanceText.pct(d.drift.driftPct)} (${"%+.0f".format(ROOT, d.drift.driftBpm)} bpm)" else "– *",
+                    d.id, PerfDates.day(d.date), d.name, Format.decimal(d.minutes, 0, unit = "min"),
+                    if (d.drift.driftAvailable) "${PerformanceText.pct(d.drift.driftPct)} (${Format.decimal(d.drift.driftBpm, 0, signed = true, unit = "bpm")})" else "– *",
                     if (d.drift.driftAvailable) Tone.NEUTRAL else Tone.NONE,
                     PerformanceText.pct(d.drift.decouplingPct), if (d.drift.decouplingPct > DECOUPLING_RULE) Tone.UNCERTAIN else Tone.NEUTRAL,
                     PerformanceText.pct(d.drift.gapDecouplingPct),
@@ -467,16 +466,16 @@ object PerformancePageBuilder {
                 "Controle achteraf kon nog niet: er zijn te weinig eerdere snelste stukken om mee te voorspellen (n = ${v.n})."
             else ->
                 "Controle achteraf: met de data van toen voorspelde dit model je latere snelste tijden mediaan " +
-                    "${"%.2f".format(ROOT, v.medianAbsErrorPct)} % naast de werkelijke tijd" +
-                    (v.meanAbsErrorPct?.let { " (gemiddeld ${"%.1f".format(ROOT, it)} %)" } ?: "") +
-                    " (${v.n} voorspellingen; grens ${"%.1f".format(ROOT, CriticalSpeed.MAX_WALK_FORWARD_MEDIAN_PCT)} %)."
+                    "${Format.percent(v.medianAbsErrorPct, 2)} naast de werkelijke tijd" +
+                    (v.meanAbsErrorPct?.let { " (gemiddeld ${Format.percent(it, 1)})" } ?: "") +
+                    " (${v.n} voorspellingen; grens ${Format.percent(CriticalSpeed.MAX_WALK_FORWARD_MEDIAN_PCT, 1)})."
         }
         val spread = when {
             c.quality.anchors == 0 -> "Er zijn nog geen snelste stukken in de gekozen periode."
             c.outcome is CriticalSpeed.Outcome.Ok -> "De schatting steunt op ${c.quality.anchors} inspanningen over ${c.quality.distances} afstanden; " +
-                "het langste stuk duurt ${"%.1f".format(ROOT, c.quality.durationRatio)} keer zo lang als het kortste."
+                "het langste stuk duurt ${Format.decimal(c.quality.durationRatio, 1)} keer zo lang als het kortste."
             else -> "Er zijn ${c.quality.anchors} snelste stukken over ${c.quality.distances} afstanden; " +
-                "het langste duurt ${"%.1f".format(ROOT, c.quality.durationRatio)} keer zo lang als het kortste."
+                "het langste duurt ${Format.decimal(c.quality.durationRatio, 1)} keer zo lang als het kortste."
         }
         val reliability = when {
             c.outcome !is CriticalSpeed.Outcome.Ok -> ""
@@ -486,10 +485,10 @@ object PerformancePageBuilder {
         val validation = listOf(measured, spread, reliability).filter { it.isNotBlank() }.joinToString(" ")
         val errorTile = Tile(
             "Voorspellingsfout",
-            v.medianAbsErrorPct?.let { "%.2f %%".format(ROOT, it) } ?: PerformanceText.NO_MEASUREMENT,
+            v.medianAbsErrorPct?.let { Format.percent(it, 2) } ?: PerformanceText.NO_MEASUREMENT,
             when {
                 v.n == 0 -> "nog geen eerdere voorspellingen"
-                v.measured -> "mediaan over ${v.n} eerdere voorspellingen; grens ${"%.1f".format(ROOT, CriticalSpeed.MAX_WALK_FORWARD_MEDIAN_PCT)} %"
+                v.measured -> "mediaan over ${v.n} eerdere voorspellingen; grens ${Format.percent(CriticalSpeed.MAX_WALK_FORWARD_MEDIAN_PCT, 1)}"
                 else -> "${v.n} eerdere voorspellingen; minstens ${CriticalSpeed.MIN_WALK_FORWARD_PREDICTIONS} nodig"
             },
             "voorspellingsfout",
@@ -509,11 +508,11 @@ object PerformancePageBuilder {
                     c.usable, reason,
                     listOf(
                         Tile("Kritische snelheid", Format.paceFromSeconds(fit.csSecondsPerKm), "marge ${Format.paceFromSeconds(1000 / fit.csRangeMs.second, false)} – ${Format.paceFromSeconds(1000 / fit.csRangeMs.first, false)} /km", "cs", estimate = true),
-                        Tile("Reserve boven dat tempo (D′)", "%.0f m".format(ROOT, fit.dPrimeMeters), "grootteorde", "d-prime", estimate = true),
+                        Tile("Reserve boven dat tempo (D′)", Format.decimal(fit.dPrimeMeters, 0, unit = "m"), "grootteorde", "d-prime", estimate = true),
                         Tile("Hartslag bij dat tempo", nv(c.hrAtCs?.let { Format.hr(it) }), if (c.hrAtCs != null) "mediaan over ${c.hrAnchors} snelste stukken van 10-30 min" else "geen snelste stukken van 10-30 min", null),
                         errorTile,
                         garmin,
-                        Tile("Pasvorm (R²)", "%.3f".format(ROOT, fit.r2), "${c.quality.anchors} ankers over ${c.quality.distances} afstanden; R² alleen is niet genoeg", "anker"),
+                        Tile("Pasvorm (R²)", Format.decimal(fit.r2, 3), "${c.quality.anchors} ankers over ${c.quality.distances} afstanden; R² alleen is niet genoeg", "anker"),
                     ),
                     anchors, validation,
                 )
@@ -545,7 +544,7 @@ object PerformancePageBuilder {
         if (!c.enough) return ConsistencySection(false, "Nog te weinig geschiedenis: ${c.message}.", emptyList(), emptyList(), 0, 0)
         val a = c.shortWindow!!
         val b = c.longWindow!!
-        fun pctOf(v: Double) = "%.0f %%".format(ROOT, v * 100)
+        fun pctOf(v: Double) = Format.percent(v * 100, 0)
         fun weeksWithRun(w: Consistency.Window) = "${Math.round(w.shareWeeksWithRun * w.weeks)} van ${w.weeks} (${pctOf(w.shareWeeksWithRun)})"
         val rows = listOf(
             ConsistencyRow("Runs in totaal", null, "${a.runs}", "${b.runs}"),
@@ -581,10 +580,10 @@ object PerformancePageBuilder {
         val skipped = r.durabilitySkipped.entries.sortedByDescending { it.value }.joinToString(", ") { "${it.value} ${it.key}" }
         val skippedText = if (skipped.isEmpty()) "" else " Buiten de analyse: $skipped."
         val tiles = listOf(
-            Tile("EF na een uur (mediaan, $days dagen)", nv(Stats.median(at60)?.let { "%.0f %%".format(ROOT, 100 + it) }),
+            Tile("EF na een uur (mediaan, $days dagen)", nv(Stats.median(at60)?.let { Format.percent(100 + it, 0) }),
                 if (at60.isEmpty()) "geen lange stabiele runs" else "${at60.size} runs; 100 % = even efficiënt als in het basisblok", "duurzaamheid",
                 if (at60.size < MIN_DURABILITY_RUNS) Tone.NONE else lossTone(Stats.median(at60))),
-            Tile("EF na een uur (mediaan, alle runs)", nv(Stats.median(allAt60)?.let { "%.0f %%".format(ROOT, 100 + it) }), "${allAt60.size} runs", "duurzaamheid"),
+            Tile("EF na een uur (mediaan, alle runs)", nv(Stats.median(allAt60)?.let { Format.percent(100 + it, 0) }), "${allAt60.size} runs", "duurzaamheid"),
             Tile(
                 "Basisblok",
                 nv(when {
@@ -612,15 +611,15 @@ object PerformancePageBuilder {
             r.durabilityRows.take(20).map { d ->
                 val last = d.run.efRelativePct.lastOrNull()
                 DurabilityTableRow(
-                    d.id, PerfDates.day(d.date), d.name, "%.0f min".format(ROOT, d.minutes),
+                    d.id, PerfDates.day(d.date), d.name, Format.decimal(d.minutes, 0, unit = "min"),
                     when (d.run.baseline) {
                         DurabilityProfile.Baseline.LATE -> "20-30 min"
                         DurabilityProfile.Baseline.EARLY -> "10-20 min"
                         null -> "-"
                     },
-                    d.run.efChangeAt60Pct?.let { "%.0f %%".format(ROOT, 100 + it) } ?: PerformanceText.NO_MEASUREMENT,
+                    d.run.efChangeAt60Pct?.let { Format.percent(100 + it, 0) } ?: PerformanceText.NO_MEASUREMENT,
                     lossTone(d.run.efChangeAt60Pct),
-                    last?.let { "%.0f %%".format(ROOT, it) } ?: PerformanceText.NO_MEASUREMENT,
+                    last?.let { Format.percent(it, 0) } ?: PerformanceText.NO_MEASUREMENT,
                 )
             },
         )
@@ -634,7 +633,7 @@ object PerformancePageBuilder {
         fun med(f: (LongRun.Thirds) -> Double) = Stats.median(recent.map { f(it.thirds) })
         val tiles = listOf(
             Tile("Tempo laatste derde", nv(med { it.speedChangePct }?.let { speedText(it) }), "mediaan over ${recent.size} lange runs ($days dagen)", "lange-run"),
-            Tile("Hartslag laatste derde", nv(med { it.hrChangeBpm }?.let { "%+.0f bpm".format(ROOT, it) }), "tegenover het eerste derde", null),
+            Tile("Hartslag laatste derde", nv(med { it.hrChangeBpm }?.let { Format.decimal(it, 0, signed = true, unit = "bpm") }), "tegenover het eerste derde", null),
             Tile("Efficiëntie laatste derde", nv(med { it.efChangePct }?.let { PerformanceText.pct(it) }), "EF tegenover het eerste derde; dichter bij 0 = beter", "ef",
                 if (recent.isEmpty()) Tone.NONE else lossTone(med { it.efChangePct }, 5.0)),
         )
@@ -643,7 +642,7 @@ object PerformancePageBuilder {
         charts["lrDates"] = chrono.map { it.date.toString() }
         charts["lrIds"] = chrono.map { it.id }
         charts["lrNames"] = chrono.map { it.name }
-        charts["lrTitles"] = chrono.map { PerfDates.day(it.date) + " · " + it.name + " · " + "%.0f min".format(ROOT, it.minutes) }
+        charts["lrTitles"] = chrono.map { PerfDates.day(it.date) + " · " + it.name + " · " + Format.decimal(it.minutes, 0, unit = "min") }
         charts["lrEf"] = chrono.map { round1(it.thirds.efChangePct) }
         charts["lrHr"] = chrono.map { round1(it.thirds.hrChangeBpm) }
         return LongRunSection(
@@ -652,12 +651,12 @@ object PerformancePageBuilder {
             r.longRuns.take(20).map { l ->
                 val t = l.thirds
                 LongRunTableRow(
-                    l.id, PerfDates.day(l.date), l.name, "%.0f min".format(ROOT, l.minutes),
+                    l.id, PerfDates.day(l.date), l.name, Format.decimal(l.minutes, 0, unit = "min"),
                     speedText(t.speedChangePct), PerformanceText.toneOf(t.speedChangePct, true, 2.0),
-                    "%+.0f bpm".format(ROOT, t.hrChangeBpm),
+                    Format.decimal(t.hrChangeBpm, 0, signed = true, unit = "bpm"),
                     PerformanceText.pct(t.efChangePct), if (t.terrainDiffers) Tone.NONE else lossTone(t.efChangePct, 5.0),
-                    t.cadenceChangeSpm?.let { "%+.0f spm".format(ROOT, it) } ?: PerformanceText.NO_MEASUREMENT,
-                    "%.0f %%".format(ROOT, t.slowerShare * 100), !t.terrainDiffers,
+                    t.cadenceChangeSpm?.let { Format.decimal(it, 0, signed = true, unit = "spm") } ?: PerformanceText.NO_MEASUREMENT,
+                    Format.percent(t.slowerShare * 100, 0), !t.terrainDiffers,
                 )
             },
         )
@@ -665,8 +664,8 @@ object PerformancePageBuilder {
 
     private fun speedText(speedChangePct: Double) = when {
         abs(speedChangePct) < 0.5 -> "even snel"
-        speedChangePct > 0 -> "%.1f %% sneller".format(ROOT, speedChangePct)
-        else -> "%.1f %% trager".format(ROOT, -speedChangePct)
+        speedChangePct > 0 -> "${Format.percent(speedChangePct, 1)} sneller"
+        else -> "${Format.percent(-speedChangePct, 1)} trager"
     }
 
     // ------------------------------------------------------------ 10. intervals
@@ -702,7 +701,7 @@ object PerformancePageBuilder {
             IntervalTableRow(
                 i.id, PerfDates.day(i.date), i.name, s.signature ?: "gemengd", s.type.label, s.reps.size, PerformanceText.pace(avgSpeed(s)),
                 s.reps.map { rep -> RepBar(if (hi - lo < 1e-9) 100 else (35 + 65 * (rep.speed - lo) / (hi - lo)).toInt(), "rep ${rep.number}: ${Format.pace(rep.speed)}") },
-                s.paceFadePct?.let { if (abs(it) < 0.5) "gelijk" else if (it > 0) "%.1f %% trager".format(ROOT, it) else "%.1f %% sneller".format(ROOT, -it) } ?: PerformanceText.NO_MEASUREMENT,
+                s.paceFadePct?.let { if (abs(it) < 0.5) "gelijk" else if (it > 0) "${Format.percent(it, 1)} trager" else "${Format.percent(-it, 1)} sneller" } ?: PerformanceText.NO_MEASUREMENT,
                 when (val fade = s.paceFadePct) {
                     null -> Tone.NONE
                     else -> when {
@@ -711,8 +710,8 @@ object PerformancePageBuilder {
                         else -> Tone.GOOD
                     }
                 },
-                s.repPaceCvPct?.let { "%.1f %%".format(ROOT, it) } ?: PerformanceText.NO_MEASUREMENT,
-                s.hrTrendBpm?.let { "%+.0f bpm".format(ROOT, it) } ?: PerformanceText.NO_MEASUREMENT,
+                s.repPaceCvPct?.let { Format.percent(it, 1) } ?: PerformanceText.NO_MEASUREMENT,
+                s.hrTrendBpm?.let { Format.decimal(it, 0, signed = true, unit = "bpm") } ?: PerformanceText.NO_MEASUREMENT,
             )
         }
         return IntervalSection(groups, rows)
@@ -724,7 +723,7 @@ object PerformancePageBuilder {
         if (r.hrr.isEmpty()) return emptyList<Tile>() to "Niet beschikbaar: je hartslag wordt te weinig vaak opgeslagen (minder dan om de 5 seconden) om het herstel na 60 seconden te meten."
         val cold = r.hrr.sumOf { it.coldN }
         val tiles = r.hrr.map {
-            Tile("Rust: ${it.protocol.text}", nv(if (it.enough) "%.0f bpm".format(ROOT, it.medianHrr60) else "-"),
+            Tile("Rust: ${it.protocol.text}", nv(if (it.enough) Format.decimal(it.medianHrr60, 0, unit = "bpm") else "-"),
                 (if (it.enough) "mediane daling na 60 s, ${it.n} metingen" else "${it.n} metingen, minimum 10") +
                     if (it.coldN > 0) " (${it.coldN} bij kou)" else "", "hrr",
                 if (it.enough) Tone.NEUTRAL else Tone.NONE)

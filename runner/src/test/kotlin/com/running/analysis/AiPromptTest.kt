@@ -44,7 +44,7 @@ class AiPromptTest {
         )
         assertFalse(p.contains("rpm"), "cadence must never be labelled rpm")
         assertFalse(p.contains("NaN"))
-        assertFalse(Regex("""\d+\.\d bpm""").containsMatchIn(p), "HR must be whole bpm")
+        assertFalse(Regex("""\d+[.,]\d bpm""").containsMatchIn(p), "HR must be whole bpm")
     }
 
     @Test
@@ -55,7 +55,7 @@ class AiPromptTest {
         assertFalse(ctx.contains("VOLLEDIGE historiek"))
         assertTrue(ctx.contains("## 2. Totalen laatste 12 weken [berekend]"))
         assertTrue(ctx.contains("Aantal runs: 36"))               // the 200-day-old run is excluded
-        val weekLines = ctx.lines().filter { Regex("""^  \d{2}/\d{2}/\d{4}: \d+\.\d km$""").matches(it) }
+        val weekLines = ctx.lines().filter { Regex("""^  \d{2}/\d{2}/\d{4}: \d+,\d km$""").matches(it) }
         assertEquals(12, weekLines.size)
         assertTrue(ctx.contains("Gem. cadans: 168 spm"))          // 84 per foot -> 168
         assertTrue(ctx.contains("Gem. HR: 152 bpm"))              // 152.3 rounded
@@ -81,7 +81,7 @@ class AiPromptTest {
         val (s, _) = service()
         val p = s.buildNextTrainingPrompt(NextTrainingParams(distanceKm = 12.0, trainingType = "6x800m", goalTime = "1:45:00", notes = "zware benen"))
         assertCommonBlocks(p)
-        assertTrue(p.contains("Geplande training: 12.0 km"))
+        assertTrue(p.contains("Geplande training: 12,0 km"))
         assertTrue(p.contains("Type training (uit schema): 6x800m"))
         assertTrue(p.contains("Doeltijd: 1:45:00"))
         assertTrue(p.contains("Extra context/opmerkingen: zware benen"))
@@ -113,7 +113,7 @@ class AiPromptTest {
         assertTrue(p.contains("Efficiëntiefactor (EF) [berekend]"))
         assertTrue(p.contains("minimum voor een oordeel: 5"))
         assertTrue(p.contains("minimum voor een oordeel: 3"))
-        assertTrue(p.contains("km/week over 3.0 weken"))  // 21 days inclusive
+        assertTrue(p.contains("km/week over 3,0 weken"))  // 21 days inclusive
         assertFalse(p.contains("150 bpm"))
     }
 

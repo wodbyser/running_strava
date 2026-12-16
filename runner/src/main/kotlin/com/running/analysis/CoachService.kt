@@ -1,7 +1,6 @@
 package com.running.analysis
 
 import com.running.strava.analysis.performance.TerrainClass
-import java.util.Locale
 import com.running.strava.analysis.Format
 import com.running.strava.analysis.HrZones
 import com.running.strava.analysis.RunAggregates
@@ -76,7 +75,7 @@ class CoachService(
         }
 
         val longestRun = all.maxByOrNull { it.distance }
-        val longestRunStr = longestRun?.let { "%.2f km".format(Locale.ROOT, it.distance / 1000) } ?: "-"
+        val longestRunStr = longestRun?.let { Format.km(it.distance) } ?: "-"
         val totalDistance = all.sumOf { it.distance.toDouble() }
         val totalTime = all.sumOf { it.movingTime.toLong() }
 
@@ -104,7 +103,7 @@ class CoachService(
         val repTime = reps.sumOf { it.movingTime }
         val avgIntervalSpeed = if (repTime > 0) reps.sumOf { it.distance.toDouble() } / repTime else null
         val intervalPaceStr = Format.pace(avgIntervalSpeed)
-        val intervalFrequencyStr = if (intervalSessions.isNotEmpty()) "%.1fx/week".format(Locale.ROOT, intervalSessionsPerWeek) else "Geen"
+        val intervalFrequencyStr = if (intervalSessions.isNotEmpty()) Format.decimal(intervalSessionsPerWeek, 1, unit = "x/week") else "Geen"
 
         val profileType = when {
             avgElevPerKm >= 15 -> "Berggeit"
@@ -118,20 +117,20 @@ class CoachService(
 
         val description = buildString {
             append("<p><strong>$profileType</strong> <span class=\"text-muted\">(app-label op basis van vaste vuistregels)</span> &mdash; ")
-            append("Je loopt gemiddeld <strong>${"%.1f".format(Locale.ROOT, weeklyKm)} km</strong> per week ")
-            append("over <strong>${"%.1f".format(Locale.ROOT, runsPerWeek)}x</strong> per week. ")
+            append("Je loopt gemiddeld <strong>${Format.kmValue(weeklyKm, 1)}</strong> per week ")
+            append("over <strong>${Format.decimal(runsPerWeek, 1, unit = "x")}</strong> per week. ")
             append("Je gemiddelde tempo (totale afstand / totale tijd) is <strong>$paceStr</strong>")
             if (avgHr != null) append(" bij gemiddeld <strong>${Format.hr(avgHr)}</strong> (${agg.hrCount} van ${recent.size} runs met HR)")
             append(".</p>")
             append("<p>Je trainingsgebied is <strong>${terrainPref.lowercase()}</strong>")
-            if (avgCadence != null) append(" met een cadans van <strong>${"%.0f".format(Locale.ROOT, avgCadence)} spm</strong> (stappen per minuut, beide voeten)")
+            if (avgCadence != null) append(" met een cadans van <strong>${Format.decimal(avgCadence, 0, unit = "spm")}</strong> (stappen per minuut, beide voeten)")
             append(". Je langste run ooit is <strong>$longestRunStr</strong>. ")
             append("Je bent actief sinds <strong>$trainingSince</strong> ")
             append("met <strong>${all.size} runs</strong>, ")
-            append("<strong>${"%.0f".format(Locale.ROOT, totalDistance / 1000)} km</strong> ")
+            append("<strong>${Format.kmValue(totalDistance / 1000, 0)}</strong> ")
             append("en <strong>${Format.duration(totalTime)}</strong> (u:mm:ss) bewegingstijd in totaal.</p>")
             if (intervalSessions.isNotEmpty()) {
-                append("<p>De app herkende gemiddeld <strong>${"%.1f".format(Locale.ROOT, intervalSessionsPerWeek)}x</strong> per week ")
+                append("<p>De app herkende gemiddeld <strong>${Format.decimal(intervalSessionsPerWeek, 1, unit = "x")}</strong> per week ")
                 append("een intervaltraining (automatisch herkend uit rondes), met een gemiddeld reptempo van <strong>$intervalPaceStr</strong>.</p>")
             } else {
                 append("<p class=\"text-muted\">Geen intervaltrainingen herkend ($window; herkenning vereist rondes/laps).</p>")
@@ -143,12 +142,12 @@ class CoachService(
         return RunnerProfile(
             type = profileType,
             description = description,
-            weeklyVolume = "%.1f km".format(Locale.ROOT, weeklyKm),
-            frequency = "%.1fx/week".format(Locale.ROOT, runsPerWeek),
+            weeklyVolume = Format.kmValue(weeklyKm, 1),
+            frequency = Format.decimal(runsPerWeek, 1, unit = "x/week"),
             avgPace = paceStr,
             avgHr = Format.hr(avgHr),
-            avgCadence = avgCadence?.let { "%.0f spm".format(Locale.ROOT, it) } ?: "-",
-            totalDistance = "%.1f km".format(Locale.ROOT, totalDistance / 1000),
+            avgCadence = avgCadence?.let { Format.decimal(it, 0, unit = "spm") } ?: "-",
+            totalDistance = Format.kmValue(totalDistance / 1000, 1),
             totalTime = Format.duration(totalTime),
             totalRuns = all.size,
             trainingSince = trainingSince,

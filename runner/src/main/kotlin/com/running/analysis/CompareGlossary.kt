@@ -8,7 +8,7 @@ object CompareGlossary {
     private val list = listOf(
         Term(
             "ef", "Aerobe efficiëntie (EF)",
-            "Hoeveel meter je per hartslag aflegt, berekend over de hele rustige loop. 1.25 m betekent: elke hartslag brengt je " +
+            "Hoeveel meter je per hartslag aflegt, berekend over de hele rustige loop. 1,25 m betekent: elke hartslag brengt je " +
                 "gemiddeld 1,25 meter vooruit. Loop je sneller bij dezelfde hartslag, dan stijgt de EF. Terrein, warmte, " +
                 "vermoeidheid en de kwaliteit van je hartslagband beïnvloeden het cijfer.",
         ),
