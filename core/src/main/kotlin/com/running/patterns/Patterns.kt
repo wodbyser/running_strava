@@ -127,6 +127,10 @@ data class PatternFinding(
     val pValue: Double?,
     val pAdjusted: Double? = null,
     val effectG: Double? = null,
+    /** The practical relevance threshold of this pattern, in the unit of [unit]; shown so "below the threshold" has a number. */
+    val meaningful: Double? = null,
+    /** The same threshold in percent, for the patterns whose change the page shows as a percentage. */
+    val meaningfulPct: Double? = null,
     val equivalent: Boolean = false,
     /** True when this finding is a change worth showing (STRONG or INDICATION), not "no difference". */
     val detected: Boolean,
@@ -464,8 +468,10 @@ object PatternDetector {
             nB = b.size,
             pValue = conclusion.pValue,
             effectG = conclusion.effect.hedgesG,
+            meaningful = conclusion.meaningful,
+            meaningfulPct = conclusion.meaningfulPct,
             equivalent = conclusion.equivalent,
-            detected = evidence == Evidence.STRONG || evidence == Evidence.INDICATION,
+            detected = evidence.relevant,
             windowA = s.aWindow,
             windowB = s.bWindow,
             reason = guard.reason ?: if (evidence == Evidence.INSUFFICIENT) conclusion.reason else null,
@@ -498,10 +504,21 @@ object PatternDetector {
             // A strong finding based on an equivalence test (p close to 1) is not downgraded by Holm.
             val wasSignificant = f.pValue != null && f.pValue < Conclusions.ALPHA
             val downgraded = f.evidence == Evidence.STRONG && wasSignificant && p != null && p >= Conclusions.ALPHA
+            // A difference under the threshold also rests on a significant test: when that test does not survive the
+            // correction, there is no demonstrated difference left to report.
+            val smallLost = f.evidence == Evidence.BELOW_THRESHOLD && p != null && p >= Conclusions.ALPHA
             f.copy(
                 pAdjusted = p,
-                evidence = if (downgraded) Evidence.INDICATION else f.evidence,
-                caveats = if (downgraded) f.caveats + "Na correctie voor het aantal patronen blijft dit een indicatie." else f.caveats,
+                evidence = when {
+                    downgraded -> Evidence.INDICATION
+                    smallLost -> Evidence.NO_DIFFERENCE
+                    else -> f.evidence
+                },
+                caveats = when {
+                    downgraded -> f.caveats + "Na correctie voor het aantal patronen blijft dit een indicatie."
+                    smallLost -> f.caveats + "Na correctie voor het aantal patronen blijft er geen aantoonbaar verschil over."
+                    else -> f.caveats
+                },
             )
         }
     }

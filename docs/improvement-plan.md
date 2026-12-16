@@ -14,7 +14,6 @@ staat, wat ontbreekt en wat er moet gebeuren.
 | GAP-gecorrigeerde EF in de vergelijkingen | De trend op Prestaties, de periodevergelijking en de runvergelijking rekenen nog met gewone EF. GAP-EF bestaat en wordt per run en in Verklaringen gebruikt | 1.6 |
 | Trainingskalender | Er is een weekplanner (`/plan`, `/week`), geen maandkalender. "Verplaatst" bestaat bewust niet | 2.5 |
 | Hoogteverschillen in de wedstrijdpacing | Het pacingplan en de split-analyse zijn vlak; GAP bestaat wel | §4 |
-| Een verschil onder de relevantiedrempel | Een klein verschil onder de 3 %-drempel heet nu "geen verschil aangetoond"; een eigen woord is nog niet gekozen | 1.3 |
 | Getalnotatie met een komma | Alleen omgezet op de pagina's die opnieuw geschreven zijn; `Locale.ROOT` staat nog op ruim honderd plekken in `runner` | 3.6 |
 | Controle op de echte geschiedenis | Alleen 2.6 staat nog open: de belastingtegel toonde een overlappende vergelijkingsbasis. De fix staat in de code en is getest, maar nog niet op de draaiende app uitgerold | 2.6 |
 
@@ -214,10 +213,10 @@ conclusie.
 
 **Zeer hoge prioriteit --- Algoritme**
 
-**Status: geïmplementeerd (3 december 2026).** Er is één laag in `core` die alle conclusies
-classificeert: `com.running.evidence` met `Evidence` (de vier klassen), `Conclusions` (de regels) en
-`EvidenceStats` (de statistiek). Geen enkele pagina of service verzint nog een eigen drempel of
-vertrouwenswoord.
+**Status: geïmplementeerd (3 december 2026; vijfde klasse 16 december 2026).** Er is één laag in `core` die alle
+conclusies classificeert: `com.running.evidence` met `Evidence` (de vijf klassen), `Conclusions` (de regels),
+`EvidenceStats` (de statistiek) en `EvidenceText` (de ene formulering per klasse). Geen enkele pagina of service
+verzint nog een eigen drempel of vertrouwenswoord.
 
 -   `EvidenceStats` rekent met een echte t-verdeling (onvolledige bètafunctie), dus de p-waarden zijn
     geen normaalbenadering. Welch t-test met Welch-Satterthwaite-vrijheidsgraden, Hedges' g (met
@@ -245,11 +244,45 @@ vertrouwenswoord.
     (`minRecoveryEquivalence`). Geen bewijs voor een afwijking is niet genoeg; bij te weinig metingen
     zegt de pagina "onvoldoende data" en valt `SessionReadiness` terug op de vaste 2/3 dagen.
 -   De taper-correlatie op de wedstrijdpagina krijgt dezelfde klassen en een permutatie-p.
--   Uitleg in gewone taal: het begrip "bewijs" staat in de begrippenlijst (sterk bewijs, indicatie,
-    geen verschil, onvoldoende data, Holm, TOST). De waarschuwing "Verband, geen oorzaak." blijft.
+-   Uitleg in gewone taal: het begrip "bewijs" staat in de begrippenlijst (sterk bewijs, indicatie, klein verschil
+    onder de drempel, geen verschil, onvoldoende data, Holm, TOST). De waarschuwing "Verband, geen oorzaak." blijft.
 -   De kop van `/compare` laat een indicatie niet meer verdwijnen achter een "geen verschil" aan de
     andere kant; de woordenlijst van `/performance` en `/compare` ("Gunstig, stabiel, onzeker") is
     herschreven naar de vier klassen, zodat de uitleg bij het cijfer hetzelfde zegt als de pagina.
+
+**Vijfde klasse: een verschil onder de drempel (16 december 2026).** Een significante toets onder de
+relevantiedrempel heette "geen verschil aangetoond", en dat was te streng: er ís een verschil, alleen te klein om
+"verbeterd" of "verslechterd" te noemen. De statistiek is niet veranderd (Welch, Hedges' g, TOST, Holm en alle
+minimum-aantallen en drempels blijven gelijk); alleen de classificatie en de tekst zijn uitgebreid. De regel in
+`Conclusions.classify`, in deze volgorde:
+
+1.  significant, op of boven de drempel, minstens 5 per kant en |g| ≥ 0,2 → **sterk bewijs**;
+2.  op of boven de drempel zonder die steun → **indicatie**;
+3.  bevestigt de equivalentietoets (TOST) dat het verschil binnen de band blijft → **geen verschil**, met
+    `equivalent = true`; dat is de enige bevestigende "binnen je norm"-claim;
+4.  significant, maar onder de drempel en zonder bevestigde band → **klein verschil, onder de drempel**
+    (`Evidence.BELOW_THRESHOLD`): meetbaar, geen verbetering of achteruitgang, en een betekenisvol verschil is met
+    deze data ook niet uit te sluiten;
+5.  al het andere → **geen verschil aangetoond**: de data laten geen verschil zien dat boven het toeval uitkomt, en
+    dat is geen bewijs dat er niets veranderde.
+
+Een positieve puntschatting wordt dus nooit als verbetering gelezen, een niet-significante toets nooit als
+gelijkwaardigheid. `Conclusion` draagt de drempel mee (`meaningful`, en `meaningfulPct` waar de pagina procenten
+toont), zodat "onder de drempel" overal hetzelfde getal noemt. `EvidenceText` schrijft de vijf klassen één keer uit,
+inclusief de vraag of de onzekerheidsmarge over de drempel heen reikt (`EvidenceText.intervalCrossesThreshold`).
+
+Doorgetrokken naar de pagina's: `EfVerdict.Status.BELOW_THRESHOLD` (en dus `/performance`, `/compare`, `/blocks`),
+`Direction.BELOW_THRESHOLD` (`DifferenceTrend` voor drift, ontkoppeling en duurzaamheid, plus de conditie-indicator),
+de `FatigueGroup`-tabel en de ochtend- en herstelcellen op `/load/response`, de patronen op `/patterns`, de
+AI-promptregel en de begrippenlijsten van `/load/response`, `/performance`, `/compare` en `/patterns`. Op
+`/load/response` staat de marge erbij: reikt die over de drempel, dan zegt de cel dat een betekenisvol verschil niet
+uit te sluiten is. `/deviations` is niet gewijzigd: die pagina toont alleen afwijkingen die de drempel al passeren.
+Nieuwe tests in `ConclusionsTest` dekken +2,9 % met te weinig metingen (onvoldoende data), +2,9 % met genoeg
+metingen (klein verschil), +3,5 % met te weinig metingen, een betekenisvol én bevestigd verschil (sterk bewijs), een
+bevestigde band via TOST, ontbrekende waarnemingen, en het geval van 3 december 2026 (+2,9 %, marge +2,1 tot +4,5 %,
+n = 70). `ModelsTest` en `SteadyAndDriftTest` zijn bijgewerkt: +2,5 % met vijf sessies heet nu "klein verschil"
+(geen "geen verschil"), en een consistente +0,5 bij een drempel van 1,0 blijft "geen verschil" omdat de
+equivalentietoets daar de band wél bevestigt. Core- en runner-tests groen.
 -   Tests: nieuw `EvidenceStatsTest` en `ConclusionsTest` (t-verdeling, Hedges' g, Holm, TOST, de vier
     klassen, 3 tegen 3 = indicatie); `ModelsTest`, `ResponseTest` en `LoadControllerTest` bijgewerkt.
     Core- en runner-tests groen.
@@ -263,10 +296,13 @@ rustdag en na een zware training, en de vertraging van 2 weken). De visuele cont
 (`ui-guidelines.md` §7) is op 16 december 2026 alsnog uitgevoerd op `/performance`, `/compare`, `/load/response`,
 `/blocks` en `/race/history`, op 1280 en 375 px in licht en donker; de pagina's en oordelen renderen correct.
 
-Openstaand besluit: op `/load/response` heet +2,1 % efficiëntie bij "alle herstelwaarden binnen je norm" (marge +0,5
-tot +3,4 %, n = 119; 16 december 2026) "geen verschil aangetoond", omdat de app 3 % als grens voor "betekenisvol"
-gebruikt. Bij de controle van 3 december 2026 was dat +2,9 % (marge +2,1 tot +4,5 %, n = 70). Dat is streng; de vraag
-is of zo'n geval apart benoemd moet worden ("kleiner dan de drempel van 3 %") in plaats van als "geen verschil".
+**Besluit (16 december 2026): een eigen woord, geen andere statistiek.** Op `/load/response` heette +2,1 %
+efficiëntie bij "alle herstelwaarden binnen je norm" (marge +0,5 tot +3,4 %, n = 119) "geen verschil aangetoond",
+omdat de app 3 % als grens voor "betekenisvol" gebruikt; bij de controle van 3 december 2026 was dat +2,9 % (marge
++2,1 tot +4,5 %, n = 70). Zo'n geval heeft nu een eigen klasse: **klein verschil, onder de drempel**. De puntschatting
+en de marge blijven staan; de cel zegt erbij of een betekenisvol verschil met deze data uit te sluiten is (bij +2,1 tot
++4,5 % niet). Alleen wanneer de equivalentietoets de band bevestigt, zegt de app "aangetoond binnen de band". Zie de
+uitwerking hierboven.
 
 Ik vind dit een van de interessantste verbeteringen die je kunt maken.
 
@@ -910,7 +946,9 @@ gedetecteerd en op één pagina gezet: `/patterns` (lezen only, berekend op aanv
 - **Daarna het bewijs.** Alle conclusies lopen door de ene bewijsdlaag (`Conclusions.compare` /
   `compareAbsolute`: Welch t-test plus de praktische drempel en, waar van toepassing, de equivalentietoets). De
   drempels staan één keer in `PatternConfig`: 3 % efficiëntie, 2 bpm hartslag, 1 bpm hartslagherstel, 2
-  procentpunt lange runs, 10 % volume. De app toont dezelfde vier klassen als de andere analysepagina's.
+  procentpunt lange runs, 10 % volume. De app toont dezelfde vijf klassen als de andere analysepagina's; een
+  significant verschil onder de drempel zakt naar "klein verschil, onder de drempel" en een verschil dat de
+  Holm-correctie niet overleeft naar "geen verschil aangetoond".
 - **Zes patronen samen.** De p-waarden worden met Holm gecorrigeerd over de zes patronen. Een patroon dat die
   correctie niet doorstaat, zakt naar "indicatie" en wordt nooit sterk bewijs.
 - **Herstel na intervallen** vergelijkt alleen trainingen met dezelfde intervalopbouw en hetzelfde
@@ -1110,7 +1148,7 @@ Getest in `core/.../race/GoalEvolutionTest.kt`, `runner/.../analysis/RaceService
 geen oordeelwoorden in de tekst). Core- en runner-tests zijn groen. Nog te doen volgens `ui-guidelines.md` §7: de
 pagina op echte data in een browser bekijken; dat kan alleen op de machine met de echte database.
 
-**Openstaand (16 december 2026):** bij die controle bleek de tegel "Belasting laatste 7 dagen" te vergelijken met een
+**(16 december 2026):** bij die controle bleek de tegel "Belasting laatste 7 dagen" te vergelijken met een
 gemiddelde week die de laatste 7 dagen zelf meerekende, waardoor elk verschil kleiner leek dan het is. `RaceWeek.loadPct`
 (`core/.../race/Readiness.kt`) gebruikt nu dezelfde niet-overlappende basis als `/load`
 (`Rolling.baselineBefore`), met dezelfde regel dat de 7 dagen volledig bekend moeten zijn. De tegeltekst op
@@ -2257,7 +2295,7 @@ Naast de grote veranderingen hierboven zou ik deze zaken zeker meenemen.
 
 Belangrijke voorwaarde: controleer eerst of deze problemen nog bestaan in de huidige code. Sommige onderdelen kunnen ondertussen al gedeeltelijk of volledig geïmplementeerd zijn.
 
-**Stand per 15 december 2026 (gecontroleerd in de code).**
+**Stand per 16 december 2026 (gecontroleerd in de code).**
 
 Afgerond:
 
@@ -2273,6 +2311,9 @@ Afgerond:
 -   **Trainingsvergelijking**: alleen voldoende vergelijkbare trainingen (`ComparableRuns.MIN_MATCHES`, sessietype,
     terrein, temperatuur).
 -   **Statistiek**: Welch, Hedges' g, TOST en Holm in `com.running.evidence` (1.3).
+-   **Evidence onder de drempel**: een significant verschil onder de relevantiedrempel heeft een eigen klasse
+    ("klein verschil, onder de drempel") met de drempel en de marge erbij, op alle pagina's die een oordeel geven
+    (16 december 2026, zie 1.3).
 -   **Weekvolume**: `Consistency.analyze` rekent alleen met volledige weken.
 -   **Wedstrijd**: recency-weging, dubbele ankers eruit, foutmarges per afstand en de persoonlijke exponent achter een
     poort (1.4).
@@ -2282,8 +2323,6 @@ Nog open:
 -   **GAP-EF** in de prestatievergelijkingen (1.6).
 -   **Racepacing**: `PacePlan` en `Pacing.halves` zijn vlak; alleen de runanalyse kent GAP. Hoogteverschillen in de
     pacingbeoordeling zouden een nieuwe GAP-gebaseerde splitsing vragen, met dezelfde formule als `GradeAdjusted`.
--   **Evidence onder de drempel**: een verschil kleiner dan de relevantiedrempel heet nu "geen verschil aangetoond"
-    (openstaand besluit in 1.3).
 
 # 5. Wat zou ik als eerste implementeren?
 
@@ -2314,8 +2353,8 @@ met onderaan wat er precies ontbreekt.*
 -   [x] Hersteldetectie verbeteren (4 december 2026, zie 1.7).
 -   [x] Wedstrijdvoorspelling verbeteren (4 december 2026, zie 1.4).
 -   [x] Trainingsbelasting verder personaliseren (7 december 2026, zie 1.5).
--   [ ] Een verschil onder de relevantiedrempel een eigen woord geven: nu heet +2,9 % efficiëntie "geen verschil
-    aangetoond" (openstaand besluit in 1.3).
+-   [x] Een verschil onder de relevantiedrempel een eigen woord geven (16 december 2026, zie 1.3: "klein verschil,
+    onder de drempel", met de drempel en de onzekerheidsmarge erbij).
 
 ## Fase 3 --- Frontend
 

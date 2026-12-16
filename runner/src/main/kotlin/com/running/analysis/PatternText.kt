@@ -6,6 +6,7 @@ import com.running.patterns.Comparability
 import com.running.patterns.PatternFinding
 import com.running.patterns.PatternKey
 import com.running.patterns.PatternReport
+import com.running.patterns.PatternUnit
 import com.running.strava.analysis.Format
 import java.util.Locale
 
@@ -35,6 +36,8 @@ data class PatternPage(
     val cards: List<PatternCard>,
     val strong: Int,
     val indications: Int,
+    /** A measured change under the practical threshold: not "no difference", not a detected pattern either. */
+    val belowThreshold: Int,
     val neutral: Int,
     val notJudged: Int,
     val chart: List<PatternChartPoint>,
@@ -66,11 +69,14 @@ object PatternGlossary {
             page = "/patterns",
         ),
         Term(
-            "bewijs", "Sterk bewijs, indicatie, geen verschil",
+            "bewijs", "Sterk bewijs, indicatie, klein verschil, geen verschil",
             "Sterk bewijs: het verschil is groter dan de drempel, groter dan de normale schommeling tussen je trainingen én statistisch " +
                 "aangetoond met genoeg trainingen aan beide kanten. Indicatie: er lijkt een verschil, maar er is nog te weinig data of te " +
-                "veel schommeling. Geen verschil aangetoond: de data ondersteunen geen betekenisvolle verandering; dat is geen bewijs dat " +
-                "er niets veranderde. Onvoldoende data: er zijn te weinig vergelijkbare trainingen.",
+                "veel schommeling. Klein verschil: de toets laat een verschil zien, maar het blijft onder de drempel van dat patroon " +
+                "(3 % voor efficiëntie, 2 bpm voor hartslag bij hetzelfde tempo, 1 bpm voor hartslagherstel, 2 procentpunt voor de lange " +
+                "duurloop); dat is meetbaar, maar geen verandering die ertoe doet. Geen verschil aangetoond: de data ondersteunen geen " +
+                "betekenisvolle verandering; dat is geen bewijs dat er niets veranderde. Onvoldoende data: er zijn te weinig vergelijkbare " +
+                "trainingen.",
             page = "/patterns",
         ),
         Term(
@@ -106,6 +112,7 @@ object PatternPageBuilder {
         val cards = r.findings.map { card(it) }
         val strong = r.findings.count { it.detected && it.evidence == Evidence.STRONG }
         val indications = r.findings.count { it.detected && it.evidence == Evidence.INDICATION }
+        val small = r.findings.count { it.evidence == Evidence.BELOW_THRESHOLD }
         val neutral = r.findings.count { it.evidence == Evidence.NO_DIFFERENCE }
         val notJudged = r.findings.count { it.evidence == Evidence.INSUFFICIENT }
         val headline = when {
@@ -113,6 +120,8 @@ object PatternPageBuilder {
             strong > 1 -> "De app vond $strong duidelijke veranderingen in je training."
             indications == 1 -> "De app ziet één indicatie van een verandering, nog geen sterk bewijs."
             indications > 1 -> "De app ziet $indications indicaties van een verandering, nog geen sterk bewijs."
+            // A measured change under the threshold must not read as "nothing changed".
+            small > 0 -> "De app zag alleen verschillen die kleiner zijn dan de drempel die ertoe doet."
             neutral > 0 -> if (notJudged > 0) {
                 "Geen betekenisvolle verandering aangetoond waar de app genoeg vergelijkbare trainingen had; " +
                     "voor de andere patronen was er te weinig bruikbare data."
@@ -130,6 +139,7 @@ object PatternPageBuilder {
             cards = cards,
             strong = strong,
             indications = indications,
+            belowThreshold = small,
             neutral = neutral,
             notJudged = notJudged,
             chart = r.points.map { PatternChartPoint(it.date.toString(), it.efMetres, it.activityId, PerfDates.day(it.date), it.inRecent) },
@@ -158,8 +168,9 @@ object PatternPageBuilder {
 
     private fun tone(f: PatternFinding): Tone {
         if (f.evidence == Evidence.INSUFFICIENT || f.comparability == Comparability.NOT_COMPARABLE) return Tone.NONE
-        if (f.evidence == Evidence.NO_DIFFERENCE) return Tone.NEUTRAL
         if (f.evidence == Evidence.INDICATION) return Tone.UNCERTAIN
+        // Neither "no difference shown" nor a difference under the threshold is good or bad news.
+        if (!f.evidence.relevant) return Tone.NEUTRAL
         val favourable = when (f.key) {
             PatternKey.EFFICIENCY, PatternKey.AFTER_REST, PatternKey.INTERVAL_RECOVERY, PatternKey.LONG_RUN -> f.direction == EffectDirection.HIGHER
             PatternKey.HR_AT_SPEED -> f.direction == EffectDirection.LOWER
@@ -218,7 +229,19 @@ object PatternPageBuilder {
                 else -> "rust vooraf maakte je tempo bij dezelfde hartslag niet duidelijk anders."
             }
         }
-        return if (f.evidence == Evidence.INDICATION) "Indicatie: $sentence" else sentence.replaceFirstChar { it.uppercase() }
+        val threshold = when (f.unit) {
+            PatternUnit.PERCENT, PatternUnit.KM_PER_WEEK -> f.meaningfulPct?.let { "${one(it)} %" }
+            PatternUnit.BPM -> f.meaningful?.let { "${one(it)} bpm" }
+            PatternUnit.PERCENT_POINT -> f.meaningful?.let { "${one(it)} procentpunt" }
+        }
+        return when (f.evidence) {
+            // A measured change under the threshold must not read as a verdict on the runner's form.
+            Evidence.BELOW_THRESHOLD -> "Klein verschil: $sentence Dat blijft onder de drempel van " +
+                (threshold ?: "wat de app als betekenisvol beschouwt") +
+                ", dus de app noemt het geen verbetering of achteruitgang; een betekenisvol verschil is met deze data ook niet uit te sluiten."
+            Evidence.INDICATION -> "Indicatie: $sentence"
+            else -> sentence.replaceFirstChar { it.uppercase() }
+        }
     }
 
     private fun detail(f: PatternFinding): String = when (f.key) {

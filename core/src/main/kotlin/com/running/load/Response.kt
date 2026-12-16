@@ -72,7 +72,8 @@ object ResponseStats {
 
     /**
      * The shared group rule (design 2.3): a difference only when the t-test is significant and the bootstrap
-     * interval excludes 0. Never "no difference" from a non-significant test alone; [evidence] keeps the nuance.
+     * interval excludes 0. Never "no difference" from a non-significant test alone; the evidence class comes from the
+     * one evidence layer ([Conclusions.fromInterval]) and keeps the nuance.
      */
     fun verdict(n: Int, interval: LoadStats.Interval?, pValue: Double?, minN: Int): Verdict = when {
         n < minN || interval == null -> Verdict.INSUFFICIENT
@@ -80,22 +81,19 @@ object ResponseStats {
         else -> Verdict.NOT_CLEAR
     }
 
-    fun evidence(n: Int, interval: LoadStats.Interval?, pValue: Double?, minN: Int, meaningful: Double = MEANINGFUL_SD): Evidence = when {
-        n < minN || interval == null -> Evidence.INSUFFICIENT
-        pValue != null && pValue < Conclusions.ALPHA && interval.excludesZero && abs(interval.median) >= meaningful -> Evidence.STRONG
-        abs(interval.median) >= meaningful || (pValue != null && pValue < Conclusions.ALPHA) -> Evidence.INDICATION
-        else -> Evidence.NO_DIFFERENCE
-    }
-
     fun summarize(z: List<Double>, diff: List<Double>, morning: Int, minN: Int, cfg: LoadConfig): MorningStat {
         val ci = LoadStats.bootstrapMedian(z, cfg.resamples, cfg.seed)
         val t = EvidenceStats.oneSample(z)
         val p = t?.pValue
         val eq = if (z.size >= minN) EvidenceStats.tostOneSample(z, EQUIVALENCE_SD) else null
+        val conclusion = Conclusions.fromInterval(
+            n = z.size, estimate = ci?.median, pValue = p, intervalExcludesZero = ci?.excludesZero == true,
+            minN = minN, meaningful = MEANINGFUL_SD, effectSize = EvidenceStats.standardizedMean(z), equivalenceP = eq,
+        )
         return MorningStat(
             morning, z.size, ci?.median, ci?.low, ci?.high, LoadStats.median(diff),
             verdict(z.size, ci, p, minN), p, EvidenceStats.standardizedMean(z),
-            evidence(z.size, ci, p, minN), eq != null && eq < Conclusions.ALPHA,
+            conclusion.evidence, conclusion.equivalent,
         )
     }
 }
@@ -319,10 +317,14 @@ object RestDays {
                 }
                 val ci = LoadStats.bootstrapMedian(values, cfg.resamples, cfg.seed)
                 val p = EvidenceStats.oneSample(values)?.pValue
+                val conclusion = Conclusions.fromInterval(
+                    n = values.size, estimate = ci?.median, pValue = p, intervalExcludesZero = ci?.excludesZero == true,
+                    minN = cfg.minRestDays, meaningful = m.meaningful, effectSize = EvidenceStats.standardizedMean(values),
+                )
                 RestChange(
                     m, values.size, ci?.median, ci?.low, ci?.high,
                     ResponseStats.verdict(values.size, ci, p, cfg.minRestDays), p,
-                    ResponseStats.evidence(values.size, ci, p, cfg.minRestDays, meaningful = m.meaningful),
+                    conclusion.evidence,
                 )
             }
             RestGroup(k, list.size, list.count { d -> byDay[d].orEmpty().any { !it.isRun } || d in otherActivityDays },

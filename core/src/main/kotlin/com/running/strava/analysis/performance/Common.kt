@@ -45,6 +45,8 @@ data class PerformanceConfig(
 enum class Direction(val text: String) {
     HIGHER("hoger"),
     LOWER("lager"),
+    /** A measured difference under the practical threshold: not nothing, but not an improvement or a decline either. */
+    BELOW_THRESHOLD("klein verschil, onder de drempel"),
     STABLE("geen verschil aangetoond"),
     UNCERTAIN("indicatie"),
     INSUFFICIENT("onvoldoende data"),
@@ -77,8 +79,9 @@ object Stats {
 
 /**
  * Verdict on the difference of per-run values (percentage points, bpm) between an earlier window A and a recent
- * window B, through the one evidence layer. APP HEURISTIC. A difference inside the practical [threshold] is stable;
- * a difference beyond it is only strong evidence with enough observations and a significant Welch t-test.
+ * window B, through the one evidence layer. APP HEURISTIC. A difference beyond the practical [threshold] is only
+ * strong evidence with enough observations and a significant Welch t-test; a significant difference that stays under
+ * the threshold is BELOW_THRESHOLD ("measured, not meaningful"), and STABLE means no difference was shown at all.
  */
 object DifferenceTrend {
     data class Result(
@@ -101,6 +104,7 @@ object DifferenceTrend {
             Evidence.INSUFFICIENT -> Direction.INSUFFICIENT
             Evidence.STRONG -> if (conclusion.direction == EffectDirection.HIGHER) Direction.HIGHER else Direction.LOWER
             Evidence.NO_DIFFERENCE -> Direction.STABLE
+            Evidence.BELOW_THRESHOLD -> Direction.BELOW_THRESHOLD
             Evidence.INDICATION -> Direction.UNCERTAIN
         }
         return Result(

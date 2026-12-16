@@ -65,8 +65,10 @@ object EfficiencyFactor {
  * - a Welch t-test (correct degrees of freedom) with a difference of at least [THRESHOLD_PCT] % and a Hedges' g of
  *   at least 0.2 → IMPROVED / DECLINED, but only with at least [Conclusions.STRONG_MIN_PER_SIDE] sessions per period;
  *   below that it stays an indication (UNCERTAIN), however clean the numbers look;
- * - when the pooled and per-session change both stay inside ±[THRESHOLD_PCT] % → STABLE (no meaningful change shown,
- *   which is not the same as proven equal);
+ * - a statistically detectable change that stays inside ±[THRESHOLD_PCT] % → BELOW_THRESHOLD: measured, but too
+ *   small to call an improvement or a decline (never STABLE, because a difference was shown);
+ * - when the pooled and per-session change both stay inside ±[THRESHOLD_PCT] % without a significant test → STABLE
+ *   (no meaningful change shown, which is not the same as proven equal);
  * - everything else is UNCERTAIN with [Evidence.INDICATION].
  */
 object EfVerdict {
@@ -74,7 +76,7 @@ object EfVerdict {
     const val MIN_EASY_RUNS = 5
     const val MIN_INTERVAL_SESSIONS = 3
 
-    enum class Status { INSUFFICIENT_DATA, STABLE, UNCERTAIN, IMPROVED, DECLINED }
+    enum class Status { INSUFFICIENT_DATA, STABLE, BELOW_THRESHOLD, UNCERTAIN, IMPROVED, DECLINED }
 
     data class Result(
         val status: Status,
@@ -111,6 +113,8 @@ object EfVerdict {
             abs(change) > THRESHOLD_PCT && abs(sessionChange ?: 0.0) > THRESHOLD_PCT
         val status = when {
             strong -> if (sessionDiff!! > 0) Status.IMPROVED else Status.DECLINED
+            conclusion.evidence == Evidence.BELOW_THRESHOLD && agree && change != null && abs(change) <= THRESHOLD_PCT &&
+                abs(sessionChange ?: 0.0) <= THRESHOLD_PCT -> Status.BELOW_THRESHOLD
             conclusion.evidence == Evidence.NO_DIFFERENCE && agree && change != null && abs(change) <= THRESHOLD_PCT &&
                 abs(sessionChange ?: 0.0) <= THRESHOLD_PCT -> Status.STABLE
             else -> Status.UNCERTAIN

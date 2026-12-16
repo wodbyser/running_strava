@@ -192,6 +192,8 @@ object ComparisonPage {
             intDown -> "Intervallen minder snel bij dezelfde hartslag"
             // An indication on one side must not disappear behind a "no difference" on the other side.
             easy == EfVerdict.Status.UNCERTAIN || interval == EfVerdict.Status.UNCERTAIN -> "Een indicatie van verschil, nog geen bewijs"
+            // Same for a measured difference under the threshold: it is not "no difference".
+            easy == EfVerdict.Status.BELOW_THRESHOLD || interval == EfVerdict.Status.BELOW_THRESHOLD -> "Klein verschil, onder de drempel"
             easy == EfVerdict.Status.STABLE || interval == EfVerdict.Status.STABLE -> "Geen verschil aangetoond"
             else -> "Nog te weinig data voor een oordeel"
         }
@@ -298,6 +300,8 @@ object ComparisonPage {
         EfVerdict.Status.INSUFFICIENT_DATA ->
             "Te weinig data voor een oordeel: minstens $min per periode nodig, nu $nA en $nB $unit met hartslag."
         EfVerdict.Status.STABLE -> "Geen verschil aangetoond: de verandering blijft binnen de band van ±${EfVerdict.THRESHOLD_PCT.toInt()} %. Dat is geen bewijs dat er niets veranderde."
+        EfVerdict.Status.BELOW_THRESHOLD -> "Een klein verschil: de verandering is meetbaar, maar blijft onder de drempel van ±${EfVerdict.THRESHOLD_PCT.toInt()} %. " +
+            "Daarom noemt de app dit geen verbetering of verslechtering, en de equivalentietoets bevestigt de band niet."
         EfVerdict.Status.UNCERTAIN -> "Een indicatie van een verschil, maar nog niet genoeg bewijs: te weinig sessies of te veel spreiding voor 'verbeterd' of 'verslechterd'."
         EfVerdict.Status.IMPROVED -> "Hoger in periode B dan in periode A: sterk bewijs na een Welch t-test met genoeg sessies."
         EfVerdict.Status.DECLINED -> "Lager in periode B dan in periode A: sterk bewijs na een Welch t-test met genoeg sessies."
@@ -306,6 +310,7 @@ object ComparisonPage {
     private fun pill(status: EfVerdict.Status): String = when (status) {
         EfVerdict.Status.IMPROVED -> "verbeterd"
         EfVerdict.Status.DECLINED -> "verslechterd"
+        EfVerdict.Status.BELOW_THRESHOLD -> "klein verschil"
         EfVerdict.Status.STABLE -> "geen verschil"
         EfVerdict.Status.UNCERTAIN -> "indicatie"
         EfVerdict.Status.INSUFFICIENT_DATA -> "te weinig data"

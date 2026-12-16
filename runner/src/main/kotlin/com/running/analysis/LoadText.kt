@@ -86,7 +86,8 @@ object LoadGlossary {
         Term(
             "marge", "Onzekerheidsmarge",
             "Een verschil is maar echt als het groter is dan het toeval. De app berekent daarom een marge (een zogeheten bootstrap-interval, 95 %). " +
-                "Zit het getal 0 in die marge, dan is er geen betekenisvol verschil aangetoond (dat is niet hetzelfde als bewijs dat er niets veranderde). Hoe minder trainingen, hoe breder de marge.",
+                "Zit het getal 0 in die marge, dan is er geen betekenisvol verschil aangetoond (dat is niet hetzelfde als bewijs dat er niets veranderde). Hoe minder trainingen, hoe breder de marge. " +
+                "Blijft het verschil zelf onder de drempel maar reikt de marge erboven, dan zegt de app 'klein verschil, onder de drempel': meetbaar, maar een betekenisvol verschil is niet uit te sluiten.",
             R,
         ),
         Term(
@@ -124,10 +125,12 @@ object LoadGlossary {
             R,
         ),
         Term(
-            "bewijs", "Sterk bewijs, indicatie of onvoldoende data",
+            "bewijs", "Sterk bewijs, indicatie, klein verschil of onvoldoende data",
             "De app oordeelt pas 'sterk bewijs' als er genoeg metingen zijn, het verschil groot genoeg is om ertoe te doen én een statistische toets (Welch t-test) " +
-                "het verschil bevestigt. Zijn er te weinig metingen of is de spreiding te groot, dan blijft het bij 'indicatie'. 'Geen verschil' betekent dat de data " +
-                "geen betekenisvolle verandering laten zien, niet dat er zeker geen verschil is. Alleen als een equivalentietoets aantoont dat een waarde binnen je band blijft, " +
+                "het verschil bevestigt. Zijn er te weinig metingen of is de spreiding te groot, dan blijft het bij 'indicatie'. 'Klein verschil, onder de drempel' betekent " +
+                "dat de toets wel een verschil laat zien, maar dat het kleiner is dan de drempel die de app als betekenisvol beschouwt (0,5 SD voor de ochtendwaarden, " +
+                "3 % voor de efficiëntie): dat is geen verbetering en geen achteruitgang. 'Geen verschil' betekent dat de data geen verschil laten zien dat boven het toeval " +
+                "uitkomt, niet dat er zeker geen verschil is. Alleen als een equivalentietoets aantoont dat een waarde binnen je band blijft, " +
                 "zegt de app dat je weer binnen je norm bent. Bij veel vergelijkingen tegelijk corrigeert de app voor toeval (Holm).",
             R,
         ),

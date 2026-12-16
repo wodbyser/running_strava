@@ -18,12 +18,14 @@ object CompareGlossary {
                 "De app vergelijkt rustige weglopen met hartslag en intervalsessies met hartslag uit beide periodes.",
         ),
         Term(
-            "oordeel", "Sterk bewijs, indicatie, onvoldoende data",
+            "oordeel", "Sterk bewijs, indicatie, klein verschil of onvoldoende data",
             "De app geeft pas een oordeel vanaf 5 rustige lopen of 3 intervalsessies met hartslag per periode. Het verschil moet " +
                 "groter zijn dan 3 % én groter dan de normale schommeling tussen je trainingen, en een statistische toets moet het " +
                 "bevestigen: dan pas heet het 'sterk bewijs'. Zijn er te weinig trainingen of schommelen ze te veel, dan blijft het bij " +
-                "een 'indicatie'. 'Geen verschil aangetoond' betekent dat de verandering binnen de band blijft; dat is geen bewijs dat " +
-                "er niets veranderde. Alle drempels zijn voorstellen van de app, niet wetenschappelijk vastgelegd.",
+                "een 'indicatie'. 'Klein verschil, onder de drempel' betekent dat de toets een verschil laat zien dat kleiner is dan 3 %: " +
+                "meetbaar, maar geen verbetering of verslechtering. 'Geen verschil aangetoond' betekent dat de data geen verschil laten zien " +
+                "dat boven het toeval uitkomt; dat is geen bewijs dat er niets veranderde. Alleen een equivalentietoets mag zeggen dat je " +
+                "binnen de band bleef. Alle drempels zijn voorstellen van de app, niet wetenschappelijk vastgelegd.",
         ),
         // Reuse the existing explanation of how the app recognises a session type.
         PerformanceGlossary.terms.getValue("sessietype"),

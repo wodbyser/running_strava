@@ -3,6 +3,7 @@ package com.running.analysis
 import com.running.evidence.Conclusions
 import com.running.evidence.Evidence
 import com.running.evidence.EvidenceStats
+import com.running.evidence.EvidenceText
 import com.running.load.*
 import java.util.Locale
 import kotlin.math.abs
@@ -52,12 +53,15 @@ object LoadResponsePageBuilder {
     private fun classLabel(e: Evidence) = when (e) {
         Evidence.STRONG -> " · sterk bewijs"
         Evidence.INDICATION -> " · indicatie"
+        Evidence.BELOW_THRESHOLD -> " · klein verschil, onder de drempel"
         Evidence.INSUFFICIENT -> " · onvoldoende data"
         Evidence.NO_DIFFERENCE -> ""
     }
 
     private const val NO_LABEL_NOTE =
-        " Staat er geen label bij een getal, dan is er geen betekenisvolle verandering aangetoond; dat is niet hetzelfde als bewijs dat er niets veranderde."
+        " Staat er geen label bij een getal, dan is er geen betekenisvolle verandering aangetoond; dat is niet hetzelfde als bewijs dat er niets veranderde. " +
+            "'Klein verschil, onder de drempel' betekent: er is wel een verschil meetbaar, maar het blijft onder de drempel die de app als betekenisvol " +
+            "beschouwt (0,5 SD voor de ochtendwaarden, 3 % voor de efficiëntie). Dat is geen verbetering en geen achteruitgang."
 
     /** "−4.5 ms (z −1.35)" with the evidence class. */
     private fun cell(st: MorningStat, unit: String) = when {
@@ -277,14 +281,31 @@ object LoadResponsePageBuilder {
         if (!fa.enough) {
             return ResponseSection("Ben je minder efficiënt op stabiele runs als je al veel belasting achter de rug hebt of je herstelwaarden afwijken?", null, null, listOf("Onvoldoende data: ${fa.reason}."))
         }
-        fun row(g: FatigueGroup) = ResponseRow(listOf(g.label, g.n.toString(), if (g.evidence == Evidence.INSUFFICIENT) "onvoldoende data" else "${s(g.median)} %", if (g.low != null) "${s(g.low)} tot ${s(g.high)} %" else "-", g.evidence.short))
+        fun row(g: FatigueGroup) = ResponseRow(listOf(g.label, g.n.toString(), if (g.evidence == Evidence.INSUFFICIENT) "onvoldoende data" else "${s(g.median)} %", if (g.low != null) "${s(g.low)} tot ${s(g.high)} %" else "-", fatigueVerdict(g)))
         val rows = (fa.byLoad + fa.byReadiness).map(::row)
         return ResponseSection(
             "Hoe efficiënt je liep (meter per hartslag) op je stabiele runs, vergeleken met wat gewoon is voor jou in de 90 dagen ervoor. Een plus betekent efficiënter dan je eigen niveau (meer meters per hartslag), een min minder efficiënt. 0 % is precies je eigen niveau. " +
-                "De runs zijn gegroepeerd naar de belasting van de 3 dagen ervoor en naar hoeveel herstelwaarden die ochtend afweken. 'Geen verschil aangetoond' betekent dat de data geen betekenisvolle verandering laten zien, niet dat er bewezen geen verschil is.",
-            "${fa.n} stabiele runs, minstens ${LoadConfig.DEFAULT.minFatigueGroup} per groep. De app rekent geen 'moeheidsvrije efficiëntie' uit: de groepen zijn de correctie. ${LoadText.ASSOCIATION}",
+                "De runs zijn gegroepeerd naar de belasting van de 3 dagen ervoor en naar hoeveel herstelwaarden die ochtend afweken. 'Geen verschil aangetoond' betekent dat de data geen betekenisvolle verandering laten zien, niet dat er bewezen geen verschil is. " +
+                "'Klein verschil, onder de drempel' betekent dat er wel een verschil meetbaar is, maar kleiner dan de ${f(FatigueAdjusted.MEANINGFUL_PCT, 0)} % die de app als betekenisvol beschouwt; de marge ernaast zegt of een betekenisvol verschil uit te sluiten is.",
+            "${fa.n} stabiele runs, minstens ${LoadConfig.DEFAULT.minFatigueGroup} per groep. Het verschil telt pas als de Welch t-test significant is; de marge is het bootstrap-interval (95 %). " +
+                "De app rekent geen 'moeheidsvrije efficiëntie' uit: de groepen zijn de correctie. ${LoadText.ASSOCIATION}",
             ResponseTable(listOf("Groep", "Runs", "Verschil met je eigen niveau (+ efficiënter, - minder efficiënt)", "Onzekerheidsmarge", "Oordeel"), rows),
         )
+    }
+
+    /**
+     * The verdict cell of the fatigue table. A difference under the threshold is only informative together with its
+     * uncertainty: a margin that reaches across the threshold means a meaningful difference cannot be ruled out.
+     */
+    private fun fatigueVerdict(g: FatigueGroup): String {
+        if (g.evidence != Evidence.BELOW_THRESHOLD) return g.evidence.short
+        val t = FatigueAdjusted.MEANINGFUL_PCT
+        val band = when (EvidenceText.intervalCrossesThreshold(g.low, g.high, t)) {
+            true -> "de marge reikt tot boven de drempel van ${f(t, 0)} %, dus een betekenisvol verschil is niet uit te sluiten"
+            false -> "de marge blijft onder de drempel van ${f(t, 0)} %"
+            null -> "zonder marge is niet te zeggen of een betekenisvol verschil uitgesloten is"
+        }
+        return "${g.evidence.short} · $band"
     }
 
     // ------------------------------------------------------------------ #44

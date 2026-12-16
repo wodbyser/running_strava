@@ -82,6 +82,7 @@ object PerformanceText {
     fun statusText(s: EfVerdict.Status) = when (s) {
         EfVerdict.Status.IMPROVED -> "sterk bewijs: verbeterd"
         EfVerdict.Status.DECLINED -> "sterk bewijs: verslechterd"
+        EfVerdict.Status.BELOW_THRESHOLD -> "klein verschil, onder de drempel"
         EfVerdict.Status.STABLE -> "geen verschil aangetoond"
         EfVerdict.Status.UNCERTAIN -> "indicatie"
         EfVerdict.Status.INSUFFICIENT_DATA -> "onvoldoende data"
@@ -90,6 +91,7 @@ object PerformanceText {
     fun statusTone(s: EfVerdict.Status) = when (s) {
         EfVerdict.Status.IMPROVED -> Tone.GOOD
         EfVerdict.Status.DECLINED -> Tone.BAD
+        EfVerdict.Status.BELOW_THRESHOLD -> Tone.NEUTRAL
         EfVerdict.Status.STABLE -> Tone.NEUTRAL
         EfVerdict.Status.UNCERTAIN -> Tone.UNCERTAIN
         EfVerdict.Status.INSUFFICIENT_DATA -> Tone.NONE
@@ -98,6 +100,7 @@ object PerformanceText {
     fun arrow(d: Direction) = when (d) {
         Direction.HIGHER -> "↑"
         Direction.LOWER -> "↓"
+        Direction.BELOW_THRESHOLD -> "→"
         Direction.STABLE -> "→"
         Direction.UNCERTAIN -> "?"
         Direction.INSUFFICIENT -> "–"
@@ -279,6 +282,7 @@ object PerformancePageBuilder {
                 true -> Tone.GOOD
                 false -> Tone.BAD
                 null -> when (i.direction) {
+                    Direction.BELOW_THRESHOLD -> Tone.NEUTRAL
                     Direction.STABLE -> Tone.NEUTRAL
                     Direction.UNCERTAIN -> Tone.UNCERTAIN
                     else -> Tone.NONE
@@ -288,6 +292,7 @@ object PerformancePageBuilder {
                 true -> "gunstige richting"
                 false -> "ongunstige richting"
                 null -> when (i.direction) {
+                    Direction.BELOW_THRESHOLD -> "wel een klein verschil, maar onder de drempel"
                     Direction.STABLE -> "geen betekenisvolle verandering aangetoond"
                     Direction.UNCERTAIN -> "indicatie, nog niet sterk genoeg"
                     else -> "nog te weinig runs"
@@ -315,10 +320,10 @@ object PerformancePageBuilder {
         return FitnessHero(headline, sub, tone, cards)
     }
 
-    /** The four evidence classes of the condition trend, so the counts always add up to the number of indicators. */
+    /** The five evidence classes of the condition trend, so the counts always add up to the number of indicators. */
     fun fitnessSummaryCounts(s: FitnessView.Summary): String =
-        "${s.favourable + s.unfavourable} met sterk bewijs, ${s.stable} zonder verschil, " +
-            "${s.uncertain} met een indicatie, ${s.insufficient} met te weinig data."
+        "${s.favourable + s.unfavourable} met sterk bewijs, ${s.belowThreshold} met een klein verschil onder de drempel, " +
+            "${s.stable} zonder verschil, ${s.uncertain} met een indicatie, ${s.insufficient} met te weinig data."
 
     // ------------------------------------------------------------ 2. aerobic efficiency
 
@@ -338,6 +343,10 @@ object PerformancePageBuilder {
                 EfVerdict.Status.STABLE -> if (t.equivalent)
                     "Aangetoond binnen de band: je efficiëntie veranderde minder dan ${EfVerdict.THRESHOLD_PCT.toInt()} %, en een equivalentietoets bevestigt dat het verschil binnen die band blijft."
                 else "Geen verschil aangetoond: je efficiëntie veranderde minder dan ${EfVerdict.THRESHOLD_PCT.toInt()} %. Dat is geen bewijs dat er niets veranderde; daarvoor is de equivalentietoets niet gehaald."
+                EfVerdict.Status.BELOW_THRESHOLD -> "Klein verschil: je efficiëntie veranderde met ${PerformanceText.pct(change)}, " +
+                    "minder dan de drempel van ${EfVerdict.THRESHOLD_PCT.toInt()} %. De statistische toets laat het verschil wel zien, " +
+                    "maar het is te klein om het 'verbeterd' of 'verslechterd' te noemen. De onzekerheid is bovendien te groot om te " +
+                    "bevestigen dat je binnen de band bleef."
                 EfVerdict.Status.UNCERTAIN -> "Indicatie: er is een verschil van ${PerformanceText.pct(change)}, maar nog niet genoeg bewijs om het 'verbeterd' of 'verslechterd' te noemen." +
                     (if (t.evidence == com.running.evidence.Evidence.INDICATION) " Daarvoor zijn minstens ${com.running.evidence.Conclusions.STRONG_MIN_PER_SIDE} runs per periode en een significante Welch t-test nodig." else "") +
                     if (t.tempCapped) " Bovendien verschilde de temperatuur meer dan 8 °C tussen beide periodes." else ""

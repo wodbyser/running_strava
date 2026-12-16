@@ -67,6 +67,7 @@ data class EfTrend(
     val direction: Direction get() = when (status) {
         EfVerdict.Status.IMPROVED -> Direction.HIGHER
         EfVerdict.Status.DECLINED -> Direction.LOWER
+        EfVerdict.Status.BELOW_THRESHOLD -> Direction.BELOW_THRESHOLD
         EfVerdict.Status.STABLE -> Direction.STABLE
         EfVerdict.Status.UNCERTAIN -> Direction.UNCERTAIN
         EfVerdict.Status.INSUFFICIENT_DATA -> Direction.INSUFFICIENT
@@ -151,6 +152,8 @@ object FitnessView {
         val favourable: Int,
         val unfavourable: Int,
         val stable: Int,
+        /** Measured differences under the practical threshold: neither favourable nor unfavourable. */
+        val belowThreshold: Int,
         val uncertain: Int,
         val insufficient: Int,
         val hasSummary: Boolean,
@@ -163,16 +166,18 @@ object FitnessView {
         val fav = indicators.count { it.isFavourable == true }
         val unfav = indicators.count { it.isFavourable == false }
         val stable = indicators.count { it.direction == Direction.STABLE }
+        val small = indicators.count { it.direction == Direction.BELOW_THRESHOLD }
         val uncertain = indicators.count { it.direction == Direction.UNCERTAIN }
         val insufficient = indicators.count { it.direction == Direction.INSUFFICIENT }
         val withVerdict = indicators.size - insufficient
         val has = withVerdict >= MIN_INDICATORS
         val text = if (has) {
-            "Van ${indicators.size} indicatoren: $fav in gunstige richting, $unfav in ongunstige richting, $stable zonder verschil, " +
-                "$uncertain met een indicatie, $insufficient met onvoldoende data."
+            "Van ${indicators.size} indicatoren: $fav in gunstige richting, $unfav in ongunstige richting, $stable zonder " +
+                "verschil, $small met een klein verschil onder de drempel, $uncertain met een indicatie, $insufficient met " +
+                "onvoldoende data."
         } else {
             "Onvoldoende data voor een samenvatting (minstens $MIN_INDICATORS indicatoren met een oordeel nodig, nu $withVerdict)."
         }
-        return Summary(indicators, fav, unfav, stable, uncertain, insufficient, has, text)
+        return Summary(indicators, fav, unfav, stable, small, uncertain, insufficient, has, text)
     }
 }

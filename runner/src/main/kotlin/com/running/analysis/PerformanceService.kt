@@ -450,7 +450,8 @@ class PerformanceService(
             val change = (nowFit.csMs - prevFit.csMs) / prevFit.csMs * 100
             val overlap = nowFit.csRangeMs.first <= prevFit.csRangeMs.second && prevFit.csRangeMs.first <= nowFit.csRangeMs.second
             val dir = when {
-                kotlin.math.abs(change) <= EfVerdict.THRESHOLD_PCT -> Direction.STABLE
+                // Under the threshold the change is measurable but too small to call a direction; never "no difference".
+                kotlin.math.abs(change) <= EfVerdict.THRESHOLD_PCT -> Direction.BELOW_THRESHOLD
                 overlap -> Direction.UNCERTAIN
                 change > 0 -> Direction.HIGHER
                 else -> Direction.LOWER

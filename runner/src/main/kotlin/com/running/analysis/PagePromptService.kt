@@ -468,7 +468,7 @@ class PagePromptService(
                 it.caveat?.let { c -> appendLine("  Voorbehoud: $c") }
             }
             appendLine()
-            appendLine("Sterk bewijs: ${p.strong}; indicaties: ${p.indications}; geen verschil aangetoond: ${p.neutral}; onvoldoende data: ${p.notJudged}.")
+            appendLine("Sterk bewijs: ${p.strong}; indicaties: ${p.indications}; klein verschil onder de drempel: ${p.belowThreshold}; geen verschil aangetoond: ${p.neutral}; onvoldoende data: ${p.notJudged}.")
         }
         return PromptContext("Patronen", ai.wrapPagePrompt("Patronen", body, withEf = true), "ai-patronen.txt")
     }

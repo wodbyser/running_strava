@@ -250,6 +250,7 @@ class PeriodComparisonService(
                 "$kind: onvoldoende data voor een oordeel (${r.nA} vs ${r.nB} sessies met HR; minimum $minN per periode)" +
                     (pct?.let { ", ruwe verandering $it" } ?: "")
             EfVerdict.Status.STABLE -> "$kind: geen verschil aangetoond ($pct, binnen ±${EfVerdict.THRESHOLD_PCT.toInt()} %; dat is geen bewijs dat er niets veranderde)"
+            EfVerdict.Status.BELOW_THRESHOLD -> "$kind: klein verschil onder de drempel ($pct, minder dan ±${EfVerdict.THRESHOLD_PCT.toInt()} %); meetbaar, maar geen verbetering of achteruitgang"
             EfVerdict.Status.UNCERTAIN -> "$kind: indicatie van een verschil ($pct), nog geen bewijs (te weinig sessies of te veel spreiding voor een significante Welch t-test)"
             EfVerdict.Status.IMPROVED -> "$kind: sterk bewijs voor verbetering ($pct)"
             EfVerdict.Status.DECLINED -> "$kind: sterk bewijs voor achteruitgang ($pct)"

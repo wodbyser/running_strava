@@ -118,6 +118,9 @@ object RelativeEf {
 }
 
 object FatigueAdjusted {
+    /** Smallest efficiency difference, in percent, that counts as meaningful; also the equivalence margin. */
+    const val MEANINGFUL_PCT = 3.0
+
     private data class Obs(val relDiff: Double, val loadRatio: Double?, val deviating: Int?)
 
     /**
@@ -136,7 +139,7 @@ object FatigueAdjusted {
         }
         fun group(label: String, list: List<Obs>): FatigueGroup {
             val ci = LoadStats.bootstrapMedian(list.map { it.relDiff }, cfg.resamples, cfg.seed)
-            val c = Conclusions.oneSample(list.map { it.relDiff }, cfg.minFatigueGroup, meaningful = 3.0, equivalenceMargin = 3.0)
+            val c = Conclusions.oneSample(list.map { it.relDiff }, cfg.minFatigueGroup, meaningful = MEANINGFUL_PCT, equivalenceMargin = MEANINGFUL_PCT)
             return FatigueGroup(
                 label, list.size, ci?.median, ci?.low, ci?.high,
                 ResponseStats.verdict(list.size, ci, c.pValue, cfg.minFatigueGroup), c.pValue, c.evidence, c.effect.hedgesG,

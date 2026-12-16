@@ -13,15 +13,28 @@ import kotlin.math.sqrt
  * The one vocabulary for "how sure is the app?". Every conclusion that compares observations uses this, so a page
  * cannot invent its own confidence language.
  *
- * The four classes come from the improvement plan (1.3). [NO_DIFFERENCE] means "the data do not show a meaningful
- * change", not "there is proven to be no change". Only an equivalence test ([Conclusion.equivalent]) may be used to
- * claim that something is back within the norm.
+ * The classes come from the improvement plan (1.3). The five are deliberately about two different questions:
+ *
+ * - is the difference statistically detectable? ([STRONG], [INDICATION], [BELOW_THRESHOLD]);
+ * - is it large enough to matter? ([STRONG] and [INDICATION] are at or above the practical threshold).
+ *
+ * [BELOW_THRESHOLD] is the class in between: the data do show a difference (a significant test), but its estimate
+ * stays under the practical threshold, so the app may not call it an improvement. It is not the same as
+ * [NO_DIFFERENCE], which means "no difference shown at all", and neither is proof that nothing changed. Only an
+ * equivalence test ([Conclusion.equivalent]) may be used to claim that something is back within the norm.
  */
 enum class Evidence(val label: String, val short: String) {
     STRONG("Sterk bewijs", "sterk bewijs"),
     INDICATION("Indicatie", "indicatie"),
+
+    /** A measured, statistically detectable difference that stays under the practical relevance threshold. */
+    BELOW_THRESHOLD("Klein verschil", "klein verschil, onder de drempel"),
     NO_DIFFERENCE("Geen verschil", "geen verschil aangetoond"),
     INSUFFICIENT("Onvoldoende data", "onvoldoende data"),
+    ;
+
+    /** True only for a difference the app calls meaningful (at or above the practical threshold). */
+    val relevant: Boolean get() = this == STRONG || this == INDICATION
 }
 
 /** Direction of a difference; the caller decides whether higher is better, worse or neither. */
@@ -68,6 +81,14 @@ data class Conclusion(
     val margin: Double?,
     val pAdjusted: Double? = null,
     val reason: String? = null,
+    /**
+     * The practical relevance threshold this conclusion was judged against, in the unit of the values (the points,
+     * bpm, percent... of [effect]). A page shows it so "below the threshold" is never a number the reader has to
+     * guess. Null when the conclusion has no threshold (a correlation).
+     */
+    val meaningful: Double? = null,
+    /** The same threshold in percent of the first mean, for pages that show the change as a percentage. */
+    val meaningfulPct: Double? = null,
 ) {
     /** True when the app may say "back within the norm" (equivalence demonstrated, not merely "no proof"). */
     val withinNorm: Boolean get() = equivalent
@@ -274,8 +295,9 @@ object EvidenceStats {
 }
 
 /**
- * Turns the statistics into the four evidence classes. The practical thresholds are explicit inputs: a difference
- * that is statistically detectable but smaller than what the owner cares about is not "strong evidence".
+ * Turns the statistics into the evidence classes. The practical thresholds are explicit inputs: a difference that is
+ * statistically detectable but smaller than what the owner cares about is never strong evidence, and never silently
+ * "no difference" either (see [Evidence.BELOW_THRESHOLD]).
  */
 object Conclusions {
     const val ALPHA = 0.05
@@ -285,9 +307,37 @@ object Conclusions {
     const val STRONG_MIN_PER_SIDE = 5
 
     /**
+     * The one rule behind every class, in this order:
+     *
+     * 1. a significant difference at or above the threshold, with enough observations and at least a small effect,
+     *    is [Evidence.STRONG];
+     * 2. a difference at or above the threshold without that support stays an [Evidence.INDICATION] ("this could
+     *    matter, it is not proven");
+     * 3. when an equivalence test confirms the band, the app may say "within the norm" ([Evidence.NO_DIFFERENCE]
+     *    plus [Conclusion.equivalent]) even if the difference is detectable: that outcome is the affirmative one;
+     * 4. a significant difference under the threshold is [Evidence.BELOW_THRESHOLD]: measured, but too small to
+     *    count as an improvement or a decline;
+     * 5. everything else is [Evidence.NO_DIFFERENCE]: the data do not show a difference. Never proof of equality.
+     */
+    private fun classify(
+        significant: Boolean,
+        relevant: Boolean,
+        strongEnough: Boolean,
+        effectSize: Double?,
+        equivalent: Boolean,
+    ): Evidence = when {
+        significant && relevant && strongEnough && (effectSize == null || abs(effectSize) >= MIN_EFFECT_G) -> Evidence.STRONG
+        relevant -> Evidence.INDICATION
+        equivalent -> Evidence.NO_DIFFERENCE
+        significant -> Evidence.BELOW_THRESHOLD
+        else -> Evidence.NO_DIFFERENCE
+    }
+
+    /**
      * Compare two groups on a relative scale. [meaningfulPct] is the smallest change that matters, for example 3 % for
      * EF. [equivalenceMarginPct] is the mirror image: the band within which "no meaningful change" is claimed by an
-     * equivalence test. An equivalence test never decides [Evidence]; it only sets [Conclusion.equivalent].
+     * equivalence test. The equivalence test never makes a meaningful difference disappear; it only keeps a small but
+     * detectable difference out of [Evidence.BELOW_THRESHOLD] when it confirms the whole band.
      */
     fun compare(
         a: List<Double>,
@@ -304,25 +354,26 @@ object Conclusions {
         val g = EvidenceStats.hedgesG(a, b)
         val pct = if (meanA != null && meanB != null && abs(meanA) > 1e-15) (meanB - meanA) / abs(meanA) * 100.0 else null
         val effect = Effect(g, pct, if (meanA != null && meanB != null) meanB - meanA else null)
+        val meaningful = if (meanA != null) abs(meanA) * meaningfulPct / 100.0 else null
         if (a.size < minPerSide || b.size < minPerSide || w == null) {
             return Conclusion(
                 Evidence.INSUFFICIENT, null, effect, w?.pValue, null, false, a.size, b.size, meanA, meanB, null,
                 reason = "minstens $minPerSide per periode nodig (nu ${a.size} en ${b.size})",
+                meaningful = meaningful, meaningfulPct = meaningfulPct,
             )
         }
         val direction = if (w.meanB == w.meanA) null else if (w.meanB > w.meanA) EffectDirection.HIGHER else EffectDirection.LOWER
         val significant = w.pValue < alpha
-        val bigEnough = pct != null && abs(pct) >= meaningfulPct
+        val relevant = pct != null && abs(pct) >= meaningfulPct
         val strongEnough = a.size >= strongMinPerSide && b.size >= strongMinPerSide
-        val evidence = when {
-            significant && bigEnough && strongEnough && (g == null || abs(g) >= MIN_EFFECT_G) -> Evidence.STRONG
-            significant && bigEnough -> Evidence.INDICATION
-            bigEnough -> Evidence.INDICATION
-            else -> Evidence.NO_DIFFERENCE
-        }
         val margin = if (equivalenceMarginPct != null && meanA != null) abs(meanA) * equivalenceMarginPct / 100.0 else null
         val eqP = if (margin != null && margin > 0) EvidenceStats.tost(a, b, margin) else null
-        return Conclusion(evidence, direction, effect, w.pValue, eqP, eqP != null && eqP < alpha, a.size, b.size, meanA, meanB, margin)
+        val equivalent = eqP != null && eqP < alpha
+        val evidence = classify(significant, relevant, strongEnough, g, equivalent)
+        return Conclusion(
+            evidence, direction, effect, w.pValue, eqP, equivalent, a.size, b.size, meanA, meanB, margin,
+            meaningful = meaningful, meaningfulPct = meaningfulPct,
+        )
     }
 
     /**
@@ -345,24 +396,25 @@ object Conclusions {
         val pct = if (meanA != null && meanB != null && abs(meanA) > 1e-15) (meanB - meanA) / abs(meanA) * 100.0 else null
         val diff = if (meanA != null && meanB != null) meanB - meanA else null
         val effect = Effect(g, pct, diff)
+        val meaningfulPct = if (meanA != null && abs(meanA) > 1e-15) meaningfulDelta / abs(meanA) * 100.0 else null
         if (a.size < minPerSide || b.size < minPerSide || w == null) {
             return Conclusion(
                 Evidence.INSUFFICIENT, null, effect, w?.pValue, null, false, a.size, b.size, meanA, meanB, equivalenceMargin,
                 reason = "minstens $minPerSide per periode nodig (nu ${a.size} en ${b.size})",
+                meaningful = meaningfulDelta, meaningfulPct = meaningfulPct,
             )
         }
         val direction = if (diff == null || abs(diff) < 1e-15) null else if (diff > 0) EffectDirection.HIGHER else EffectDirection.LOWER
         val significant = w.pValue < alpha
-        val bigEnough = diff != null && abs(diff) >= meaningfulDelta
+        val relevant = diff != null && abs(diff) >= meaningfulDelta
         val strongEnough = a.size >= strongMinPerSide && b.size >= strongMinPerSide
-        val evidence = when {
-            significant && bigEnough && strongEnough && (g == null || abs(g) >= MIN_EFFECT_G) -> Evidence.STRONG
-            significant && bigEnough -> Evidence.INDICATION
-            bigEnough -> Evidence.INDICATION
-            else -> Evidence.NO_DIFFERENCE
-        }
         val eqP = if (equivalenceMargin != null && equivalenceMargin > 0) EvidenceStats.tost(a, b, equivalenceMargin) else null
-        return Conclusion(evidence, direction, effect, w.pValue, eqP, eqP != null && eqP < alpha, a.size, b.size, meanA, meanB, equivalenceMargin)
+        val equivalent = eqP != null && eqP < alpha
+        val evidence = classify(significant, relevant, strongEnough, g, equivalent)
+        return Conclusion(
+            evidence, direction, effect, w.pValue, eqP, equivalent, a.size, b.size, meanA, meanB, equivalenceMargin,
+            meaningful = meaningfulDelta, meaningfulPct = meaningfulPct,
+        )
     }
 
     /**
@@ -385,20 +437,61 @@ object Conclusions {
             return Conclusion(
                 Evidence.INSUFFICIENT, null, effect, t?.pValue, null, false, values.size, 0, mean, null, equivalenceMargin,
                 reason = "minstens $minN nodig (nu ${values.size})",
+                meaningful = meaningful,
             )
         }
         val direction = if (abs(t.mean) < 1e-15) null else if (t.mean > 0) EffectDirection.HIGHER else EffectDirection.LOWER
         val significant = t.pValue < alpha
-        val bigEnough = abs(t.mean) >= meaningful
+        val relevant = abs(t.mean) >= meaningful
         val strongEnough = values.size >= strongMinN
-        val evidence = when {
-            significant && bigEnough && strongEnough && (g == null || abs(g) >= MIN_EFFECT_G) -> Evidence.STRONG
-            significant && bigEnough -> Evidence.INDICATION
-            bigEnough -> Evidence.INDICATION
-            else -> Evidence.NO_DIFFERENCE
-        }
         val eqP = if (equivalenceMargin != null && equivalenceMargin > 0) EvidenceStats.tostOneSample(values, equivalenceMargin) else null
-        return Conclusion(evidence, direction, effect, t.pValue, eqP, eqP != null && eqP < alpha, values.size, 0, mean, null, equivalenceMargin)
+        val equivalent = eqP != null && eqP < alpha
+        val evidence = classify(significant, relevant, strongEnough, g, equivalent)
+        return Conclusion(
+            evidence, direction, effect, t.pValue, eqP, equivalent, values.size, 0, mean, null, equivalenceMargin,
+            meaningful = meaningful,
+        )
+    }
+
+    /**
+     * Conclusion for an estimate that already comes with its own uncertainty (a bootstrap interval), as on the
+     * recovery-response page. The rule there is stricter than a t-test alone: a difference counts only when the
+     * t-test is significant AND [intervalExcludesZero]. The caller supplies both so that rule stays in this layer and
+     * the page only shows the result.
+     *
+     * @param estimate point estimate in the unit of the metric (may be negative)
+     * @param meaningful smallest change that matters, in the same unit
+     * @param effectSize standardized effect (for example Hedges' g) when the caller has it
+     */
+    fun fromInterval(
+        n: Int,
+        estimate: Double?,
+        pValue: Double?,
+        intervalExcludesZero: Boolean,
+        minN: Int,
+        meaningful: Double,
+        effectSize: Double? = null,
+        equivalenceP: Double? = null,
+        strongMinN: Int = max(minN, STRONG_MIN_PER_SIDE),
+        alpha: Double = ALPHA,
+    ): Conclusion {
+        val effect = Effect(effectSize, null, estimate)
+        if (n < minN || estimate == null) {
+            return Conclusion(
+                Evidence.INSUFFICIENT, null, effect, pValue, equivalenceP, false, n, 0, estimate, null, meaningful,
+                reason = "minstens $minN nodig (nu $n)",
+                meaningful = meaningful,
+            )
+        }
+        val significant = pValue != null && pValue < alpha && intervalExcludesZero
+        val relevant = abs(estimate) >= meaningful
+        val equivalent = equivalenceP != null && equivalenceP < alpha
+        val evidence = classify(significant, relevant, n >= strongMinN, effectSize, equivalent)
+        val direction = if (abs(estimate) < 1e-15) null else if (estimate > 0) EffectDirection.HIGHER else EffectDirection.LOWER
+        return Conclusion(
+            evidence, direction, effect, pValue, equivalenceP, equivalent, n, 0, estimate, null, meaningful,
+            meaningful = meaningful,
+        )
     }
 
     /**

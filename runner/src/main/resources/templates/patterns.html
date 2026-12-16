@@ -45,6 +45,11 @@
                     <span class="stat-sub">nog niet sterk genoeg</span>
                 </div>
                 <div class="stat tone-neutral">
+                    <span class="label">Klein verschil</span>
+                    <span class="value" th:text="${p.belowThreshold}">0</span>
+                    <span class="stat-sub">meetbaar, onder de drempel</span>
+                </div>
+                <div class="stat tone-neutral">
                     <span class="label">Geen verschil</span>
                     <span class="value" th:text="${p.neutral}">0</span>
                     <span class="stat-sub">geen betekenisvolle verandering</span>
@@ -98,7 +103,7 @@
             <summary>Meer uitleg over de methode</summary>
             <div>
                 <p><strong>Eerst vergelijkbaarheid, dan pas een cijfer.</strong> Twee periodes mogen alleen vergeleken worden als je trainingen op elkaar lijken. Voor efficiëntie moeten de gemiddelde hartslagen binnen 5 bpm liggen; voor hartslag bij hetzelfde tempo mag het tempo hooguit 3 % verschillen. Verder moeten de mediane afstand binnen 20-25 % liggen, het terrein hetzelfde zijn en de temperatuur hooguit 5 graden verschillen. Ontbreekt een gegeven (bijvoorbeeld temperatuur), dan vervalt die controle en zegt de kaart waarop de app echt vergeleek. Klopt het niet, dan zegt de pagina waarom er geen oordeel is.</p>
-                <p><strong>Daarna het bewijs.</strong> De app gebruikt dezelfde vier klassen als op de andere analysepagina's: sterk bewijs, indicatie, geen verschil aangetoond en onvoldoende data. Een verschil telt pas als het groter is dan de praktische drempel (3 % voor efficiëntie en tempo, 2 bpm voor hartslag, 1 bpm voor hartslagherstel, 2 procentpunt voor lange runs) en statistisch aangetoond is met een Welch t-test.</p>
+                <p><strong>Daarna het bewijs.</strong> De app gebruikt dezelfde vijf klassen als op de andere analysepagina's: sterk bewijs, indicatie, klein verschil onder de drempel, geen verschil aangetoond en onvoldoende data. Een verschil telt pas als het groter is dan de praktische drempel (3 % voor efficiëntie en tempo, 2 bpm voor hartslag, 1 bpm voor hartslagherstel, 2 procentpunt voor lange runs) en statistisch aangetoond is met een Welch t-test. Is het verschil meetbaar maar kleiner dan die drempel, dan heet het "klein verschil, onder de drempel": geen verbetering of achteruitgang.</p>
                 <p><strong>Zes patronen samen.</strong> Omdat de app zes dingen tegelijk test, corrigeert ze de p-waarden met Holm. Een patroon dat die correctie niet doorstaat, blijft als indicatie staan en wordt nooit sterk bewijs.</p>
                 <p class="note-xs">Algoritmeversie <span th:text="${version}">patterns-v1</span>. Alle drempels zijn voorstellen van de app, niet extern gevalideerd. De pagina wordt bij elk bezoek opnieuw berekend uit de data die dan in de app staat.</p>
             </div>

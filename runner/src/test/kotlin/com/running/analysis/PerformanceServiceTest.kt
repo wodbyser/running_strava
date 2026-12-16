@@ -194,19 +194,24 @@ class PerformanceServiceTest {
     }
 
     @Test
-    fun `fitness summary counts all four evidence classes including strong evidence`() {
+    fun `fitness summary counts all five evidence classes including strong evidence`() {
         fun ind(d: Direction, fav: FitnessView.Favourable) = FitnessView.Indicator("x", "x", d, fav, "", 5, 5, "")
         val s = FitnessView.summarize(
             listOf(
                 ind(Direction.HIGHER, FitnessView.Favourable.WHEN_HIGHER),
                 ind(Direction.STABLE, FitnessView.Favourable.WHEN_HIGHER),
                 ind(Direction.STABLE, FitnessView.Favourable.WHEN_LOWER),
+                ind(Direction.BELOW_THRESHOLD, FitnessView.Favourable.WHEN_HIGHER),
                 ind(Direction.INSUFFICIENT, FitnessView.Favourable.WHEN_HIGHER),
             ),
         )
         val text = PerformancePageBuilder.fitnessSummaryCounts(s)
-        assertEquals("1 met sterk bewijs, 2 zonder verschil, 0 met een indicatie, 1 met te weinig data.", text)
-        assertEquals(4, s.indicators.size)
+        assertEquals(
+            "1 met sterk bewijs, 1 met een klein verschil onder de drempel, 2 zonder verschil, 0 met een indicatie, " +
+                "1 met te weinig data.",
+            text,
+        )
+        assertEquals(5, s.indicators.size)
     }
 
     @Test

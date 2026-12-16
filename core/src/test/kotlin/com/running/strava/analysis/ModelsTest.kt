@@ -61,8 +61,9 @@ class ModelsTest {
     @Test
     fun `verdict threshold and spread`() {
         val a = listOf(0.0200, 0.0202, 0.0198, 0.0201, 0.0199)
-        // +2.5 %: within the 3 % band
-        assertEquals(EfVerdict.Status.STABLE, EfVerdict.evaluate(0.0200, 0.0205, a, a.map { it * 1.025 }, 5).status)
+        // +2.5 %: the t-test shows the difference, but it stays under the 3 % that matters. With only five sessions
+        // the equivalence test cannot confirm the band either, so this is "measured, not meaningful" (not STABLE).
+        assertEquals(EfVerdict.Status.BELOW_THRESHOLD, EfVerdict.evaluate(0.0200, 0.0205, a, a.map { it * 1.025 }, 5).status)
         // +3.5 % with tight spread: clear improvement
         assertEquals(EfVerdict.Status.IMPROVED, EfVerdict.evaluate(0.0200, 0.0207, a, a.map { it * 1.035 }, 5).status)
         // -5 %: decline

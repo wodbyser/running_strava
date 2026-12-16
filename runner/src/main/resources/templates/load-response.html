@@ -31,7 +31,7 @@
     <!--/* 1. Conclusion (the one shared card, improvement plan 3.4) */-->
     <div th:replace="~{fragments :: conclusion(${p.findings.isEmpty()} ? 'hero-na' : 'hero-warn', 'est', 'app-schatting',
         'Wat je eigen geschiedenis laat zien, geen meting en geen advies.',
-        ${p.headline}, ${p.findings.isEmpty()} ? 'Geen enkel verschil was groot genoeg om zeker te zijn, of er is nog te weinig data. Dat is een normale uitkomst: zie per onderdeel hieronder hoeveel trainingen er zijn.' : null,
+        ${p.headline}, ${p.findings.isEmpty()} ? 'Geen enkel verschil was groot genoeg om zeker te zijn, bleef onder de drempel die ertoe doet, of er is nog te weinig data. Dat is een normale uitkomst: zie per onderdeel hieronder hoeveel trainingen er zijn.' : null,
         null, null, null, null, null, ~{::respNotes}, null, null)}">
         <th:block th:fragment="respNotes">
             <ul class="finding-list" th:unless="${p.findings.isEmpty()}">

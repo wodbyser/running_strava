@@ -134,6 +134,8 @@ class SteadyAndDriftTest {
         val a = listOf(2.0, 2.1, 1.9, 2.0, 2.0)
         assertEquals(Direction.HIGHER, DifferenceTrend.evaluate(a, a.map { it + 5 }, 5, 1.0).direction)
         assertEquals(Direction.LOWER, DifferenceTrend.evaluate(a.map { it + 5 }, a, 5, 1.0).direction)
+        // A consistent +0.5 shift with a 1.0 threshold: the equivalence test confirms the whole interval stays inside
+        // the band, so this is the affirmative "no meaningful change" (not merely "nothing demonstrated").
         assertEquals(Direction.STABLE, DifferenceTrend.evaluate(a, a.map { it + 0.5 }, 5, 1.0).direction)
         assertEquals(Direction.UNCERTAIN, DifferenceTrend.evaluate(listOf(0.0, 4.0, 1.0, 5.0, 2.0), listOf(2.0, 6.0, 3.0, 7.0, 4.0), 5, 1.0).direction)
     }

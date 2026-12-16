@@ -231,6 +231,9 @@ object BlocksPage {
                 EfVerdict.Status.IMPROVED -> "Sterk bewijs: rustige lopen waren in blok B efficiënter bij dezelfde hartslag (${PerformanceText.pct(easy.changePct)})."
                 EfVerdict.Status.DECLINED -> "Sterk bewijs: rustige lopen waren in blok B minder efficiënt bij dezelfde hartslag (${PerformanceText.pct(easy.changePct)})."
                 EfVerdict.Status.STABLE -> "Geen verschil aangetoond in de efficiëntie van rustige lopen."
+                EfVerdict.Status.BELOW_THRESHOLD ->
+                    "Klein verschil in de efficiëntie van rustige lopen (${PerformanceText.pct(easy.changePct)}), onder de drempel van " +
+                        "${EfVerdict.THRESHOLD_PCT.toInt()} %: meetbaar, maar geen verbetering of verslechtering."
                 EfVerdict.Status.UNCERTAIN -> "Indicatie van een verschil in efficiëntie, maar nog niet genoeg bewijs."
                 EfVerdict.Status.INSUFFICIENT_DATA -> "Te weinig rustige lopen met hartslag voor een oordeel."
             },

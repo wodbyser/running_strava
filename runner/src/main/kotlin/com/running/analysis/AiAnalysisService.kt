@@ -640,7 +640,7 @@ class AiAnalysisService(
             appendLine("EF intervallen: ${result.intervalEfChangePct?.let { "%+.1f%%".format(Locale.ROOT, it) } ?: "onbekend"}")
             appendLine()
             appendLine("## Indicatie van de app $TAG_ESTIMATE")
-            appendLine("Regel: per sessie een tweezijdige Welch t-test met de juiste vrijheidsgraden. Sterk bewijs pas bij minstens ${Conclusions.STRONG_MIN_PER_SIDE} sessies per periode, een verschil van meer dan ±${EfVerdict.THRESHOLD_PCT.toInt()} % en een significante toets; anders een indicatie. Een verschil binnen ±${EfVerdict.THRESHOLD_PCT.toInt()} % is 'geen verschil aangetoond', niet 'bewezen gelijk'. Onder het minimum aantal sessies = onvoldoende data.")
+            appendLine("Regel: per sessie een tweezijdige Welch t-test met de juiste vrijheidsgraden. Sterk bewijs pas bij minstens ${Conclusions.STRONG_MIN_PER_SIDE} sessies per periode, een verschil van meer dan ±${EfVerdict.THRESHOLD_PCT.toInt()} % en een significante toets; anders een indicatie. Een significant verschil binnen ±${EfVerdict.THRESHOLD_PCT.toInt()} % heet 'klein verschil, onder de drempel': meetbaar, maar geen verbetering of achteruitgang. Zonder significante toets binnen die band is het 'geen verschil aangetoond', niet 'bewezen gelijk'. Onder het minimum aantal sessies = onvoldoende data.")
             appendLine(result.verdict)
         }
 
