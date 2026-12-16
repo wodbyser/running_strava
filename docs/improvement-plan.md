@@ -4,6 +4,22 @@
 > reviews are frozen in [`archive/`](archive/README.md) (`archive/verbeterpunten.md`,
 > `archive/improvement-proposals.md`); consult them only for detail on a specific item here.
 
+## Wat er nog open is (bijgewerkt 15 december 2026)
+
+Alles in dit document is gebouwd en gedocumenteerd, behalve deze punten. Elk statusblok hieronder zegt wat er wél
+staat, wat ontbreekt en wat er moet gebeuren.
+
+| Punt | Wat ontbreekt | Waar |
+|---|---|---|
+| GAP-gecorrigeerde EF in de vergelijkingen | De trend op Prestaties, de periodevergelijking en de runvergelijking rekenen nog met gewone EF. GAP-EF bestaat en wordt per run en in Verklaringen gebruikt | 1.6 |
+| Trainingskalender | Er is een weekplanner (`/plan`, `/week`), geen maandkalender. "Verplaatst" bestaat bewust niet | 2.5 |
+| Hoogteverschillen in de wedstrijdpacing | Het pacingplan en de split-analyse zijn vlak; GAP bestaat wel | §4 |
+| Een verschil onder de relevantiedrempel | +2,9 % heet nu "geen verschil aangetoond"; een eigen woord is nog niet gekozen | 1.3 |
+| Getalnotatie met een komma | Alleen omgezet op de pagina's die opnieuw geschreven zijn; `Locale.ROOT` staat nog op ruim honderd plekken in `runner` | 3.6 |
+| Controle op de echte geschiedenis | Vier dataverificaties in een browser op de echte database staan nog open | 1.1, 1.3, 2.6, 2.7 |
+
+De checklist in hoofdstuk 5 volgt dezelfde stand.
+
 Ik heb beide documenten bekeken: de korte review en de technische versie
 met concrete bestanden, regelnummers en voorgestelde oplossingen.
 
@@ -139,8 +155,9 @@ Beslissingen die hierbij horen:
     dat de evenness-drempels één set zijn en dat Garmin's max HR overal wint. `AGENTS.md` legt de regel vast; core- en
     runner-tests groen (851 tests, 0 failures).
 
-Nog te doen: een eigen instellingenscherm waarin je max HR, rusthartslag en zones zelf kunt zien en overschrijven
-(zie 2.4). Nu komt de override alleen uit Garmin; zonder Garmin geldt de schatting.
+Het instellingenscherm dat dit punt nog miste, is er sinds 11 december 2026: `/physiology` laat max HR, rusthartslag, de lactaatdrempel en de
+kritische snelheid zien en overschrijven, met per waarde bron, datum, betrouwbaarheid en of ze automatisch of handmatig
+is (zie 2.4). Elke pagina vraagt die waarde via `Physiology`. Er is hier dus niets meer open.
 
 Een probleem dat ik in de review meerdere keren terugzie: dezelfde
 eigenschap wordt op verschillende pagina's anders berekend.
@@ -497,6 +514,29 @@ hartslag meten. Noem dit dus een schatting.
 ### 1.6. GAP-gecorrigeerde efficiëntie daadwerkelijk gebruiken
 
 **Hoge prioriteit — Algoritme**
+
+**Status: niet geïmplementeerd (gecontroleerd 15 december 2026).** GAP en GAP-EF bestaan en zijn getest, maar de
+prestatievergelijkingen gebruiken ze niet.
+
+-   **Wat er is.** `GradeAdjusted` rekent GAP uit de hellingstream (Minetti, 2002) en `GradeAdjusted.efGap` geeft de
+    efficiëntie op hellingsgecorrigeerd tempo. `EfRun.efGap` staat als eigen regel op de runpagina ("Efficiëntie op
+    hellingsgecorrigeerd tempo"), met de melding wanneer de hellingsdata ontbreekt. In `core/.../explain/Deviations.kt`
+    is GAP een echte verklaring: verdwijnt het verschil op GAP-EF of GAP-tempo, dan is het hoogteverschil
+    **vastgesteld** in plaats van mogelijk. De runvergelijking toont GAP als eigen regel, maar telt hem niet apart mee
+    omdat het dezelfde snelheid is.
+-   **Wat er niet is.** `EfIndex.trend` (Prestaties, de conditietegel en de periodevergelijking) rekent met de gewone
+    `ef` van het stabiele venster. `medianElevA`/`medianElevB` worden berekend en genoemd, maar bepalen het oordeel
+    niet: twee periodes met een ander hoogteprofiel kunnen dus nog "verbeterd" of "verslechterd" geven.
+    `PeriodComparisonService` en `RunComparisonService` geven `efWindow` (gewone EF) mee. Er is dus ook geen regel die
+    zegt of een vergelijking op gewone EF of op GAP-EF rust; alleen de runpagina noemt beide naast elkaar.
+-   **Waarom het niet is gedaan.** Terrein wordt nu aan de invoerkant beschermd: `ComparableRuns` sluit een andere
+    terreinklasse uit en toetst hoogtemeters per km binnen 5, en `EfIndex` zet het oordeel op "indicatie" bij meer dan
+    5 °C temperatuurverschil. Dat is een filter op de selectie, geen correctie van de meting: de trend over álle
+    stabiele runs kent die twee filters niet.
+-   **Wat er moet gebeuren.** `EfRun.efGap` als eerste bron in `EfIndex.trend`, met de gewone EF als fallback wanneer
+    de hellingstream ontbreekt, dezelfde keuze in `PeriodComparisonService` en `RunComparisonService`, en één zin per
+    pagina die zegt welke van de twee gebruikt is. Daarna op de echte historiek vergelijken hoeveel oordelen
+    veranderen (de regel uit hoofdstuk 6: eerst vergelijken, dan pas standaard maken).
 
 De applicatie berekent GAP (Grade Adjusted Pace), maar de belangrijkste prestatievergelijkingen moeten ook daadwerkelijk rekening houden met hoogteverschillen.
 
@@ -1151,10 +1191,14 @@ uitleg staan. De UI toont de factor automatisch in de bestaande drie bakken en n
 herstelwaarden afwijken; Body Battery krijgt de expliciete kanttekening dat het een samengestelde Garmin-score is.
 Core-tests staan in `RecoveryLoadTest` (de tien gevraagde scenario's plus historiek, timinggrens, richting en een te korte wedstrijd).
 
+Nog te doen (uit het "Verwacht resultaat" van dit punt): de voorbeeldcontrole op de echte historiek — hoe de Kerstloop
+Brugge van 11 december 2026 met deze logica geclassificeerd wordt — is niet uitgevoerd en niet vastgelegd. Dat kan alleen
+op de machine met de echte database; het is dezelfde openstaande dataverificatie als in 1.1, 1.3 en 2.6.
+
 
 ## 2.8. Feature: Weekly Planner & Training Forecast
 
-**Status:** done. Audit, core, runner, frontend, AI en historische validatie zijn uitgevoerd; zie `weekly_recommendation.md` §0.6 voor de stand per fase, de afwijkingen en de beperkingen. Een tweede, kritische audit op echte data (10 december 2026, met replay van acht beslismomenten) staat in §0.7 van datzelfde document: drie bevindingen zijn daar hersteld (loopdagen uit de laatste acht volledige weken in plaats van het hele laadvenster, kwaliteitsdoel uit de eigen weken zodat twee kwaliteitstrainingen per week weer mogelijk zijn, en een weektotaal dat bij een wedstrijddag zonder afstand een ondergrens is in plaats van "onbekend"), de rest is als beperking gedocumenteerd. Productie is niet aangeraakt en er is niets gecommit.
+**Status:** done. Audit, core, runner, frontend, AI en historische validatie zijn uitgevoerd; zie `weekly_recommendation.md` §0.6 voor de stand per fase, de afwijkingen en de beperkingen. Een tweede, kritische audit op echte data (10 december 2026, met replay van acht beslismomenten) staat in §0.7 van datzelfde document: drie bevindingen zijn daar hersteld (loopdagen uit de laatste acht volledige weken in plaats van het hele laadvenster, kwaliteitsdoel uit de eigen weken zodat twee kwaliteitstrainingen per week weer mogelijk zijn, en een weektotaal dat bij een wedstrijddag zonder afstand een ondergrens is in plaats van "onbekend"), de rest is als beperking gedocumenteerd. Productie is niet aangeraakt; het werk is daarna gecommit.
 
 **Hoge prioriteit — Functionaliteit**
 
@@ -1188,14 +1232,35 @@ om de juiste informatie op het juiste moment te tonen.
 
 **Zeer hoge prioriteit --- Frontend**
 
+**Status: geïmplementeerd (12 december 2026).** Het dashboard is nu een startscherm van vijf blokken, niet meer een
+analysepagina. `DashboardPage` levert alles; `dashboard.html` toont het.
+
+-   **Kop**: begroeting met datum, rechts één periodekeuze (`fragments :: rangeFilter`, dezelfde opties als de
+    grafieken) en één syncregel met "laatst bijgewerkt om …" die naar Instellingen → Gegevens linkt. Geen rij knoppen.
+-   **Vandaag**: het hero-blok met de bestaande `conclusion`-kaart, het type training, afstand en duur, één zin
+    waarom, het alternatief bij vermoeidheid, de wedstrijdregel ("Kerstloop · nog 8 dagen") en twee knoppen: "Waarom
+    deze training?" naar `/today` en "Klacht noteren" naar `/pain#log`.
+-   **Status in de periode**: vier tegels met een woord, een sparkline en een link: Herstel (`/recovery`), Belasting
+    (`/load`), Conditie (`/performance`, met twee lijnen: rustige lopen doorlopend, intervallen gestippeld) en
+    Wedstrijd (`/race`, valt weg zonder doel, dan worden het drie tegels). Daaronder één totalenregel met dezelfde
+    periodekeuze.
+-   **Week**: de zeven dagen als één strook met hol = gepland, vol = gedaan en de kleur van de zwaarte, "18 van 32 km"
+    rechts en pijltjes naar de vorige en volgende week; een klik opent de dag of de week.
+-   **Laatste training**: één kaart met naam, afstand, tempo en het oordeel uit de trainingsanalyse.
+
+Elke tegel vraagt het oordeel aan de analyse die er al is (`HrvClassifier`, de acute band van `LoadService`,
+`FitnessView`, `RaceFmt`); er is geen nieuwe beslissingslogica bijgekomen. Signalen staan alleen op het dashboard als er
+iets te doen is, als één smalle regel boven de kop. Wat verdween en waar het heen ging: het totaaloverzicht met
+periodefilter werd de totalenregel, "Wekelijks volume" staat op Belasting, de grafiek "Evolutie loopniveau" verhuisde
+naar Prestaties als "Rustig en intervallen per maand", de records staan op `/pbs` en de syncknoppen in Instellingen →
+Gegevens (de owner-instellingenpagina bestaat daardoor ook met de multi-user-vlag uit, zie `FlagOffContextTest`).
+
 Dit zou mijn eerste frontendwijziging zijn.
 
-Het dashboard beantwoordt één vraag: **wat doe ik vandaag, en sta ik
-er goed voor?** Al de rest staat op de pagina's erachter. Nu toont het
-dashboard zeven blokken (dagadvies, week, totaaloverzicht met
-periodefilter, wekelijks volume, evolutie loopniveau, laatste
-trainingen, records) plus een rij syncknoppen. Dat is een
-analysepagina, geen startscherm.
+**De stand vóór de ombouw (12 december 2026), als onderbouwing:** het dashboard beantwoordt één vraag: **wat doe ik
+vandaag, en sta ik er goed voor?** Al de rest staat op de pagina's erachter. Het toonde zeven blokken (dagadvies, week,
+totaaloverzicht met periodefilter, wekelijks volume, evolutie loopniveau, laatste trainingen, records) plus een rij
+syncknoppen. Dat was een analysepagina, geen startscherm.
 
 De opbouw, van boven naar onder, met maximaal vijf blokken:
 
@@ -1301,7 +1366,7 @@ weergaven blijven `.seg`. De samenvoegingen zijn doorgevoerd: `/coach` verwijst 
 `/rate-training` naar `/activities` (met de run-kiezer), en één training heeft één kop met Overzicht · Analyse ·
 Beoordeling. Op een telefoon staan de vijf onderdelen als vaste balk onderaan.
 
-**Huidige stand (gecontroleerd op 12 december 2026).** De balk bevat
+**Stand vóór de ombouw (gecontroleerd op 12 december 2026, hier als onderbouwing).** De balk bevat
 Dashboard, drie uitklapmenu's (Trainingen 3, Analyse 9, Coach 9: samen
 21 links), Instellingen en Gebruikers, plus losse thema- en menuknoppen.
 Daarnaast bestaan pagina's die alleen via een andere pagina te vinden
@@ -1480,7 +1545,7 @@ balk op 375 px breed zonder afbreken past, in licht en donker.
 
 **Middel-hoge prioriteit --- Frontend**
 
-**Huidige stand.** Er staan ruim veertig grafieken in veertien templates,
+**Stand vóór de omzetting (13 december 2026), hier als onderbouwing.** Er staan ruim veertig grafieken in veertien templates,
 elk met een eigen inline `new Chart(...)`-script. `window.RC` in
 `layout.html` geeft al gedeelde stijl (thema, aslabels, `fullDate`) en
 klikbare punten (`RC.link`, `rangeUrl`, `idsUrl`), maar elke pagina
@@ -1558,7 +1623,7 @@ na een training, soort training, frequentiegroepen), de twee spreidingen
 en de pacingplanning op Wedstrijd en Terugblik. Ook niet gedaan: de
 vorige-periode-schakelaar buiten Prestaties (alleen daar is "dezelfde
 lengte ervoor" zinvol uitgewerkt), en wedstrijdvlaggen op lineaire
-tijdassen (spreidingen). Hoofdstuk 3.7 (grafiekprestaties) is niet begonnen.
+tijdassen (spreidingen). Hoofdstuk 3.7 (grafiekprestaties) is op 15 december 2026 afgerond; zie daar.
 Voortgang, gebruik van de bouwsteen en de testopzet staan in
 [`chart-rollout-status.md`](chart-rollout-status.md).
 
@@ -1677,7 +1742,7 @@ browser bekeken op 1280 px en 375 px, licht en donker; `:core:test` en `:runner:
 Je hebt al een AI-functie. Ik zou die niet vervangen, maar beter
 integreren.
 
-**Huidige stand.** Er zijn zes promptroutes (`/today/prompt`,
+**Stand vóór de ombouw (15 december 2026), hier als onderbouwing.** Er zijn zes promptroutes (`/today/prompt`,
 `/week/prompt`, `/next-training/prompt`, `/rate-training/prompt`,
 `/compare/prompt`, `/compare-runs/prompt`), elk met een eigen
 downloadroute, plus `/ai` voor de hele historiek. Ze delen al één
@@ -2171,6 +2236,34 @@ Naast de grote veranderingen hierboven zou ik deze zaken zeker meenemen.
 
 Belangrijke voorwaarde: controleer eerst of deze problemen nog bestaan in de huidige code. Sommige onderdelen kunnen ondertussen al gedeeltelijk of volledig geïmplementeerd zijn.
 
+**Stand per 15 december 2026 (gecontroleerd in de code).**
+
+Afgerond:
+
+-   **Max HR**: p95 over 12 maanden (vanaf 20 runs kan één uitschieter de zones niet meer zetten) plus de handmatige
+    override, met Garmin als leidende bron (1.2, 2.4).
+-   **Herstel**: drempels 1,5 en 2,5 SD, eenzijdige normen voor slaapduur en Body Battery, één centrale HRV-classificatie
+    en de kalibratietelling op de eigen geschiedenis (1.7).
+-   **Critical Speed**: `CriticalSpeed.assess` met de walk-forward-fout als poort (1.8).
+-   **Intervalanalyse**: variatiecoëfficiënt en Theil-Sen-fade over alle vergelijkbare reps (1.9).
+-   **Hartslagherstel en duurzaamheid**: de laatste 30 s als meetvenster en basisblok minuut 20-30 (1.10).
+-   **Temperatuur**: ontbrekend is expliciet onbekend (`ComparableRuns.criteria` geeft `UNKNOWN`, Patronen claimt die
+    controle dan niet, Verklaringen noemt hem als niet te bepalen).
+-   **Trainingsvergelijking**: alleen voldoende vergelijkbare trainingen (`ComparableRuns.MIN_MATCHES`, sessietype,
+    terrein, temperatuur).
+-   **Statistiek**: Welch, Hedges' g, TOST en Holm in `com.running.evidence` (1.3).
+-   **Weekvolume**: `Consistency.analyze` rekent alleen met volledige weken.
+-   **Wedstrijd**: recency-weging, dubbele ankers eruit, foutmarges per afstand en de persoonlijke exponent achter een
+    poort (1.4).
+
+Nog open:
+
+-   **GAP-EF** in de prestatievergelijkingen (1.6).
+-   **Racepacing**: `PacePlan` en `Pacing.halves` zijn vlak; alleen de runanalyse kent GAP. Hoogteverschillen in de
+    pacingbeoordeling zouden een nieuwe GAP-gebaseerde splitsing vragen, met dezelfde formule als `GradeAdjusted`.
+-   **Evidence onder de drempel**: een verschil kleiner dan de relevantiedrempel heet nu "geen verschil aangetoond"
+    (openstaand besluit in 1.3).
+
 # 5. Wat zou ik als eerste implementeren?
 
 Ik zou niet alles tegelijk aanpakken. Sommige wijzigingen beïnvloeden
@@ -2179,40 +2272,50 @@ veranderen.
 
 Dit is de volgorde die ik zelf zou gebruiken:
 
+*Stand per 15 december 2026: de vakjes volgen de statusblokken hierboven. Alleen de open punten staan nog zonder vinkje,
+met onderaan wat er precies ontbreekt.*
+
 ## Fase 1 --- Betrouwbaarheid
 
 -   [x] Max-HR-bron centraliseren: Garmin-instelling vóór de p95-schatting (2 december 2026, zie 1.2).
 -   [x] Eigen scherm voor fysiologische parameters (max HR, rusthartslag, zones) (11 december 2026, zie 2.4).
 -   [x] Ontbrekende dagen onderscheiden van rustdagen (2 december 2026, zie 1.1).
 -   [x] HRV-classificatie centraliseren (2 december 2026, zie 1.2).
--   [ ] GAP-EF gebruiken voor relevante prestatievergelijkingen.
+-   [ ] GAP-EF gebruiken voor relevante prestatievergelijkingen (zie 1.6: GAP-EF bestaat, de trend, de
+    periodevergelijking en de runvergelijking rekenen nog met gewone EF).
 -   [x] Eén definitie van gelijkmatigheid gebruiken (2 december 2026, zie 1.2).
 -   [x] Chronic-load-berekening corrigeren (2 december 2026, zie 1.1).
 
 ## Fase 2 --- Betere conclusies
 
--   [ ] Betrouwbaarheidsniveaus voor alle belangrijke conclusies.
--   [ ] Multiple-testing-correctie.
--   [ ] Hersteldetectie verbeteren.
--   [ ] Wedstrijdvoorspelling verbeteren.
--   [ ] Trainingsbelasting verder personaliseren.
+-   [x] Betrouwbaarheidsniveaus voor alle belangrijke conclusies (3 december 2026, zie 1.3).
+-   [x] Multiple-testing-correctie (3 december 2026, zie 1.3).
+-   [x] Hersteldetectie verbeteren (4 december 2026, zie 1.7).
+-   [x] Wedstrijdvoorspelling verbeteren (4 december 2026, zie 1.4).
+-   [x] Trainingsbelasting verder personaliseren (7 december 2026, zie 1.5).
+-   [ ] Een verschil onder de relevantiedrempel een eigen woord geven: nu heet +2,9 % efficiëntie "geen verschil
+    aangetoond" (openstaand besluit in 1.3).
 
 ## Fase 3 --- Frontend
 
 -   [x] Dashboard herstructureren (12 december 2026, zie 3.1).
 -   [x] Dagelijkse aanbeveling bovenaan plaatsen (7 december 2026, zie 2.1).
--   [ ] Navigatie vereenvoudigen.
--   [ ] Vergelijkingspagina's samenvoegen.
--   [ ] Grafieken interactiever maken.
--   [ ] Terminologie en badges uniformiseren.
+-   [x] Navigatie vereenvoudigen (13 december 2026, zie 3.2).
+-   [x] Vergelijkingspagina's samenvoegen (13 december 2026, zie 3.2).
+-   [x] Grafieken interactiever maken (13 december 2026, zie 3.3; laadtijd en robuustheid 15 december 2026, zie 3.7).
+-   [x] Terminologie en badges uniformiseren (15 december 2026, zie 3.6).
+-   [ ] Getalnotatie met een komma op alle pagina's (3.6, "Bewust niet": alleen de herschreven pagina's).
 
 ## Fase 4 --- Nieuwe functionaliteiten
 
 -   [x] DailyRecommendationService (7 december 2026, zie 2.1).
--   [x] Geplande versus uitgevoerde trainingen vergelijken (30 november 2026, zie 2.5).
--   [ ] Automatische detectie van prestatieontwikkelingen.
--   [ ] Dynamische trainingszones.
--   [ ] Contextbewuste AI-assistent.
+-   [x] Geplande versus uitgevoerde trainingen vergelijken (30 november 2026, zie 2.5; op weekniveau).
+-   [x] Automatische detectie van prestatieontwikkelingen (10 december 2026, zie 2.2).
+-   [x] Dynamische trainingszones (11 december 2026, zie 2.4).
+-   [x] Contextbewuste AI-assistent (15 december 2026, zie 3.5).
+-   [ ] Maandkalender met gepland, gemist en verplaatst naast de weekplanner (zie 2.5).
+-   [ ] Hoogteverschillen in de wedstrijdpacing (zie §4).
+
 
 # 6. Wat ik absoluut zou behouden
 
@@ -2306,6 +2409,26 @@ hardloopdata en een echte persoonlijke Running Coach.
 ### 2.5. Een trainingskalender met geplande versus uitgevoerde trainingen
 
 **Middel-hoge prioriteit — Functionaliteit**
+
+**Status: gedeeltelijk (gecontroleerd 15 december 2026).** De vergelijking gepland tegenover uitgevoerd bestaat, maar
+op weekniveau en zonder maandkalender. Er is geen aparte pagina bijgekomen: `/plan` is de bewerkplek, `/week` de
+vooruitblik.
+
+-   **Wat er is.** `/plan` zet de zeven dagen van een week naast elkaar met per dag het plan en wat je echt liep, in
+    één status: `PLANNED`, `DONE`, `DIFFERENT` (ander type of andere afstand), `MISSED`, `REST_DONE`, `REST_BROKEN`,
+    `EXTRA` (training zonder plan) en `NO_PLAN`. De pagina vergelijkt de geplande week met je gewone week (de laatste
+    vier afgeronde weken) en toont gepland tegenover gedaan per week in één grafiek. `/week` kijkt 7 of 14 dagen
+    vooruit met per dag de bron (eigen plan of advies), het vertrouwen en "kan niet"-dagen. Het dashboard heeft de
+    weekstrook (hol = gepland, vol = gedaan, kleur = zwaarte, "18 van 32 km"), en `/today` en het dashboard zetten
+    gepland, aanbevolen en gedaan bewust naast elkaar. Wedstrijden en doelen staan op `/race` en `/race/prep`,
+    periodevolumes op `/blocks`.
+-   **Wat er niet is.** Een maand- of kalenderweergave die weken overkoepelt: elke pagina werkt met één week of met
+    een zelfgekozen periode. "Verplaatst" bestaat bewust niet: `WeeklyPlan.missedDates` legt vast dat een geplande dag
+    niet is uitgevoerd en er wordt niets automatisch naar een andere dag geschoven (`WeeklyPlannerTest` bewaakt dat),
+    omdat de app niet weet of jijzelf die training hebt verzet.
+-   **Wat er moet gebeuren.** Alleen als de maandblik echt nodig blijkt: één kalenderweergave die de bestaande
+    `PlanStatus` per dag hergebruikt (`PlanService`), naast de week. Geen tweede opslag en geen tweede bron van
+    waarheid — de kalender is een andere weergave van dezelfde rijen.
 
 Voeg een centrale trainingskalender toe waarin de gebruiker zijn trainingsplanning en uitgevoerde activiteiten kan opvolgen.
 

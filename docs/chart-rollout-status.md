@@ -126,7 +126,8 @@ JAVA_HOME=~/.sdkman/candidates/java/23-open ./gradlew :runner:bootRun --args='--
 - Belasting verified with a temporary pain log (since deleted): dot shows, a day without a run opens `/recovery?date=…`, a week bar opens the week list.
 - Compare toggle exists only on the Prestaties evolution chart. Other pages may add it where "previous period of the same
   length" makes sense (`previous: {values, label}` plus `<label class="compare-switch"><input type="checkbox" data-rc-compare="canvasId">`).
-- Section 3.7 of the plan (chart and frontend performance) builds on `charts.js`; do not start it before the rollout is done.
+- Section 3.7 of the plan (chart and frontend performance) was finished on 15 December 2026 and builds on `charts.js`
+  (`static/js/rc.js`, `RC.bindPeriod`, local Chart.js and fonts); nothing to start there.
 
 ## When the rollout is finished
 
