@@ -266,7 +266,7 @@ object PrepPageBuilder {
         tiles += if (o.loadPct == null) {
             PrepTileView("Belasting laatste 7 dagen", PerformanceText.NO_MEASUREMENT, "Te weinig dagen met hartslag om te vergelijken", "tone-none", true)
         } else {
-            PrepTileView("Belasting laatste 7 dagen", "${o.loadPct.roundToInt()} %", "van je gemiddelde week van de laatste 4 weken", "tone-none", false)
+            PrepTileView("Belasting laatste 7 dagen", "${o.loadPct.roundToInt()} %", "van je gemiddelde week van de 4 weken daarvoor", "tone-none", false)
         }
         tiles += if (o.daysSinceHard == null) {
             PrepTileView("Laatste harde sessie", PerformanceText.NO_MEASUREMENT, "Geen harde sessie gevonden", "tone-none", true)

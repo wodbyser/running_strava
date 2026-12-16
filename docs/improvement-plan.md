@@ -4,7 +4,7 @@
 > reviews are frozen in [`archive/`](archive/README.md) (`archive/verbeterpunten.md`,
 > `archive/improvement-proposals.md`); consult them only for detail on a specific item here.
 
-## Wat er nog open is (bijgewerkt 15 december 2026)
+## Wat er nog open is (bijgewerkt 16 december 2026)
 
 Alles in dit document is gebouwd en gedocumenteerd, behalve deze punten. Elk statusblok hieronder zegt wat er wél
 staat, wat ontbreekt en wat er moet gebeuren.
@@ -14,9 +14,9 @@ staat, wat ontbreekt en wat er moet gebeuren.
 | GAP-gecorrigeerde EF in de vergelijkingen | De trend op Prestaties, de periodevergelijking en de runvergelijking rekenen nog met gewone EF. GAP-EF bestaat en wordt per run en in Verklaringen gebruikt | 1.6 |
 | Trainingskalender | Er is een weekplanner (`/plan`, `/week`), geen maandkalender. "Verplaatst" bestaat bewust niet | 2.5 |
 | Hoogteverschillen in de wedstrijdpacing | Het pacingplan en de split-analyse zijn vlak; GAP bestaat wel | §4 |
-| Een verschil onder de relevantiedrempel | +2,9 % heet nu "geen verschil aangetoond"; een eigen woord is nog niet gekozen | 1.3 |
+| Een verschil onder de relevantiedrempel | Een klein verschil onder de 3 %-drempel heet nu "geen verschil aangetoond"; een eigen woord is nog niet gekozen | 1.3 |
 | Getalnotatie met een komma | Alleen omgezet op de pagina's die opnieuw geschreven zijn; `Locale.ROOT` staat nog op ruim honderd plekken in `runner` | 3.6 |
-| Controle op de echte geschiedenis | Vier dataverificaties in een browser op de echte database staan nog open | 1.1, 1.3, 2.6, 2.7 |
+| Controle op de echte geschiedenis | Alleen 2.6 staat nog open: de belastingtegel toonde een overlappende vergelijkingsbasis. De fix staat in de code en is getest, maar nog niet op de draaiende app uitgerold | 2.6 |
 
 De checklist in hoofdstuk 5 volgt dezelfde stand.
 
@@ -66,12 +66,15 @@ Garmin-only activiteit zijn nooit rust.
 -   Datadekking staat op `/load` (hero + sectie "Hoe compleet is de data en wat telt mee?") en op `/load/response`:
     "Datakwaliteit, afgelopen 28 dagen: 24 van 28 dagen bekend (86 % dekking). Waarvan ... 4 onbekend. De
     belastingsanalyse rekent alleen met de 24 bekende dagen; een onbekende dag telt nooit als rust of als 0."
--   Algoritmeversie `load-v2`; core- en runner-tests groen, inclusief nieuwe tests voor de dagstatus, de dekking,
-    de chronic-deler, de EWMA en de onderbrekingsdetectie.
+-   Algoritmeversie `load-v2` (inmiddels `load-v3`); core- en runner-tests groen, inclusief nieuwe tests voor de
+    dagstatus, de dekking, de chronic-deler, de EWMA en de onderbrekingsdetectie.
 
-Nog te doen volgens `ui-guidelines.md` §8: op echte Garmin-data tonen welke dagen en oordelen veranderen. Dat kan
-alleen op de machine met de echte database (open `/load` en `/load/response`, vergelijk de grijze dagen en de
-oordelen). Zonder Garmin-dagrijen verandert er niets: dan blijft de oude regel "geen sessie = rust" gelden.
+**Gecontroleerd op echte data (16 december 2026):** in Postgres staan 728 Garmin-dagrijen van 19 december 2024 tot en
+met 16 december 2026 zonder gaten. `/load` en `/load/response` tonen voor de laatste 28 dagen 28 van 28 dagen bekend
+(100 % dekking: 17 met training, 4 met een andere activiteit en 7 bekende rustdagen) en de tijdlijn (met `chart=184`)
+bevat geen onbekende dag. Omdat er op en na de eerste Garmin-dag geen `UNKNOWN`-dagen zijn, verandert er op de huidige
+geschiedenis geen enkele dag of oordeel ten opzichte van de oude regel: de grijze dagen zijn afwezig en de chronische
+deler is op elke dag gelijk. Vóór 19 december 2024 blijft de oude regel gelden.
 
 Dit vind ik misschien wel de belangrijkste verbetering van de volledige
 applicatie.
@@ -257,12 +260,13 @@ tegen dezelfde Postgres, waarna de tekst van `/performance`, `/compare`, `/load/
 werd "Intervallen sneller bij dezelfde hartslag" een indicatie, de hersteltijd vraagt nu 15 ochtenden in
 plaats van 8, en de kop van `/load/response` toont na de Holm-correctie andere bevindingen (HRV na een
 rustdag en na een zware training, en de vertraging van 2 weken). De visuele controle in een browser
-(`ui-guidelines.md` §7) staat nog open: de browse-extensie was tijdens de controle offline.
+(`ui-guidelines.md` §7) is op 16 december 2026 alsnog uitgevoerd op `/performance`, `/compare`, `/load/response`,
+`/blocks` en `/race/history`, op 1280 en 375 px in licht en donker; de pagina's en oordelen renderen correct.
 
-Openstaand besluit: op `/load/response` heet +2,9 % efficiëntie bij "alle herstelwaarden binnen je norm"
-(marge +2,1 tot +4,5 %, n = 70) "geen verschil aangetoond", omdat de app 3 % als grens voor
-"betekenisvol" gebruikt. Dat is streng; de vraag is of zo'n geval apart benoemd moet worden
-("kleiner dan de drempel van 3 %") in plaats van als "geen verschil".
+Openstaand besluit: op `/load/response` heet +2,1 % efficiëntie bij "alle herstelwaarden binnen je norm" (marge +0,5
+tot +3,4 %, n = 119; 16 december 2026) "geen verschil aangetoond", omdat de app 3 % als grens voor "betekenisvol"
+gebruikt. Bij de controle van 3 december 2026 was dat +2,9 % (marge +2,1 tot +4,5 %, n = 70). Dat is streng; de vraag
+is of zo'n geval apart benoemd moet worden ("kleiner dan de drempel van 3 %") in plaats van als "geen verschil".
 
 Ik vind dit een van de interessantste verbeteringen die je kunt maken.
 
@@ -1106,6 +1110,13 @@ Getest in `core/.../race/GoalEvolutionTest.kt`, `runner/.../analysis/RaceService
 geen oordeelwoorden in de tekst). Core- en runner-tests zijn groen. Nog te doen volgens `ui-guidelines.md` §7: de
 pagina op echte data in een browser bekijken; dat kan alleen op de machine met de echte database.
 
+**Openstaand (16 december 2026):** bij die controle bleek de tegel "Belasting laatste 7 dagen" te vergelijken met een
+gemiddelde week die de laatste 7 dagen zelf meerekende, waardoor elk verschil kleiner leek dan het is. `RaceWeek.loadPct`
+(`core/.../race/Readiness.kt`) gebruikt nu dezelfde niet-overlappende basis als `/load`
+(`Rolling.baselineBefore`), met dezelfde regel dat de 7 dagen volledig bekend moeten zijn. De tegeltekst op
+`/race/prep` en `/race` zegt daarom "van je gemiddelde week van de 4 weken daarvoor". De fix is getest
+(`ReadinessTest`) maar nog niet gedeployed.
+
 Maak het mogelijk om een doelwedstrijd centraal op te volgen.
 
 De gebruiker moet een wedstrijd kunnen selecteren met:
@@ -1191,9 +1202,19 @@ uitleg staan. De UI toont de factor automatisch in de bestaande drie bakken en n
 herstelwaarden afwijken; Body Battery krijgt de expliciete kanttekening dat het een samengestelde Garmin-score is.
 Core-tests staan in `RecoveryLoadTest` (de tien gevraagde scenario's plus historiek, timinggrens, richting en een te korte wedstrijd).
 
-Nog te doen (uit het "Verwacht resultaat" van dit punt): de voorbeeldcontrole op de echte historiek — hoe de Kerstloop
-Brugge van 11 december 2026 met deze logica geclassificeerd wordt — is niet uitgevoerd en niet vastgelegd. Dat kan alleen
-op de machine met de echte database; het is dezelfde openstaande dataverificatie als in 1.1, 1.3 en 2.6.
+**Belastingbasis (16 december 2026):** de factor `Belasting vooraf` op `/deviations` vergeleek de 7 dagen vóór de
+training met een 28-daagse basis die die 7 dagen zelf meerekende; een zware week tilde zo haar eigen referentie op.
+Dat is nu dezelfde niet-overlappende basis als op `/load` (`Rolling.baselineBefore`, met de regel dat alle 7 dagen
+bekend moeten zijn). Zonder die fix bleef een week die echt 20 % boven de basis lag op 14 % steken en viel hij onder de
+drempel van 15 %, waardoor de verklaring stil wegviel. Runner-test in `DeviationServiceTest`.
+
+**Gecontroleerd op echte data (16 december 2026):** de Kerstloop Brugge (11 december 2026, 5,0 km in 18:59,
+gemiddeld 3:47/km en 182 bpm) wordt in `/deviations` en in het blok "Waarom deze training afweek" geclassificeerd als
+**mogelijk**, met de factor `Acute trainingsbelasting` onder "Mogelijk" en niets onder "Vastgesteld". De ochtend erna
+wijken 2 van de 4 herstelwaarden af (HRV en Body Battery; Body Battery met de kanttekening dat het een samengestelde
+Garmin-score is). De wedstrijd ligt 1 ochtend vóór de afwijkende ochtend en de intensieve intervaltraining
+W5 T2 Afbouwintervallen 3 ochtenden ervoor, beide binnen het venster. Op `/deviations` staat bij Kerstloop Brugge
+"1 mogelijk · 4 niet te bepalen"; de enige vastgestelde verklaring op die pagina hoort bij een andere training.
 
 
 ## 2.8. Feature: Weekly Planner & Training Forecast
@@ -2272,7 +2293,7 @@ veranderen.
 
 Dit is de volgorde die ik zelf zou gebruiken:
 
-*Stand per 15 december 2026: de vakjes volgen de statusblokken hierboven. Alleen de open punten staan nog zonder vinkje,
+*Stand per 16 december 2026: de vakjes volgen de statusblokken hierboven. Alleen de open punten staan nog zonder vinkje,
 met onderaan wat er precies ontbreekt.*
 
 ## Fase 1 --- Betrouwbaarheid

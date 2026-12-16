@@ -128,8 +128,10 @@ class DeviationService(
         val daily = DailyLoad.trimpMap(snapshot.days)
         return runs.associate { run ->
             val date = run.date
-            val acute = Rolling.window(daily, date.minusDays(1), 7)
-            val chronic = Rolling.window(daily, date.minusDays(1), 28)
+            // The short window is a load total, so every day must be known; the baseline ends where the short window
+            // starts. Sharing a day would let a heavy week raise its own reference and hide the excess it explains.
+            val acute = Rolling.completeWindow(daily, date.minusDays(1), 7)
+            val chronic = Rolling.baselineBefore(daily, date.minusDays(1), 7, 28)
             val hard = snapshot.sessions
                 .filter {
                     it.id in snapshot.hardIds && it.date.isBefore(date) &&

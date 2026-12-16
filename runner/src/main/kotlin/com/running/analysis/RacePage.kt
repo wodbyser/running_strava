@@ -358,7 +358,7 @@ object RacePageBuilder {
     private fun weekCheck(w: RaceWeekView): WeekCheckView {
         val lines = ArrayList<String>()
         lines += "Nog ${RaceFmt.days(w.daysToGo)} tot ${w.goal.name ?: RaceFmt.distanceLabel(w.goal.distanceMeters)} (${PerfDates.dayLong(w.goal.date)})."
-        w.loadPct?.let { lines += "Je belasting van de laatste 7 dagen is ${it.roundToInt()} % van je gemiddelde week van de laatste 4 weken." } ?: lines.add("Belasting van de laatste 7 dagen niet te berekenen (te weinig dagen met hartslag).")
+        w.loadPct?.let { lines += "Je belasting van de laatste 7 dagen is ${it.roundToInt()} % van je gemiddelde week van de 4 weken daarvoor." } ?: lines.add("Belasting van de laatste 7 dagen niet te berekenen (te weinig dagen met hartslag).")
         if (w.signalsActive != null) lines += "${w.signalsActive} van 6 vermoeidheidssignalen actief" + (if (w.signalNames.isNotEmpty()) ": ${w.signalNames.joinToString(", ")}" else "") + "."
         w.daysSinceHard?.let { lines += "Laatste harde sessie: ${if (it == 0) "vandaag" else "$it ${if (it == 1) "dag" else "dagen"} geleden"}." }
         w.sleepTargetShortfallMinutes?.let { lines += "Slaap vannacht: ${it.roundToInt()} minuten onder je doel van 7:30." }

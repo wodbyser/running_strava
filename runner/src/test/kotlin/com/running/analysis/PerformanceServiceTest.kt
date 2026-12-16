@@ -9,6 +9,8 @@ import com.running.garmin.domain.GarminHeartRateZones
 import com.running.garmin.spi.GarminRepository
 import com.running.strava.analysis.EfVerdict
 import com.running.strava.analysis.performance.CriticalSpeed
+import com.running.strava.analysis.performance.Direction
+import com.running.strava.analysis.performance.FitnessView
 import com.running.strava.analysis.performance.Stratum
 import com.running.strava.domain.ActivityStream
 import com.running.strava.spi.ActivityRepository
@@ -189,6 +191,22 @@ class PerformanceServiceTest {
         assertTrue(byDate.cmpSports.isNotEmpty())
         assertEquals(byDate.cmpRows.map { it.iso }.minOrNull(), byDate.cmpFrom)
         assertEquals(byDate.cmpRows.map { it.iso }.maxOrNull(), byDate.cmpTill)
+    }
+
+    @Test
+    fun `fitness summary counts all four evidence classes including strong evidence`() {
+        fun ind(d: Direction, fav: FitnessView.Favourable) = FitnessView.Indicator("x", "x", d, fav, "", 5, 5, "")
+        val s = FitnessView.summarize(
+            listOf(
+                ind(Direction.HIGHER, FitnessView.Favourable.WHEN_HIGHER),
+                ind(Direction.STABLE, FitnessView.Favourable.WHEN_HIGHER),
+                ind(Direction.STABLE, FitnessView.Favourable.WHEN_LOWER),
+                ind(Direction.INSUFFICIENT, FitnessView.Favourable.WHEN_HIGHER),
+            ),
+        )
+        val text = PerformancePageBuilder.fitnessSummaryCounts(s)
+        assertEquals("1 met sterk bewijs, 2 zonder verschil, 0 met een indicatie, 1 met te weinig data.", text)
+        assertEquals(4, s.indicators.size)
     }
 
     @Test

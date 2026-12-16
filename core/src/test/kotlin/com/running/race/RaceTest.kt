@@ -520,21 +520,21 @@ class ReadinessTest {
     }
 
     @Test
-    fun `load of the last 7 days against the average week of 28 days`() {
+    fun `load of the last 7 days against the average week of 28 days before those 7`() {
         val today = LocalDate.of(2026, 12, 3)
-        val daily = (1..28).associate { today.minusDays(it.toLong()) to 100.0 } + (1..7).associate { today.minusDays(it.toLong()) to 50.0 }
-        // 28 days: 7 x 50 + 21 x 100 = 2450, week average 612.5; last 7 = 350
-        assertEquals(350.0 / 612.5 * 100, RaceWeek.loadPct(daily, today)!!, 1e-9)
+        // last 7 days: 7 x 50 = 350/week; the 28 days before those 7: 28 x 100 = 700/week
+        val daily = (8..35).associate { today.minusDays(it.toLong()) to 100.0 } + (1..7).associate { today.minusDays(it.toLong()) to 50.0 }
+        assertEquals(50.0, RaceWeek.loadPct(daily, today)!!, 1e-9)
         assertNull(RaceWeek.loadPct(emptyMap(), today))
     }
 
     @Test
     fun `the race week percentage needs all 7 days, not 70 percent of them`() {
         val today = LocalDate.of(2026, 12, 3)
-        val full = (1..28).associate { today.minusDays(it.toLong()) to 100.0 }
+        val full = (1..35).associate { today.minusDays(it.toLong()) to 100.0 }
         assertNotNull(RaceWeek.loadPct(full, today))
 
-        // one unknown day inside the last 7: the old 70 % rule reported 6 x 100 against 612.5 = 98 %
+        // one unknown day inside the last 7: 6 x 100 is not a low week
         val gap = full - today.minusDays(4)
         assertNull(RaceWeek.loadPct(gap, today))
 

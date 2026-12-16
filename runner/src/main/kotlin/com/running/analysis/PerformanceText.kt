@@ -310,11 +310,15 @@ object PerformancePageBuilder {
             else -> Tone.NEUTRAL
         }
         val d = r.windows.trendDays
-        val sub = "Laatste $d dagen tegenover de $d dagen daarvoor. " +
-            "${s.stable} zonder verschil, ${s.uncertain} met een indicatie, ${s.insufficient} met te weinig data." +
+        val sub = "Laatste $d dagen tegenover de $d dagen daarvoor. " + fitnessSummaryCounts(s) +
             if (s.hasSummary) "" else " ${s.text}"
         return FitnessHero(headline, sub, tone, cards)
     }
+
+    /** The four evidence classes of the condition trend, so the counts always add up to the number of indicators. */
+    fun fitnessSummaryCounts(s: FitnessView.Summary): String =
+        "${s.favourable + s.unfavourable} met sterk bewijs, ${s.stable} zonder verschil, " +
+            "${s.uncertain} met een indicatie, ${s.insufficient} met te weinig data."
 
     // ------------------------------------------------------------ 2. aerobic efficiency
 
