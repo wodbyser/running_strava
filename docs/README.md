@@ -12,7 +12,6 @@ Start here when you need documentation. Only the files listed under **Active** a
 | [`ui-guidelines.md`](ui-guidelines.md) | Binding UI/layout/wording rules (owner feedback) | Any template or page change |
 | [`improvement-plan.md`](improvement-plan.md) | **The only current list of open improvements** | Deciding what to build next |
 | [`ai-integration.md`](ai-integration.md) | In-app AI answer: provider, free models, limits, privacy | AI prompt/answer work |
-| [`chart-rollout-status.md`](chart-rollout-status.md) | Chart rollout (plan 3.3): `RC.timeChart`, what is migrated, what is left, how to test | Chart or page migration work |
 | [`garmin-status.md`](garmin-status.md) | Garmin integration: what is built, versions, what is left | Garmin sync or physiology work |
 | [`multi-user-status.md`](multi-user-status.md) | Multi-user: state, flag, pre-launch checklist | Tenant, security, admin, launch work |
 | [`multi-user-design.md`](multi-user-design.md) | Multi-user design, phases, owner-safety rules, review corrections | Before changing `SecurityConfig`, datasource/JPA, schedulers |

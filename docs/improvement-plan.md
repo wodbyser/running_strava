@@ -1673,7 +1673,7 @@ Wedstrijdvoorbereiding, Klachten) is dat de gedeelde `rangeFilter`
 bovenaan; alle rekenvensters staan ingeklapt onder "Instellingen voor deze
 berekening". Oude queryparameters (`chart`, `days`, `progress`) werken nog.
 
-**Bewust niet overgezet** (geen tijdas, zie `chart-rollout-status.md`): de
+**Bewust niet overgezet** (geen tijdas): de
 vier A-tegen-B-staven en `compare-runs` (afstand of rep op de x-as),
 `blocks.html` (week 1..n binnen een blok), `load-response.html` (ochtenden
 na een training, soort training, frequentiegroepen), de twee spreidingen
@@ -1681,8 +1681,6 @@ en de pacingplanning op Wedstrijd en Terugblik. Ook niet gedaan: de
 vorige-periode-schakelaar buiten Prestaties (alleen daar is "dezelfde
 lengte ervoor" zinvol uitgewerkt), en wedstrijdvlaggen op lineaire
 tijdassen (spreidingen). Hoofdstuk 3.7 (grafiekprestaties) is op 15 december 2026 afgerond; zie daar.
-Voortgang, gebruik van de bouwsteen en de testopzet staan in
-[`chart-rollout-status.md`](chart-rollout-status.md).
 
 ## 3.4. Maak iedere pagina consistenter
 
