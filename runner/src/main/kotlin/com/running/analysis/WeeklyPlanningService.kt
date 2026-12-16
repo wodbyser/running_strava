@@ -43,11 +43,23 @@ class WeeklyPlanningService(
         days: Int,
         mode: WeeklyMode,
         whatIf: WhatIf?,
+    ): WeeklyPlan = plan(snapshot, daily.basis(snapshot), requested, days, mode, whatIf)
+
+    /**
+     * The same plan with a base that was already assembled. The month calendar calls the planner once per week and
+     * reuses one [DailyBasis], so the advice stays identical to Week and Vandaag without repeating the analysis.
+     */
+    fun plan(
+        snapshot: LoadSnapshot,
+        basis: DailyBasis,
+        requested: LocalDate?,
+        days: Int,
+        mode: WeeklyMode,
+        whatIf: WhatIf?,
     ): WeeklyPlan {
         val start = weekStart(requested)
         val count = if (days >= WeeklyPlanner.EXTENDED_DAYS) WeeklyPlanner.EXTENDED_DAYS else WeeklyPlanner.WEEK_DAYS
         val end = start.plusDays(count - 1L)
-        val basis = daily.basis(snapshot)
         // A race just after the horizon still counts for the race week of the last days of the horizon.
         val plans = planService.plansBetween(start, end.plusDays(WeeklyPlanner.WEEK_DAYS.toLong()))
         // "Kan niet" is stored as an explicit rest day with a note, so no extra table is needed.

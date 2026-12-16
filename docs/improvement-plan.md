@@ -12,7 +12,7 @@ staat, wat ontbreekt en wat er moet gebeuren.
 | Punt | Wat ontbreekt | Waar |
 |---|---|---|
 | GAP-gecorrigeerde EF in de vergelijkingen | De trend op Prestaties, de periodevergelijking en de runvergelijking rekenen nog met gewone EF. GAP-EF bestaat en wordt per run en in Verklaringen gebruikt | 1.6 |
-| Trainingskalender | Er is een weekplanner (`/plan`, `/week`), geen maandkalender. "Verplaatst" bestaat bewust niet | 2.5 |
+| Trainingskalender | Gedaan (16 december 2026): maandkalender `/calendar` over dezelfde planrijen. Expliciet verplaatsen bestaat bewust niet (zie 2.5) | 2.5 |
 | Hoogteverschillen in de wedstrijdpacing | Het pacingplan en de split-analyse zijn vlak; GAP bestaat wel | §4 |
 
 De checklist in hoofdstuk 5 volgt dezelfde stand.
@@ -2379,7 +2379,7 @@ met onderaan wat er precies ontbreekt.*
 -   [x] Automatische detectie van prestatieontwikkelingen (10 december 2026, zie 2.2).
 -   [x] Dynamische trainingszones (11 december 2026, zie 2.4).
 -   [x] Contextbewuste AI-assistent (15 december 2026, zie 3.5).
--   [ ] Maandkalender met gepland, gemist en verplaatst naast de weekplanner (zie 2.5).
+-   [x] Maandkalender met gepland, gemist en extra naast de weekplanner (16 december 2026, zie 2.5). Verplaatsen blijft bewust een handmatige planwijziging.
 -   [ ] Hoogteverschillen in de wedstrijdpacing (zie §4).
 
 
@@ -2476,25 +2476,31 @@ hardloopdata en een echte persoonlijke Running Coach.
 
 **Middel-hoge prioriteit — Functionaliteit**
 
-**Status: gedeeltelijk (gecontroleerd 15 december 2026).** De vergelijking gepland tegenover uitgevoerd bestaat, maar
-op weekniveau en zonder maandkalender. Er is geen aparte pagina bijgekomen: `/plan` is de bewerkplek, `/week` de
-vooruitblik.
+**Status: gedaan (16 december 2026), zonder expliciet verplaatsen.** `/calendar` (tab "Maand" onder Planning) toont de
+maand in volledige weken van maandag tot zondag, met vorige/volgende maand en de dagen van buurmaanden gedimd.
 
--   **Wat er is.** `/plan` zet de zeven dagen van een week naast elkaar met per dag het plan en wat je echt liep, in
-    één status: `PLANNED`, `DONE`, `DIFFERENT` (ander type of andere afstand), `MISSED`, `REST_DONE`, `REST_BROKEN`,
-    `EXTRA` (training zonder plan) en `NO_PLAN`. De pagina vergelijkt de geplande week met je gewone week (de laatste
-    vier afgeronde weken) en toont gepland tegenover gedaan per week in één grafiek. `/week` kijkt 7 of 14 dagen
-    vooruit met per dag de bron (eigen plan of advies), het vertrouwen en "kan niet"-dagen. Het dashboard heeft de
-    weekstrook (hol = gepland, vol = gedaan, kleur = zwaarte, "18 van 32 km"), en `/today` en het dashboard zetten
-    gepland, aanbevolen en gedaan bewust naast elkaar. Wedstrijden en doelen staan op `/race` en `/race/prep`,
-    periodevolumes op `/blocks`.
--   **Wat er niet is.** Een maand- of kalenderweergave die weken overkoepelt: elke pagina werkt met één week of met
-    een zelfgekozen periode. "Verplaatst" bestaat bewust niet: `WeeklyPlan.missedDates` legt vast dat een geplande dag
-    niet is uitgevoerd en er wordt niets automatisch naar een andere dag geschoven (`WeeklyPlannerTest` bewaakt dat),
-    omdat de app niet weet of jijzelf die training hebt verzet.
--   **Wat er moet gebeuren.** Alleen als de maandblik echt nodig blijkt: één kalenderweergave die de bestaande
-    `PlanStatus` per dag hergebruikt (`PlanService`), naast de week. Geen tweede opslag en geen tweede bron van
-    waarheid — de kalender is een andere weergave van dezelfde rijen.
+-   **Architectuur.** Geen tweede opslag en geen tweede regel. `PlanCalendar` (core, puur) zet de rijen van
+    `planned_session` (via `PlanService.plansBetween`), de `LoadSession`s van dezelfde `LoadService`-snapshot en de
+    doelen van `RaceService.goals()` op een raster. De status per dag is `PlanMath.status`, de totalen per week en per
+    maand zijn `PlanMath.totals`, dus `/plan` en de kalender kunnen niet uit elkaar lopen. `CalendarService`
+    (runner) roept `WeeklyPlanningService.plan` één keer per zichtbare week aan met één gedeelde `DailyBasis`
+    (nieuwe overload; de bestaande `plan` delegeert ernaar), zodat het "aanbevolen" van een dag dezelfde Daily
+    Advisor is als op `/week` en `/today`. Verleden weken krijgen geen advies. Er is geen nieuwe aanbevelingslogica.
+-   **Wat je ziet.** Per dag klein: plan (kleur = soort), advies (stippellijn, oranje als het van je plan afwijkt),
+    gelopen km, wedstrijd, doel en een status ("niet gedaan", "extra training", "andere training", "toch gelopen",
+    "rust gehouden"). Op 375 px blijven alleen compacte markers over (vierkant = gepland, stippel = aanbevolen, bol =
+    gelopen, stip = afwijking, ruit = wedstrijd, ring = doel); de tekst staat in de geopende dag. Een dag openen
+    (`?day=`) toont Gepland, Aanbevolen en Gelopen naast elkaar, met links naar `/plan?week=…#dag-…` (bewerken),
+    `/week`, `/today`, `/next-training` en `/activity/{id}`. Per week staan gepland en gelopen km in de kop, per maand
+    in de conclusie en de tegels.
+-   **Verplaatsen.** Niet gebouwd. Het datamodel (één rij per `plan_date`, geen herkomst) kan "verplaatst van" niet
+    veilig uitdrukken, en de kalender leidt het nooit af: een gemiste training blijft op zijn datum staan met de
+    tekst dat je het plan zelf aanpast (`WeeklyPlan.missedDates` blijft ongewijzigd). **Kleinste uitbreiding:** één
+    nullable kolom `moved_from` (datum) op `planned_session`, alleen gezet door een bewuste actie "verplaats naar…" in
+    `PlanService.saveWeek`, die de bronrij verwijdert en bij de doeldag de oorspronkelijke datum bewaart. De kalender
+    toont dan "verplaatst van 8 dec" en `PlanMath.status` hoeft niet te veranderen.
+-   **Grenzen.** Alleen de planrijen die je zelf invult bestaan; zonder plan toont de kalender wat je liep (extra).
+    Het advies na vandaag blijft een verwachting.
 
 Voeg een centrale trainingskalender toe waarin de gebruiker zijn trainingsplanning en uitgevoerde activiteiten kan opvolgen.
 

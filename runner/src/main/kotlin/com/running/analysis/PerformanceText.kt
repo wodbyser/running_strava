@@ -51,6 +51,8 @@ object PerfDates {
     /** The long day without the year, for a header that already says today ("zaterdag 12 december"). */
     fun dayLongNoYear(d: LocalDate) = "${DAYS[d.dayOfWeek.value - 1]} ${d.dayOfMonth} ${LONG_MONTHS[d.monthValue - 1]}"
     fun month(ym: YearMonth) = "${MONTHS[ym.monthValue - 1]} ${ym.year}"
+    /** Full month name with year, lowercase: "december 2026". */
+    fun monthLong(ym: YearMonth) = "${LONG_MONTHS[ym.monthValue - 1]} ${ym.year}"
     fun month(iso: String) = runCatching { month(YearMonth.parse(iso)) }.getOrDefault(iso)
     fun weekOf(iso: String) = runCatching { "week van " + day(LocalDate.parse(iso)) }.getOrDefault(iso)
     fun shortIso(iso: String) = runCatching { dayShort(LocalDate.parse(iso)) }.getOrDefault(iso)

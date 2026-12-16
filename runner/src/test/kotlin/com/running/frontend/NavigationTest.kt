@@ -64,7 +64,7 @@ class NavigationTest {
             listOf("vandaag", "planning", "trainingen", "analyse", "wedstrijd"),
             nav.sections("/").map { it.key },
         )
-        assertEquals(listOf("Week", "Plan bewerken"), nav.tabs("/week").map { it.label })
+        assertEquals(listOf("Week", "Maand", "Plan bewerken"), nav.tabs("/week").map { it.label })
         assertEquals("week", nav.tabs("/week").first { it.active }.key)
         assertEquals("activities", nav.tabs("/activity/7").first { it.active }.key)
         assertEquals("activities", nav.tabs("/performance/run/7").first { it.active }.key)

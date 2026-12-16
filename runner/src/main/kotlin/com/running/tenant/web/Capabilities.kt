@@ -54,6 +54,7 @@ object CapabilityMatrix {
         PageCapability("/next-training", "Volgende training", Level.FULL, Level.PARTIAL, garminNote = GARMIN_NO_STREAMS),
         PageCapability("/plan", "Plan bewerken", Level.FULL, Level.FULL),
         PageCapability("/week", "Week", Level.PARTIAL, Level.FULL, stravaNote = "Gedeeltelijk beschikbaar: zonder Garmin mist het advies van vandaag je herstelmetingen. De dagen erna zijn altijd een verwachting, met de zekerheid erbij."),
+        PageCapability("/calendar", "Maand", Level.PARTIAL, Level.FULL, stravaNote = "Gedeeltelijk beschikbaar: zonder Garmin mist het advies van vandaag je herstelmetingen. De dagen erna zijn altijd een verwachting, met de zekerheid erbij."),
         PageCapability("/rate-training", "Beoordeling", Level.FULL, Level.PARTIAL, garminNote = GARMIN_NO_STREAMS),
         PageCapability("/compare", "Perioden vergelijken", Level.FULL, Level.PARTIAL, garminNote = GARMIN_NO_STREAMS),
         PageCapability("/blocks", "Blokken vergelijken", Level.FULL, Level.PARTIAL, garminNote = GARMIN_NO_STREAMS),

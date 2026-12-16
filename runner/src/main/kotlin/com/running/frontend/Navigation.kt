@@ -37,6 +37,7 @@ object NavPlan {
         NavSection.TODAY to emptyList(),
         NavSection.PLANNING to listOf(
             NavTab("week", "Week", "/week"),
+            NavTab("calendar", "Maand", "/calendar"),
             NavTab("plan", "Plan bewerken", "/plan"),
         ),
         NavSection.TRAINING to listOf(
@@ -63,6 +64,7 @@ object NavPlan {
         PathRule(NavSection.TODAY, null, "/today"),
         PathRule(NavSection.PLANNING, "week", "/week"),
         PathRule(NavSection.PLANNING, "week", "/next-training"),
+        PathRule(NavSection.PLANNING, "calendar", "/calendar"),
         PathRule(NavSection.PLANNING, "plan", "/plan"),
         PathRule(NavSection.TRAINING, "activities", "/activity/"),
         PathRule(NavSection.TRAINING, "activities", "/performance/run/"),
