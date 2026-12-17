@@ -441,7 +441,8 @@ class AiAnalysisService(
             "- Afstand: " + (
                 if (s.kmLow != null && s.kmHigh != null) {
                     val bound = if (s.totalsAreLowerBound) " (ondergrens: ${s.daysWithoutEstimate} dag zonder schatting)" else ""
-                    "${Format.decimal(s.kmLow, 1)}–${Format.kmValue(s.kmHigh, 1)}$bound"
+                    if (s.kmLow == s.kmHigh) "${Format.kmValue(s.kmHigh, 1)}$bound"
+                    else "${Format.decimal(s.kmLow, 1)}–${Format.kmValue(s.kmHigh, 1)}$bound"
                 } else "onbekend"
                 ),
         )

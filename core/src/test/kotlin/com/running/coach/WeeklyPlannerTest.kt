@@ -93,6 +93,7 @@ class WeeklyPlannerTest {
     private fun input(
         base: CoachInput = base(),
         days: Int = WeeklyPlanner.WEEK_DAYS,
+        start: LocalDate = monday,
         mode: WeeklyMode = WeeklyMode.OPTIMIZE_PLAN,
         plans: List<PlannedSession> = emptyList(),
         history: List<LoadSession> = history(),
@@ -102,7 +103,7 @@ class WeeklyPlannerTest {
         statuses: Map<LocalDate, DayStatus> = emptyMap(),
     ) = WeeklyPlanner.plan(
         WeeklyInput(
-            base = base, days = days, startDate = monday, mode = mode, plans = plans,
+            base = base, days = days, startDate = start, mode = mode, plans = plans,
             history = history, hardIds = hardIds, unavailableDays = unavailable, whatIf = whatIf,
             dayStatuses = statuses,
         ),
@@ -438,5 +439,140 @@ class WeeklyPlannerTest {
         assertEquals(0, plan.stats.daysWithoutEstimate)
         assertFalse(plan.stats.totalsAreLowerBound)
         assertFalse(plan.warnings.any { it.contains("ondergrens") }, plan.warnings.toString())
+    }
+
+    // ------------------------------------------------------------------ past and mixed weeks (17 Dec 2026)
+
+    /**
+     * Audit 17 Dec 2026: `stats` counted only the days from today. On real data the week of 7–13 Dec 2026 (three
+     * runs of 6,0 / 7,1 and 5,0 km and rest on 8, 10, 12 and 13 Dec) showed "Trainingen 0", "Afstand onbekend" and
+     * "Rustdagen 0". A past week counts what was actually done across the whole period.
+     */
+    @Test
+    fun `a fully past week totals its trainingen, distance and rest days`() {
+        val weekStart = LocalDate.of(2026, 12, 7)
+        val nextMonday = LocalDate.of(2026, 12, 14)
+        val runs = listOf(
+            run(1, LocalDate.of(2026, 12, 7), SessionClass.EASY, km = 6.0, minutes = 36.0),
+            run(2, LocalDate.of(2026, 12, 9), SessionClass.EASY, km = 7.1, minutes = 42.0),
+            run(3, LocalDate.of(2026, 12, 11), SessionClass.EASY, km = 5.0, minutes = 30.0),
+        )
+        val rest = listOf(
+            LocalDate.of(2026, 12, 8), LocalDate.of(2026, 12, 10),
+            LocalDate.of(2026, 12, 12), LocalDate.of(2026, 12, 13),
+        )
+        val plan = input(
+            base = base().copy(today = nextMonday),
+            start = weekStart,
+            history = runs,
+            hardIds = emptySet(),
+            statuses = rest.associateWith { DayStatus.REST },
+        )
+
+        assertEquals(3, plan.stats.runDays)
+        assertEquals(4, plan.stats.restDays)
+        assertEquals(0, plan.stats.qualityDays)
+        assertNull(plan.stats.longRunDate)
+        assertEquals(18.1, plan.stats.kmLow!!, 0.001)
+        assertEquals(18.1, plan.stats.kmHigh!!, 0.001)
+        assertEquals(108, plan.stats.minutesLow)
+        assertEquals(108, plan.stats.minutesHigh)
+        assertEquals(18.1, plan.stats.doneKm, 0.001)
+        assertEquals(0, plan.stats.daysWithoutEstimate)
+        assertFalse(plan.stats.totalsAreLowerBound)
+        assertEquals(WeeklyConfidence.HIGH, plan.confidence)
+    }
+
+    @Test
+    fun `a past week recognises its quality and long training from the runs`() {
+        val weekStart = LocalDate.of(2026, 12, 7)
+        val long = LocalDate.of(2026, 12, 13)
+        val runs = listOf(
+            run(1, LocalDate.of(2026, 12, 8), SessionClass.INTERVAL, km = 10.0, minutes = 50.0),
+            run(2, long, SessionClass.LONG, km = 20.0, minutes = 110.0),
+        )
+        val plan = input(
+            base = base().copy(today = LocalDate.of(2026, 12, 14)),
+            start = weekStart,
+            history = runs,
+            hardIds = setOf(1),
+        )
+
+        assertEquals(2, plan.stats.runDays)
+        assertEquals(1, plan.stats.qualityDays)
+        assertEquals(long, plan.stats.longRunDate)
+        assertEquals(30.0, plan.stats.kmLow!!, 0.001)
+        assertEquals(160, plan.stats.minutesHigh)
+    }
+
+    @Test
+    fun `an unknown past day stays unknown and is never counted as rest`() {
+        val weekStart = LocalDate.of(2026, 12, 7)
+        val mondayRun = LocalDate.of(2026, 12, 7)
+        val unknown = LocalDate.of(2026, 12, 8)
+        val runs = listOf(run(1, mondayRun, SessionClass.EASY, km = 8.0, minutes = 45.0))
+        val plan = input(
+            base = base().copy(today = LocalDate.of(2026, 12, 14)),
+            start = weekStart,
+            history = runs,
+            hardIds = emptySet(),
+            statuses = mapOf(unknown to DayStatus.UNKNOWN),
+        )
+
+        assertEquals(DaySource.UNKNOWN, plan.day(unknown).source)
+        assertEquals(1, plan.stats.runDays)
+        assertEquals(0, plan.stats.restDays)
+        assertEquals(WeeklyConfidence.LOW, plan.confidence, "an unknown day makes the past week incomplete")
+    }
+
+    @Test
+    fun `a missed planned training in the past is not counted as a training day`() {
+        val weekStart = LocalDate.of(2026, 12, 7)
+        val missed = LocalDate.of(2026, 12, 8)
+        val plan = input(
+            base = base().copy(today = LocalDate.of(2026, 12, 14)),
+            start = weekStart,
+            plans = listOf(PlannedSession(1, missed, PlannedKind.TEMPO, 10.0, null)),
+            history = emptyList(),
+            hardIds = emptySet(),
+        )
+
+        assertEquals(com.running.plan.PlanStatus.MISSED, plan.day(missed).planStatus)
+        assertEquals(0, plan.stats.runDays)
+        assertEquals(0, plan.stats.restDays)
+        assertEquals(0, plan.stats.daysWithoutEstimate)
+        assertEquals(0.0, plan.stats.kmLow ?: 0.0, 0.001)
+    }
+
+    /**
+     * A current week is mixed: the closed days count what was done, today and later the advice. The old live-only
+     * filter dropped the done days, so the week lost its completed trainings and rest days.
+     */
+    @Test
+    fun `the current week counts its closed days together with the forecast`() {
+        val mondayRun = run(1, LocalDate.of(2026, 12, 7), SessionClass.EASY, km = 10.0, minutes = 60.0)
+        val tuesdayRest = LocalDate.of(2026, 12, 8)
+        val plan = input(
+            history = listOf(mondayRun),
+            hardIds = emptySet(),
+            statuses = mapOf(tuesdayRest to DayStatus.REST),
+        )
+        val live = plan.dayPlans.filter { !it.date.isBefore(today) }
+        val liveTraining = live.filter { it.isTraining }
+        val liveKm = liveTraining.mapNotNull { d ->
+            d.advice?.let { a -> if (a.kmLow != null && a.kmHigh != null) a.kmLow!! to a.kmHigh!! else null }
+        }
+        val liveMinutes = liveTraining.mapNotNull { d ->
+            d.advice?.let { a -> if (a.minutesLow != null && a.minutesHigh != null) a.minutesLow!! to a.minutesHigh!! else null }
+        }
+
+        assertEquals(DaySource.DONE, plan.day(LocalDate.of(2026, 12, 7)).source)
+        assertEquals(DaySource.REST, plan.day(tuesdayRest).source)
+        assertEquals(1 + liveTraining.size, plan.stats.runDays)
+        assertEquals(1 + live.count { it.kind == AdviceKind.REST }, plan.stats.restDays)
+        assertEquals(10.0 + liveKm.sumOf { it.first }, plan.stats.kmLow!!, 0.001)
+        assertEquals(10.0 + liveKm.sumOf { it.second }, plan.stats.kmHigh!!, 0.001)
+        assertEquals(60 + liveMinutes.sumOf { it.first }, plan.stats.minutesLow!!)
+        assertEquals(60 + liveMinutes.sumOf { it.second }, plan.stats.minutesHigh!!)
     }
 }

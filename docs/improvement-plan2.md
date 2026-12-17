@@ -28,7 +28,7 @@
 
 ### 1.1 Weekoverzicht toont verkeerde totalen voor afgelopen weken
 
-**Status: open — hoogste prioriteit. Fix + regressietest nodig.**
+**Status: gefixt (17 december 2026) — regressietests in `WeeklyPlannerTest` en `WeeklyPlanningServiceTest`.**
 
 `WeeklyPlanner.stats()` telt alleen `live = days.filter { !it.date.isBefore(today) }`
 (`core/.../coach/WeeklyPlan.kt:551-579`). `WeeklyPageBuilder.heroTitle()` en `stats()` doen hetzelfde

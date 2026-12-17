@@ -231,7 +231,9 @@ object WeeklyPlanner {
             dayPlans = days,
             stats = stats,
             // The week is as certain as its least certain day: one rough forecast makes the whole week an estimate.
-            confidence = live.minByOrNull { it.confidence.certainty }?.confidence ?: WeeklyConfidence.HIGH,
+            // A period that already ended has no forecast: its confidence comes from the measured days themselves.
+            confidence = (live.ifEmpty { days }).minByOrNull { it.confidence.certainty }?.confidence
+                ?: WeeklyConfidence.HIGH,
             warnings = warnings(base, start, count) + lowerBoundNote(stats),
             missedDates = days.filter { it.planStatus == PlanStatus.MISSED }.map { it.date },
             changedDates = days.filter { it.changed }.map { it.date },
@@ -273,7 +275,10 @@ object WeeklyPlanner {
         return WeeklyPlanDay(
             date = date, kind = kind, advice = null,
             plan = plan, whatIf = null, done = done, planStatus = PlanMath.status(date, plan, done, today),
-            source = source, confidence = WeeklyConfidence.HIGH, changed = false, changeNote = null,
+            // A day without a registration stays unknown, also after the fact: it never counts as a measured day.
+            source = source,
+            confidence = if (source == DaySource.UNKNOWN) WeeklyConfidence.LOW else WeeklyConfidence.HIGH,
+            changed = false, changeNote = null,
         )
     }
 
@@ -549,38 +554,55 @@ object WeeklyPlanner {
     // ------------------------------------------------------------------ output helpers
 
     private fun stats(days: List<WeeklyPlanDay>, today: LocalDate): WeeklyStats {
-        val live = days.filter { !it.date.isBefore(today) }
-        val running = live.filter { it.isTraining }
-        val minutes = running.mapNotNull { d ->
-            d.advice?.let { a ->
-                if (a.minutesLow != null && a.minutesHigh != null) a.minutesLow!! to a.minutesHigh!! else null
-            }
+        // Every day of the period counts: a past day contributes what was actually done, today and after the advice.
+        // A training that was planned but not executed is not a training day, and unknown stays unknown.
+        val running = days.filter { d ->
+            d.isTraining && (!d.date.isBefore(today) || d.done.isNotEmpty())
         }
-        val km = running.mapNotNull { d ->
-            d.advice?.let { a ->
-                if (a.kmLow != null && a.kmHigh != null) a.kmLow!! to a.kmHigh!! else null
-            }
-        }
+        val km = running.mapNotNull { kmRange(it, today) }
+        val minutes = running.mapNotNull { minutesRange(it, today) }
         // A day without an estimate may not wipe out the week: the sums are then a lower bound and say so.
-        val without = running.count { d ->
-            val a = d.advice
-            a == null || a.kmLow == null || a.kmHigh == null || a.minutesLow == null || a.minutesHigh == null
-        }
+        val without = running.count { kmRange(it, today) == null || minutesRange(it, today) == null }
         return WeeklyStats(
             runDays = running.size,
-            restDays = live.count { it.kind == AdviceKind.REST },
-            qualityDays = live.count { it.kind == AdviceKind.TEMPO || it.kind == AdviceKind.INTERVAL },
+            restDays = days.count { it.kind == AdviceKind.REST },
+            qualityDays = running.count { it.kind == AdviceKind.TEMPO || it.kind == AdviceKind.INTERVAL },
             minutesLow = if (minutes.isEmpty()) null else minutes.sumOf { it.first },
             minutesHigh = if (minutes.isEmpty()) null else minutes.sumOf { it.second },
             kmLow = if (km.isEmpty()) null else km.sumOf { it.first },
             kmHigh = if (km.isEmpty()) null else km.sumOf { it.second },
-            longRunDate = live.firstOrNull { it.kind == AdviceKind.LONG }?.date,
+            longRunDate = running.firstOrNull { it.kind == AdviceKind.LONG }?.date,
             raceDates = days.filter { it.kind == AdviceKind.RACE }.map { it.date },
             plannedKm = days.sumOf { it.plan?.distanceKm ?: 0.0 },
             doneKm = days.sumOf { it.doneKm },
             daysWithoutEstimate = without,
         )
     }
+
+    /** A past training day has measured kilometres; today and later have the estimated range of the advice. */
+    private fun kmRange(day: WeeklyPlanDay, today: LocalDate): Pair<Double, Double>? =
+        if (day.date.isBefore(today)) {
+            if (day.done.isNotEmpty()) day.doneKm to day.doneKm else null
+        } else {
+            day.advice?.let { a ->
+                if (a.kmLow != null && a.kmHigh != null) a.kmLow!! to a.kmHigh!! else null
+            }
+        }
+
+    /** A past training day has its measured moving time; today and later have the estimated range of the advice. */
+    private fun minutesRange(day: WeeklyPlanDay, today: LocalDate): Pair<Int, Int>? =
+        if (day.date.isBefore(today)) {
+            if (day.done.isEmpty()) {
+                null
+            } else {
+                val minutes = (day.done.sumOf { it.movingSeconds } / 60.0).roundToInt()
+                minutes to minutes
+            }
+        } else {
+            day.advice?.let { a ->
+                if (a.minutesLow != null && a.minutesHigh != null) a.minutesLow!! to a.minutesHigh!! else null
+            }
+        }
 
     /**
      * A total that leaves a training day out is a lower bound. Saying that is better than hiding the whole week because

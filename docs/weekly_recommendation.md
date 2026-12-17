@@ -97,7 +97,7 @@ Tests: `runner/src/test/.../WeeklyPlanningServiceTest.kt` (vandaag identiek aan 
 
 **Fase 6 (historische validatie) — done, met één harde beperking.** De validatie liep op de echte database (PostgreSQL, 535 runs) via `/week/data` voor twaalf weken:
 
-- **Afstand en dagen kloppen exact met de database** voor de historische reconstructie met vaste klok. Let op: bij de audit van 17 december 2026 bleek dat een afgelopen week die live via de navigatie op `/week` wordt bekeken, verkeerde weektotalen toont (`improvement-plan2.md` §1.1); deze validatie dekt die weergave dus niet meer. Voor twaalf opeenvolgende weken (3 aug – 26 okt 2026) is `stats.doneKm` van de pagina gelijk aan de SQL-som per week: 72,9 / 17,1 / 37,4 / 70,3 / 75,8 / 39,2 / 79,5 / 85,3 / 57,5 / 45,7 / 0,0 / 32,1 km. Ook het aantal dagen met een training klopt per week.
+- **Afstand en dagen kloppen exact met de database** voor de historische reconstructie met vaste klok. De audit van 17 december 2026 (`improvement-plan2.md` §1.1) vond dat een afgelopen week die live via de navigatie op `/week` werd bekeken alleen de dagen vanaf vandaag telde; dat is hersteld. De weekstatistieken dekken nu de hele getoonde periode: afgelopen dagen tellen wat gedaan is, vandaag en later het advies. Voor twaalf opeenvolgende weken (3 aug – 26 okt 2026) is `stats.doneKm` van de pagina gelijk aan de SQL-som per week: 72,9 / 17,1 / 37,4 / 70,3 / 75,8 / 39,2 / 79,5 / 85,3 / 57,5 / 45,7 / 0,0 / 32,1 km. Ook het aantal dagen met een training klopt per week.
 - **Onbekend blijft onbekend.** Weken zonder registratie én zonder horlogebewijs (9 nov – 6 dec) tonen zeven dagen `Onbekend`, geen rust en geen training.
 - **Gevonden en hersteld tijdens de validatie:** een bevestigde rustdag in het verleden werd als `Uitgevoerd` met "Geen training" getoond; dat is nu `DaySource.REST` met "Rust". Een dag met een andere sport dan lopen heet nu "Andere activiteit". Beide zijn met tests vastgelegd.
 - **Beperking:** omdat er bewust geen snapshots worden bewaard (§0.5, afwijking), is niet te herspelen wat de app op dat moment had geadviseerd. De validatie controleert daarom de reconstrueerbare delen (uitgevoerd, onbekend, rust, eigen plan) en de invarianten van de verdeling zitten in de core-tests. Wie later een echt "toen versus nu" wil, heeft daarvoor wél opslag van de input nodig.
@@ -155,7 +155,7 @@ Per beslismoment (maandag) is `/week/data?week=<maandag>&mode=RECOMMEND` opgevra
 
 Volledig rapport: [`improvement-plan2.md`](improvement-plan2.md). Voor de Weekly Planner:
 
-- **Open bug:** `/week` toont verkeerde weektotalen voor afgelopen weken (en mist afgeronde dagen in de huidige week). `WeeklyPlanner.stats()` en `WeeklyPageBuilder` tellen alleen dagen vanaf `today` (`WeeklyPlan.kt:551-579`, `WeeklyPageBuilder.kt:98-99, 138, 175-176`), en de zekerheid gebruikt dezelfde `live`-set (`WeeklyPlan.kt:223-234`). Op echte data gaf `/week?week=2026-12-07` “Trainingen 0”, “Afstand onbekend”, “Rustdagen 0” en “Zekerheid hoog” voor een week met drie runs (6,0 / 7,1 / 5,0 km). De kop en zekerheidstekst zijn bovendien hard-coded voor “vandaag en verder”. Fix en regressietests voor een volledig afgelopen week en een gemengde huidige week zijn nodig; de bestaande test controleert alleen de dagkaart, niet de totalen.
+- **Gefixt (17 december 2026):** `/week` toonde verkeerde weektotalen voor afgelopen weken en miste afgeronde dagen in de huidige week. `WeeklyPlanner.stats()` en `WeeklyPageBuilder` telden alleen dagen vanaf `today`. Op echte data gaf `/week?week=2026-12-07` “Trainingen 0”, “Afstand onbekend”, “Rustdagen 0” en “Zekerheid hoog” voor een week met drie runs (6,0 / 7,1 / 5,0 km, samen 18,1 km) en vier rustdagen. De totalen, de weekzekerheid, de hero-titel en de zekerheidstekst dekken nu de hele getoonde periode: afgelopen dagen tellen wat gedaan is, vandaag en later het advies; een afgelopen week heet “Die week” en de zekerheidstekst zegt “alle dagen zijn gemeten”. Een geplande maar niet uitgevoerde training telt niet als trainingsdag, onbekend blijft onbekend. Regressietests dekken een volledig afgelopen week (`WeeklyPlannerTest`, `WeeklyPlanningServiceTest`) en een gemengde huidige week (`WeeklyPlannerTest`).
 - **Ongewijzigd goed:** de Daily Advisor blijft de enige dagelijkse beslissing, de planner schrijft nooit op GET en verplaatst geen uitgevoerde sessies, en de 7/14-dagen-, what-if- en “kan niet”-stromen werken.
 
 ---
@@ -656,6 +656,8 @@ Toon bovenaan:
 - Wedstrijdinformatie.
 
 Maak duidelijk onderscheid tussen geplande en werkelijk uitgevoerde kilometers.
+
+De statistieken dekken de hele getoonde periode: op afgelopen dagen tellen wat werkelijk gedaan is (afstand en duur uit de run), vandaag en later het advies. Een geplande maar niet uitgevoerde training is geen trainingsdag en een dag zonder registratie blijft onbekend (nooit rust). Alleen wanneer de hele periode voorbij is heet de kop “Die week” en zegt de zekerheid dat de week gemeten is.
 
 Toon geen exact weekvolume wanneer de onderliggende afstanden onvoldoende betrouwbaar zijn.
 

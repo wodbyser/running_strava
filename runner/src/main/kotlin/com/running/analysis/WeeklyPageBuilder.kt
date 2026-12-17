@@ -95,8 +95,6 @@ data class WeekView(
 object WeeklyPageBuilder {
     fun build(plan: WeeklyPlan, whatIf: WhatIf? = null, base: WeeklyPlan? = null): WeekView {
         val today = plan.todayPlan?.date
-        val live = plan.dayPlans.filter { !it.date.isBefore(today ?: LocalDate.MIN) }
-        val training = live.count { it.isTraining }
         val multiWeek = plan.dayPlans.map { it.date.with(DayOfWeek.MONDAY) }.distinct().size > 1
         val scenarioDay = whatIf?.let { w -> plan.dayPlans.firstOrNull { it.date == w.date } }
         return WeekView(
@@ -114,7 +112,7 @@ object WeeklyPageBuilder {
             },
             warnings = plan.warnings,
             confidenceLabel = plan.confidence.label,
-            confidenceNote = confidenceNote(plan.confidence, plan.days),
+            confidenceNote = confidenceNote(plan),
             modeLabel = plan.mode.label,
             weekIso = plan.startDate.toString(),
             daysParam = plan.days.toString(),
@@ -134,6 +132,16 @@ object WeeklyPageBuilder {
 
     // ------------------------------------------------------------------ conclusion
 
+    /** True when the whole shown period lies before today: the week is measured, not a forecast. */
+    private fun isPast(plan: WeeklyPlan): Boolean = plan.endDate.isBefore(plan.today)
+
+    private fun span(plan: WeeklyPlan): String = when {
+        isPast(plan) -> if (plan.days > WeeklyPlanner.WEEK_DAYS) "Die twee weken" else "Die week"
+        plan.days > WeeklyPlanner.WEEK_DAYS -> "De komende twee weken"
+        plan.startDate.isAfter(plan.today) -> "Die week"
+        else -> "Deze week"
+    }
+
     private fun heroTitle(plan: WeeklyPlan, scenarioDay: WeeklyPlanDay?): String {
         val live = plan.dayPlans.filter { !it.date.isBefore(plan.today) }
         if (scenarioDay != null) {
@@ -142,16 +150,19 @@ object WeeklyPageBuilder {
         val pain = live.any { it.advice?.rule == "pijn" }
         if (pain) return "Rust zolang je pijn hebt"
         val races = plan.stats.raceDates
-        val span = if (plan.days > WeeklyPlanner.WEEK_DAYS) "De komende twee weken" else "Deze week"
+        val period = span(plan)
         if (races.isNotEmpty()) return "Afbouwen naar je wedstrijd op ${PerfDates.dayShort(races.first())}"
-        val training = live.count { it.isTraining }
-        val rest = live.count { it.kind == AdviceKind.REST }
+        val training = plan.stats.runDays
+        val rest = plan.stats.restDays
         return when {
-            training == 0 -> "$span geen trainingen"
-            rest == 0 -> "$span $training trainingen"
-            else -> "$span $training ${if (training == 1) "training" else "trainingen"} en $rest rustdag${if (rest == 1) "" else "en"}"
+            training == 0 -> "$period geen trainingen"
+            rest == 0 -> "$period $training ${if (training == 1) "training" else "trainingen"}"
+            else -> "$period $training ${if (training == 1) "training" else "trainingen"} en $rest rustdag${if (rest == 1) "" else "en"}"
         }
     }
+
+    private fun kmRange(low: Double, high: Double): String =
+        if (low == high) "${one(high)} km" else "${one(low)}–${one(high)} km"
 
     private fun heroSub(plan: WeeklyPlan): String {
         val s = plan.stats
@@ -160,7 +171,7 @@ object WeeklyPageBuilder {
         val high = s.kmHigh
         if (low != null && high != null) {
             val bound = if (s.totalsAreLowerBound) " (ondergrens)" else ""
-            parts += "${one(low)}–${one(high)} km$bound"
+            parts += kmRange(low, high) + bound
         }
         s.longRunDate?.let { parts += "lange duurloop op ${PerfDates.dayLong(it).substringBefore(' ')}" }
         if (s.qualityDays > 0) parts += "${s.qualityDays} kwaliteit${if (s.qualityDays == 1) "" else "en"}"
@@ -172,15 +183,15 @@ object WeeklyPageBuilder {
 
     private fun stats(plan: WeeklyPlan): List<WeekStat> {
         val s = plan.stats
-        val live = plan.dayPlans.filter { !it.date.isBefore(plan.today) }
-        val training = live.count { it.isTraining }
+        val training = s.runDays
         val quality = s.qualityDays
         val low = s.kmLow
         val high = s.kmHigh
-        val km = if (low != null && high != null) "${one(low)}–${one(high)} km" else "onbekend"
+        val km = if (low != null && high != null) kmRange(low, high) else "onbekend"
         val kmSub = when {
             s.plannedKm > 0 -> "eigen plan: ${one(s.plannedKm)} km"
             s.totalsAreLowerBound -> "${s.daysWithoutEstimate} dag zonder schatting"
+            isPast(plan) -> "gelopen"
             else -> "geen afstand in je plan"
         }
         return listOf(
@@ -206,7 +217,7 @@ object WeeklyPageBuilder {
             WeekStat(
                 "Zekerheid",
                 plan.confidence.label,
-                confidenceNote(plan.confidence, plan.days),
+                confidenceNote(plan),
                 when (plan.confidence) {
                     WeeklyConfidence.HIGH -> "tone-good"
                     WeeklyConfidence.MEDIUM -> "tone-uncertain"
@@ -216,9 +227,9 @@ object WeeklyPageBuilder {
         )
     }
 
-    private fun confidenceNote(confidence: WeeklyConfidence, days: Int): String = when (confidence) {
-        WeeklyConfidence.HIGH -> "vandaag gemeten, de rest is een verwachting"
-        WeeklyConfidence.MEDIUM -> if (days > 7) "tweede week is een vooruitblik" else "dagen na vandaag zijn een verwachting"
+    private fun confidenceNote(plan: WeeklyPlan): String = when (plan.confidence) {
+        WeeklyConfidence.HIGH -> if (isPast(plan)) "alle dagen zijn gemeten" else "vandaag gemeten, de rest is een verwachting"
+        WeeklyConfidence.MEDIUM -> if (plan.days > 7) "tweede week is een vooruitblik" else "dagen na vandaag zijn een verwachting"
         WeeklyConfidence.LOW -> "weinig of onvolledige gegevens"
     }
 

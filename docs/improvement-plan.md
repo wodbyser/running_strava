@@ -14,7 +14,7 @@ staat, wat ontbreekt en wat er moet gebeuren.
 
 | Punt | Wat ontbreekt | Waar |
 |---|---|---|
-| Weekoverzicht: totalen van afgelopen weken | `WeeklyPlanner.stats()` en `WeeklyPageBuilder` tellen alleen dagen vanaf vandaag. Een afgelopen week toont daardoor 0 trainingen / “Afstand onbekend” / 0 rustdagen, en de huidige week mist de afgeronde dagen van ma–wo. Fix + regressietests nodig | `improvement-plan2.md` §1.1 |
+| Weekoverzicht: totalen van afgelopen weken | **Gedaan (17 december 2026).** `WeeklyPlanner.stats()` telt de hele periode: afgelopen dagen wat werkelijk gelopen is, vandaag en later het advies; rustdagen en zekerheid eveneens over de hele week, met regressietests voor een afgelopen en een gemengde week | `improvement-plan2.md` §1.1 |
 | Terreinbewuste schakelaar in productie | De schakelaar staat in de productiedatabase op `true`, terwijl de gedocumenteerde stand “standaard uit” is (niet gevalideerd). Bevestigen of dit bewust is en daarna database of documentatie gelijktrekken | `improvement-plan2.md` §1.2, 1.6 |
 | GAP-gecorrigeerde EF in de vergelijkingen | Gebouwd achter de schakelaar "Terreinbewuste prestaties en wedstrijdpacing" (standaard uit), **niet gevalideerd**: de poort vindt meetfouten, maar kan niet aantonen dat de hoogte klopt (geen onafhankelijke hoogtebron). Houd de schakelaar uit tot validatie | 1.6 |
 | Trainingskalender | Gedaan (16 december 2026): maandkalender `/calendar` over dezelfde planrijen. Expliciet verplaatsen bestaat bewust niet (zie 2.5) | 2.5 |

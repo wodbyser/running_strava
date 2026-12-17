@@ -154,6 +154,36 @@ class WeeklyPlanningServiceTest {
         assertTrue(yesterday.doneKm > 0.0)
     }
 
+    /**
+     * Regression for the week overview (17 Dec 2026): a past week used to count only the days from today, so the
+     * whole week showed 0 trainingen, no distance and 0 rustdagen. The totals and the page now cover the full week.
+     */
+    @Test
+    fun `a fully past week totals its runs and the page shows the whole week`() {
+        val rig = rig()
+        val week = rig.weekly.plan(LocalDate.of(2026, 11, 30), 7, WeeklyMode.OPTIMIZE_PLAN, null)
+
+        assertEquals(4, week.stats.runDays)
+        assertEquals(42.0, week.stats.kmLow!!, 0.001)
+        assertEquals(42.0, week.stats.kmHigh!!, 0.001)
+        assertEquals(42.0, week.stats.doneKm, 0.001)
+        assertEquals(225, week.stats.minutesLow)
+        assertEquals(225, week.stats.minutesHigh)
+        assertEquals(0, week.stats.daysWithoutEstimate)
+        // The unrecorded rest days stay unknown, so the past week is honest about its incomplete data.
+        assertEquals(com.running.coach.WeeklyConfidence.LOW, week.confidence)
+
+        val view = WeeklyPageBuilder.build(week)
+        val stats = view.stats.associateBy { it.label }
+        assertEquals("4", stats.getValue("Trainingen").value)
+        assertEquals("42,0 km", stats.getValue("Afstand").value)
+        assertEquals("laag", stats.getValue("Zekerheid").value)
+        assertEquals("weinig of onvolledige gegevens", stats.getValue("Zekerheid").sub)
+        assertTrue(view.heroSub.startsWith("Samen 42,0 km"), view.heroSub)
+        assertTrue(view.heroTitle.startsWith("Die week "), view.heroTitle)
+        assertTrue(view.heroTitle.contains("4 trainingen"), view.heroTitle)
+    }
+
     @Test
     fun `the owner's own plan is followed and can be switched off`() {
         val rig = rig()
