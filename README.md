@@ -71,7 +71,8 @@ De geplande sync draait elke dag om 06:00 (aanpasbaar via `strava.sync.cron`).
 ## Documentatie
 
 Alle documentatie staat in **[`docs/README.md`](docs/README.md)**, met per document of het actueel is. Open werk staat
-alleen in `docs/improvement-plan.md`; `docs/archive/` is bevroren geschiedenis.
+alleen in `docs/improvement-plan.md`; het onderzoeksrapport van de audit van 17 december 2026 staat in
+`docs/improvement-plan2.md`. `docs/archive/` is bevroren geschiedenis.
 
 ## Database
 

@@ -3,17 +3,24 @@
 > **Source of truth for active improvements.** This file is the only current list of improvements. The earlier
 > reviews are frozen in [`archive/`](archive/README.md) (`archive/verbeterpunten.md`,
 > `archive/improvement-proposals.md`); consult them only for detail on a specific item here.
+>
+> **Audit 17 december 2026:** de read-only audit met code-, test-, browser- en data-bewijs staat in
+> [`improvement-plan2.md`](improvement-plan2.md). De daaruit volgende open punten staan hieronder en in hoofdstuk 5.
 
-## Wat er nog open is (bijgewerkt 16 december 2026)
+## Wat er nog open is (bijgewerkt 17 december 2026)
 
 Alles in dit document is gebouwd en gedocumenteerd, behalve deze punten. Elk statusblok hieronder zegt wat er wél
 staat, wat ontbreekt en wat er moet gebeuren.
 
 | Punt | Wat ontbreekt | Waar |
 |---|---|---|
-| GAP-gecorrigeerde EF in de vergelijkingen | Gebouwd achter de schakelaar "Terreinbewuste prestaties en wedstrijdpacing" (standaard uit), **niet gevalideerd**: de poort vindt meetfouten, maar kan niet aantonen dat de hoogte klopt (geen onafhankelijke hoogtebron). De schakelaar blijft uit | 1.6 |
+| Weekoverzicht: totalen van afgelopen weken | `WeeklyPlanner.stats()` en `WeeklyPageBuilder` tellen alleen dagen vanaf vandaag. Een afgelopen week toont daardoor 0 trainingen / “Afstand onbekend” / 0 rustdagen, en de huidige week mist de afgeronde dagen van ma–wo. Fix + regressietests nodig | `improvement-plan2.md` §1.1 |
+| Terreinbewuste schakelaar in productie | De schakelaar staat in de productiedatabase op `true`, terwijl de gedocumenteerde stand “standaard uit” is (niet gevalideerd). Bevestigen of dit bewust is en daarna database of documentatie gelijktrekken | `improvement-plan2.md` §1.2, 1.6 |
+| GAP-gecorrigeerde EF in de vergelijkingen | Gebouwd achter de schakelaar "Terreinbewuste prestaties en wedstrijdpacing" (standaard uit), **niet gevalideerd**: de poort vindt meetfouten, maar kan niet aantonen dat de hoogte klopt (geen onafhankelijke hoogtebron). Houd de schakelaar uit tot validatie | 1.6 |
 | Trainingskalender | Gedaan (16 december 2026): maandkalender `/calendar` over dezelfde planrijen. Expliciet verplaatsen bestaat bewust niet (zie 2.5) | 2.5 |
 | Hoogteverschillen in de wedstrijdpacing | Terreinbewuste lezing van afgelopen wedstrijden gebouwd (zelfde schakelaar), maar op de huidige historiek krijgt geen enkele wedstrijd ze (zie 1.6). Planning voor een toekomstige wedstrijd wacht op een parcoursprofiel, dat de app niet heeft | §4 |
+| Temperatuur/weer in de analyses | Geen enkele run heeft een temperatuurstroom (0 van 566); temperatuur is daardoor altijd onbekend en kan EF/HR-veranderingen niet verklaren. Datagat; UI/prompt mogen niet suggereren dat dit is meegenomen | `improvement-plan2.md` §2.2, 3 |
+| Planningssnapshots/replay en expliciet verplaatsen | Bewust nog niet gebouwd; pas advies kan daardoor niet worden teruggerekend en een gemiste sessie blijft op zijn datum staan | `improvement-plan2.md` §3, 6 |
 
 De checklist in hoofdstuk 5 volgt dezelfde stand.
 
@@ -63,7 +70,7 @@ Garmin-only activiteit zijn nooit rust.
 -   Datadekking staat op `/load` (hero + sectie "Hoe compleet is de data en wat telt mee?") en op `/load/response`:
     "Datakwaliteit, afgelopen 28 dagen: 24 van 28 dagen bekend (86 % dekking). Waarvan ... 4 onbekend. De
     belastingsanalyse rekent alleen met de 24 bekende dagen; een onbekende dag telt nooit als rust of als 0."
--   Algoritmeversie `load-v2` (inmiddels `load-v3`); core- en runner-tests groen, inclusief nieuwe tests voor de
+-   Algoritmeversie `load-v3`; core- en runner-tests groen, inclusief nieuwe tests voor de
     dagstatus, de dekking, de chronic-deler, de EWMA en de onderbrekingsdetectie.
 
 **Gecontroleerd op echte data (16 december 2026):** in Postgres staan 728 Garmin-dagrijen van 19 december 2024 tot en
@@ -153,7 +160,7 @@ Beslissingen die hierbij horen:
     dat verschil staat expliciet in `Evenness` en in de uitleg op de pagina's.
 -   **Bewijs:** `CentralDefinitionsTest` laat zien dat dezelfde HRV-nacht op Herstel en Belasting dezelfde band geeft,
     dat de evenness-drempels één set zijn en dat Garmin's max HR overal wint. `AGENTS.md` legt de regel vast; core- en
-    runner-tests groen (851 tests, 0 failures).
+    runner-tests groen (destijds 851 tests; bij de audit van 17 december 2026: 810 core- en 499 runner-tests = 1309 totaal, 0 failures).
 
 Het instellingenscherm dat dit punt nog miste, is er sinds 11 december 2026: `/physiology` laat max HR, rusthartslag, de lactaatdrempel en de
 kritische snelheid zien en overschrijven, met per waarde bron, datum, betrouwbaarheid en of ze automatisch of handmatig
@@ -558,6 +565,9 @@ heeft de schakelaar "Terreinbewuste prestaties en wedstrijdpacing" (`app_setting
 ook voor de eigenaar; geen nieuwe tabel). Standaard uit voor nieuwe en bestaande gebruikers. Uit betekent: geen enkele
 hoogtestream wordt voor deze functie gelezen en alle pagina's rekenen zoals vóór de functie (getest; een bewaarde
 basislijn-snapshot van de historiek bestaat niet). Het vinkje in hoofdstuk 5 blijft open tot de poort gevalideerd is.
+**Let op (audit 17 december 2026):** in de productiedatabase staat de sleutel op `true` (bijgewerkt 2026-12-17
+11:06:54 UTC); dat wijkt af van de hier gedocumenteerde stand en moet worden bevestigd en gelijkgetrokken
+(`improvement-plan2.md` §1.2).
 
 -   **Eén poort** (`ElevationGate`, versie `elevation-v2`) met vier klassen en redencodes, uit hoogte-, afstand-, tijd-
     en hellingsstream: ontbrekende of niet-eindige waarden, opnamepauzes, gps-gaten, hoogtesprongen, schommeling (ruwe
@@ -1980,7 +1990,8 @@ sluit het paneel zonder de vraag te verliezen.
     en `input type=number`-waarden, en `DateTimeFormatter`-patronen. Aantal `Locale.ROOT`-regels: `runner` van 122
     naar 16, `core` van 30 naar 1 (alle 17 overgebleven regels zijn technisch, plus de veiligheidsnet-regel in
     `Application`). Nieuwe tests: `FormatTest` (core) en `DutchNumberFormattingTest` (runner) naast de bijgewerkte
-    verwachtingen. `:core:test` (758 tests) en `:runner:test` (477 tests) zijn groen. De 25 belangrijkste pagina's zijn
+    verwachtingen. `:core:test` (destijds 758 tests) en `:runner:test` (destijds 477 tests) waren groen; bij de audit van
+    17 december 2026 zijn dat 810 core- en 499 runner-tests (1309 totaal, 0 failures). De 25 belangrijkste pagina's zijn
     op 1280 en 375 px, licht en donker, in de browser gecontroleerd op een kopie van de echte database op poort 8091:
     geen JS-fouten of horizontale overloop, en elk zichtbaar decimaal gebruikt een komma.
 
@@ -2083,240 +2094,6 @@ verspringen, en de grootste (Belasting, Prestaties) zijn op een
 middelmatige telefoon binnen twee seconden bruikbaar. De focus ligt op
 snelheid en betrouwbaarheid, niet op meer grafieken.
 
-
-### Na review:
-# Improvement 2.7 — Detectie van acute trainingsbelasting als verklaring voor afwijkende herstelwaarden
-
-## Context
-
-De huidige anomaly-detectie kan afwijkende herstelwaarden detecteren, maar slaagt er regelmatig niet in om daar een plausibele verklaring voor te vinden.
-
-Voorbeeld:
-
-**Kerstloop Brugge — 11 december 2026**
-- Afstand: 5,01 km
-- Bewegingstijd: 18:59
-- Gemiddeld tempo: 3:47/km
-- Gemiddelde hartslag: 182 bpm
-- Automatisch herkend als wedstrijd
-- Hartslagdekking: 97%
-
-De volgende ochtend wijken meerdere herstelwaarden af van mijn persoonlijke norm (onder andere HRV en Body Battery bij het opstaan).
-
-De app rapporteert vervolgens:
-
-- Afwijking: herstelwaarden wijken af.
-- Vastgesteld: geen factor die de app kan vaststellen.
-- Mogelijk: geen factor die kan meespelen.
-
-Dat is een gemiste verklaringsmogelijkheid.
-
-Een zware wedstrijd of intensieve training kan immers een tijdelijke fysiologische herstelreactie veroorzaken. Denk aan een lagere HRV, een hogere rusthartslag en een lagere Body Battery.
-
-Ik wil dat Running Coach deze relatie systematisch onderzoekt en meeneemt in de automatische verklaringen.
-
-## Doel
-
-Breid de bestaande anomaly-detectie uit zodat de app automatisch onderzoekt of afwijkende herstelwaarden mogelijk samenhangen met voorafgaande sportieve inspanningen.
-
-Voeg hiervoor een verklaringsfactor toe:
-
-**Acute trainingsbelasting / intensieve inspanning voorafgaand aan afwijkende herstelwaarden.**
-
-Dit moet werken voor:
-- Wedstrijden (5 km, 10 km, halve marathon, marathon, trailwedstrijden enz.).
-- Intensieve intervaltrainingen.
-- Tempotrainingen en thresholdtrainingen.
-- Lange duurlopen.
-- Andere trainingen met een aanzienlijke acute trainingsbelasting.
-
-## 1. Onderzoek eerst de bestaande implementatie
-
-Analyseer de volledige bestaande implementatie van improvement-plan §2.7.
-
-Onderzoek:
-- Hoe afwijkende herstelwaarden momenteel worden gedetecteerd.
-- Welke herstelmetingen worden gebruikt.
-- Hoe de persoonlijke baseline wordt berekend.
-- Hoe trainingen aan herstelmetingen van de volgende nacht/ochtend worden gekoppeld.
-- Welke verklaringsfactoren momenteel bestaan.
-- Hoe de categorieën 'Vastgesteld', 'Mogelijk' en 'Niet te bepalen' worden toegekend.
-- Waarom een zware wedstrijd momenteel niet als mogelijke verklaring verschijnt.
-- Of er al beschikbare trainingsbelasting, HR-zones, wedstrijdherkenning of andere relevante gegevens bestaan die hiervoor hergebruikt kunnen worden.
-
-Bepaal eerst of dit een ontbrekende verklaringsfactor is of dat er ook een fout in de bestaande detectie of koppeling zit.
-
-Vermijd dubbele berekeningen en hergebruik bestaande centrale definities en services waar mogelijk.
-
-## 2. Detecteer voorafgaande sportieve belasting
-
-Wanneer herstelwaarden afwijken, moet de app onderzoeken welke sportieve inspanningen voorafgingen aan de betreffende herstelmeting.
-
-Gebruik waar beschikbaar:
-
-- Type training en automatische wedstrijdherkenning.
-- Trainingsduur.
-- Afstand.
-- Gemiddeld tempo.
-- Hartslag en tijd in hartslagzones.
-- Intensiteit en relatieve inspanning.
-- Bestaande trainingsbelasting/loadberekeningen.
-- Relevante Garmin-herstelgegevens.
-
-Beoordeel de combinatie van duur en intensiteit.
-
-Een korte, zeer intensieve wedstrijd kan een relevante belasting vormen. Een lange duurloop kan dat eveneens, ook wanneer de intensiteit lager ligt.
-
-Maak dus geen eenvoudige regel waarbij alleen wedstrijden of een hoge gemiddelde hartslag als zware inspanning worden beschouwd.
-
-Gebruik bestaande loadmodellen indien die hiervoor geschikt zijn. Introduceer geen onnodige tweede trainingsbelastingberekening.
-
-## 3. Koppel trainingsbelasting aan herstelafwijkingen
-
-Onderzoek of de timing van een inspanning overeenkomt met de afwijkende herstelmetingen.
-
-Voorbeelden:
-
-- Intensieve wedstrijd op vrijdagavond → afwijkende HRV tijdens de daaropvolgende nacht.
-- Lange duurloop op zaterdag → lagere Body Battery op zondagmorgen.
-- Zware intervaltraining → afwijkende rusthartslag of HRV de volgende ochtend.
-- Meerdere zware trainingen kort na elkaar → mogelijk aanhoudende herstelafwijkingen.
-
-Houd rekening met de werkelijke tijdstippen van activiteiten en herstelmetingen.
-
-Gebruik geen vaste aanname dat iedere afwijking binnen exact één kalenderdag moet vallen.
-
-Onderzoek welke tijdvensters fysiologisch en technisch verantwoord zijn. Maak onderscheid tussen een mogelijke acute reactie en een langer aanhoudend effect.
-
-## 4. Classificeer de verklaring correct
-
-Behoud de bestaande drie categorieën.
-
-**Vastgesteld**
-Gebruik deze categorie alleen wanneer de relatie daadwerkelijk objectief vastgesteld kan worden. Het feit dat een zware training plaatsvond, bewijst op zichzelf niet dat deze de herstelafwijking veroorzaakt heeft.
-
-**Mogelijk**
-Gebruik deze categorie wanneer:
-- Een relevante intensieve of langdurige inspanning voorafging aan de afwijkende herstelwaarden.
-- De timing fysiologisch plausibel is.
-- De trainingsbelasting voldoende relevant is.
-- De afwijkende herstelwaarden overeenkomen met een mogelijke herstelreactie.
-
-Dit zal voor veel zware wedstrijden en intensieve trainingen de juiste categorie zijn.
-
-**Niet te bepalen**
-Gebruik deze categorie wanneer onvoldoende gegevens beschikbaar zijn om een betrouwbare uitspraak te doen.
-
-Voorkom dat een plausibele trainingsbelasting volledig ontbreekt uit de verklaringen omdat de exacte causaliteit niet bewezen kan worden.
-
-## 5. Maak de verklaringen concreet en persoonlijk
-
-Vervang generieke verklaringen door begrijpelijke, datagedreven uitleg.
-
-Voorbeelden:
-
-**Wedstrijd**
-"Mogelijke verklaring: de intensieve wedstrijd van vrijdag heeft bijgedragen aan de afwijkende herstelwaarden tijdens de daaropvolgende nacht. De hoge inspanningsintensiteit en de timing passen bij een mogelijke acute herstelreactie."
-
-**Lange duurloop**
-"Mogelijke verklaring: de lange duurloop van zaterdag kan hebben bijgedragen aan de lagere Body Battery op zondagochtend. De duur van de inspanning vormt een relevante fysiologische belasting."
-
-**Meerdere zware trainingen**
-"Mogelijke verklaring: de combinatie van meerdere intensieve trainingen in korte tijd kan de afwijkende herstelwaarden mee verklaren."
-
-Gebruik uitsluitend waarden die daadwerkelijk beschikbaar zijn. Vermeld geen veronderstelde trainingsbelasting, herstelwaarden of oorzaken.
-
-## 6. Gebruik historische gegevens om verklaringen te verbeteren
-
-Onderzoek of de persoonlijke historiek gebruikt kan worden om verklaringen sterker te onderbouwen.
-
-Bijvoorbeeld:
-- Hoe reageerde mijn HRV eerder na vergelijkbare wedstrijden?
-- Hoe veranderde mijn Body Battery na lange duurlopen?
-- Hoe lang duurde het doorgaans voordat herstelwaarden terugkeerden naar mijn persoonlijke norm?
-- Zijn bepaalde inspanningstypes bij mij vaker gekoppeld aan afwijkende herstelwaarden?
-
-Gebruik hiervoor uitsluitend voldoende betrouwbare historische gegevens.
-
-Maak expliciet onderscheid tussen:
-- Algemene fysiologische plausibiliteit.
-- Een verband dat ook in mijn eigen historische gegevens zichtbaar is.
-- Een daadwerkelijk bewezen causaal verband.
-
-Bij onvoldoende historische gegevens mag de app nog steeds een algemene mogelijke verklaring geven.
-
-De huidige beperking tot maximaal 180 dagen historiek mag niet onnodig verhinderen dat relevante trainings- en herstelgegevens gekoppeld worden.
-
-## 7. Controleer de bestaande detectie op volledigheid
-
-Controleer ook of de bestaande herstelanalyse alle beschikbare herstelmetingen correct verwerkt.
-
-Bijvoorbeeld:
-- HRV.
-- Body Battery bij het opstaan.
-- Rusthartslag.
-- Slaap- en herstelgerelateerde parameters, voor zover beschikbaar en betrouwbaar.
-
-Controleer of de gerapporteerde aantallen afwijkende herstelwaarden overeenkomen met de daadwerkelijk gebruikte metingen. De UI moet duidelijk aangeven welke metingen afwijken.
-
-Voorkom dat een herstelmeting die al onderdeel is van een samengestelde Garmin-score onterecht als volledig onafhankelijk bewijs wordt beschouwd.
-
-## 8. Tests
-
-Voeg uitgebreide tests toe voor minstens deze scenario's:
-
-1. Zeer intensieve 5 km-wedstrijd met afwijkende HRV de volgende ochtend.
-2. Zeer intensieve intervaltraining met afwijkende Body Battery.
-3. Lange rustige duurloop met afwijkende herstelwaarden.
-4. Korte rustige training zonder relevante herstelafwijkingen.
-5. Meerdere zware trainingen kort na elkaar.
-6. Afwijkende herstelwaarden zonder voorafgaande relevante training.
-7. Ontbrekende hartslaggegevens maar wel beschikbare duur- en afstandsgegevens.
-8. Onvoldoende historische gegevens.
-9. Meerdere mogelijke verklaringen tegelijkertijd.
-10. Herstelwaarden die pas meerdere dagen na de training afwijken.
-
-Controleer dat de nieuwe factor geen foutieve causale conclusies produceert en bestaande verklaringsfactoren niet overschrijft.
-
-## 9. UI
-
-Integreer de nieuwe verklaringsfactor in de bestaande UI:
-
-- Overzichtspagina met afwijkende trainingen (/deviations).
-- Detailpagina van een afwijkende training (/performance/run/{id}).
-
-Behoud de bestaande structuur:
-- Wat er afweek.
-- Vastgesteld.
-- Mogelijk.
-- Niet te bepalen.
-
-Zorg dat de uitleg voldoende concreet is en dat de gebruiker kan begrijpen welke eerdere training mogelijk verantwoordelijk was voor de afwijkende herstelwaarden.
-
-## 10. Kwaliteitsvereisten
-
-- Behoud de bestaande architectuur en centrale beslissingslogica.
-- Geen dubbele implementaties van trainingsbelasting of herstelberekeningen.
-- Geen hardcoded arbitraire fysiologische drempels zonder onderbouwing.
-- Gebruik persoonlijke baselines waar mogelijk.
-- Houd rekening met ontbrekende, onbetrouwbare en onvolledige data.
-- Maak onderscheid tussen correlatie en causaliteit.
-- Medische conclusies zijn uitdrukkelijk uitgesloten.
-- Verander geen bestaande classificaties zonder onderbouwde reden.
-
-## Verwacht resultaat
-
-Voer eerst een grondige analyse uit en implementeer daarna de verbetering.
-
-Rapporteer achteraf:
-1. Waarom de huidige implementatie deze verklaringsfactor miste.
-2. Welke nieuwe detectie- en verklaringslogica is toegevoegd.
-3. Hoe trainingsbelasting aan herstelafwijkingen wordt gekoppeld.
-4. Welke historische gegevens worden gebruikt.
-5. Welke tests zijn toegevoegd en of ze slagen.
-6. Hoe de Kerstloop Brugge van 11 december 2026 met deze nieuwe logica zou worden geclassificeerd, op basis van de daadwerkelijk beschikbare gegevens.
-
-Werk functioneel en inhoudelijk. Beperk de opdracht niet tot een audit of documentatie-update.
 
 
 # 4. Nog enkele concrete algoritmische verbeteringen
@@ -2435,7 +2212,8 @@ met onderaan wat er precies ontbreekt.*
 -   [x] Ontbrekende dagen onderscheiden van rustdagen (2 december 2026, zie 1.1).
 -   [x] HRV-classificatie centraliseren (2 december 2026, zie 1.2).
 -   [ ] GAP-EF gebruiken voor relevante prestatievergelijkingen (zie 1.6: gebouwd achter een schakelaar die uit staat,
-    maar niet gevalideerd; de poort kan een systematisch verkeerd hoogteprofiel niet herkennen).
+    maar niet gevalideerd; de poort kan een systematisch verkeerd hoogteprofiel niet herkennen). Let op: de productie-DB
+    heeft de schakelaar toch op `true` staan (audit 17 december 2026), te bevestigen en gelijk te trekken.
 -   [x] Eén definitie van gelijkmatigheid gebruiken (2 december 2026, zie 1.2).
 -   [x] Chronic-load-berekening corrigeren (2 december 2026, zie 1.1).
 

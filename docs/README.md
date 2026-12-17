@@ -11,6 +11,7 @@ Start here when you need documentation. Only the files listed under **Active** a
 | [`../README.md`](../README.md) | Quick start for humans | Setting up the app |
 | [`ui-guidelines.md`](ui-guidelines.md) | Binding UI/layout/wording rules (owner feedback) | Any template or page change |
 | [`improvement-plan.md`](improvement-plan.md) | **The only current list of open improvements** | Deciding what to build next |
+| [`improvement-plan2.md`](improvement-plan2.md) | Audit 17 december 2026: code-, test-, browser- en data-bewijs en de daaruit volgende acties | Understanding audit findings and priorities |
 | [`ai-integration.md`](ai-integration.md) | In-app AI answer: provider, free models, limits, privacy | AI prompt/answer work |
 | [`garmin-status.md`](garmin-status.md) | Garmin integration: what is built, versions, what is left | Garmin sync or physiology work |
 | [`multi-user-status.md`](multi-user-status.md) | Multi-user: state, flag, pre-launch checklist | Tenant, security, admin, launch work |
@@ -18,7 +19,8 @@ Start here when you need documentation. Only the files listed under **Active** a
 | [`multi-user-capabilities.md`](multi-user-capabilities.md) | Which page needs which data source (`STRAVA`/`GARMIN`/`BOTH`) | Capability matrix work |
 | [`weekly_recommendation.md`](weekly_recommendation.md) | Weekly planner: audit, phase status, deviations, validation | Week forecast / `/week` work |
 
-Open work lives in `improvement-plan.md`; do not add a second "ideas" or "TODO" file.
+Open work lives in `improvement-plan.md`; do not add a second "ideas" or "TODO" file. `improvement-plan2.md` is the
+read-only audit report behind the current open items, not a second backlog.
 
 ## Modules
 

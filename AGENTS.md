@@ -118,6 +118,8 @@ that prompt to an external chatbot, and (optionally) send it from inside the app
 - `docs/archive/` is frozen history (completed designs, audits, gate evidence, old progress logs). Read a file there
   only when a task names it; never treat it as current.
 - Garmin integration status and open items: `docs/garmin-status.md`.
+- Audit 17 december 2026 (read-only; findings, evidence and priorities): `docs/improvement-plan2.md`; open work stays in
+  `docs/improvement-plan.md`.
 
 ## Multi-user (built behind `app.multi-user.enabled`, default false; all phases done, flag off in production)
 

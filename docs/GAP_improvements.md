@@ -1,6 +1,8 @@
 # Shared safety requirements for terrain-aware improvements
 
 > **Implementation priority:** Implement and test the shared reliability gate and settings control before enabling either improvement. The two improvements below remain required, but must not bypass these safeguards. Inspect the existing code and persistence model first; reuse existing elevation checks and GAP calculations rather than duplicating them.
+>
+> **Status 17 december 2026 (audit [`improvement-plan2.md`](improvement-plan2.md)):** the gate and settings control are built, the default documented here and in `improvement-plan.md` is OFF, and GAP-EF is still unvalidated against an independent elevation source. The production `app_settings` row `terrain_aware_performance = true` contradicts that default and must be confirmed and aligned. Current pages fall back to ordinary EF, and no race receives a terrain-aware reading. Keep the switch off until validation passes.
 
 ## User-controlled feature flag
 
