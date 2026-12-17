@@ -354,14 +354,23 @@ object PerformancePageBuilder {
                 EfVerdict.Status.IMPROVED -> "Sterk bewijs: je legde recent ${PerformanceText.f(change)} % meer afstand af per hartslag dan ervoor: gunstig."
                 EfVerdict.Status.DECLINED -> "Sterk bewijs: je legde recent ${PerformanceText.f(change?.let { -it })} % minder afstand af per hartslag dan ervoor: ongunstig."
             }
-            val explanation = if (t.fallbackReason == com.running.strava.analysis.performance.TerrainComparison.FEATURE_OFF) explanation0
+            val cohort = t.cohort
+            val terrainCohortNote = when {
+                cohort == null -> ""
+                t.excludedOtherTerrain > 0 ->
+                    " Vergeleken binnen terreinklasse ${cohort.full} (${cohort.label}); ${t.excludedOtherTerrain} runs uit een andere terreinklasse deden niet mee."
+                cohort != com.running.strava.analysis.terrain.Terrain.ROAD ->
+                    " Vergeleken binnen terreinklasse ${cohort.full} (${cohort.label})."
+                else -> ""
+            }
+            val explanation = (if (t.fallbackReason == com.running.strava.analysis.performance.TerrainComparison.FEATURE_OFF) explanation0
             else explanation0 + " " + com.running.strava.analysis.performance.TerrainComparison.describe(
                 com.running.strava.analysis.performance.TerrainComparison.Selection(
                     t.metric, true, t.eligibleOrdinaryA + t.eligibleOrdinaryB, t.eligibleGapA + t.eligibleGapB,
                     t.nA + t.nB, t.mixedAvailability, t.fallbackReason,
                 ),
                 "stabiele runs",
-            )
+            )) + terrainCohortNote
             EfCompare(
                 stratum = t.stratum.text, windowDays = t.windowDays,
                 recentPeriod = PerfDates.range(recentFrom, today), earlierPeriod = PerfDates.range(earlierFrom, earlierTo),

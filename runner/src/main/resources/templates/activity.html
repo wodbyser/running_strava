@@ -3,6 +3,8 @@
 <th:block th:fragment="content">
     <th:block th:replace="~{fragments :: runHeader(${runHeader}, 'overview', 'activity')}"/>
 
+    <th:block th:if="${terrainClassification != null}" th:replace="~{fragments :: terrainCard(${terrainClassification}, ${a.id}, ${'/activity/' + a.id})}"/>
+
     <section class="card" aria-label="Kerncijfers">
         <div class="tiles">
             <div th:replace="~{fragments :: tile('Afstand', ${a.distance}, null, null, null, null, null)}"/>
@@ -33,7 +35,7 @@
     <section th:if="${hasLaps}" class="card" aria-labelledby="h-laps">
         <div class="card-head">
             <h2 id="h-laps">Intervallen / rondes</h2>
-            <a th:href="@{'/activity/' + ${a.id} + '/export'}" class="btn btn-secondary btn-sm">Exporteer CSV</a>
+            <a th:href="@{${'/activity/' + a.id} + '/export'}" class="btn btn-secondary btn-sm">Exporteer CSV</a>
         </div>
         <div class="callout mb-2" th:if="${sessionType != null}">
             Sessietype: <strong th:text="${sessionType}">-</strong>

@@ -14,6 +14,8 @@ import com.running.strava.analysis.EfficiencyFactor.Sample
 import com.running.strava.analysis.Format
 import com.running.strava.analysis.HrZones
 import com.running.strava.analysis.RUN_TYPES
+import com.running.strava.analysis.terrain.Terrain
+import com.running.strava.analysis.terrain.TerrainClassifier
 import com.running.strava.domain.Activity
 import com.running.strava.domain.Lap
 import com.running.strava.domain.LapClassifier
@@ -43,8 +45,11 @@ class PeriodComparisonService(
     private val overrides: PhysiologyOverrides? = null,
     private val terrain: TerrainSettings? = null,
     elevation: ElevationAssessments? = null,
+    private val terrainService: TerrainService? = null,
 ) {
     private val elevation: ElevationAssessments? = elevation ?: terrain?.let { ElevationAssessments(activityRepository, it) }
+
+    private fun terrainOf(a: Activity): Terrain = terrainService?.terrainOf(a) ?: TerrainClassifier.resolve(a).terrain
 
     data class PeriodStats(
         val label: String,
@@ -207,7 +212,8 @@ class PeriodComparisonService(
         val types = runs.associateWith { SessionClassifier.classify(lapsByActivity[it.id].orEmpty(), it.workoutType, TerrainClass.elevationPerKm(it), it, baseline) }
 
         val steady = runs.filter { types[it] == SessionType.STEADY }
-        val roadSteady = steady.filter { it.type == "Run" && !it.isTrainer }
+        // Only runs classified as ROAD form the road easy-run cohort; trail, mixed and unknown never slip into it.
+        val roadSteady = steady.filter { terrainOf(it) == Terrain.ROAD && !it.isTrainer }
         // A steady run at race-like HR (e.g. a race not tagged as race on Strava) is not an easy run.
         val hardEfforts = roadSteady.filter { HrZones.isHardEffort(it.averageHeartrate, maxHr) }
         val easyWithHr = roadSteady.filter { it !in hardEfforts && (it.averageHeartrate ?: 0f) > 0f && it.movingTime > 0 && it.distance > 0 }
@@ -224,11 +230,11 @@ class PeriodComparisonService(
             val entry = if (withTerrain) elevation?.of(run) else null
             if (entry == null) {
                 gapSamples += null
-                return@mapIndexed MetricObservation(ordinary, null, null)
+                return@mapIndexed MetricObservation(ordinary, null, null, Terrain.ROAD)
             }
             val gapSample = entry.gapDistanceFactor?.let { Sample(run.distance.toDouble() * it, run.movingTime.toDouble(), run.averageHeartrate!!.toDouble()) }
             gapSamples += gapSample
-            MetricObservation(ordinary, gapSample?.let { EfficiencyFactor.pooled(listOf(it)) }, entry.assessment)
+            MetricObservation(ordinary, gapSample?.let { EfficiencyFactor.pooled(listOf(it)) }, entry.assessment, Terrain.ROAD)
         }
         val easyPerRun = easySamples.mapNotNull { EfficiencyFactor.pooled(listOf(it)) }
 

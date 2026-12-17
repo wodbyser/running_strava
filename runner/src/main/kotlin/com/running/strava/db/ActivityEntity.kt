@@ -1,5 +1,11 @@
 package com.running.strava.db
 
+import com.running.strava.analysis.terrain.Technicality
+import com.running.strava.analysis.terrain.Terrain
+import com.running.strava.analysis.terrain.TerrainConfidence
+import com.running.strava.analysis.terrain.TerrainPersistence
+import com.running.strava.analysis.terrain.TerrainSource
+import com.running.strava.analysis.terrain.StoredTerrain
 import jakarta.persistence.*
 import java.time.ZonedDateTime
 
@@ -82,6 +88,21 @@ class ActivityEntity(
     /** Provenance. Additive, nullable on purpose: null means STRAVA, the owner's existing rows are never rewritten. */
     @Column(name = "source", length = 16)
     var source: String? = null,
+    /** Terrain classification (plan 2.3). Additive, nullable; a manual confirmation is preserved by sync. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "terrain", length = 16)
+    var terrain: Terrain? = null,
+    @Enumerated(EnumType.STRING)
+    @Column(name = "technicality", length = 24)
+    var technicality: Technicality? = null,
+    @Enumerated(EnumType.STRING)
+    @Column(name = "terrain_source", length = 16)
+    var terrainSource: TerrainSource? = null,
+    @Enumerated(EnumType.STRING)
+    @Column(name = "terrain_confidence", length = 16)
+    var terrainConfidence: TerrainConfidence? = null,
+    @Column(name = "terrain_confirmed")
+    var terrainConfirmed: Boolean? = false,
 )
 
 @Entity

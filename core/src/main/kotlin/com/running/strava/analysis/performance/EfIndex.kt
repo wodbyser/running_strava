@@ -3,6 +3,7 @@ package com.running.strava.analysis.performance
 import com.running.evidence.Evidence
 import com.running.strava.analysis.EfVerdict
 import com.running.strava.analysis.EfficiencyFactor
+import com.running.strava.analysis.terrain.Terrain
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -36,6 +37,8 @@ data class EfRun(
     val elevationAssessment: ElevationAssessment? = null,
     /** Flat-equivalent distance behind [efGap] (Σ distance × factor) for pooling across runs. */
     val gapDistanceMeters: Double? = null,
+    /** Terrain class of the run; mixed classes in one comparison never drive GAP-EF. */
+    val surface: Terrain = Terrain.UNKNOWN,
 ) {
     val avgSpeed: Double get() = distanceMeters / seconds
     val windowMinutes: Double get() = seconds / 60
@@ -76,6 +79,10 @@ data class EfTrend(
     val eligibleGapB: Int = 0,
     val eligibleOrdinaryA: Int = 0,
     val eligibleOrdinaryB: Int = 0,
+    /** Terrain class this comparison is restricted to; ROAD/TRAIL/MIXED/UNKNOWN are never mixed. */
+    val cohort: Terrain? = null,
+    /** Runs of another terrain class that did not take part in this comparison. */
+    val excludedOtherTerrain: Int = 0,
 ) {
     val direction: Direction get() = when (status) {
         EfVerdict.Status.IMPROVED -> Direction.HIGHER
@@ -126,10 +133,18 @@ object EfIndex {
         config: PerformanceConfig = PerformanceConfig.DEFAULT,
         terrainAware: Boolean = false,
     ): EfTrend {
-        val a = window(runs, stratum, today, windowDays * 2L, windowDays.toLong())
-        val b = window(runs, stratum, today, windowDays.toLong(), 0)
-        val obsA = a.map { MetricObservation(it.ef, it.efGap, it.elevationAssessment) }
-        val obsB = b.map { MetricObservation(it.ef, it.efGap, it.elevationAssessment) }
+        val allA = window(runs, stratum, today, windowDays * 2L, windowDays.toLong())
+        val allB = window(runs, stratum, today, windowDays.toLong(), 0)
+        // Compare like with like: one terrain class per trend. The most recent window decides which class, so a
+        // switch from road to trail shows the trail trend; runs from another class never mix into the comparison.
+        val cohort = com.running.strava.analysis.terrain.TerrainCohort.dominant(
+            (if (allB.isNotEmpty()) allB else allA).map { it.surface },
+        )
+        val a = if (cohort == null) allA else allA.filter { it.surface == cohort }
+        val b = if (cohort == null) allB else allB.filter { it.surface == cohort }
+        val excludedOther = (allA.size + allB.size) - (a.size + b.size)
+        val obsA = a.map { MetricObservation(it.ef, it.efGap, it.elevationAssessment, it.surface) }
+        val obsB = b.map { MetricObservation(it.ef, it.efGap, it.elevationAssessment, it.surface) }
         // One metric for both windows of this comparison: never EF in one and GAP-EF in the other.
         val selection = TerrainComparison.select(obsA + obsB, terrainAware)
         val metric = selection.metric
@@ -162,6 +177,8 @@ object EfIndex {
             eligibleGapB = eligibleGapB,
             eligibleOrdinaryA = a.size,
             eligibleOrdinaryB = b.size,
+            cohort = cohort,
+            excludedOtherTerrain = excludedOther,
         )
     }
 

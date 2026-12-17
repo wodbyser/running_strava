@@ -12,7 +12,6 @@ import com.running.load.ReadinessType
 import com.running.load.SignalKey
 import com.running.load.TypeReadiness
 import com.running.race.*
-import com.running.strava.analysis.ActivitySurface
 import com.running.strava.analysis.ActivityTime
 import com.running.strava.analysis.BestEffortFinder
 import com.running.strava.analysis.HrZones
@@ -20,6 +19,8 @@ import com.running.strava.analysis.WeeklyVolume
 import com.running.strava.analysis.isRun
 import com.running.strava.analysis.performance.CriticalSpeed
 import com.running.strava.analysis.performance.TerrainClass
+import com.running.strava.analysis.terrain.TerrainClassifier
+import com.running.strava.analysis.terrain.TerrainGap
 import com.running.strava.domain.Activity
 import com.running.strava.domain.SessionClassifier
 import com.running.strava.spi.ActivityRepository
@@ -176,8 +177,13 @@ class RaceService(
     private val clock: Clock,
     private val overrides: PhysiologyOverrides? = null,
     private val terrain: TerrainSettings? = null,
+    private val terrainService: TerrainService? = null,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
+    private fun terrainBlocked(a: Activity): Boolean {
+        val c = terrainService?.classify(a) ?: TerrainClassifier.resolve(a)
+        return TerrainGap.blocksGap(c)
+    }
     private val config: RaceConfig get() = properties.race.toConfig()
     private val halvesCache = ConcurrentHashMap<TenantKey<Long>, Halves>()
 
@@ -208,8 +214,8 @@ class RaceService(
         val on = terrain?.enabled() == true
         val rows = races.map { o ->
             val plan = if (on) {
-                val trail = activityRepository.findById(o.race.id)?.let(ActivitySurface::isTrail) == true
-                TerrainPacing.plan(o.race.distanceMeters, o.race.movingSeconds.toDouble(), activityRepository.findStreams(o.race.id), terrain?.ignored(o.race.id) == true, trail)
+                val blocked = activityRepository.findById(o.race.id)?.let(::terrainBlocked) == true
+                TerrainPacing.plan(o.race.distanceMeters, o.race.movingSeconds.toDouble(), activityRepository.findStreams(o.race.id), terrain?.ignored(o.race.id) == true, blocked)
             } else null
             PacingRow(o.race.id, o.race.date, o.race.name, o.race.distanceMeters, o.race.halves!!, plan)
         }.sortedByDescending { it.date }

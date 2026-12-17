@@ -8,6 +8,8 @@ import com.running.strava.analysis.Format
 import com.running.strava.analysis.performance.ComparableRuns
 import com.running.strava.analysis.performance.Stats
 import com.running.strava.analysis.performance.TerrainClass
+import com.running.strava.analysis.terrain.Terrain
+import com.running.strava.analysis.terrain.TerrainCohort
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
@@ -58,6 +60,8 @@ data class PatternRun(
     val movingSeconds: Int,
     val avgHr: Double?,
     val terrain: TerrainClass,
+    /** Ground (road/trail/mixed/unknown) from the central classifier; never mixed between periods. */
+    val surface: Terrain = Terrain.UNKNOWN,
     val elevationPerKm: Double,
     val tempC: Double?,
     val eligible: Boolean,
@@ -405,6 +409,14 @@ object PatternDetector {
         if (terrainA != null && terrainB != null) {
             if (terrainA != terrainB) return Guard(Comparability.NOT_COMPARABLE, "het terrein verschilt tussen de periodes")
             checks += "terrein"
+        }
+        val surfaceA = TerrainCohort.dominant(a.map { it.surface })
+        val surfaceB = TerrainCohort.dominant(b.map { it.surface })
+        if (surfaceA != null && surfaceB != null) {
+            if (!TerrainCohort.compatible(surfaceA, surfaceB)) {
+                return Guard(Comparability.NOT_COMPARABLE, "de ondergrond verschilt tussen de periodes (${surfaceA.label} tegenover ${surfaceB.label})")
+            }
+            checks += "ondergrond"
         }
         val tempA = Stats.median(a.mapNotNull { it.tempC })
         val tempB = Stats.median(b.mapNotNull { it.tempC })

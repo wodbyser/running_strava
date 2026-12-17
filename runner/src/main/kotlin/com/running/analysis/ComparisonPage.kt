@@ -439,7 +439,7 @@ object ComparisonPage {
     private fun exclusions(p: PeriodStats): String? {
         val parts = listOf(
             p.easyRunsWithoutHr to "zonder hartslag",
-            p.excludedTrailOrTreadmill to "trail of loopband",
+            p.excludedTrailOrTreadmill to "niet ingedeeld als weg (trail, gemengd of onbekend) of loopband",
             p.excludedRaces to "wedstrijd",
             p.excludedTempo to "tempo",
             p.excludedStrides to "versnellingen",

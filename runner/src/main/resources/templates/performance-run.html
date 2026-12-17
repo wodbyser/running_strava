@@ -5,6 +5,8 @@
 
     <p class="disclaimer" th:text="${safety}">-</p>
 
+    <th:block th:if="${terrainClassification != null}" th:replace="~{fragments :: terrainCard(${terrainClassification}, ${a.id}, ${'/performance/run/' + a.id})}"/>
+
     <section class="card" aria-labelledby="h-basis">
         <h2 id="h-basis">Overzicht</h2>
         <div class="stat-grid">
@@ -26,7 +28,7 @@
             <span class="note-xs" th:if="${elev.gapDeviationText != null}" th:text="'· effect van de helling op het tempo: ' + ${elev.gapDeviationText}"></span></p>
         <ul th:if="${!elev.reasons.isEmpty()}"><li th:each="r : ${elev.reasons}" th:text="${r}">-</li></ul>
         <p class="note-xs" th:text="${elev.qualityNote}">-</p>
-        <p class="callout mt-2" th:if="${elev.trail}" th:text="${elev.trailNote}">-</p>
+        <p class="callout mt-2" th:if="${elev.terrainBlocked}" th:text="${elev.trailNote}">-</p>
         <p class="note-xs" th:if="${elev.terrainOn && elev.usedForDecision}">Deze run mag meetellen in een hellingsgecorrigeerde vergelijking.</p>
         <p class="note-xs" th:if="${elev.terrainOn && !elev.usedForDecision}">Deze run telt niet voor een hellingsgecorrigeerde vergelijking; vergelijkingen met deze run gebruiken de gewone EF.</p>
         <form method="post" th:action="@{/performance/run/{id}/elevation-ignore(id=${elev.id})}" class="actions">

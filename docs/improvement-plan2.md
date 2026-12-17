@@ -55,21 +55,6 @@ Waargenomen op echte data voor `/week?week=2026-12-07` (week 7–13 december met
 “vanaf vandaag” labelen en de titel aanpassen), met regressietests voor een volledig afgelopen week en een
 gemengde huidige week.
 
-### 1.2 Terreinbewuste schakelaar staat aan in productie, tegen de gedocumenteerde stand in
-
-**Status: open — bevestigen vóór verdere stappen.**
-
-In `app_settings` staat `terrain_aware_performance = true` (bijgewerkt `2026-12-17 11:06:54 UTC`).
-`TerrainSettings` leest die sleutel (`runner/.../analysis/TerrainSettings.kt:27-33, 57`) en laat alle
-prestatie- en wedstrijdpagina's GAP-berekeningen gebruiken zodra een cohort ervoor in aanmerking komt.
-
-`docs/improvement-plan.md` (“Wat er nog open is” en §1.6) zegt echter dat de schakelaar **standaard uit staat en
-uit blijft** omdat de hoogtepoort niet gevalideerd is. Dit is een configuratie-/beslissingsconflict, geen bewezen
-codefout: op de huidige data vallen `/performance/data` en alle pacing-rijen van `/race/data` nog steeds terug op
-gewone EF (`mixed_elevation_availability`, `elevation_unreliable`; `available: false`). Toch wijkt de draaiende
-omgeving af van de gedocumenteerde release-instelling. Bevestig of dit bewust is aangezet en align daarna de
-database of de documentatie.
-
 ---
 
 ## 2. Belangrijke algoritmische risico's
@@ -86,24 +71,191 @@ database of de documentatie.
   omgekeerde profielen kunnen de poort passeren. Houd de schakelaar uit of accepteer expliciet onvalidated GAP
   tot een onafhankelijke bron (kaarthoogte, herhaalde route, parcoursprofiel) bestaat.
 
-### 2.2 Temperatuur ontbreekt volledig in de data
+### 2.3 Trailherkenning is onvoldoende betrouwbaar en afhankelijk van Strava-metadata
 
-- `activity_streams.temp` is leeg voor **0 van 566 runs**.
-- Daardoor is de temperatuurvergelijking in `ComparableRuns.criteria()` altijd `UNKNOWN`
-  (`Comparable.kt:105`) en sluit temperatuur nooit een vergelijking uit; de `tempCapped`-tak van
-  `EfIndex.trend()` (`EfIndex.kt:137-143`) kan nooit vuren; ook de koude-vlag in `Durability` en de
-  warmte-waarschuwing in `RunComparison` blijven slapend.
-- **Risico:** EF- of hartslagveranderingen door warme/koude periodes kunnen als conditieverandering worden
-  geïnterpreteerd. Omdat Garmin geen temperatuurstroom levert is dit een datagat, geen codefout, maar de UI en
-  prompt mogen niet suggereren dat temperatuur is meegenomen.
+**Prioriteit: HIGH — Datakwaliteit / Trainingsanalyse**
 
-### 2.3 Trailherkenning hangt volledig af van Strava's `sport_type`
+**Probleem**
 
-De trailregel gebruikt eerst Strava `sport_type`, dan `type`; de hoogtepoort sluit GAP voor TRAIL uit via
-`trail_technical_terrain` (`ElevationQuality.kt`, plan §1.6). In de database heeft alleen **1 van de 566 runs**
-`sport_type = 'TrailRun'`, terwijl 18 runs “trail” in de naam hebben (plan §1.6). Die 18 gelden als gewone runs
-en kunnen in gewone vergelijkingscohorten belanden; er is geen technische-terreincompensatie. Bewust worden namen
-niet gebruikt, maar dit blijft een belangrijk blinde vlek bij trailperiodes.
+De huidige trailherkenning steunt voornamelijk op Strava-metadata:
+
+1. Strava `sport_type = TrailRun`.
+2. Als fallback Strava `type`.
+
+Dit is onvoldoende voor mijn gebruik. Ik registreer trailtrainingen meestal als gewone `Run`-activiteiten op Strava. Soms vermeld ik trailgerelateerde informatie in de activiteitstitel, maar niet altijd.
+
+In de huidige database:
+- Slechts 1 van de 566 runs heeft `sport_type = 'TrailRun'`.
+- 18 activiteiten bevatten het woord "trail" in hun naam.
+- Die activiteiten kunnen momenteel als gewone weglooptrainingen worden behandeld en in verkeerde vergelijkingscohorten terechtkomen.
+
+**Doel**
+
+Ontwikkel een betrouwbare, zelfstandige terreinclassificatie die niet afhankelijk is van hoe een activiteit op Strava wordt geregistreerd.
+
+#### 1. Scheid activiteitstype, terrein en technische moeilijkheid
+
+Introduceer een afzonderlijke terreinclassificatie:
+
+- `ROAD`: hoofdzakelijk verharde wegen.
+- `TRAIL`: hoofdzakelijk onverharde paden, boswegen of trails.
+- `MIXED`: betekenisvolle combinatie van weg en onverhard terrein.
+- `UNKNOWN`: onvoldoende informatie om het terrein betrouwbaar te bepalen.
+
+Houd technische moeilijkheid afzonderlijk bij:
+
+- `NON_TECHNICAL`
+- `TECHNICAL`
+- `UNKNOWN`
+
+Een vlakke, brede bosweg is bijvoorbeeld TRAIL, maar hoeft niet technisch moeilijk te zijn.
+
+Classificeer niet automatisch iedere trail als technisch terrein.
+
+#### 2. Gebruik meerdere classificatiebronnen
+
+Ondersteun de volgende bronnen:
+
+**A. Handmatige classificatie**
+- De gebruiker kan een activiteit rechtstreeks in de Running Coach-app als ROAD, TRAIL, MIXED of UNKNOWN markeren.
+- Een handmatige keuze heeft altijd de hoogste prioriteit.
+- Handmatige classificaties moeten behouden blijven bij Strava-synchronisatie en updates.
+
+**B. Strava-metadata**
+- `sport_type = TrailRun` is een expliciete aanwijzing voor TRAIL.
+- Gewone `Run` betekent niet automatisch ROAD.
+- Strava `type` mag niet zelfstandig bepalen of een activiteit een trail is.
+
+**C. Activiteitstitel**
+- Herken relevante termen zoals `trail`, `bosloop`, `trailrun` en vergelijkbare aanduidingen.
+- Gebruik deze termen als signalen om mogelijke trailactiviteiten te identificeren.
+- Gebruik titels niet als definitief bewijs voor ROAD of TRAIL.
+- Houd rekening met foutieve classificaties door bijvoorbeeld een trailgerelateerde evenementnaam of locatie.
+
+**D. GPS-route en externe terreinmetadata**
+Onderzoek of de bestaande GPS-route van een activiteit bruikbaar is om het terrein te bepalen.
+
+Onderzoek specifiek de mogelijkheid om GPS-punten te vergelijken met OpenStreetMap-gegevens, waaronder:
+- Weg- en padclassificatie.
+- Beschikbare ondergrondinformatie (`surface`).
+- Beschikbare padtype-informatie (`tracktype`).
+- Het aandeel van de route dat over verschillende weg- en padtypes loopt.
+
+Gebruik uitsluitend informatie die daadwerkelijk beschikbaar en voldoende betrouwbaar is.
+
+Belangrijk:
+- Een OSM `path` betekent niet automatisch onverhard terrein.
+- Ontbrekende ondergrondinformatie betekent niet automatisch asfalt.
+- Niet iedere GPS-route kan betrouwbaar aan kaartsegmenten worden gekoppeld.
+- Beoordeel de dekking en betrouwbaarheid voordat automatische classificatie wordt toegestaan.
+
+GPS/OSM mag in eerste instantie een classificatiesuggestie opleveren. Maak een definitieve automatische classificatie alleen mogelijk wanneer de gebruikte methode aantoonbaar voldoende betrouwbaar is.
+
+Gebruik hoogteverschillen of elevation gain niet als zelfstandig bewijs dat een activiteit een trail is.
+
+#### 3. Classificatie, betrouwbaarheid en herkomst
+
+Zorg dat de applicatie onderscheid kan maken tussen:
+
+- Handmatig bevestigd.
+- Expliciet afgeleid uit Strava-metadata.
+- Automatisch afgeleid uit terreinmetadata.
+- Alleen een mogelijke classificatiesuggestie.
+- Onbekend.
+
+Bewaar waar nodig:
+- De classificatie.
+- De classificatiebron.
+- Een betrouwbaarheidsindicatie.
+- Of de classificatie handmatig bevestigd of overschreven is.
+
+Een handmatige classificatie mag nooit stilzwijgend worden overschreven door automatische detectie of synchronisatie.
+
+#### 4. Historische activiteiten controleren
+
+Maak een overzicht van bestaande activiteiten die mogelijk verkeerd geclassificeerd zijn.
+
+Begin minstens met de 18 bestaande activiteiten waarvan de naam "trail" bevat.
+
+- Toon waarom een activiteit ter controle wordt voorgesteld.
+- Laat de gebruiker de classificatie eenvoudig bevestigen of aanpassen.
+- Ondersteun eventueel bulkclassificatie.
+- Wijzig geen historische classificaties automatisch op basis van uitsluitend de naam.
+- Behoud bestaande activiteitgegevens en synchronisatiegegevens.
+
+#### 5. Integratie in trainingsanalyse en vergelijkingscohorten
+
+Gebruik één centrale terreinclassificatie in de volledige applicatie.
+
+Controleer minstens:
+- `EfIndex.trend`.
+- `PeriodComparisonService`.
+- `RunComparisonService`.
+- `ComparableRuns`.
+- `TerrainComparison.select`.
+- GAP/GAP-EF-geschiktheid.
+- Trainingsanalyses en activiteitdetails.
+
+Voorkom dat ROAD, TRAIL en MIXED zonder onderscheid in dezelfde terreinvergelijkingen terechtkomen.
+
+Richtlijnen:
+- ROAD-activiteiten worden vergeleken met geschikte ROAD-activiteiten.
+- TRAIL-activiteiten worden bij voorkeur met vergelijkbare TRAIL-activiteiten vergeleken.
+- MIXED wordt niet automatisch als ROAD of TRAIL behandeld.
+- UNKNOWN wordt niet stilzwijgend als ROAD geclassificeerd.
+- Wanneer onvoldoende vergelijkbare activiteiten beschikbaar zijn, toon dan dat er onvoldoende gegevens zijn in plaats van een misleidende vergelijking te maken.
+
+Behoud de bestaande regels rond gewone EF en GAP-EF. Meng gewone EF en GAP-EF niet binnen dezelfde vergelijking of trend.
+
+#### 6. GAP en technische terreinmoeilijkheid
+
+Houd terreinclassificatie en GAP-geschiktheid afzonderlijk.
+
+- TRAIL betekent niet automatisch dat GAP onbruikbaar is.
+- Technisch terrein kan GAP ongeschikt maken, zelfs wanneer de hoogtegegevens HIGH zijn.
+- Niet-technische, relatief vlakke onverharde paden mogen niet automatisch als technisch terrein worden beschouwd.
+- UNKNOWN technische moeilijkheid mag niet automatisch als NON_TECHNICAL worden behandeld wanneer dit de GAP-geschiktheid beïnvloedt.
+- Behoud de bestaande conservatieve elevation quality-gate.
+- Schakel terrain-aware GAP/GAP-EF niet standaard in.
+- Verlaag geen bestaande kwaliteitsdrempels.
+
+#### 7. Testen
+
+Voeg tests toe voor:
+- Gewone Strava `Run` die handmatig als TRAIL wordt gemarkeerd.
+- Strava `TrailRun` zonder handmatige override.
+- Een gewone `Run` met "trail" in de titel.
+- Een gewone `Run` zonder trailgerelateerde informatie.
+- Een vlakke bosweg die TRAIL is, maar NON_TECHNICAL.
+- Een technische trail.
+- Een gemengde route.
+- Ontbrekende of onbetrouwbare OSM-informatie.
+- GPS-route die niet betrouwbaar aan kaartsegmenten gekoppeld kan worden.
+- Handmatige classificatie die behouden blijft na synchronisatie.
+- Correcte scheiding van ROAD-, TRAIL- en MIXED-cohorten.
+- UNKNOWN-activiteiten die niet stilzwijgend als ROAD worden behandeld.
+- GAP-geschiktheid die onafhankelijk van de terreinclassificatie wordt bepaald.
+
+#### 8. Implementatiebeperkingen
+
+- Audit eerst de bestaande architectuur en datamodellen.
+- Introduceer geen dubbele of conflicterende classificatielogica.
+- Behoud de Daily Advisor als enige autoriteit voor dagelijkse trainingsbeslissingen.
+- Wijzig geen originele Strava- of Garmin-gegevens.
+- Gebruik geen onbetrouwbare hoogtegegevens om terrein te classificeren.
+- Voer geen automatische historische herclassificatie uit zonder betrouwbare onderbouwing.
+- Behoud bestaande data en gebruik veilige databasemigraties.
+- Houd de bestaande GAP-featureflag standaard uitgeschakeld.
+- Implementeer geen repeat-route matching of GPX-uploadfunctionaliteit als onderdeel van deze verbetering.
+
+#### Acceptatiecriteria
+
+Een gewone Strava `Run` die daadwerkelijk een trailtraining is, kan correct als TRAIL worden geclassificeerd zonder dat Strava zelf `TrailRun` moet registreren.
+
+De gebruiker kan classificaties controleren en corrigeren. De volledige trainingsanalyse respecteert de terreinclassificatie, zonder ROAD, TRAIL en MIXED onterecht met elkaar te vergelijken.
+
+Automatische GPS/OSM-detectie mag alleen worden gebruikt wanneer de betrouwbaarheid ervan voldoende is aangetoond. Onvoldoende informatie resulteert in UNKNOWN of een classificatiesuggestie, nooit in een ongefundeerde definitieve classificatie.
+
 
 ### 2.4 Racevoorspelling gebruikt een vaste Riegel-exponent en extrapoleert ver
 

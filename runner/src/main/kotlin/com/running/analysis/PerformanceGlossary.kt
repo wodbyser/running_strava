@@ -170,6 +170,12 @@ object PerformanceGlossary {
             "Op basis van de hoogtemeters per km volgens Strava: vlak (minder dan 5 m/km), glooiend (5 tot 15 m/km) of heuvelachtig (meer dan 15 m/km).",
         ),
         Term(
+            "ondergrond", "Ondergrond",
+            "Waar je liep: weg, trail, gemengd of onbekend. De app gebruikt eerst je handmatige keuze, dan Strava sport_type TrailRun, " +
+                "en anders alleen betrouwbare kaartgegevens (OSM). Los daarvan staat de technische moeilijkheid; die bepaalt of GAP mag. " +
+                "Een gewone Strava Run betekent niet automatisch weg.",
+        ),
+        Term(
             "sessietype", "Sessietype",
             "De app herkent het soort training uit je rondes (laps): rustig, tempo, interval, strides of wedstrijd. Een herkenning, geen zekerheid; " +
                 "markeer wedstrijden en lange duurlopen in Strava voor het beste resultaat.",

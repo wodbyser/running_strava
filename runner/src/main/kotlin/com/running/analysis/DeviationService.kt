@@ -22,7 +22,6 @@ import com.running.load.RecoverySeries
 import com.running.load.ResponseAnalyzer
 import com.running.load.Rolling
 import com.running.load.toSessionClass
-import com.running.strava.analysis.ActivitySurface
 import com.running.strava.analysis.ActivityTime
 import com.running.strava.analysis.performance.Stats
 import com.running.strava.domain.Activity
@@ -79,7 +78,7 @@ class DeviationService(
         date = r.date,
         name = r.name,
         sessionType = r.sessionType,
-        surface = SurfaceClass.of(activity?.let(ActivitySurface::stravaType), r.isTrainer),
+        surface = SurfaceClass.of(r.surface, r.isTrainer),
         distanceMeters = r.distanceMeters,
         movingSeconds = r.movingSeconds,
         elevationPerKm = r.elevationPerKm,

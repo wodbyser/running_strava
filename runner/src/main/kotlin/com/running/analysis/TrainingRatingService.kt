@@ -12,6 +12,7 @@ import com.running.strava.analysis.HrZones
 import com.running.strava.analysis.TrainingAssessment
 import com.running.strava.analysis.isRun
 import com.running.strava.analysis.performance.TerrainClass
+import com.running.strava.analysis.terrain.TerrainClassifier
 import com.running.strava.domain.Activity
 import com.running.strava.spi.ActivityRepository
 import org.springframework.stereotype.Service
@@ -114,6 +115,7 @@ class TrainingRatingService(
                 elevationPerKm = TerrainClass.elevationPerKm(run),
                 isTrainer = run.isTrainer,
                 eligible = !run.isManual && !run.isFlagged,
+                surface = TerrainClassifier.resolve(run).terrain,
             )
         }
     }

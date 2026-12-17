@@ -355,6 +355,10 @@ object RunComparisonPage {
             if (ties.isNotEmpty()) add("Geen duidelijk verschil (binnen de meetruis) bij: ${joinAnd(ties)}.")
             val notComparable = r.aspects.filter { it.status == Status.NOT_COMPARABLE }.map { title(it).replaceFirstChar { ch -> ch.lowercase() } }
             if (notComparable.isNotEmpty()) add("Niet eerlijk te vergelijken: ${joinAnd(notComparable)}.")
+            if (r.comparability.checks[Check.SAME_GROUND] == false) {
+                add("Onvoldoende vergelijkbare ondergrond: weg, trail, gemengd en onbekend worden niet als gelijk behandeld. " +
+                    "Tempo en efficiëntie zijn daarom hooguit indicatief; vergelijk runs uit dezelfde terreinklasse voor een oordeel.")
+            }
             add("Eén run is één dag: slaap, warmte, wind, vermoeidheid en je hartslagmeting spelen mee. Verband, geen oorzaak.")
         }
         return CmpHero(
@@ -392,6 +396,7 @@ object RunComparisonPage {
                     else "afstand verschilt meer dan 25 % (${kmRange(km)})"
                     Check.SAME_TERRAIN -> if (ok == true) "zelfde terrein (${e.first().terrain.text})" else "ander terrein (${e.map { it.terrain.text }.distinct().joinToString(", ")})"
                     Check.SAME_SURFACE -> if (ok == true) (if (e.first().isTrainer) "allemaal op de loopband" else "allemaal buiten") else "loopband en buiten door elkaar"
+                    Check.SAME_GROUND -> if (ok == true) "zelfde ondergrond (${e.first().surface.full})" else "gemengde ondergrond (${e.map { it.surface.full }.distinct().joinToString(", ")})"
                     Check.SIMILAR_TEMPERATURE -> when (ok) {
                         null -> "temperatuur onbekend"
                         true -> "gelijkaardige temperatuur (${tempRange(temps)})"
@@ -564,6 +569,7 @@ object RunComparisonPage {
             Caution.SESSION_TYPE -> "verschillende soort training (${runs.map { typeLabel(it.sessionType) }.distinct().joinToString(", ")})"
             Caution.DISTANCE -> "afstand verschilt meer dan 25 % (${kmRange(runs.map { it.distanceMeters })})"
             Caution.TERRAIN -> "ander terrein (${runs.map { it.terrain.text }.distinct().joinToString(", ")}); heuvels maken je trager en je hartslag hoger"
+            Caution.SURFACE -> "verschillende ondergrond (${runs.map { it.surface.full }.distinct().joinToString(", ")}); weg, trail en gemengd vergelijk je niet zomaar met elkaar"
             Caution.TREADMILL -> "loopband en buiten door elkaar; op de loopband meet je horloge de afstand minder nauwkeurig"
             Caution.HEAT -> "temperatuur verschilt meer dan 5 °C (${tempRange(runs.mapNotNull { it.tempC })}); warmte verhoogt je hartslag"
             Caution.HR_LEVEL -> {
@@ -576,7 +582,7 @@ object RunComparisonPage {
             }
             Caution.REP_STRUCTURE -> "andere opbouw van de reps (${runs.map { it.intervals?.signature ?: "gemengd" }.distinct().joinToString(", ")})"
             Caution.WHOLE_RUN -> "hele run in plaats van een stabiel deel: opwarming, pauzes en tempowissels tellen mee"
-            Caution.TECHNICAL_TERRAIN -> "trailrun erbij: technisch terrein zit niet in de hellingscorrectie (GAP)"
+            Caution.TECHNICAL_TERRAIN -> "technisch terrein erbij: dat zit niet in de hellingscorrectie (GAP)"
         }
     }
 
@@ -584,6 +590,7 @@ object RunComparisonPage {
         Caution.SESSION_TYPE -> "andere soort training"
         Caution.DISTANCE -> "andere afstand"
         Caution.TERRAIN -> "ander terrein"
+        Caution.SURFACE -> "andere ondergrond"
         Caution.TREADMILL -> "loopband en buiten"
         Caution.HEAT -> "andere temperatuur"
         Caution.HR_LEVEL -> "andere hartslag"

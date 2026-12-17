@@ -417,7 +417,7 @@ object TerrainPacing {
         "elevation_limited" -> "mogelijke meetfouten in de hoogtedata"
         "elevation_unknown" -> "hoogtedata niet te beoordelen"
         "negligible_gap_effect" -> "vlak parcours: de hellingscorrectie is verwaarloosbaar"
-        ElevationGate.TRAIL -> "trailrun: technisch terrein zit niet in de hellingscorrectie"
+        ElevationGate.TRAIL -> "technisch terrein: zit niet in de hellingscorrectie"
         "profile_distance_mismatch" -> "hoogteprofiel past niet bij de afstand"
         ElevationGate.MANUAL_IGNORE -> "hellingcorrectie handmatig genegeerd"
         "invalid_target" -> "ongeldige afstand of tijd"

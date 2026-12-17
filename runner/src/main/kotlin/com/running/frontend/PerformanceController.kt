@@ -3,8 +3,10 @@ package com.running.frontend
 import com.running.analysis.PerformanceGlossary
 import com.running.analysis.ElevationAssessments
 import com.running.analysis.ElevationText
+import com.running.analysis.TerrainPageBuilder
 import com.running.analysis.TerrainSettings
-import com.running.strava.analysis.ActivitySurface
+import com.running.analysis.TerrainService
+import com.running.strava.analysis.terrain.TerrainGap
 import org.springframework.web.bind.annotation.PostMapping
 import com.running.analysis.PerformancePageBuilder
 import com.running.analysis.PerformanceReport
@@ -42,6 +44,7 @@ class PerformanceController(
     private val markers: ChartMarkers,
     private val terrain: TerrainSettings,
     private val elevation: ElevationAssessments,
+    private val terrainService: TerrainService,
 ) {
 
     data class PerformanceData(
@@ -134,15 +137,22 @@ class PerformanceController(
         model.addAttribute("safety", PerformanceText.SAFETY)
         model.addAttribute("association", PerformanceText.ASSOCIATION)
         model.addAttribute("a", r.run)
-        activityRepository.findById(id)?.let { activity ->
+        val activity = activityRepository.findById(id)
+        activity?.let { a ->
             model.addAttribute(
                 "runHeader",
-                RunHeaders.of(activity, RunHeaders.ANALYSE, analyse = true, rate = activity.isRun()),
+                RunHeaders.of(a, RunHeaders.ANALYSE, analyse = true, rate = a.isRun()),
             )
+            model.addAttribute("terrainClassification", terrainService.classify(a))
+            model.addAttribute("terrainOptions", TerrainPageBuilder.TERRAIN_OPTIONS)
+            model.addAttribute("technicalityOptions", TerrainPageBuilder.TECHNICALITY_OPTIONS)
         }
         model.addAttribute("v", RunPageBuilder.build(r, sort, service::sportOf))
-        val elev = if (terrain.enabled()) activityRepository.findById(id)?.let {
-            ElevationText.view(id, elevation.of(it).assessment, terrain.ignored(id), true, ActivitySurface.isTrail(it))
+        val elev = if (terrain.enabled()) activity?.let {
+            ElevationText.view(
+                id, elevation.of(it).assessment, terrain.ignored(id), true,
+                TerrainGap.blocksGap(terrainService.classify(it)),
+            )
         } else null
         model.addAttribute("elev", elev)
         model.addAttribute("why", deviations.explain(id)?.takeIf { it.deviating }?.let(DeviationPageBuilder::why))

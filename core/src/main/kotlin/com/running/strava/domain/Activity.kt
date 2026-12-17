@@ -1,5 +1,9 @@
 package com.running.strava.domain
 
+import com.running.strava.analysis.terrain.Technicality
+import com.running.strava.analysis.terrain.Terrain
+import com.running.strava.analysis.terrain.TerrainConfidence
+import com.running.strava.analysis.terrain.TerrainSource
 import java.time.ZonedDateTime
 
 data class Activity(
@@ -46,6 +50,15 @@ data class Activity(
     val deviceName: String? = null,
     /** Provenance: null or `STRAVA` for Strava rows, `GARMIN` for rows projected from Garmin (multi-user, GARMIN mode). */
     val source: String? = null,
+    /**
+     * Terrain classification stored for this activity (plan 2.3). A manual choice sets [terrainConfirmed] and is never
+     * overwritten by a Strava sync or automatic detection. Derived values are resolved by the central classifier.
+     */
+    val terrain: Terrain? = null,
+    val technicality: Technicality? = null,
+    val terrainSource: TerrainSource? = null,
+    val terrainConfidence: TerrainConfidence? = null,
+    val terrainConfirmed: Boolean = false,
 )
 
 data class Lap(

@@ -6,7 +6,7 @@ import com.running.analysis.PerfDates
 import com.running.analysis.RunComparisonGlossary
 import com.running.analysis.RunComparisonPage
 import com.running.analysis.RunComparisonService
-import com.running.strava.analysis.ActivitySurface
+import com.running.analysis.TerrainService
 import com.running.strava.analysis.ActivityTime
 import com.running.strava.analysis.Format
 import com.running.strava.analysis.performance.RunComparison
@@ -27,6 +27,7 @@ class RunComparisonController(
     private val service: RunComparisonService,
     private val aiAnalysisService: AiAnalysisService,
     private val aiProperties: AiProperties,
+    private val terrainService: TerrainService,
 ) {
 
     data class PickRow(
@@ -128,14 +129,19 @@ class RunComparisonController(
 
     private fun query(ids: List<Long>) = if (ids.isEmpty()) "" else "?ids=" + ids.joinToString(",")
 
-    /** Where the run took place: trail and treadmill/virtual runs are a different kind of running than the road. */
+    /** Where the run took place, from the one central terrain classification (never UNKNOWN shown as road). */
     private fun sport(a: Activity) = when {
-        a.isTrainer || ActivitySurface.stravaType(a) == "VirtualRun" -> "loopband"
-        ActivitySurface.isTrail(a) -> "trail"
-        else -> "weg"
+        a.isTrainer || com.running.strava.analysis.ActivitySurface.stravaType(a) == "VirtualRun" -> "loopband"
+        else -> terrainService.classify(a).terrain.label
     }
 
     companion object {
-        private val SPORTS = listOf("weg" to "Weg", "trail" to "Trail", "loopband" to "Loopband of virtueel")
+        private val SPORTS = listOf(
+            "weg" to "Weg",
+            "trail" to "Trail",
+            "gemengd" to "Gemengd weg en onverhard",
+            "onbekend" to "Onbekend",
+            "loopband" to "Loopband of virtueel",
+        )
     }
 }

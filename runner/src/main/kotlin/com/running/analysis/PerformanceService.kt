@@ -11,6 +11,11 @@ import com.running.strava.analysis.HrZones
 import com.running.strava.analysis.MaxHrChoice
 import com.running.strava.analysis.isRun
 import com.running.strava.analysis.ActivityTime
+import com.running.strava.analysis.terrain.Technicality
+import com.running.strava.analysis.terrain.Terrain
+import com.running.strava.analysis.terrain.TerrainClassifier
+import com.running.strava.analysis.terrain.TerrainConfidence
+import com.running.strava.analysis.terrain.TerrainSource
 import com.running.strava.analysis.WeeklyVolume
 import com.running.strava.analysis.performance.*
 import com.running.strava.domain.Activity
@@ -61,9 +66,20 @@ data class RunAnalysis(
     @get:com.fasterxml.jackson.annotation.JsonIgnore val startLon: Double?,
     /** Shared elevation assessment; only computed while terrain-aware analysis is on, null otherwise. */
     val elevation: ElevationAssessment? = null,
-    val trail: Boolean = false,
+    /** Central terrain classification (plan 2.3); UNKNOWN is never silently ROAD. */
+    val surface: Terrain = Terrain.UNKNOWN,
+    val technicality: Technicality = Technicality.UNKNOWN,
+    val terrainSource: TerrainSource = TerrainSource.NONE,
+    val terrainConfidence: TerrainConfidence = TerrainConfidence.NONE,
+    val terrainConfirmed: Boolean = false,
 ) {
     val steady: Boolean get() = steadyFailure == null
+
+    /** True for trail or mixed terrain; only a caution signal, never the classification itself. */
+    val trail: Boolean get() = surface == Terrain.TRAIL || surface == Terrain.MIXED
+
+    /** Technical ground blocks terrain-aware GAP-EF independently of the elevation quality gate. */
+    val technicalGround: Boolean get() = com.running.strava.analysis.terrain.TerrainGap.blocksGap(surface, technicality)
 }
 
 data class DriftRow(val id: Long, val date: LocalDate, val minutes: Double, val drift: DriftAnalysis.Result, val tempC: Double?, val name: String = "")
@@ -173,6 +189,7 @@ class PerformanceService(
     private val clock: Clock,
     private val overrides: PhysiologyOverrides? = null,
     private val terrain: TerrainSettings? = null,
+    private val terrainService: TerrainService? = null,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -224,20 +241,21 @@ class PerformanceService(
      * are a different kind of running than the road. Used by the filters on both run lists.
      */
     fun sportOf(id: Long): String {
-        val a = activityRepository.findById(id) ?: return "weg"
-        return when {
-            a.isTrainer || a.type == "VirtualRun" -> "loopband"
-            a.type == "TrailRun" -> "trail"
-            else -> "weg"
-        }
+        val a = activityRepository.findById(id) ?: return Terrain.UNKNOWN.label
+        if (a.isTrainer || ActivitySurface.stravaType(a) == "VirtualRun") return "loopband"
+        return classify(a).terrain.label
     }
+
+    private fun classify(a: Activity) = terrainService?.classify(a) ?: TerrainClassifier.resolve(a)
 
     private fun eligibleRuns(): List<Activity> = activityRepository.findAll().filter { it.isRun() && ComparableRuns.eligible(it) }
 
     private fun analyze(a: Activity, laps: List<Lap>, maxHr: Int?): RunAnalysis {
-        val key = TenantKey.of(Triple(a.id, maxHr, PerformanceAlgorithm.VERSION + config.hashCode() + terrainSignature(a.id)))
+        val classification = classify(a)
+        val classificationKey = "${classification.terrain.name}:${classification.technicality.name}:${classification.source.name}:${classification.confirmed}"
+        val key = TenantKey.of(Triple(a.id, maxHr, PerformanceAlgorithm.VERSION + config.hashCode() + terrainSignature(a.id) + classificationKey))
         cache[key]?.let { return it }
-        val result = compute(a, laps, maxHr)
+        val result = compute(a, laps, maxHr, classification)
         if (result.hasStream) cache[key] = result
         return result
     }
@@ -245,7 +263,7 @@ class PerformanceService(
     private fun terrainSignature(id: Long): String =
         terrain?.cacheSignature(id)?.takeIf { it != "off" }?.let { "|${ElevationGate.VERSION}|$it" } ?: ""
 
-    private fun compute(a: Activity, laps: List<Lap>, maxHr: Int?): RunAnalysis {
+    private fun compute(a: Activity, laps: List<Lap>, maxHr: Int?, classification: com.running.strava.analysis.terrain.TerrainClassification): RunAnalysis {
         // A race is run flat out from the first to the last metre: no warm-up or cool-down to skip.
         val cfg = if (a.workoutType == 1) config.copy(warmupMinutes = 0) else config
         val stream = activityRepository.findStreams(a.id)
@@ -265,14 +283,14 @@ class PerformanceService(
         val elev = TerrainClass.elevationPerKm(a)
         val temp = cleaned?.let { Series.medianTemp(it.samples) }
         val terrainOn = terrainAware()
-        val trail = ActivitySurface.isTrail(a)
-        val elevation = if (terrainOn) ElevationGate.assess(stream, terrain?.ignored(a.id) == true, trail) else null
+        val elevation = if (terrainOn) ElevationGate.assess(stream, terrain?.ignored(a.id) == true, terrain = classification.terrain, technicality = classification.technicality) else null
         val ef = if (steady && cleaned != null) {
             val w = steadyRes.window
             EfRun(a.id, date, Series.distance(w), steadyRes.windowSeconds, steadyRes.avgHr!!, steadyRes.ef!!,
                 GradeAdjusted.efGap(w, cleaned.hasGrade), Series.medianTemp(w), elev,
                 elevationAssessment = elevation,
-                gapDistanceMeters = if (terrainOn) GradeAdjusted.gapDistance(w, cleaned.hasGrade) else null)
+                gapDistanceMeters = if (terrainOn) GradeAdjusted.gapDistance(w, cleaned.hasGrade) else null,
+                surface = classification.terrain)
         } else null
         val efforts = if (stream != null && !a.isTrainer) {
             CriticalSpeed.DISTANCES.mapNotNull { CriticalSpeed.effort(a.id, date, a.workoutType == 1, stream, it) }
@@ -293,7 +311,12 @@ class PerformanceService(
             tempC = temp, elevationPerKm = elev, terrain = TerrainClass.of(elev),
             watts = a.averageWatts?.toDouble(), measuredPower = PowerEfficiency.hasMeasuredPower(a),
             startLat = a.startLatlng?.getOrNull(0), startLon = a.startLatlng?.getOrNull(1),
-            elevation = elevation, trail = trail,
+            elevation = elevation,
+            surface = classification.terrain,
+            technicality = classification.technicality,
+            terrainSource = classification.source,
+            terrainConfidence = classification.confidence,
+            terrainConfirmed = classification.confirmed,
         )
     }
 
@@ -549,7 +572,7 @@ class PerformanceService(
         movingSeconds = a.movingTime, terrain = r.terrain, elevationPerKm = r.elevationPerKm, hasHr = r.avgHr != null, avgHr = r.avgHr,
         zone = if (r.avgHr != null && set != null) set.zoneOf(Math.round(r.avgHr).toInt()) else null, tempC = r.tempC,
         startLat = r.startLat, startLon = r.startLon, eligible = eligible, gapSpeed = r.gap?.gapSpeed, efWindow = r.ef?.ef,
-        driftPct = r.drift?.takeIf { it.driftAvailable }?.driftPct,
+        driftPct = r.drift?.takeIf { it.driftAvailable }?.driftPct, surface = r.surface,
     )
 
     companion object {

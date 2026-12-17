@@ -7,6 +7,7 @@ import com.running.plan.PlannedForm
 import com.running.plan.PlannedKind
 import com.running.plan.PlannedSession
 import com.running.strava.analysis.performance.TerrainClass
+import com.running.strava.analysis.terrain.TerrainClassifier
 import com.running.strava.domain.Activity
 import com.running.strava.domain.Lap
 import com.running.strava.domain.LapClassifier
@@ -399,6 +400,7 @@ object TrainingAssessment {
             elevationPerKm = elevationPerKm,
             isTrainer = activity.isTrainer,
             eligible = !activity.isManual && !activity.isFlagged,
+            surface = TerrainClassifier.resolve(activity).terrain,
         )
         val efficiency = refEf?.let { EfficiencyComparison.analyze(it, extra.efSamples) }
         val plan = extra.plan?.let {

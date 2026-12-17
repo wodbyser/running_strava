@@ -625,7 +625,7 @@ class AiAnalysisService(
                 appendLine("Totale bewegingstijd: ${Format.duration(p.totalTimeHours * 3600)}")
                 appendLine()
                 appendLine("Rustige lopen met HR: ${p.easyRunCount} (minimum voor een oordeel: ${EfVerdict.MIN_EASY_RUNS})")
-                appendLine("  Niet meegeteld: ${p.easyRunsWithoutHr} zonder HR, ${p.excludedTrailOrTreadmill} trail/loopband, ${p.excludedRaces} wedstrijden, ${p.excludedTempo} tempo, ${p.excludedStrides} met versnellingen, ${p.excludedHardEfforts} met wedstrijdhartslag (gem. HR >= 85% van geschatte max, niet als wedstrijd getagd)")
+                appendLine("  Niet meegeteld: ${p.easyRunsWithoutHr} zonder HR, ${p.excludedTrailOrTreadmill} niet als weg ingedeeld (trail, gemengd of onbekend) of loopband, ${p.excludedRaces} wedstrijden, ${p.excludedTempo} tempo, ${p.excludedStrides} met versnellingen, ${p.excludedHardEfforts} met wedstrijdhartslag (gem. HR >= 85% van geschatte max, niet als wedstrijd getagd)")
                 appendLine("  Gem. tempo: ${p.easyAvgPace}")
                 appendLine("  Gem. HR: ${Format.hr(p.easyAvgHr)}")
                 appendLine("  EF: ${EfficiencyFactor.format(p.easyEf)}" + (p.easyEfSd?.let { " (spreiding tussen losse runs: SD ${EfficiencyFactor.format(it)})" } ?: ""))

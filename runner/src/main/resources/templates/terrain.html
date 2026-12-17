@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
+<th:block th:fragment="content">
+    <div th:replace="~{fragments :: pageHead('Terrein',
+        'Terreinclassificatie van je trainingen: weg, trail, gemengd of onbekend, met technische moeilijkheid apart.',
+        null, null)}"/>
+
+    <th:block th:replace="~{fragments :: tabs('trainingen', 'terrain')}"/>
+
+    <section class="card" aria-labelledby="h-intro">
+        <h2 id="h-intro">Zo classificeren we terrein</h2>
+        <p class="lead" th:text="'Ter controle: ' + ${v.review.size()} + ' · nog onbekend terrein: ' + ${v.unknownCount}">-</p>
+        <p>Een gewone Strava <em>Run</em> betekent niet automatisch dat je op de weg liep. De app gebruikt
+            jouw handmatige keuze eerst, dan expliciete Strava-metadata (<em>sport_type TrailRun</em>), en daarna alleen
+            betrouwbare kaartgegevens (OSM) van je GPS-route. Een titel met "trail" is alleen een signaal om je een
+            suggestie te tonen; de app wijzigt daarop nooit zelf een classificatie.</p>
+        <p class="note-xs">Terrein (ondergrond) staat los van technische moeilijkheid: een vlakke bosweg kan trail zijn
+            zonder technisch te zijn. Alleen technisch terrein blokkeert GAP; de bestaande kwaliteitscontrole van de
+            hoogtedata blijft ongewijzigd en de GAP-schakelaar staat standaard uit.</p>
+        <p class="note-xs" th:text="${v.osmHint}">-</p>
+        <div class="stat-grid mt-2">
+            <div class="stat"><span class="label">Weg</span><span class="value" th:text="${v.roadCount}">0</span></div>
+            <div class="stat"><span class="label">Trail</span><span class="value" th:text="${v.trailCount}">0</span></div>
+            <div class="stat"><span class="label">Gemengd</span><span class="value" th:text="${v.mixedCount}">0</span></div>
+            <div class="stat"><span class="label">Onbekend</span><span class="value" th:text="${v.unknownCount}">0</span></div>
+            <div class="stat"><span class="label">Handmatig bevestigd</span><span class="value" th:text="${v.confirmedCount}">0</span></div>
+        </div>
+    </section>
+
+    <section class="card" aria-labelledby="h-review">
+        <h2 id="h-review">Mogelijk onjuiste classificatie: controleer deze trainingen</h2>
+        <p class="note">Deze trainingen hebben "trail", "bosloop" of een vergelijkbare term in de naam, of Strava
+            registreerde ze als <em>TrailRun</em>. De app heeft niets automatisch veranderd. Bevestig of pas aan wat
+            klopt; een handmatige keuze blijft behouden bij synchronisatie.</p>
+        <p class="note" th:if="${v.review.isEmpty()}">Er staan geen open controlepunten meer klaar.</p>
+        <div class="table-wrap" th:if="${!v.review.isEmpty()}">
+            <table>
+                <caption class="sr-only">Trainingen ter controle van de terreinclassificatie</caption>
+                <thead>
+                <tr>
+                    <th scope="col">Training</th>
+                    <th scope="col">Waarom ter controle</th>
+                    <th scope="col">Huidige classificatie</th>
+                    <th scope="col">Aanpassen</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="r : ${v.review}">
+                    <td>
+                        <label class="sr-only" th:for="'check-review-' + ${r.id}">Selecteer</label>
+                        <input type="checkbox" th:id="'check-review-' + ${r.id}" name="ids" th:value="${r.id}" form="bulkReviewForm">
+                        <a th:href="@{'/activity/' + ${r.id}}"><strong th:text="${r.name}">-</strong></a>
+                        <div class="note-xs"><span th:text="${r.date}">-</span> · <span th:text="${r.distance}">-</span></div>
+                    </td>
+                    <td>
+                        <ul class="note-xs">
+                            <li th:each="reason : ${r.reasoning}" th:text="${reason}">-</li>
+                        </ul>
+                        <div class="note-xs" th:if="${r.suggestion != null}" th:text="'Suggestie: ' + ${r.suggestion}">-</div>
+                    </td>
+                    <td>
+                        <div th:text="${r.classification}">-</div>
+                        <div class="note-xs" th:if="${r.confirmed}">Handmatig bevestigd</div>
+                    </td>
+                    <td>
+                        <form method="post" th:action="@{'/terrain/' + ${r.id}}" class="inline-form">
+                            <label class="sr-only" th:for="'terrain-' + ${r.id}">Terrein</label>
+                            <select th:id="'terrain-' + ${r.id}" name="terrain">
+                                <option th:each="o : ${terrainOptions}" th:value="${o.value}" th:text="${o.label}"
+                                        th:selected="${r.terrain == o.value}">-</option>
+                            </select>
+                            <label class="sr-only" th:for="'tech-' + ${r.id}">Technische moeilijkheid</label>
+                            <select th:id="'tech-' + ${r.id}" name="technicality">
+                                <option th:each="o : ${technicalityOptions}" th:value="${o.value}" th:text="${o.label}"
+                                        th:selected="${r.technicality == o.value}">-</option>
+                            </select>
+                            <button type="submit" name="action" value="save" class="btn btn-primary btn-sm">Opslaan</button>
+                            <button type="submit" name="action" value="confirm" class="btn btn-secondary btn-sm">Bevestig huidige</button>
+                            <button type="submit" name="action" value="reset" class="btn btn-ghost btn-sm">Automatisch</button>
+                            <button type="submit" th:formaction="@{'/terrain/' + ${r.id} + '/route'}" class="btn btn-secondary btn-sm" title="Vergelijk de GPS-route met OpenStreetMap">Route controleren</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <form id="bulkReviewForm" method="post" action="/terrain/bulk" class="actions mt-2" th:if="${!v.review.isEmpty()}">
+            <strong class="field-label">Bulk voor aangevinkte trainingen</strong>
+            <label class="sr-only" for="bulkTerrain">Terrein</label>
+            <select id="bulkTerrain" name="terrain">
+                <option th:each="o : ${terrainOptions}" th:value="${o.value}" th:text="${o.label}">-</option>
+            </select>
+            <label class="sr-only" for="bulkTech">Technische moeilijkheid</label>
+            <select id="bulkTech" name="technicality">
+                <option th:each="o : ${technicalityOptions}" th:value="${o.value}" th:text="${o.label}">-</option>
+            </select>
+            <button type="submit" name="action" value="save" class="btn btn-secondary btn-sm">Toepassen</button>
+            <button type="submit" name="action" value="confirm" class="btn btn-secondary btn-sm">Bevestig huidige klassering</button>
+        </form>
+    </section>
+
+    <section class="card" aria-labelledby="h-unknown">
+        <h2 id="h-unknown">Nog onbekend terrein</h2>
+        <p class="note">Deze runs hebben nog geen betrouwbare terreinklasse. Ze worden niet stilzwijgend als weg
+            behandeld en mengen niet met weg- of trailcohorten. Kies gerust alleen wat je zeker weet; de rest mag
+            onbekend blijven.</p>
+        <p class="note" th:if="${v.unknown.isEmpty()}">Alle runs hebben een terreinklasse of zijn handmatig bevestigd.</p>
+        <div class="table-wrap" th:if="${!v.unknown.isEmpty()}">
+            <table>
+                <caption class="sr-only">Runs met onbekend terrein</caption>
+                <thead>
+                <tr>
+                    <th scope="col">Training</th>
+                    <th scope="col">Classificatie</th>
+                    <th scope="col">Aanpassen</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="r : ${v.unknown}">
+                    <td>
+                        <label class="sr-only" th:for="'check-unknown-' + ${r.id}">Selecteer</label>
+                        <input type="checkbox" th:id="'check-unknown-' + ${r.id}" name="ids" th:value="${r.id}" form="bulkUnknownForm">
+                        <a th:href="@{'/activity/' + ${r.id}}"><strong th:text="${r.name}">-</strong></a>
+                        <div class="note-xs"><span th:text="${r.date}">-</span> · <span th:text="${r.distance}">-</span></div>
+                    </td>
+                    <td>
+                        <div th:text="${r.classification}">-</div>
+                        <div class="note-xs" th:if="${r.suggestion != null}" th:text="'Suggestie: ' + ${r.suggestion}">-</div>
+                    </td>
+                    <td>
+                        <form method="post" th:action="@{'/terrain/' + ${r.id}}" class="inline-form">
+                            <label class="sr-only" th:for="'terrain-u-' + ${r.id}">Terrein</label>
+                            <select th:id="'terrain-u-' + ${r.id}" name="terrain">
+                                <option th:each="o : ${terrainOptions}" th:value="${o.value}" th:text="${o.label}"
+                                        th:selected="${r.terrain == o.value}">-</option>
+                            </select>
+                            <label class="sr-only" th:for="'tech-u-' + ${r.id}">Technische moeilijkheid</label>
+                            <select th:id="'tech-u-' + ${r.id}" name="technicality">
+                                <option th:each="o : ${technicalityOptions}" th:value="${o.value}" th:text="${o.label}"
+                                        th:selected="${r.technicality == o.value}">-</option>
+                            </select>
+                            <button type="submit" name="action" value="save" class="btn btn-primary btn-sm">Opslaan</button>
+                            <button type="submit" th:formaction="@{'/terrain/' + ${r.id} + '/route'}" class="btn btn-secondary btn-sm" title="Vergelijk de GPS-route met OpenStreetMap">Route controleren</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <form id="bulkUnknownForm" method="post" action="/terrain/bulk" class="actions mt-2" th:if="${!v.unknown.isEmpty()}">
+            <strong class="field-label">Bulk voor aangevinkte trainingen</strong>
+            <label class="sr-only" for="bulkTerrainU">Terrein</label>
+            <select id="bulkTerrainU" name="terrain">
+                <option th:each="o : ${terrainOptions}" th:value="${o.value}" th:text="${o.label}">-</option>
+            </select>
+            <label class="sr-only" for="bulkTechU">Technische moeilijkheid</label>
+            <select id="bulkTechU" name="technicality">
+                <option th:each="o : ${technicalityOptions}" th:value="${o.value}" th:text="${o.label}">-</option>
+            </select>
+            <button type="submit" name="action" value="save" class="btn btn-secondary btn-sm">Toepassen</button>
+        </form>
+    </section>
+</th:block>
+</html>

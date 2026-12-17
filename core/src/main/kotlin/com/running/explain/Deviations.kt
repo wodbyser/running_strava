@@ -9,6 +9,7 @@ import com.running.load.MorningVerdict
 import com.running.load.ResponseMetric
 import com.running.strava.analysis.Format
 import com.running.strava.analysis.performance.TerrainClass
+import com.running.strava.analysis.terrain.Terrain
 import com.running.strava.domain.SessionType
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -67,21 +68,26 @@ enum class Factor(val label: String) {
 }
 
 /**
- * The ground a run was made on, from Strava's activity type. Deliberately coarse and never inferred from pace: a trail
- * run and a road run at the same grade-adjusted pace are still not the same effort for the legs.
+ * The ground a run was made on, from the central terrain classification ([com.running.strava.analysis.terrain.Terrain]).
+ * Deliberately separate from the elevation profile: a trail run and a road run at the same grade-adjusted pace are
+ * still not the same effort for the legs. UNKNOWN is never treated as ROAD.
  */
 enum class SurfaceClass(val text: String) {
     ROAD("asfalt"),
     TRAIL("trail"),
+    MIXED("gemengd weg en onverhard"),
     TREADMILL("loopband"),
+    UNKNOWN("onbekende ondergrond"),
     OTHER("andere ondergrond"),
     ;
 
     companion object {
-        fun of(stravaType: String?, isTrainer: Boolean): SurfaceClass = when {
-            isTrainer || stravaType == "VirtualRun" -> TREADMILL
-            stravaType == "TrailRun" -> TRAIL
-            stravaType == "Run" -> ROAD
+        fun of(terrain: Terrain?, isTrainer: Boolean): SurfaceClass = when {
+            isTrainer -> TREADMILL
+            terrain == Terrain.TRAIL -> TRAIL
+            terrain == Terrain.MIXED -> MIXED
+            terrain == Terrain.ROAD -> ROAD
+            terrain == Terrain.UNKNOWN -> UNKNOWN
             else -> OTHER
         }
     }

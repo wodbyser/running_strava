@@ -1,6 +1,12 @@
 package com.running.strava.db
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.running.strava.analysis.terrain.StoredTerrain
+import com.running.strava.analysis.terrain.Technicality
+import com.running.strava.analysis.terrain.Terrain
+import com.running.strava.analysis.terrain.TerrainConfidence
+import com.running.strava.analysis.terrain.TerrainPersistence
+import com.running.strava.analysis.terrain.TerrainSource
 import com.running.strava.domain.Activity
 import com.running.strava.domain.BestEffort
 import com.running.strava.domain.ActivityStream
@@ -60,6 +66,24 @@ class ActivityRepositoryImpl(
         val existing = activityJpaRepository.findAllById(activities.map { it.id }).associateBy { it.id }
         activityJpaRepository.saveAll(activities.map { toEntity(it, existing[it.id]) })
         activities.forEach { activity -> activity.laps?.let { saveLaps(activity.id, it) } }
+    }
+
+    override fun updateTerrain(
+        activityId: Long,
+        terrain: Terrain?,
+        technicality: Technicality?,
+        source: TerrainSource?,
+        confidence: TerrainConfidence?,
+        confirmed: Boolean,
+    ): Boolean {
+        val entity = activityJpaRepository.findById(activityId).orElse(null) ?: return false
+        entity.terrain = terrain
+        entity.technicality = technicality
+        entity.terrainSource = source
+        entity.terrainConfidence = confidence
+        entity.terrainConfirmed = confirmed
+        activityJpaRepository.save(entity)
+        return true
     }
 
     override fun saveStreams(activityId: Long, streams: ActivityStream) {
@@ -145,7 +169,13 @@ class ActivityRepositoryImpl(
         syncStatusJpaRepository.save(entity)
     }
 
-    private fun toEntity(activity: Activity, existing: ActivityEntity? = null) = ActivityEntity(
+    private fun toEntity(activity: Activity, existing: ActivityEntity? = null): ActivityEntity {
+        val incomingTerrain = StoredTerrain.of(activity)
+        val existingTerrain = existing?.let {
+            StoredTerrain(it.terrain, it.technicality, it.terrainSource, it.terrainConfidence, it.terrainConfirmed == true)
+        }
+        val terrain = TerrainPersistence.merge(incomingTerrain, existingTerrain)
+        return ActivityEntity(
         id = activity.id,
         name = activity.name,
         distance = activity.distance,
@@ -185,7 +215,13 @@ class ActivityRepositoryImpl(
         externalId = activity.externalId ?: existing?.externalId,
         deviceName = activity.deviceName ?: existing?.deviceName,
         source = activity.source ?: existing?.source,
+        terrain = terrain.terrain,
+        technicality = terrain.technicality,
+        terrainSource = terrain.source,
+        terrainConfidence = terrain.confidence,
+        terrainConfirmed = terrain.confirmed,
     )
+    }
 
     private fun toDomain(entity: ActivityEntity) = Activity(
         id = entity.id,
@@ -231,6 +267,11 @@ class ActivityRepositoryImpl(
         externalId = entity.externalId,
         deviceName = entity.deviceName,
         source = entity.source,
+        terrain = entity.terrain,
+        technicality = entity.technicality,
+        terrainSource = entity.terrainSource,
+        terrainConfidence = entity.terrainConfidence,
+        terrainConfirmed = entity.terrainConfirmed == true,
     )
 
     private fun toDomainStream(entity: ActivityStreamEntity) = ActivityStream(

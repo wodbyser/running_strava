@@ -1,5 +1,8 @@
 package com.running.strava.analysis.performance
 
+import com.running.strava.analysis.terrain.Technicality
+import com.running.strava.analysis.terrain.Terrain
+import com.running.strava.analysis.terrain.TerrainGap
 import com.running.strava.domain.ActivityStream
 import kotlin.math.abs
 import kotlin.math.max
@@ -84,13 +87,22 @@ object ElevationGate {
     private fun Double.finite(): Boolean = !isNaN() && !isInfinite()
     private fun Float.finite(): Boolean = !isNaN() && !isInfinite()
 
-    fun assess(stream: ActivityStream?, ignored: Boolean = false, trail: Boolean = false): ElevationAssessment {
-        if (stream == null) return ElevationAssessment.unknown("no_elevation_stream", ignored, trail)
-        val time = stream.time ?: return ElevationAssessment.unknown("no_time_stream", ignored, trail)
-        val dist = stream.distance ?: return ElevationAssessment.unknown("no_distance_stream", ignored, trail)
-        val alt = stream.altitude ?: return ElevationAssessment.unknown("no_altitude_stream", ignored, trail)
+    fun assess(
+        stream: ActivityStream?,
+        ignored: Boolean = false,
+        trail: Boolean = false,
+        terrain: Terrain = Terrain.UNKNOWN,
+        technicality: Technicality = Technicality.UNKNOWN,
+    ): ElevationAssessment {
+        // Terrain and technical difficulty are separate from the elevation quality gate: only technical ground blocks
+        // GAP, while a non-technical trail or mixed route is judged by the same quality gate as a road run.
+        val blocked = trail || TerrainGap.blocksGap(terrain, technicality)
+        if (stream == null) return ElevationAssessment.unknown("no_elevation_stream", ignored, blocked)
+        val time = stream.time ?: return ElevationAssessment.unknown("no_time_stream", ignored, blocked)
+        val dist = stream.distance ?: return ElevationAssessment.unknown("no_distance_stream", ignored, blocked)
+        val alt = stream.altitude ?: return ElevationAssessment.unknown("no_altitude_stream", ignored, blocked)
         val n = min(time.size, dist.size)
-        if (n < MIN_SAMPLES || alt.size < MIN_SAMPLES) return ElevationAssessment.unknown("too_few_samples", ignored, trail)
+        if (n < MIN_SAMPLES || alt.size < MIN_SAMPLES) return ElevationAssessment.unknown("too_few_samples", ignored, blocked)
         val grade = stream.gradeSmooth?.takeIf { it.size >= n }
 
         val reasons = ArrayList<String>()
@@ -108,7 +120,7 @@ object ElevationGate {
         if (coverage < 0.95) hard("missing_elevation_samples")
         else if (coverage < 0.999) soft("partial_elevation_coverage")
         val m = min(n, alt.size)
-        if (m < MIN_SAMPLES) return ElevationAssessment.unknown("too_few_samples", ignored, trail)
+        if (m < MIN_SAMPLES) return ElevationAssessment.unknown("too_few_samples", ignored, blocked)
 
         // Non-finite values are invalid data, never silently skipped into a fake profile.
         var nonFinite = 0
@@ -181,7 +193,7 @@ object ElevationGate {
                 ElevationQuality.UNKNOWN, false, (reasons + "no_grade_stream").distinct(), null,
                 mapOf("samples" to m.toDouble(), "max_instant_altitude_change_m" to maxDa),
                 VERSION,
-            ).withFlags(ignored, trail)
+            ).withFlags(ignored, blocked)
         }
         val extreme = (0 until m).count { abs(grade[it].toDouble()) > EXTREME_GRADE_PCT }
         val extremeShare = extreme.toDouble() / m
@@ -235,7 +247,7 @@ object ElevationGate {
         if (!material) {
             if ("negligible_gap_effect" !in reasons) reasons += "negligible_gap_effect"
         }
-        val eligible = quality == ElevationQuality.HIGH && material && !ignored && !trail && deviationPct != null
+        val eligible = quality == ElevationQuality.HIGH && material && !ignored && !blocked && deviationPct != null
         return ElevationAssessment(
             quality = quality,
             eligibleForGap = eligible,
@@ -257,7 +269,7 @@ object ElevationGate {
                 "recording_pauses" to pauses.toDouble(),
             ),
             algorithmVersion = VERSION,
-        ).withFlags(ignored, trail)
+        ).withFlags(ignored, blocked)
     }
 
     /** Time-window moving average of altitude; prefix sums keep it linear. */

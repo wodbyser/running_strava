@@ -2,6 +2,8 @@ package com.running.strava.analysis.performance
 
 import com.running.strava.analysis.EfVerdict
 import com.running.strava.domain.ActivityStream
+import com.running.strava.analysis.terrain.Technicality
+import com.running.strava.analysis.terrain.Terrain
 import com.running.strava.domain.SessionType
 import java.time.LocalDate
 import kotlin.math.PI
@@ -132,6 +134,31 @@ class TerrainAwareTest {
     }
 
     @Test
+    fun `a non-technical trail stays eligible for GAP while unknown or technical difficulty blocks it`() {
+        val nonTechnical = ElevationGate.assess(
+            stream(profile = climb), terrain = Terrain.TRAIL, technicality = Technicality.NON_TECHNICAL,
+        )
+        assertEquals(ElevationQuality.HIGH, nonTechnical.quality, nonTechnical.reasons.toString())
+        assertTrue(nonTechnical.eligibleForGap)
+        assertTrue(nonTechnical.usableForDecision)
+        assertTrue(nonTechnical.gapCompatible)
+        assertFalse(ElevationGate.TRAIL in nonTechnical.reasons)
+
+        // Unknown technical difficulty is never turned into NON_TECHNICAL to make GAP look usable.
+        for (tech in listOf(Technicality.UNKNOWN, Technicality.TECHNICAL)) {
+            val blocked = ElevationGate.assess(stream(profile = climb), terrain = Terrain.TRAIL, technicality = tech)
+            assertEquals(ElevationQuality.HIGH, blocked.quality, "terrain difficulty never changes elevation quality")
+            assertFalse(blocked.eligibleForGap)
+            assertFalse(blocked.gapCompatible)
+            assertTrue(ElevationGate.TRAIL in blocked.reasons)
+        }
+        val mixed = ElevationGate.assess(stream(profile = climb), terrain = Terrain.MIXED, technicality = Technicality.NON_TECHNICAL)
+        assertTrue(mixed.eligibleForGap)
+        val unknownTechMixed = ElevationGate.assess(stream(profile = climb), terrain = Terrain.MIXED, technicality = Technicality.UNKNOWN)
+        assertFalse(unknownTechMixed.eligibleForGap)
+    }
+
+    @Test
     fun `GradeAdjusted distanceFactor is about 1 on flat, above 1 on a climb and null without grade stream`() {
         fun samples(grade: Double) = List(600) { Sample(it.toDouble(), 1.0, 3.0, 150, 3.0, grade, null, null, it.toDouble()) }
         assertEquals(1.0, GradeAdjusted.distanceFactor(samples(0.0), true)!!, 0.01)
@@ -188,7 +215,8 @@ class TerrainAwareTest {
     private val medium = ElevationAssessment(ElevationQuality.MEDIUM, false, listOf("noisy_elevation"), 5.0)
     private val flatHigh = ElevationAssessment(ElevationQuality.HIGH, false, listOf("negligible_gap_effect"), 0.1)
 
-    private fun obs(n: Int, a: ElevationAssessment?, ef: Double = 0.02, gap: Double? = 0.022) = List(n) { MetricObservation(ef, gap, a) }
+    private fun obs(n: Int, a: ElevationAssessment?, ef: Double = 0.02, gap: Double? = 0.022, surface: Terrain = Terrain.UNKNOWN) =
+        List(n) { MetricObservation(ef, gap, a, surface) }
 
     @Test
     fun `the cohort uses GAP-EF only when feature is on and every run is HIGH and eligible`() {
@@ -240,8 +268,8 @@ class TerrainAwareTest {
     // ---------------------------------------------------------------- EfIndex.trend
 
     private val today = LocalDate.of(2026, 12, 1)
-    private fun efRun(id: Long, daysBack: Long, ef: Double, gap: Double?, a: ElevationAssessment?) =
-        EfRun(id, today.minusDays(daysBack), 10000.0, 10000.0 / (ef * 140.0) , 140.0, ef, gap, null, 10.0, a, gap?.let { 10000.0 * it / ef })
+    private fun efRun(id: Long, daysBack: Long, ef: Double, gap: Double?, a: ElevationAssessment?, surface: Terrain = Terrain.UNKNOWN) =
+        EfRun(id, today.minusDays(daysBack), 10000.0, 10000.0 / (ef * 140.0) , 140.0, ef, gap, null, 10.0, a, gap?.let { 10000.0 * it / ef }, surface)
 
     private fun runs(hillyEf: Double, flatEf: Double, gapEf: Double, a: ElevationAssessment?, gapAvailable: Boolean = true): List<Pair<EfRun, Stratum>> {
         val earlier = (0 until 6).map { efRun(it + 1L, 30L + it * 3, hillyEf * (1 + 0.002 * (it % 3)), if (gapAvailable) gapEf * (1 + 0.002 * (it % 3)) else null, a) }
@@ -295,6 +323,81 @@ class TerrainAwareTest {
     }
 
     @Test
+    fun `a trend separates ROAD and TRAIL runs instead of mixing their cohorts`() {
+        val road = runs(0.0200, 0.0220, 0.0221, high, gapAvailable = false).map { (r, s) -> r.copy(surface = Terrain.ROAD) to s }
+        val trailEarlier = (0 until 4).map { efRun(500L + it, 30L + it * 3, 0.0150, 0.0160, high, Terrain.TRAIL) to Stratum.ZONE_1_2 }
+        val trailRecent = (0 until 4).map { efRun(600L + it, 2L + it * 3, 0.0170, 0.0180, high, Terrain.TRAIL) to Stratum.ZONE_1_2 }
+        val trend = EfIndex.trend(road + trailEarlier + trailRecent, Stratum.ZONE_1_2, today, 28, terrainAware = true)
+        assertEquals(Terrain.ROAD, trend.cohort)
+        assertEquals(6, trend.nA)
+        assertEquals(6, trend.nB)
+        assertEquals(8, trend.excludedOtherTerrain)
+        assertEquals(EfVerdict.Status.IMPROVED, trend.status)
+    }
+
+    @Test
+    fun `a MIXED cohort is kept separate from ROAD and an unknown run is not turned into ROAD`() {
+        val mixed = (0 until 4).map { efRun(700L + it, 30L + it * 3, 0.0200, 0.0210, high, Terrain.MIXED) to Stratum.ZONE_1_2 } +
+            (0 until 4).map { efRun(800L + it, 2L + it * 3, 0.0220, 0.0230, high, Terrain.MIXED) to Stratum.ZONE_1_2 }
+        val road = (0 until 6).map { efRun(900L + it, 30L + it * 3, 0.0200, 0.0210, high, Terrain.ROAD) to Stratum.ZONE_1_2 } +
+            (0 until 6).map { efRun(1000L + it, 2L + it * 3, 0.0220, 0.0230, high, Terrain.ROAD) to Stratum.ZONE_1_2 }
+        // Most recent window has more ROAD runs, so the trend uses the ROAD cohort only and excludes MIXED.
+        val trend = EfIndex.trend(mixed + road, Stratum.ZONE_1_2, today, 28, terrainAware = true)
+        assertEquals(Terrain.ROAD, trend.cohort)
+        assertEquals(6, trend.nA)
+        assertEquals(6, trend.nB)
+        assertEquals(8, trend.excludedOtherTerrain)
+
+        // Only UNKNOWN runs: the trend stays UNKNOWN and never labels them ROAD.
+        val unknown = (0 until 6).map { efRun(1100L + it, 30L + it * 3, 0.0200, 0.0210, high, Terrain.UNKNOWN) to Stratum.ZONE_1_2 } +
+            (0 until 6).map { efRun(1200L + it, 2L + it * 3, 0.0220, 0.0230, high, Terrain.UNKNOWN) to Stratum.ZONE_1_2 }
+        val unknownTrend = EfIndex.trend(unknown, Stratum.ZONE_1_2, today, 28, terrainAware = true)
+        assertEquals(Terrain.UNKNOWN, unknownTrend.cohort)
+        assertEquals(12, unknownTrend.nA + unknownTrend.nB)
+    }
+
+    @Test
+    fun `comparable runs only match the same terrain class and unknown is never road`() {
+        fun profile(id: Long, surface: Terrain) = RunProfile(
+            activityId = id, date = today.minusDays(id), sessionType = SessionType.STEADY, isTrainer = false,
+            distanceMeters = 10000.0, movingSeconds = 3000, terrain = TerrainClass.FLAT, elevationPerKm = 10.0,
+            hasHr = true, avgHr = 145.0, zone = 2, tempC = 12.0, startLat = null, startLon = null,
+            eligible = true, gapSpeed = null, efWindow = 0.02, driftPct = null, surface = surface,
+        )
+        val ref = profile(1, Terrain.ROAD)
+        val others = listOf(
+            ref,
+            profile(2, Terrain.ROAD),
+            profile(3, Terrain.ROAD),
+            profile(7, Terrain.ROAD),
+            profile(4, Terrain.TRAIL),
+            profile(5, Terrain.MIXED),
+            profile(6, Terrain.UNKNOWN),
+        )
+        val result = ComparableRuns.find(ref, others)
+        assertTrue(result.enough)
+        assertEquals(setOf(2L, 3L, 7L), result.matches.map { it.run.activityId }.toSet())
+        assertTrue(result.matches.all { it.run.surface == Terrain.ROAD })
+        assertEquals(3, result.excluded[ExclusionReason.SURFACE])
+
+        // A single trail match is not enough, and the reason names terrain instead of silently mixing.
+        val sparse = ComparableRuns.find(ref, listOf(ref, profile(2, Terrain.TRAIL), profile(3, Terrain.MIXED)))
+        assertFalse(sparse.enough)
+        assertTrue(sparse.message!!.contains("te weinig vergelijkbare runs"))
+        assertTrue(sparse.message!!.contains("ondergrond"))
+    }
+
+    @Test
+    fun `a high-quality cohort from different terrain classes falls back to ordinary EF`() {
+        val roads = obs(4, high, 0.020, 0.022, Terrain.ROAD)
+        val trails = obs(4, high, 0.022, 0.024, Terrain.TRAIL)
+        val s = TerrainComparison.select(roads + trails, true)
+        assertEquals(ComparisonMetric.ORDINARY_EF, s.metric)
+        assertEquals(TerrainComparison.MIXED_TERRAIN, s.fallbackReason)
+        assertTrue(TerrainComparison.describe(s).contains("verschillende terreinklassen"))
+    }
+
+    @Test
     fun `an ignored run keeps its ordinary EF in the cohort but sends the whole cohort back to ordinary EF`() {
         val ignored = ElevationAssessment(ElevationQuality.HIGH, false, listOf(ElevationGate.MANUAL_IGNORE), 5.0)
         val data = runs(0.0200, 0.0220, 0.0221, high).toMutableList()
@@ -326,12 +429,23 @@ class TerrainAwareTest {
     @Test
     fun `a trail run adds the technical terrain caution and forces ordinary EF`() {
         val trailA = ElevationGate.assess(stream(profile = climb), trail = true)
-        val runs = listOf(cmp(1, 0.0200, 0.0221, high, true).copy(gapSpeed = 3.0), cmp(2, 0.0222, 0.0222, trailA, false).copy(gapSpeed = 3.1, isTrail = true))
+        val runs = listOf(cmp(1, 0.0200, 0.0221, high, true).copy(gapSpeed = 3.0), cmp(2, 0.0222, 0.0222, trailA, false).copy(gapSpeed = 3.1, surface = Terrain.TRAIL, technicality = Technicality.UNKNOWN))
         val result = RunComparison.compare(runs, true)
         assertTrue(RunComparison.Caution.TECHNICAL_TERRAIN in result.aspect(RunComparison.CompareAspect.GAP).cautions)
         val eff = result.aspect(RunComparison.CompareAspect.EFFICIENCY)
         assertTrue(RunComparison.Caution.TECHNICAL_TERRAIN in eff.cautions)
         assertEquals(ComparisonMetric.ORDINARY_EF, eff.metric)
+    }
+
+    @Test
+    fun `run comparison marks a mixed terrain selection and never treats UNKNOWN as ROAD`() {
+        val road = cmp(1, 0.0200, 0.0210, high, false).copy(surface = Terrain.ROAD)
+        val unknown = cmp(2, 0.0220, 0.0230, high, false).copy(surface = Terrain.UNKNOWN)
+        val result = RunComparison.compare(listOf(road, unknown), true)
+        assertEquals(false, result.comparability.checks.getValue(RunComparison.Check.SAME_GROUND))
+        assertTrue(RunComparison.Caution.SURFACE in result.aspect(RunComparison.CompareAspect.EFFICIENCY).cautions)
+        assertEquals(ComparisonMetric.ORDINARY_EF, result.aspect(RunComparison.CompareAspect.EFFICIENCY).metric)
+        assertEquals(TerrainComparison.MIXED_TERRAIN, result.aspect(RunComparison.CompareAspect.EFFICIENCY).fallbackReason)
     }
 
     @Test

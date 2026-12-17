@@ -3,6 +3,9 @@ package com.running.strava.analysis.performance
 import com.running.strava.analysis.BestEffortFinder
 import com.running.strava.analysis.EfficiencyFactor
 import com.running.strava.analysis.TrainingAssessment.RatingLevel
+import com.running.strava.analysis.terrain.Technicality
+import com.running.strava.analysis.terrain.Terrain
+import com.running.strava.analysis.terrain.TerrainGap
 import com.running.strava.domain.ActivityStream
 import com.running.strava.domain.SessionType
 import kotlin.math.abs
@@ -39,9 +42,14 @@ data class ComparedRun(
     val steadyEfGap: Double? = null,
     /** Shared elevation assessment of the run, used only to select the metric for the cohort. */
     val elevationAssessment: ElevationAssessment? = null,
-    val isTrail: Boolean = false,
+    /** Terrain cohort (only the manual/automatic classification, never inferred from elevation). */
+    val surface: Terrain = Terrain.UNKNOWN,
+    val technicality: Technicality = Technicality.UNKNOWN,
 ) {
     val speed: Double get() = if (movingSeconds > 0) distanceMeters / movingSeconds else 0.0
+
+    /** Ground that can make the run harder on the legs than the elevation correction assumes. */
+    val technicalGround: Boolean get() = TerrainGap.blocksGap(surface, technicality)
 
     /** Metres per heartbeat over the whole run (m/s per bpm), through the one EF calculation ([EfficiencyFactor]). */
     val wholeEf: Double? get() = EfficiencyFactor.pooled(listOf(EfficiencyFactor.Sample(distanceMeters, movingSeconds.toDouble(), avgHr)))
@@ -132,7 +140,7 @@ object RunComparison {
     }
 
     /** Why an aspect is only compared with reservations. */
-    enum class Caution { SESSION_TYPE, DISTANCE, TERRAIN, TREADMILL, HEAT, HR_LEVEL, DURATION, REP_STRUCTURE, WHOLE_RUN, TECHNICAL_TERRAIN }
+    enum class Caution { SESSION_TYPE, DISTANCE, TERRAIN, SURFACE, TREADMILL, HEAT, HR_LEVEL, DURATION, REP_STRUCTURE, WHOLE_RUN, TECHNICAL_TERRAIN }
 
     enum class Status {
         /** One run is clearly best. */
@@ -169,7 +177,7 @@ object RunComparison {
         val decided: Boolean get() = status == Status.WINNER || status == Status.SHARED
     }
 
-    enum class Check { SAME_TYPE, SIMILAR_DISTANCE, SAME_TERRAIN, SAME_SURFACE, SIMILAR_TEMPERATURE, ALL_HR }
+    enum class Check { SAME_TYPE, SIMILAR_DISTANCE, SAME_TERRAIN, SAME_SURFACE, SAME_GROUND, SIMILAR_TEMPERATURE, ALL_HR }
 
     enum class Level { GOOD, PARTLY, HARD }
 
@@ -239,6 +247,7 @@ object RunComparison {
             Check.SIMILAR_DISTANCE to (distances.size == runs.size && distances.max() / distances.min() <= MAX_DISTANCE_RATIO),
             Check.SAME_TERRAIN to (runs.map { it.terrain }.distinct().size == 1),
             Check.SAME_SURFACE to (runs.map { it.isTrainer }.distinct().size == 1),
+            Check.SAME_GROUND to (runs.map { it.surface }.distinct().size == 1),
             Check.SIMILAR_TEMPERATURE to if (temps.size < 2) null else temps.max() - temps.min() <= MAX_TEMP_DIFF_C,
             Check.ALL_HR to runs.all { it.avgHr != null },
         )
@@ -259,6 +268,7 @@ object RunComparison {
             if (c.checks[Check.SIMILAR_DISTANCE] == false) add(Caution.DISTANCE)
             if (c.checks[Check.SAME_TERRAIN] == false) add(Caution.TERRAIN)
             if (c.checks[Check.SAME_SURFACE] == false) add(Caution.TREADMILL)
+            if (c.checks[Check.SAME_GROUND] == false) add(Caution.SURFACE)
             if (c.checks[Check.SIMILAR_TEMPERATURE] == false) add(Caution.HEAT)
         }
         return decide(CompareAspect.SPEED, with.associate { it.id to it.speed }, cautions)
@@ -270,7 +280,8 @@ object RunComparison {
             if (with.map { it.sessionType }.distinct().size > 1) add(Caution.SESSION_TYPE)
             if (!similarDistance(with)) add(Caution.DISTANCE)
             if (tempDiffers(with)) add(Caution.HEAT)
-            if (with.any { it.isTrail }) add(Caution.TECHNICAL_TERRAIN)
+            if (with.map { it.surface }.distinct().size > 1) add(Caution.SURFACE)
+            if (with.any { it.technicalGround }) add(Caution.TECHNICAL_TERRAIN)
         }
         return decide(CompareAspect.GAP, with.associate { it.id to it.gapSpeed!! }, cautions)
     }
@@ -282,11 +293,12 @@ object RunComparison {
             val cautions = buildList {
                 if (spread(steady.mapNotNull { it.steadyEfHr }) > STEADY_EF_HR_SPREAD) add(Caution.HR_LEVEL)
                 if (steady.map { it.terrain }.distinct().size > 1) add(Caution.TERRAIN)
+                if (steady.map { it.surface }.distinct().size > 1) add(Caution.SURFACE)
                 if (tempDiffers(steady)) add(Caution.HEAT)
-                if (steady.any { it.isTrail }) add(Caution.TECHNICAL_TERRAIN)
+                if (steady.any { it.technicalGround }) add(Caution.TECHNICAL_TERRAIN)
             }
             val selection = TerrainComparison.select(
-                steady.map { MetricObservation(it.steadyEf, it.steadyEfGap, it.elevationAssessment) },
+                steady.map { MetricObservation(it.steadyEf, it.steadyEfGap, it.elevationAssessment, it.surface) },
                 terrainAware,
             )
             val values = when (selection.metric) {
@@ -309,8 +321,9 @@ object RunComparison {
             if (spread(whole.mapNotNull { it.avgHr }) > WHOLE_EF_HR_SPREAD) add(Caution.HR_LEVEL)
             if (whole.map { it.terrain }.distinct().size > 1) add(Caution.TERRAIN)
             if (whole.map { it.isTrainer }.distinct().size > 1) add(Caution.TREADMILL)
+            if (whole.map { it.surface }.distinct().size > 1) add(Caution.SURFACE)
             if (tempDiffers(whole)) add(Caution.HEAT)
-            if (whole.any { it.isTrail }) add(Caution.TECHNICAL_TERRAIN)
+            if (whole.any { it.technicalGround }) add(Caution.TECHNICAL_TERRAIN)
         }
         return decide(CompareAspect.EFFICIENCY, whole.associate { it.id to it.wholeEf!! }, cautions).copy(
             wholeRun = true,

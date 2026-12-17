@@ -71,6 +71,59 @@ class AnalysisServicesTest {
     }
 
     @Test
+    fun `period comparison keeps trail, mixed and unknown runs out of the road easy cohort`() {
+        val road = (1..5).map { run(it.toLong(), at("2026-01-0$it"), 10000.0, 3600, 140.0) }
+        val trail = (10..12).map {
+            run(it.toLong(), at("2026-01-1${it - 10}"), 10000.0, 4200, 150.0, terrain = com.running.strava.analysis.terrain.Terrain.TRAIL,
+                technicality = com.running.strava.analysis.terrain.Technicality.NON_TECHNICAL,
+                terrainSource = com.running.strava.analysis.terrain.TerrainSource.MANUAL, terrainConfirmed = true)
+        }
+        val mixed = (20..21).map {
+            run(it.toLong(), at("2026-01-2${it - 20}"), 10000.0, 4000, 148.0, terrain = com.running.strava.analysis.terrain.Terrain.MIXED,
+                technicality = com.running.strava.analysis.terrain.Technicality.UNKNOWN,
+                terrainSource = com.running.strava.analysis.terrain.TerrainSource.MANUAL, terrainConfirmed = true)
+        }
+        val unknown = listOf(
+            run(30, at("2026-01-25"), 10000.0, 3800, 145.0, terrain = com.running.strava.analysis.terrain.Terrain.UNKNOWN,
+                technicality = com.running.strava.analysis.terrain.Technicality.UNKNOWN, terrainSource = null, terrainConfidence = null),
+        )
+        val b = (100..104).map { run(100L + it, at("2026-03-0${it - 99}"), 10000.0, 3300, 140.0) }
+        val r = PeriodComparisonService(FakeActivityRepository(road + trail + mixed + unknown + b)).compare(
+            DateRange(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 31)),
+            DateRange(LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 31)),
+        )
+        assertEquals(5, r.periodA.easyRunCount)
+        assertEquals(6, r.periodA.excludedTrailOrTreadmill)
+        // EF of period A only from the ROAD runs: 50000 / (140 * 18000), not pulled by the slower trail/mixed groups.
+        assertEquals(50000.0 / (140 * 18000), r.periodA.easyEf!!, 1e-12)
+        assertEquals(5, r.periodB.easyRunCount)
+    }
+
+    @Test
+    fun `period comparison with only trail, mixed or unknown runs reports insufficient data instead of comparing`() {
+        val a = (1..5).map {
+            run(it.toLong(), at("2026-01-0$it"), 10000.0, 3600, 140.0, terrain = com.running.strava.analysis.terrain.Terrain.TRAIL,
+                technicality = com.running.strava.analysis.terrain.Technicality.UNKNOWN,
+                terrainSource = com.running.strava.analysis.terrain.TerrainSource.STRAVA)
+        }
+        val b = (100..104).map {
+            run(100L + it, at("2026-03-0${it - 99}"), 10000.0, 3300, 140.0, terrain = com.running.strava.analysis.terrain.Terrain.MIXED,
+                technicality = com.running.strava.analysis.terrain.Technicality.NON_TECHNICAL,
+                terrainSource = com.running.strava.analysis.terrain.TerrainSource.MANUAL, terrainConfirmed = true)
+        }
+        val r = PeriodComparisonService(FakeActivityRepository(a + b)).compare(
+            DateRange(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 31)),
+            DateRange(LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 31)),
+        )
+        assertEquals(0, r.periodA.easyRunCount)
+        assertEquals(0, r.periodB.easyRunCount)
+        assertEquals(EfVerdict.Status.INSUFFICIENT_DATA, r.easyVerdict.status)
+        assertTrue(r.verdict.contains("onvoldoende data"))
+        assertEquals(null, r.periodA.easyEf)
+        assertEquals(null, r.periodB.easyEf)
+    }
+
+    @Test
     fun `period comparison - interval EF uses reps with HR only`() {
         val sessions = (1..3).map { run(it.toLong(), at("2026-01-0$it"), 7800.0, 2200, 150.0) }
         val laps = sessions.associate { it.id to sixBy800(170f) }

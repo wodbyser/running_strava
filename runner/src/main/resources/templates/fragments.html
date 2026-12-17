@@ -608,5 +608,31 @@
     </div>
 </dialog>
 
+<!--/* Terreinclassificatie (plan 2.3): één centrale classificatie met herkomst en handmatige correctie.
+       De tekst komt uit TerrainClassification; het formulier schrijft alleen de terreinvelden van deze training. */-->
+<section th:fragment="terrainCard(c, id, back)" class="card" aria-labelledby="h-terrain">
+    <h2 id="h-terrain">Terrein</h2>
+    <p><strong th:text="${c.terrain.full}">-</strong><span th:if="${c.terrain.name != 'ROAD' and c.terrain.name != 'UNKNOWN'}">, <span th:text="${c.technicality.label}">-</span></span></p>
+    <p class="note-xs" th:text="${c.describe()}">-</p>
+    <p class="note-xs" th:if="${c.suggestion != null}" th:text="'Suggestie (niet bindend): ' + ${c.suggestion.terrain.full} + ' — ' + ${c.suggestion.reason}">-</p>
+    <p class="note-xs">Een handmatige keuze heeft altijd voorrang en blijft behouden bij synchronisatie. Alleen technisch terrein blokkeert GAP; de hoogtedata-kwaliteit blijft de eigen controle.</p>
+    <form method="post" th:action="@{'/terrain/' + ${id}}" class="inline-form">
+        <input type="hidden" name="back" th:value="${back}">
+        <label class="sr-only" for="terrainSelf">Terrein</label>
+        <select id="terrainSelf" name="terrain">
+            <option th:each="o : ${terrainOptions}" th:value="${o.value}" th:text="${o.label}"
+                    th:selected="${c.terrain.name == o.value}">-</option>
+        </select>
+        <label class="sr-only" for="techSelf">Technische moeilijkheid</label>
+        <select id="techSelf" name="technicality">
+            <option th:each="o : ${technicalityOptions}" th:value="${o.value}" th:text="${o.label}"
+                    th:selected="${c.technicality.name == o.value}">-</option>
+        </select>
+        <button type="submit" name="action" value="save" class="btn btn-primary btn-sm">Terrein opslaan</button>
+        <button type="submit" name="action" value="reset" class="btn btn-ghost btn-sm">Automatisch</button>
+        <button type="submit" th:formaction="@{'/terrain/' + ${id} + '/route'}" class="btn btn-secondary btn-sm">Route controleren (OSM)</button>
+    </form>
+</section>
+
 </body>
 </html>

@@ -1,6 +1,8 @@
 package com.running.strava.analysis.performance
 
 import com.running.strava.analysis.WeeklyVolume
+import com.running.strava.analysis.terrain.Terrain
+import com.running.strava.analysis.terrain.TerrainCohort
 import com.running.strava.domain.SessionType
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -30,6 +32,8 @@ data class RunProfile(
     val gapSpeed: Double?,
     val efWindow: Double?,
     val driftPct: Double?,
+    /** Terrain cohort (ROAD/TRAIL/MIXED/UNKNOWN). Never mixed with another class; UNKNOWN is not ROAD. */
+    val surface: Terrain = Terrain.UNKNOWN,
 ) {
     val speed: Double get() = if (movingSeconds > 0) distanceMeters / movingSeconds else 0.0
 }
@@ -49,6 +53,7 @@ enum class ExclusionReason(val text: String) {
     TRAINER("buiten tegenover trainer"),
     DISTANCE("afstand"),
     TERRAIN("terreinklasse"),
+    SURFACE("ondergrond (weg/trail/gemengd/onbekend)"),
     HR_PRESENCE("hartslag aanwezig tegenover niet"),
     INELIGIBLE("handmatig of gemarkeerd"),
 }
@@ -88,6 +93,7 @@ object ComparableRuns {
             c.sessionType != ref.sessionType -> ExclusionReason.SESSION_TYPE
             c.isTrainer != ref.isTrainer -> ExclusionReason.TRAINER
             ratio < MIN_DISTANCE_RATIO || ratio > MAX_DISTANCE_RATIO -> ExclusionReason.DISTANCE
+            !TerrainCohort.compatible(ref.surface, c.surface) -> ExclusionReason.SURFACE
             c.terrain != ref.terrain -> ExclusionReason.TERRAIN
             c.hasHr != ref.hasHr -> ExclusionReason.HR_PRESENCE
             else -> null

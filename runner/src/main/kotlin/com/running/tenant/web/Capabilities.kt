@@ -59,6 +59,7 @@ object CapabilityMatrix {
         PageCapability("/compare", "Perioden vergelijken", Level.FULL, Level.PARTIAL, garminNote = GARMIN_NO_STREAMS),
         PageCapability("/blocks", "Blokken vergelijken", Level.FULL, Level.PARTIAL, garminNote = GARMIN_NO_STREAMS),
         PageCapability("/compare-runs", "Trainingen vergelijken", Level.FULL, Level.PARTIAL, garminNote = GARMIN_NO_STREAMS),
+        PageCapability("/terrain", "Terrein", Level.FULL, Level.FULL),
         PageCapability("/physiology", "Profiel en zones", Level.PARTIAL, Level.PARTIAL,
             stravaNote = "Gedeeltelijk beschikbaar: zonder Garmin mist de lactaatdrempel en Garmin's eigen zones; de rest komt uit je Strava-trainingen en je eigen invoer.",
             garminNote = "Gedeeltelijk beschikbaar: de kritische snelheid en de tempozones hebben seconde-data per training nodig. Max-HR, rusthartslag en Garmin's zones werken wel."),

@@ -1,6 +1,8 @@
 package com.running.strava.analysis
 
 import com.running.strava.analysis.TrainingAssessment.RatingTone
+import com.running.strava.analysis.terrain.Terrain
+import com.running.strava.analysis.terrain.TerrainCohort
 import com.running.strava.domain.SessionType
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -42,6 +44,8 @@ object EfficiencyComparison {
         val elevationPerKm: Double,
         val isTrainer: Boolean,
         val eligible: Boolean,
+        /** Terrain class from the central classifier; only runs from the same class are compared. */
+        val surface: Terrain = Terrain.UNKNOWN,
     ) {
         val speed: Double get() = if (movingSeconds > 0) distanceMeters / movingSeconds else 0.0
         val ef: Double? get() = EfficiencyFactor.pooled(
@@ -81,6 +85,7 @@ object EfficiencyComparison {
                 c.sessionType != SessionType.WALK &&
                 family(c.sessionType) == family(reference.sessionType) &&
                 c.isTrainer == reference.isTrainer &&
+                TerrainCohort.compatible(c.surface, reference.surface) &&
                 !c.date.isAfter(reference.date) &&
                 !c.date.isBefore(from) &&
                 c.ef != null &&
@@ -126,8 +131,9 @@ object EfficiencyComparison {
         elevationPerKm: Double,
         isTrainer: Boolean,
         eligible: Boolean,
+        surface: Terrain = Terrain.UNKNOWN,
     ): RunEf? = avgHr?.let {
-        RunEf(activityId, date, sessionType, distanceMeters, movingSeconds, it, elevationPerKm, isTrainer, eligible)
+        RunEf(activityId, date, sessionType, distanceMeters, movingSeconds, it, elevationPerKm, isTrainer, eligible, surface)
     }
 
     /** True when the candidate is in the same distance band as the reference. The reference is never filtered. */

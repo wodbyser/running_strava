@@ -15,7 +15,7 @@ data class ElevationView(
     val usedForDecision: Boolean,
     val gapDeviationText: String?,
     val algorithmVersion: String,
-    val trail: Boolean = false,
+    val terrainBlocked: Boolean = false,
 ) {
     val qualityNote get() = ElevationText.QUALITY_NOTE
     val trailNote get() = ElevationText.TRAIL_NOTE
@@ -40,7 +40,7 @@ object ElevationText {
         "noisy_elevation" to "hoogte is rumoerig",
         "smoothing_sensitive" to "stijging hangt sterk af van de gladstrijking",
         "extreme_grade" to "meer dan 5 % van de run steiler dan 25 %: buiten het bereik van de hellingsformule (geen meetfout)",
-        ElevationGate.TRAIL to "trailrun: technisch terrein zit niet in de hellingscorrectie",
+        ElevationGate.TRAIL to "technisch terrein (trail of gemengd zonder bevestigd niet-technisch) zit niet in de hellingscorrectie",
         "grade_elevation_mae" to "helling komt niet overeen met de hoogtestream",
         "grade_elevation_correlation" to "helling en hoogte volgen elkaar niet",
         "limited_grade_validation" to "helling kon maar beperkt gecontroleerd worden",
@@ -49,12 +49,12 @@ object ElevationText {
     )
 
     const val QUALITY_NOTE = "\"Geen meetfouten gevonden\" betekent: geen ruis, sprongen of gaten gevonden. Of de hoogte zelf klopt, kan de app zonder onafhankelijke bron (kaart of parcoursprofiel) niet controleren."
-    const val TRAIL_NOTE = "Trailrun: technisch terrein (ondergrond, wortels, stenen, klauteren) zit niet in de hellingscorrectie. Deze run telt daarom alleen met gewone EF."
+    const val TRAIL_NOTE = "Technisch terrein (of trail/gemengd waarvan de technische moeilijkheid onbekend is) zit niet in de hellingscorrectie. Deze run telt daarom alleen met gewone EF."
 
     fun reason(code: String): String = reasons[code] ?: code
 
-    fun view(id: Long, a: ElevationAssessment, ignored: Boolean, terrainOn: Boolean, trail: Boolean = false) = ElevationView(
+    fun view(id: Long, a: ElevationAssessment, ignored: Boolean, terrainOn: Boolean, terrainBlocked: Boolean = false) = ElevationView(
         id, a.quality.text, a.quality, a.reasons.map(::reason), ignored, terrainOn, a.usableForDecision,
-        a.gapDeviationPct?.let { com.running.strava.analysis.Format.decimal(it, 1) + " %" }, a.algorithmVersion, trail,
+        a.gapDeviationPct?.let { com.running.strava.analysis.Format.decimal(it, 1) + " %" }, a.algorithmVersion, terrainBlocked,
     )
 }

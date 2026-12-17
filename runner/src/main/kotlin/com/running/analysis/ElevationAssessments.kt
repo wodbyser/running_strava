@@ -1,10 +1,10 @@
 package com.running.analysis
 
-import com.running.strava.analysis.ActivitySurface
 import com.running.strava.analysis.performance.CleanRun
 import com.running.strava.analysis.performance.ElevationAssessment
 import com.running.strava.analysis.performance.ElevationGate
 import com.running.strava.analysis.performance.GradeAdjusted
+import com.running.strava.analysis.terrain.TerrainClassifier
 import com.running.strava.domain.Activity
 import com.running.strava.spi.ActivityRepository
 import com.running.tenant.TenantKey
@@ -22,17 +22,22 @@ class ElevationAssessments(
 ) {
     data class Entry(val assessment: ElevationAssessment, val gapDistanceFactor: Double?)
 
-    private val cache = ConcurrentHashMap<TenantKey<Triple<Long, Pair<Boolean, Boolean>, String>>, Entry>()
+    private val cache = ConcurrentHashMap<TenantKey<Triple<Long, Pair<Boolean, String>, String>>, Entry>()
 
     fun of(activity: Activity): Entry {
         val ignored = terrain.ignored(activity.id)
-        val trail = ActivitySurface.isTrail(activity)
-        val key = TenantKey.of(Triple(activity.id, ignored to trail, ElevationGate.VERSION))
+        val classification = TerrainClassifier.resolve(activity)
+        // The classification is part of the key, so a manual terrain change invalidates the elevation decision.
+        val ground = "${classification.terrain.name}:${classification.technicality.name}"
+        val key = TenantKey.of(Triple(activity.id, ignored to ground, ElevationGate.VERSION))
         cache[key]?.let { return it }
         val stream = activityRepository.findStreams(activity.id)
         val factor = stream?.let { CleanRun.clean(it, activity.movingTime.toDouble()) }
             ?.let { GradeAdjusted.distanceFactor(it.samples, it.hasGrade) }
-        val entry = Entry(ElevationGate.assess(stream, ignored, trail), factor)
+        val entry = Entry(
+            ElevationGate.assess(stream, ignored, terrain = classification.terrain, technicality = classification.technicality),
+            factor,
+        )
         if (stream != null) cache[key] = entry
         return entry
     }

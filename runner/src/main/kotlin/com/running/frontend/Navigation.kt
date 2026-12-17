@@ -44,6 +44,7 @@ object NavPlan {
             NavTab("activities", "Alle trainingen", "/activities"),
             NavTab("pbs", "Records", "/pbs"),
             NavTab("compare", "Vergelijken", "/compare-runs"),
+            NavTab("terrain", "Terrein", "/terrain"),
         ),
         NavSection.ANALYSIS to listOf(
             NavTab("load", "Belasting", "/load"),
@@ -74,6 +75,7 @@ object NavPlan {
         PathRule(NavSection.TRAINING, "compare", "/compare-runs"),
         PathRule(NavSection.TRAINING, "compare", "/compare"),
         PathRule(NavSection.TRAINING, "compare", "/blocks"),
+        PathRule(NavSection.TRAINING, "terrain", "/terrain"),
         PathRule(NavSection.ANALYSIS, "load", "/load/response"),
         PathRule(NavSection.ANALYSIS, "load", "/load"),
         PathRule(NavSection.ANALYSIS, "recovery", "/recovery"),

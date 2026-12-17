@@ -24,6 +24,8 @@ import com.running.analysis.PeriodComparisonService
 import com.running.analysis.PerformanceGlossary
 import com.running.analysis.PhysiologyOverrides
 import com.running.analysis.SessionKindService
+import com.running.analysis.TerrainPageBuilder
+import com.running.analysis.TerrainService
 import com.running.analysis.TrainingRatingGlossary
 import com.running.analysis.TrainingRatingPageBuilder
 import com.running.analysis.WeeklyPlanningService
@@ -93,6 +95,7 @@ class FrontendController(
     private val predictionLog: PredictionLogRepository,
     private val caps: com.running.tenant.web.TenantCapabilities,
     private val physiologyOverrides: PhysiologyOverrides,
+    private val terrainService: TerrainService,
 ) {
     /** Server-side mode guard for the manual Strava routes (design §9.2): a GARMIN-only account never reaches the Strava use cases. */
     private fun withoutStrava(ra: RedirectAttributes): String? {
@@ -351,6 +354,9 @@ class FrontendController(
             ),
         )
         model.addAttribute("title", a.name)
+        model.addAttribute("terrainClassification", terrainService.classify(a))
+        model.addAttribute("terrainOptions", TerrainPageBuilder.TERRAIN_OPTIONS)
+        model.addAttribute("technicalityOptions", TerrainPageBuilder.TECHNICALITY_OPTIONS)
 
         val laps = activityRepository.findLaps(a.id)
         model.addAttribute("laps", buildLapRows(laps, a))

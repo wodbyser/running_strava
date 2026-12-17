@@ -5,6 +5,7 @@ import com.running.strava.analysis.performance.Agreement
 import com.running.strava.analysis.performance.ComparableRuns
 import com.running.strava.analysis.performance.Criterion
 import com.running.strava.analysis.performance.RunProfile
+import com.running.strava.analysis.terrain.Terrain
 
 /** One measurement of a run with what it means and how it compares to your own recent runs. */
 data class Metric(
@@ -88,6 +89,8 @@ object RunPageBuilder {
             Tile("Hartslagdekking", PerformanceText.nv(if (a.hasStream) Format.percent(a.coverage * 100, 0) else "-"), if (a.hasStream) "minimum 90 % voor hartslaganalyses" else "geen detailmetingen", "hartslagdekking",
                 if (!a.hasStream) Tone.NONE else if (a.coverage >= 0.9) Tone.GOOD else Tone.UNCERTAIN),
             Tile("Terrein", a.terrain.text, "${Format.decimal(a.elevationPerKm, 1)} hoogtemeter per km", "terrein"),
+            Tile("Ondergrond", a.surface.full, "${a.terrainSource.label} · zekerheid ${a.terrainConfidence.label}", "ondergrond",
+                if (a.terrainConfirmed) Tone.GOOD else if (a.surface == Terrain.UNKNOWN) Tone.UNCERTAIN else Tone.NONE),
         )
 
         val ef = a.ef
@@ -192,7 +195,14 @@ object RunPageBuilder {
         }
         val sports = linkedMapOf<String, String>()
         rows.forEach { s ->
-            val label = when (s.sport) { "trail" -> "Trail"; "loopband" -> "Loopband of virtueel"; else -> "Weg" }
+            val label = when (s.sport) {
+                "weg" -> "Weg"
+                "trail" -> "Trail"
+                "gemengd" -> "Gemengd weg en onverhard"
+                "onbekend" -> "Onbekend"
+                "loopband" -> "Loopband of virtueel"
+                else -> s.sport
+            }
             sports.putIfAbsent(s.sport, label)
         }
         val dates = rows.map { it.iso }.sorted()

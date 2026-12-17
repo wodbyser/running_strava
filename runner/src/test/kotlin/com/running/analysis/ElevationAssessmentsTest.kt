@@ -118,7 +118,11 @@ class ElevationAssessmentsTest {
     @Test
     fun `a trail run with type Run is recognised through sport_type`() {
         val (runs, streams) = fixture()
-        val trail = runs.first { it.id == 100L }.copy(sportType = "TrailRun")
+        // A freshly synced Strava TrailRun has no stored terrain yet: the central classifier reads sport_type.
+        val trail = runs.first { it.id == 100L }.copy(
+            sportType = "TrailRun", terrain = null, technicality = null, terrainSource = null,
+            terrainConfidence = null, terrainConfirmed = false,
+        )
         val assessments = ElevationAssessments(CountingRepository(listOf(trail), streams), settings(true))
         val entry = assessments.of(trail)
         assertTrue(ElevationGate.TRAIL in entry.assessment.reasons, entry.assessment.reasons.toString())
@@ -130,7 +134,12 @@ class ElevationAssessmentsTest {
     fun `run comparison cautions about technical terrain for a sport_type TrailRun`() {
         val (runs, streams) = fixture()
         val s = settings(true)
-        val trailed = runs.map { if (it.id == 100L) it.copy(sportType = "TrailRun") else it }
+        val trailed = runs.map {
+            if (it.id == 100L) it.copy(
+                sportType = "TrailRun", terrain = null, technicality = null, terrainSource = null,
+                terrainConfidence = null, terrainConfirmed = false,
+            ) else it
+        }
         val repo = FakeActivityRepository(trailed, streams = streams)
         val garmin = org.mockito.Mockito.mock(com.running.garmin.spi.GarminRepository::class.java)
         val service = PerformanceService(repo, garmin, com.running.config.GarminProperties(), java.time.Clock.systemUTC(), terrain = s)

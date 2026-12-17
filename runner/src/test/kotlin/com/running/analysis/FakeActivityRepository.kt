@@ -1,5 +1,9 @@
 package com.running.analysis
 
+import com.running.strava.analysis.terrain.Technicality
+import com.running.strava.analysis.terrain.Terrain
+import com.running.strava.analysis.terrain.TerrainConfidence
+import com.running.strava.analysis.terrain.TerrainSource
 import com.running.strava.domain.Activity
 import com.running.strava.domain.ActivityStream
 import com.running.strava.domain.Lap
@@ -38,6 +42,14 @@ object Fixtures {
         workoutType: Int? = null,
         trainer: Boolean = false,
         maxHr: Double? = hr?.plus(20),
+        // Synthetic runs represent road runs unless a test explicitly sets another terrain or null (unknown).
+        terrain: Terrain? = if (type == "TrailRun") null else Terrain.ROAD,
+        technicality: Technicality? = if (terrain != null) {
+            if (terrain == Terrain.UNKNOWN) Technicality.UNKNOWN else Technicality.NON_TECHNICAL
+        } else null,
+        terrainSource: TerrainSource? = if (terrain != null) TerrainSource.OSM else null,
+        terrainConfidence: TerrainConfidence? = if (terrain != null) TerrainConfidence.HIGH else null,
+        terrainConfirmed: Boolean = false,
     ) = Activity(
         id = id, name = "run $id", distance = distance.toFloat(), movingTime = time, elapsedTime = time,
         totalElevationGain = 0f, type = type, sportType = type, startDate = start, timezone = "(GMT+01:00) Europe/Brussels",
@@ -48,6 +60,8 @@ object Fixtures {
         startLatlng = null, endLatlng = null, isTrainer = trainer, isCommute = false, isManual = false,
         isFlagged = false, workoutType = workoutType, originalStartDate = null, laps = null, splits = null,
         bestEfforts = null,
+        terrain = terrain, technicality = technicality, terrainSource = terrainSource,
+        terrainConfidence = terrainConfidence, terrainConfirmed = terrainConfirmed,
     )
 
     /** 1 Hz stream from (seconds, m/s) blocks. */

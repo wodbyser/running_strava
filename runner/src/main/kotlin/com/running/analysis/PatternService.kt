@@ -36,6 +36,7 @@ class PatternService(private val performanceService: PerformanceService) {
             movingSeconds = r.movingSeconds,
             avgHr = r.avgHr,
             terrain = r.terrain,
+            surface = r.surface,
             elevationPerKm = r.elevationPerKm,
             tempC = r.tempC,
             eligible = true,

@@ -1,5 +1,7 @@
 package com.running.strava.analysis.performance
 
+import com.running.strava.analysis.terrain.Terrain
+
 /** Which efficiency metric one comparison uses. Chosen once per cohort, never per run. */
 enum class ComparisonMetric(val text: String) {
     ORDINARY_EF("gewone EF"),
@@ -15,6 +17,8 @@ data class MetricObservation(
     val ordinaryEf: Double?,
     val gapEf: Double?,
     val assessment: ElevationAssessment?,
+    /** Terrain cohort of the observation; a mixed cohort never uses GAP-EF. */
+    val surface: Terrain = Terrain.UNKNOWN,
 )
 
 /**
@@ -35,6 +39,7 @@ object TerrainComparison {
     const val LIMITED = "elevation_limited"
     const val UNRELIABLE = "elevation_unreliable"
     const val NOT_ELIGIBLE = "elevation_not_eligible"
+    const val MIXED_TERRAIN = "mixed_terrain_classes"
     const val TRAIL = ElevationGate.TRAIL
     const val WHOLE_RUN = "whole_run_ordinary"
 
@@ -56,9 +61,13 @@ object TerrainComparison {
         val someGap = eligibleGap > 0
         val materialGap = gapObs.any { it.assessment?.usableForDecision == true }
         val mixed = total > 0 && someGap && eligibleGap < total
+        val mixedTerrain = observations.map { it.surface }.distinct().size > 1
 
         if (!terrainAware) {
             return Selection(ComparisonMetric.ORDINARY_EF, false, ordinary, eligibleGap, total, mixed, FEATURE_OFF)
+        }
+        if (mixedTerrain) {
+            return Selection(ComparisonMetric.ORDINARY_EF, true, ordinary, eligibleGap, total, mixed, MIXED_TERRAIN)
         }
         if (total > 0 && ordinary == total && eligibleGap == total && !materialGap) {
             return Selection(ComparisonMetric.ORDINARY_EF, true, ordinary, eligibleGap, total, false, NOT_ELIGIBLE)
@@ -100,6 +109,8 @@ object TerrainComparison {
                 "Gerekend met gewone EF; terreinbewuste prestaties staan uit. Gemengde beschikbaarheid van hoogtedata: $counts."
             !selection.terrainAware ->
                 "Gerekend met gewone EF; terreinbewuste prestaties staan uit."
+            selection.fallbackReason == MIXED_TERRAIN ->
+                "Teruggevallen op gewone EF: de runs komen uit verschillende terreinklassen (weg, trail, gemengd of onbekend) en worden niet door elkaar vergeleken: $counts. Onvoldoende vergelijkbare ondergrond voor een terreinoordeel."
             selection.fallbackReason == TRAIL ->
                 "Teruggevallen op gewone EF: er zit een trailrun bij. Technisch terrein (ondergrond, klauteren, afdalen op paden) zit niet in de hellingscorrectie: $counts."
             selection.mixedAvailability ->
@@ -113,7 +124,7 @@ object TerrainComparison {
             selection.fallbackReason == WHOLE_RUN ->
                 "Gewone EF over de hele run: er is geen stabiel deel, dus geen hellingscorrectie."
             selection.fallbackReason == NO_RUNS ->
-                "Geen runs om te vergelijken."
+                "Onvoldoende gegevens: geen runs in een bekende terreinklasse om te vergelijken."
             else ->
                 "Teruggevallen op gewone EF: hoogtedata ontbreekt of is niet te beoordelen; $counts."
         }
