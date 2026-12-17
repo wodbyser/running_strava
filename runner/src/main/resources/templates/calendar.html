@@ -35,7 +35,7 @@
         </div>
         <p class="lead">Klik op een dag voor de planning, het advies en je trainingen. Elke week telt zijn geplande en gelopen kilometers; de maandtotalen gaan over de dagen van deze maand.</p>
 
-        <div class="stat-grid">
+        <div class="stat-grid cal-stats">
             <div class="stat" th:each="t : ${v.tiles}" th:classappend="${t.css}">
                 <div class="label" th:text="${t.label}">Gepland</div>
                 <div class="value" th:text="${t.value}">40,0 km</div>
@@ -43,7 +43,7 @@
             </div>
         </div>
 
-        <div class="wk-legend mt-2" aria-hidden="true">
+        <div class="wk-legend cal-legend" aria-hidden="true">
             <span class="wk-key k-easy">Rustig</span>
             <span class="wk-key k-long">Lange duurloop</span>
             <span class="wk-key k-tempo">Tempo</span>
@@ -51,11 +51,6 @@
             <span class="wk-key k-race">Wedstrijd</span>
             <span class="wk-key k-rest">Rust</span>
         </div>
-
-        <p class="cal-mobile-key" aria-hidden="true">
-            <span><i></i>gepland</span><span><i class="k-adv"></i>aanbevolen</span><span><i class="k-done"></i>gelopen</span>
-            <span><i class="k-stat"></i>afwijking</span><span><i class="k-race"></i>wedstrijd</span>
-        </p>
 
         <p class="note mb-2" th:if="${v.monthEmpty}">
             Nog geen plan of trainingen in <span th:text="${v.monthLabel}">december 2026</span>.
@@ -66,42 +61,51 @@
             <div class="cal-weekdays" aria-hidden="true">
                 <span th:each="d : ${v.dayNames}" th:text="${d}">ma</span>
             </div>
-            <section class="cal-week" th:each="w : ${v.weeks}" th:classappend="${w.isCurrent} ? 'is-current' : ''">
+            <section class="cal-week" th:each="w : ${v.weeks}" th:classappend="${w.isCurrent} ? ' is-current' : ''">
                 <div class="cal-week-head">
-                    <a class="cal-week-link" th:href="@{${w.weekUrl}}" th:text="${w.label}">30 nov – 6 dec 2026</a>
+                    <span class="cal-week-title">
+                        <a class="cal-week-link" th:href="@{${w.weekUrl}}" th:text="${w.label}">30 nov – 6 dec 2026</a>
+                        <span class="cal-week-now" th:if="${w.isCurrent}">deze week</span>
+                    </span>
                     <span class="cal-week-vol">
-                        <span><span class="cal-vol-label">Gepland</span> <span th:text="${w.plannedText}">35,0 km</span></span>
-                        <span><span class="cal-vol-label">Gelopen</span> <span th:text="${w.doneText}">28,0 km</span></span>
+                        <span class="cal-vol" th:classappend="${!w.hasPlan} ? ' is-empty' : ''"><span class="cal-vol-label">Gepland</span><span class="cal-vol-value" th:text="${w.plannedText}">35,0 km</span></span>
+                        <span class="cal-vol cal-vol--done" th:classappend="${w.isFuture} ? ' is-pending' : ''"><span class="cal-vol-label">Gelopen</span><span class="cal-vol-value" th:text="${w.doneText}">28,0 km</span></span>
                     </span>
                 </div>
                 <div class="cal-grid">
-                    <a class="cal-day" th:each="d : ${w.days}" th:href="@{${d.detailUrl}}"
-                       th:classappend="${'k-' + d.kindKey + (d.inMonth ? '' : ' is-outside') + (d.isToday ? ' is-today' : '') + (d.isPast ? ' is-past' : '') + (d.selected ? ' is-selected' : '')}"
+                    <a class="cal-day" th:each="d, it : ${w.days}" th:href="@{${d.detailUrl}}"
+                       th:classappend="${'k-' + d.kindKey + (d.inMonth ? '' : ' is-outside') + (d.isToday ? ' is-today' : '') + (d.isPast ? ' is-past' : '') + (d.kindKey == 'rest' ? ' is-rest' : '') + (d.selected ? ' is-selected' : '')}"
                        th:attr="aria-label=${d.ariaLabel}, aria-current=${d.isToday} ? 'date' : null">
                         <span class="cal-day-head">
+                            <span class="cal-dayname" aria-hidden="true" th:text="${v.dayNames[it.index]}">ma</span>
                             <span class="cal-daynum" th:text="${d.dayNumber}">16</span>
                             <span class="cal-today" th:if="${d.isToday}">vandaag</span>
                         </span>
-                        <span class="cal-tag cal-tag--plan" th:if="${d.planText != null}">
-                            <span class="cal-tag-label">Plan</span>
-                            <span class="cal-tag-value" th:text="${d.planText}">Interval</span>
-                            <span class="cal-tag-meta" th:if="${d.planMeta != null}" th:text="${d.planMeta}">8,0 km</span>
-                        </span>
-                        <span class="cal-tag cal-tag--advice" th:if="${d.adviceText != null}"
-                              th:classappend="${d.adviceDiffers} ? 'is-different' : ''">
-                            <span class="cal-tag-label">Advies</span>
-                            <span class="cal-tag-value" th:text="${d.adviceText}">Tempo</span>
-                            <span class="cal-tag-meta" th:if="${d.adviceMeta != null}" th:text="${d.adviceMeta}">7,0 km</span>
-                        </span>
-                        <span class="cal-tag cal-tag--done" th:if="${d.doneText != null}">
-                            <span class="cal-tag-label">Gelopen</span>
-                            <span class="cal-tag-value" th:text="${d.doneText}">10,0 km</span>
-                        </span>
-                        <span class="cal-race" th:if="${d.raceText != null}" th:text="${d.raceText}">Wedstrijd</span>
-                        <span class="pill cal-status" th:if="${d.statusBadge != null}" th:classappend="${d.statusCss}" th:text="${d.statusBadge}">niet gedaan</span>
-                        <span class="cal-goal" th:if="${d.goalText != null}">
-                            <span class="cal-goal-label">Doel</span>
-                            <span class="cal-goal-value hide-sm" th:text="${d.goalText}">Halve marathon</span>
+                        <span class="cal-body">
+                            <span class="cal-tag cal-tag--plan" th:if="${d.planText != null}">
+                                <span class="cal-tag-label">Plan</span>
+                                <span class="cal-tag-value" th:text="${d.planText}">Interval</span>
+                                <span class="cal-tag-meta" th:if="${d.planMeta != null}" th:text="${d.planMeta}">8,0 km</span>
+                            </span>
+                            <span class="cal-tag cal-tag--done" th:if="${d.doneText != null}">
+                                <span class="cal-tag-label"><svg class="icon cal-ico" aria-hidden="true" focusable="false"><use th:href="@{'/img/icons.svg#' + 'ok'}"/></svg>Gelopen</span>
+                                <span class="cal-tag-value" th:text="${d.doneText}">10,0 km</span>
+                            </span>
+                            <span class="cal-tag cal-tag--advice" th:if="${d.adviceText != null}"
+                                  th:classappend="${d.adviceDiffers} ? 'is-different' : ''">
+                                <span class="cal-tag-label">Advies</span>
+                                <span class="cal-tag-value" th:text="${d.adviceText}">Tempo</span>
+                                <span class="cal-tag-meta" th:if="${d.adviceMeta != null}" th:text="${d.adviceMeta}">7,0 km</span>
+                            </span>
+                            <span class="cal-race" th:if="${d.raceText != null}">
+                                <svg class="icon cal-ico" aria-hidden="true" focusable="false"><use th:href="@{'/img/icons.svg#' + 'race'}"/></svg>
+                                <span th:text="${d.raceText}">Wedstrijd</span>
+                            </span>
+                            <span class="pill cal-status" th:if="${d.statusBadge != null}" th:classappend="${d.statusCss}" th:text="${d.statusBadge}">niet gedaan</span>
+                            <span class="cal-goal" th:if="${d.goalText != null}">
+                                <span class="cal-goal-label">Doel</span>
+                                <span class="cal-goal-value" th:text="${d.goalText}">Halve marathon</span>
+                            </span>
                         </span>
                     </a>
                 </div>
@@ -131,7 +135,7 @@
                     <a class="day-run" th:href="${v.detail.planEditUrl}">Plan van deze dag bewerken &rarr;</a>
                 </div>
 
-                <div class="cal-detail-block">
+                <div class="cal-detail-block cal-detail-block--advice">
                     <h3>Aanbevolen</h3>
                     <p class="cal-detail-main" th:if="${v.detail.adviceTitle != null}" th:text="${v.detail.adviceTitle}">Tempo · 7,0 km · 45 min</p>
                     <p class="note" th:if="${v.detail.adviceLead != null}" th:text="${v.detail.adviceLead}">Je kunt deze training aan.</p>
@@ -141,7 +145,7 @@
                     <a class="day-run" th:if="${v.detail.adviceTitle != null and !v.detail.isPast and v.detail.todayUrl == null}" th:href="${v.detail.dayAdviceUrl}">Dagadvies &rarr;</a>
                 </div>
 
-                <div class="cal-detail-block">
+                <div class="cal-detail-block cal-detail-block--done">
                     <h3>Gelopen</h3>
                     <a class="cal-run" th:each="r : ${v.detail.runs}" th:href="'/activity/' + ${r.id}">
                         <span class="cal-run-name" th:text="${r.name}">Ochtendloop</span>
