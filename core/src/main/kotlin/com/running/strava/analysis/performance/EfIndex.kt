@@ -32,6 +32,10 @@ data class EfRun(
     val efGap: Double?,
     val tempC: Double?,
     val elevationPerKm: Double,
+    /** Shared elevation assessment of the run; null when it was not assessed (old cached or test data). */
+    val elevationAssessment: ElevationAssessment? = null,
+    /** Flat-equivalent distance behind [efGap] (Σ distance × factor) for pooling across runs. */
+    val gapDistanceMeters: Double? = null,
 ) {
     val avgSpeed: Double get() = distanceMeters / seconds
     val windowMinutes: Double get() = seconds / 60
@@ -63,6 +67,15 @@ data class EfTrend(
     val pValue: Double? = null,
     /** True when an equivalence test shows the change stays inside ±the practical band. */
     val equivalent: Boolean = false,
+    /** Metric selected for the whole cohort by [TerrainComparison]. */
+    val metric: ComparisonMetric = ComparisonMetric.ORDINARY_EF,
+    val fallbackReason: String? = TerrainComparison.FEATURE_OFF,
+    /** Some observations have usable GAP data and some do not. Never a reason to mix metrics in the test. */
+    val mixedAvailability: Boolean = false,
+    val eligibleGapA: Int = 0,
+    val eligibleGapB: Int = 0,
+    val eligibleOrdinaryA: Int = 0,
+    val eligibleOrdinaryB: Int = 0,
 ) {
     val direction: Direction get() = when (status) {
         EfVerdict.Status.IMPROVED -> Direction.HIGHER
@@ -79,8 +92,26 @@ data class EfMonth(val month: String, val stratum: Stratum, val medianEf: Double
 /** #16 aerobic efficiency index and #17 trends: EF of the steady window, compared inside one HR stratum only. */
 object EfIndex {
 
-    private fun pooled(runs: List<EfRun>) =
-        EfficiencyFactor.pooled(runs.map { EfficiencyFactor.Sample(it.distanceMeters, it.seconds, it.avgHr) })
+    private fun ordinarySample(r: EfRun) = EfficiencyFactor.Sample(r.distanceMeters, r.seconds, r.avgHr)
+
+    /** The GAP sample uses the same GAP-EF value; the equivalent distance is only for pooling across runs. */
+    private fun gapSample(r: EfRun): EfficiencyFactor.Sample? {
+        val gap = r.efGap ?: return null
+        val gapDistance = r.gapDistanceMeters ?: (gap * r.avgHr * r.seconds).takeIf { it > 0 } ?: return null
+        return EfficiencyFactor.Sample(gapDistance, r.seconds, r.avgHr)
+    }
+
+    private fun pooled(runs: List<EfRun>, metric: ComparisonMetric = ComparisonMetric.ORDINARY_EF): Double? =
+        when (metric) {
+            ComparisonMetric.ORDINARY_EF -> EfficiencyFactor.pooled(runs.map(::ordinarySample))
+            ComparisonMetric.GAP_EF -> EfficiencyFactor.pooled(runs.mapNotNull(::gapSample))
+        }
+
+    private fun values(runs: List<EfRun>, metric: ComparisonMetric): List<Double> =
+        when (metric) {
+            ComparisonMetric.ORDINARY_EF -> runs.map { it.ef }
+            ComparisonMetric.GAP_EF -> runs.mapNotNull { it.efGap }
+        }
 
     /** Runs of [stratum] whose date is in (today - [fromDaysBack], today - [toDaysBack]]. */
     private fun window(runs: List<Pair<EfRun, Stratum>>, stratum: Stratum, today: LocalDate, fromDaysBack: Long, toDaysBack: Long) =
@@ -93,18 +124,26 @@ object EfIndex {
         today: LocalDate,
         windowDays: Int,
         config: PerformanceConfig = PerformanceConfig.DEFAULT,
+        terrainAware: Boolean = false,
     ): EfTrend {
         val a = window(runs, stratum, today, windowDays * 2L, windowDays.toLong())
         val b = window(runs, stratum, today, windowDays.toLong(), 0)
-        val verdict = EfVerdict.evaluate(pooled(a), pooled(b), a.map { it.ef }, b.map { it.ef }, config.minRunsTrend)
+        val obsA = a.map { MetricObservation(it.ef, it.efGap, it.elevationAssessment) }
+        val obsB = b.map { MetricObservation(it.ef, it.efGap, it.elevationAssessment) }
+        // One metric for both windows of this comparison: never EF in one and GAP-EF in the other.
+        val selection = TerrainComparison.select(obsA + obsB, terrainAware)
+        val metric = selection.metric
+        val verdict = EfVerdict.evaluate(pooled(a, metric), pooled(b, metric), values(a, metric), values(b, metric), config.minRunsTrend)
         val tA = Stats.median(a.mapNotNull { it.tempC })
         val tB = Stats.median(b.mapNotNull { it.tempC })
         val capped = tA != null && tB != null && kotlin.math.abs(tA - tB) > config.maxTempGapC &&
             (verdict.status == EfVerdict.Status.IMPROVED || verdict.status == EfVerdict.Status.DECLINED)
+        val eligibleGapA = a.count { it.elevationAssessment?.gapCompatible == true && it.efGap != null }
+        val eligibleGapB = b.count { it.elevationAssessment?.gapCompatible == true && it.efGap != null }
         return EfTrend(
             stratum = stratum, windowDays = windowDays, nA = a.size, nB = b.size,
-            pooledA = pooled(a), pooledB = pooled(b),
-            medianEfA = Stats.median(a.map { it.ef }), medianEfB = Stats.median(b.map { it.ef }),
+            pooledA = pooled(a, metric), pooledB = pooled(b, metric),
+            medianEfA = Stats.median(values(a, metric)), medianEfB = Stats.median(values(b, metric)),
             medianSpeedA = Stats.median(a.map { it.avgSpeed }), medianSpeedB = Stats.median(b.map { it.avgSpeed }),
             medianHrA = Stats.median(a.map { it.avgHr }), medianHrB = Stats.median(b.map { it.avgHr }),
             tempA = tA, tempB = tB,
@@ -116,6 +155,13 @@ object EfIndex {
             effectG = verdict.effectG,
             pValue = verdict.pValue,
             equivalent = !capped && verdict.equivalent,
+            metric = metric,
+            fallbackReason = selection.fallbackReason,
+            mixedAvailability = selection.mixedAvailability,
+            eligibleGapA = eligibleGapA,
+            eligibleGapB = eligibleGapB,
+            eligibleOrdinaryA = a.size,
+            eligibleOrdinaryB = b.size,
         )
     }
 

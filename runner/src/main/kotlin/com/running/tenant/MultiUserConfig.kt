@@ -2,6 +2,7 @@ package com.running.tenant
 
 import com.running.analysis.BestEffortService
 import com.running.analysis.LoadService
+import com.running.analysis.ElevationAssessments
 import com.running.analysis.PerformanceService
 import com.running.analysis.RaceService
 import com.running.config.AppSecurityProperties
@@ -158,6 +159,7 @@ class MultiUserConfig {
         garminTokens: GarminTokenProvider,
         bestEfforts: BestEffortService,
         performance: PerformanceService,
+        elevation: ElevationAssessments,
         load: LoadService,
         race: RaceService,
     ) = TenantEviction { id ->
@@ -166,6 +168,7 @@ class MultiUserConfig {
         garminTokens.evict(id)
         bestEfforts.evict(id)
         performance.evict(id)
+        elevation.evict(id)
         load.evict(id)
         race.evict(id)
     }

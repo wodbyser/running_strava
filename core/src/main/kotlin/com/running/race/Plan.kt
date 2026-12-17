@@ -59,11 +59,18 @@ object PacePlan {
     private fun km(m: Double): String =
         if (abs(m - Math.round(m / 1000.0) * 1000.0) < 0.5) "${Math.round(m / 1000.0)}" else Format.decimal(m / 1000.0, 1)
 
-    private fun build(distanceMeters: Double, timeAt: (Double) -> Double): List<Split> {
+    /** Split boundaries shared by the flat plans and terrain-aware pacing: per km up to 10 km, per 5 km above, with a partial final split. */
+    fun boundaries(distanceMeters: Double): List<Pair<Double, Double>> {
+        if (!(distanceMeters > 0) || !distanceMeters.isFinite()) return emptyList()
         val step = stepMeters(distanceMeters)
         val bounds = generateSequence(0.0) { it + step }.takeWhile { it < distanceMeters - 0.5 }.toList() + distanceMeters
-        return bounds.zipWithNext().map { (a, b) -> Split("${km(a)}–${km(b)} km", a, b, timeAt(b) - timeAt(a), timeAt(b)) }
+        return bounds.zipWithNext().filter { (a, b) -> b > a }
     }
+
+    fun label(fromMeters: Double, toMeters: Double): String = "${km(fromMeters)}–${km(toMeters)} km"
+
+    private fun build(distanceMeters: Double, timeAt: (Double) -> Double): List<Split> =
+        boundaries(distanceMeters).map { (a, b) -> Split(label(a, b), a, b, timeAt(b) - timeAt(a), timeAt(b)) }
 
     fun even(totalSeconds: Double, distanceMeters: Double): List<Split> =
         build(distanceMeters) { x -> totalSeconds * x / distanceMeters }

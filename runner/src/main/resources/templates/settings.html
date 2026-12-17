@@ -12,6 +12,17 @@
         <div class="card-foot"><a class="btn btn-secondary" href="/auth/strava">Strava opnieuw koppelen</a></div>
     </section>
 
+    <section class="card" aria-labelledby="h-terrain">
+        <h2 id="h-terrain">Terreinbewuste prestaties en wedstrijdpacing</h2>
+        <p>Gebruikt hellingsgecorrigeerde analyse (GAP) alleen als in de hoogtedata geen meetfouten gevonden worden en de helling er echt toe doet. Anders gelden de gewone berekeningen. Trailruns blijven altijd op de gewone berekening: technisch terrein zit niet in de correctie.</p>
+        <p><strong th:text="${terrainAware} ? 'Staat aan' : 'Staat uit'">Staat uit</strong>
+            <span class="note-xs">Uit is de standaard. Uitzetten wijzigt geen activiteiten, metingen of gewone EF; bij de volgende weergave zijn de oude berekeningen terug.</span></p>
+        <form method="post" action="/settings/terrain" class="actions">
+            <input type="hidden" name="enabled" th:value="${!terrainAware}">
+            <button type="submit" class="btn btn-secondary" th:text="${terrainAware} ? 'Uitzetten' : 'Aanzetten'">Aanzetten</button>
+        </form>
+    </section>
+
     <section class="card" aria-labelledby="h-garmin" th:if="${usesGarmin}">
         <h2 id="h-garmin">Garmin-sleutel</h2>
         <p th:if="${garminLast4}">Huidige sleutel eindigt op <strong th:text="${garminLast4}">1234</strong>. Een persoonlijke Garmin-sleutel verloopt na 30 tot 365 dagen; maak dan op Garmin Connect een nieuwe en plak hem hier.</p>

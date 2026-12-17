@@ -6,6 +6,9 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestParam
+import com.running.analysis.TerrainSettings
 
 /**
  * Instellingen for the single-user app (multi-user flag off). There is no tenant settings page in that mode, but the
@@ -19,6 +22,7 @@ class OwnerSettingsController(
     private val caps: TenantCapabilities,
     private val tokens: StravaTokenRepository,
     private val garminSync: GarminSyncView,
+    private val terrain: TerrainSettings,
 ) {
 
     @GetMapping("/settings")
@@ -37,6 +41,13 @@ class OwnerSettingsController(
         model.addAttribute("garminSyncLine", garminSync.line())
         model.addAttribute("garminSyncPossible", garminSync.possible)
         model.addAttribute("garminSyncRunning", garminSync.running)
+        model.addAttribute("terrainAware", terrain.enabled())
         return "settings-owner"
+    }
+
+    @PostMapping("/settings/terrain")
+    fun terrain(@RequestParam(defaultValue = "false") enabled: Boolean): String {
+        terrain.setEnabled(enabled)
+        return "redirect:/settings"
     }
 }

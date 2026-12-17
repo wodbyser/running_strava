@@ -72,7 +72,7 @@ class RunComparisonService(
                 compared = compared(r, assessment),
             )
         }
-        return Comparison(entries, RunComparison.compare(entries.map { it.compared }), set.zoneSet, set.zoneNote, block)
+        return Comparison(entries, RunComparison.compare(entries.map { it.compared }, performanceService.terrainAware()), set.zoneSet, set.zoneNote, block)
     }
 
     /**
@@ -119,6 +119,7 @@ class RunComparisonService(
             id = r.id,
             sessionType = r.sessionType,
             isTrainer = r.isTrainer,
+            isTrail = r.trail,
             distanceMeters = r.distanceMeters,
             movingSeconds = r.movingSeconds,
             avgHr = r.avgHr,
@@ -126,6 +127,8 @@ class RunComparisonService(
             tempC = r.tempC,
             gapSpeed = r.gap?.gapSpeed,
             steadyEf = r.ef?.ef,
+            steadyEfGap = r.ef?.efGap,
+            elevationAssessment = r.elevation,
             steadyEfHr = r.ef?.avgHr,
             decouplingPct = r.drift?.decouplingPct,
             steadySeconds = r.ef?.windowMinutes?.let { it * 60 },

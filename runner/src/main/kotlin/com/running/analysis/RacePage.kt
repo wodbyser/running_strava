@@ -9,6 +9,26 @@ import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+/** Terrain-aware reading of completed races, shared by the race page and the history page. Empty while the setting is off. */
+object TerrainRaceText {
+    fun lines(v: PacingView): List<String> {
+        if (!v.terrainAware) return emptyList()
+        val rows = v.rows.map { r ->
+            val plan = r.terrain
+            val gap = plan?.takeIf { it.available }?.let { TerrainPacing.gapHalves(it) }
+            if (gap != null) {
+                "${r.name}: gewone splitsing ${RaceFmt.pct(r.halves.splitPct)}, op hellingsgecorrigeerd tempo ${RaceFmt.pct(gap.splitPct)} " +
+                    "(plus = tweede helft trager; geen meetfouten gevonden in de hoogte, wat niet bewijst dat ze exact klopt)."
+            } else {
+                "${r.name}: geen terreinbewuste lezing (${TerrainPacing.reasonText(plan?.reason ?: "no_elevation_profile")}); de gewone splitsing geldt."
+            }
+        }
+        return rows + "Hellingsgecorrigeerd tempo (GAP) is een geschat gelijkwaardig tempo, nooit je echte tempo of tijd. Technisch terrein zit er niet in."
+    }
+
+    const val NO_COURSE = "Terreinbewust schema: niet beschikbaar (geen parcoursprofiel beschikbaar). Het vlakke schema blijft gelden en de totaaltijd verandert niet."
+}
+
 object RaceFmt {
     fun d1(v: Double?) = Format.decimal(v, 1)
     fun d2(v: Double?) = Format.decimal(v, 2)
@@ -231,9 +251,10 @@ object RacePageBuilder {
             }
         }
 
+        if (plan != null && o.pacing.terrainAware) planLines += TerrainRaceText.NO_COURSE
         val ps = o.pacing.summary
-        val pacingLines = if (ps.enough) listOf("In ${ps.slowerSecondHalf} van je ${ps.n} wedstrijden liep je de tweede helft trager (mediaan ${RaceFmt.pct(ps.medianSplitPct)}; plus = tweede helft trager).")
-        else listOf("Te weinig wedstrijden met detailmetingen om te zien hoe je ze indeelde (n = ${ps.n}, minstens ${ps.needed} nodig).")
+        val pacingLines = (if (ps.enough) listOf("In ${ps.slowerSecondHalf} van je ${ps.n} wedstrijden liep je de tweede helft trager (mediaan ${RaceFmt.pct(ps.medianSplitPct)}; plus = tweede helft trager).")
+        else listOf("Te weinig wedstrijden met detailmetingen om te zien hoe je ze indeelde (n = ${ps.n}, minstens ${ps.needed} nodig).")) + TerrainRaceText.lines(o.pacing)
 
         val fitness = BlockView("Fitheid op lange termijn", o.fitness.level.text, RaceFmt.levelCss(o.fitness.level), o.fitness.parts.map { PartView(it.title, it.stance.text, RaceFmt.stanceCss(it.stance), it.detail) })
         val recovery = o.recovery?.let { r ->
@@ -486,8 +507,8 @@ object HistoryPageBuilder {
         else "Te weinig wedstrijden om twee groepen te vergelijken (elke groep minstens 4 nodig). De voorbereiding staat per wedstrijd in de staafjes hierboven. ${Retrospective.NOTE}"
 
         val ps = r.pacing.summary
-        val pacingLines = if (ps.enough) listOf("In ${ps.slowerSecondHalf} van je ${ps.n} wedstrijden liep je de tweede helft trager (mediaan ${RaceFmt.pct(ps.medianSplitPct)}).")
-        else listOf("Te weinig wedstrijden met detailmetingen (n = ${ps.n}, minstens ${ps.needed} nodig).")
+        val pacingLines = (if (ps.enough) listOf("In ${ps.slowerSecondHalf} van je ${ps.n} wedstrijden liep je de tweede helft trager (mediaan ${RaceFmt.pct(ps.medianSplitPct)}).")
+        else listOf("Te weinig wedstrijden met detailmetingen (n = ${ps.n}, minstens ${ps.needed} nodig).")) + TerrainRaceText.lines(r.pacing)
 
         val points = r.outcomes.filter { it.predictedSeconds != null }.map {
             val km = it.race.distanceMeters / 1000

@@ -11,9 +11,9 @@ staat, wat ontbreekt en wat er moet gebeuren.
 
 | Punt | Wat ontbreekt | Waar |
 |---|---|---|
-| GAP-gecorrigeerde EF in de vergelijkingen | De trend op Prestaties, de periodevergelijking en de runvergelijking rekenen nog met gewone EF. GAP-EF bestaat en wordt per run en in Verklaringen gebruikt | 1.6 |
+| GAP-gecorrigeerde EF in de vergelijkingen | Gebouwd achter de schakelaar "Terreinbewuste prestaties en wedstrijdpacing" (standaard uit), **niet gevalideerd**: de poort vindt meetfouten, maar kan niet aantonen dat de hoogte klopt (geen onafhankelijke hoogtebron). De schakelaar blijft uit | 1.6 |
 | Trainingskalender | Gedaan (16 december 2026): maandkalender `/calendar` over dezelfde planrijen. Expliciet verplaatsen bestaat bewust niet (zie 2.5) | 2.5 |
-| Hoogteverschillen in de wedstrijdpacing | Het pacingplan en de split-analyse zijn vlak; GAP bestaat wel | §4 |
+| Hoogteverschillen in de wedstrijdpacing | Terreinbewuste lezing van afgelopen wedstrijden gebouwd (zelfde schakelaar), maar op de huidige historiek krijgt geen enkele wedstrijd ze (zie 1.6). Planning voor een toekomstige wedstrijd wacht op een parcoursprofiel, dat de app niet heeft | §4 |
 
 De checklist in hoofdstuk 5 volgt dezelfde stand.
 
@@ -553,8 +553,87 @@ hartslag meten. Noem dit dus een schatting.
 
 **Hoge prioriteit — Algoritme**
 
-**Status: niet geïmplementeerd (gecontroleerd 15 december 2026).** GAP en GAP-EF bestaan en zijn getest, maar de
-prestatievergelijkingen gebruiken ze niet.
+**Status: gebouwd achter een schakelaar die standaard uit staat, niet gevalideerd (17 december 2026).** Instellingen
+heeft de schakelaar "Terreinbewuste prestaties en wedstrijdpacing" (`app_settings`, sleutel `terrain_aware_performance`,
+ook voor de eigenaar; geen nieuwe tabel). Standaard uit voor nieuwe en bestaande gebruikers. Uit betekent: geen enkele
+hoogtestream wordt voor deze functie gelezen en alle pagina's rekenen zoals vóór de functie (getest; een bewaarde
+basislijn-snapshot van de historiek bestaat niet). Het vinkje in hoofdstuk 5 blijft open tot de poort gevalideerd is.
+
+-   **Eén poort** (`ElevationGate`, versie `elevation-v2`) met vier klassen en redencodes, uit hoogte-, afstand-, tijd-
+    en hellingsstream: ontbrekende of niet-eindige waarden, opnamepauzes, gps-gaten, hoogtesprongen, schommeling (ruwe
+    stijging tegenover 10 s-gladgestreken stijging), gevoeligheid voor de gladstrijking, afstemming van de
+    hellingsstream op de hoogtestream, extreme hellingen. De klassen heten op de pagina's **"geen meetfouten gevonden"**
+    (HIGH), "mogelijke meetfouten" (MEDIUM), "niet bruikbaar voor hellingscorrectie" (LOW) en "niet te beoordelen"
+    (UNKNOWN). Alleen HIGH mag een oordeel of splitdoel bepalen; MEDIUM is informatie; LOW/UNKNOWN vallen terug. Een
+    stream, een grote stijging of een barometer bewijst niets. Een vlakke run is HIGH maar niet "geschikt" (effect
+    < 0,5 %): een GAP-cohort bestaat dus alleen als minstens één run een materieel effect heeft.
+-   **HIGH is geen bewijs van juiste hoogte.** De poort vindt ruis, sprongen en gaten, geen systematische fout. Getest
+    op 15 echte HIGH-runs met een vervormd profiel (hellingsstream opnieuw afgeleid uit de vervormde hoogte, zoals
+    Strava dat doet): onderschatte klim (×0,5) 15/15 nog HIGH, constante verschuiving +40 m 14/15, langzame drift +25 m
+    14/15, gladde nep-bult van 20 m 14/15, profiel 60 s verschoven 13/15, omgekeerd profiel 14/15; alleen een
+    verdubbelde klim valt meestal af (4/15 HIGH). De controle "helling tegenover hoogte" is intern: Strava leidt
+    `grade_smooth` af uit dezelfde hoogte (mediane correlatie 0,74). Daarvoor is een onafhankelijke bron nodig
+    (kaarthoogte, parcoursprofiel of herhaalde routes).
+-   **Opnamepauzes** (tijdsprong > 30 s met hoogstens 50 m afstand, typisch auto-pauze) hebben een eigen reden
+    `recording_pause`, los van `gps_gap` (tijdsprong met afstandssprong, terugloop of onmogelijke snelheid). Beide
+    blijven even streng (LOW): de hoogte tijdens een pauze is niet gemeten. Versoepelen wacht op bewijs.
+-   **Trail**: één definitie (`ActivitySurface`, eerst Strava `sport_type`, dan `type`; Strava houdt `type` = "Run" ook
+    voor trailruns, waardoor de oude controles op `type` nooit een trail vonden). Een trailrun houdt zijn gemeten
+    hoogteklasse, maar is nooit geschikt voor een GAP-beslissing (reden `trail_technical_terrain`): een cohort met een
+    trailrun valt in zijn geheel terug op gewone EF, de wedstrijdlezing slaat hem over, en de runpagina en de
+    runvergelijking (voorbehoud "technisch terrein") zeggen dat technisch terrein niet in de hellingscorrectie zit.
+    Geen aparte trailformule.
+-   **Eén cohortregel** (`TerrainComparison.select`), gedeeld door `EfIndex.trend`, `PeriodComparisonService` en
+    `RunComparisonService`: GAP-EF alleen als alle opgenomen runs HIGH zijn (niet genegeerd, geen trail) met een
+    GAP-waarde; anders valt het hele cohort terug op gewone EF over dezelfde runs. Nooit een mengsel in één toets; geen
+    run wordt weggelaten om een gunstig resultaat te krijgen. `EfVerdict`, bewijsklassen, drempels en toetsen zijn
+    ongewijzigd. De pagina's tonen de gebruikte maat, de reden van terugval en het aantal geschikte runs. Intervallen
+    en grafieken blijven op gewone EF.
+-   **Eén bron per vergelijking.** EF en GAP-EF komen telkens uit dezelfde meting: in de trend en de runvergelijking
+    uit hetzelfde stabiele venster, in de periodevergelijking uit de Strava-samenvatting (afstand, bewegingstijd,
+    gemiddelde hartslag), waarbij GAP-EF alleen de terreinfactor uit de stream toevoegt (`GradeAdjusted.distanceFactor`).
+    Een vlakke run heeft dus dezelfde EF en GAP-EF; een verschil is alleen terrein.
+-   **Override** "Hoogtecorrectie negeren" per run (runpagina, blok Hoogtedata, alleen zichtbaar met de schakelaar aan):
+    bewaard in `app_settings` (`ignore_elevation:<id>`), verwijderbaar, zichtbaar; kan alleen verlagen.
+-   **Cache**: de beoordeling per run (`ElevationAssessments`) en de runanalyse hebben poortversie, override en trail
+    in de sleutel; de periodevergelijking leest streams alleen met de schakelaar aan en nooit voor de maandtrend.
+    Niets uit de ruwe data, afstand, tempo of EF wordt gewijzigd.
+-   **Historiek (566 buitenruns met stream, poort `elevation-v2`, 17 december 2026):**
+
+    | Groep | n | HIGH | MEDIUM | LOW | UNKNOWN | Geschikt voor GAP |
+    |---|---|---|---|---|---|---|
+    | Vlak (< 5 m/km) | 502 | 41 | 132 | 329 | 0 | 0 |
+    | Glooiend (5–15 m/km) | 15 | 5 | 2 | 8 | 0 | 4 |
+    | Heuvelachtig (> 15 m/km, ook ongemarkeerde trails) | 34 | 23 | 1 | 10 | 0 | 23 |
+    | Trail (Strava TrailRun) | 1 | 0 | 0 | 1 | 0 | 0 |
+    | Wedstrijden | 14 | 3 | 5 | 6 | 0 | 0 |
+
+    De klassen zijn gelijk aan `elevation-v1` (72 / 140 / 354 / 0; 27 geschikt): de nieuwe regels zijn nergens soepeler.
+    Redenen: gevoeligheid voor de gladstrijking 409, rumoerige hoogte 215, gps-gat 82, opnamepauze 10 (bij 2 runs de
+    enige harde reden), extreme helling 11. De meeste "gaten" zijn dus geen auto-pauzes. 7 van de 27 geschikte runs
+    hebben "trail" in de naam, maar zijn niet als trail gemarkeerd. Geen wedstrijd krijgt een terreinbewuste lezing: de 3
+    HIGH-wedstrijden zijn vlak (`negligible_gap_effect`), de rest is MEDIUM of LOW. Omdat v2 nergens soepeler is dan v1,
+    blijft de eerdere meting van v1 gelden: in de EF-trends (alle strata en vensters) zat in elk cohort minstens één
+    run die niet HIGH was, dus geen oordeel veranderde.
+-   **Drempels zijn voorlopig.** Ze zijn afgeleid uit de verdelingen van deze streams (geen referentie voor echte
+    hoogte; alle runs zijn 1 Hz, dus resolutie onderscheidt niets; de hoogte is in stappen van 0,1 of 0,2 m
+    opgeslagen; de Strava-samenvatting geeft ongeveer de helft van de stijging in de stream). Het toestel is bij 530 van
+    de 566 runs onbekend, dus een barometer kan niet als signaal dienen. De poort is bewust streng en is niet
+    versoepeld.
+-   **Beperkingen die blijven:**
+    -   Systematische fouten (onderschatting, drift, verschoven of omgekeerd profiel) zijn zonder onafhankelijke bron
+        niet te zien (zie hierboven).
+    -   Trails zijn alleen herkenbaar als Strava ze als TrailRun markeert. Op de historiek is dat 1 run, terwijl
+        18 runs "trail" in de naam hebben; die tellen als gewone runs. Namen worden bewust niet gebruikt.
+    -   Steile trails (> 5 % van de run steiler dan 25 %) zijn LOW omdat ze buiten het bereik van de formule vallen,
+        niet omdat de meting fout is; de reden zegt dat nu.
+    -   Herhaalroutes worden niet over meerdere runs vergeleken. Een verkenning op de historiek vond 41 routes met
+        minstens 3 opnames (231 runs); het voorbeeld 8 m tegen 30 m bestaat (Strava-stijging 8, 8, 8, 8, 8, 11 … 32 m
+        op dezelfde 7,3 km), maar die afwijker en de 4 andere waren al LOW en geen HIGH-run week af. De runs waar GAP
+        ertoe doet (heuvels, trails) zijn bijna allemaal eenmalige routes, dus de opbrengst is klein. Voorstel voor
+        later: alleen een melding "verschilt van je andere opnames op deze route", nooit een automatische verlaging.
+    -   Op de huidige historiek zouden GAP-beslissingen bijna alleen heuvel- en trailruns betreffen, precies waar
+        technisch terrein meespeelt; daarom blijft de schakelaar uit.
 
 -   **Wat er is.** `GradeAdjusted` rekent GAP uit de hellingstream (Minetti, 2002) en `GradeAdjusted.efGap` geeft de
     efficiëntie op hellingsgecorrigeerd tempo. `EfRun.efGap` staat als eigen regel op de runpagina ("Efficiëntie op
@@ -2326,9 +2405,17 @@ Afgerond:
 
 Nog open:
 
--   **GAP-EF** in de prestatievergelijkingen (1.6).
--   **Racepacing**: `PacePlan` en `Pacing.halves` zijn vlak; alleen de runanalyse kent GAP. Hoogteverschillen in de
-    pacingbeoordeling zouden een nieuwe GAP-gebaseerde splitsing vragen, met dezelfde formule als `GradeAdjusted`.
+-   **GAP-EF** is gebouwd maar uit en niet gevalideerd (1.6): de poort vindt meetfouten, maar zonder onafhankelijke
+    hoogtebron kan niemand zeggen of een HIGH-profiel klopt. Aanzetten wacht op zo'n bron of op herhaalroutes.
+-   **Racepacing, afgelopen wedstrijden**: de terreinbewuste lezing vraagt nu HIGH, een materieel hellingseffect en
+    geen trail, en rekent per split het gemiddelde Minetti-effect over het gladgestreken profiel (een split die 40 m
+    stijgt en weer daalt telt niet meer als vlak). Op de huidige historiek haalt geen enkele wedstrijd dat: wedstrijden
+    boven 15 m/km vallen al (bestaande regel) buiten de pacing, en de 3 HIGH-wedstrijden zijn vlak (effect ≤ 0,14 %).
+-   **Racepacing, toekomstige wedstrijd**: `TerrainPacing.planWithProfile` bestaat (gladgestreken ±100 m, grenzen op
+    de pace, splits optellend tot de voorspelde tijd, ook met een laatste deel, en dezelfde materialiteitsregel), maar er
+    is geen bron voor een parcoursprofiel: een wedstrijddoel kent alleen afstand, datum, doeltijd en naam, en de app
+    heeft geen bestandsimport. Een GPX-parcours per doel zou een eigen controle op afstand (zonder tijdstream) nodig
+    hebben. Zonder dat blijft het vlakke schema gelden, met een expliciete melding.
 
 # 5. Wat zou ik als eerste implementeren?
 
@@ -2347,8 +2434,8 @@ met onderaan wat er precies ontbreekt.*
 -   [x] Eigen scherm voor fysiologische parameters (max HR, rusthartslag, zones) (11 december 2026, zie 2.4).
 -   [x] Ontbrekende dagen onderscheiden van rustdagen (2 december 2026, zie 1.1).
 -   [x] HRV-classificatie centraliseren (2 december 2026, zie 1.2).
--   [ ] GAP-EF gebruiken voor relevante prestatievergelijkingen (zie 1.6: GAP-EF bestaat, de trend, de
-    periodevergelijking en de runvergelijking rekenen nog met gewone EF).
+-   [ ] GAP-EF gebruiken voor relevante prestatievergelijkingen (zie 1.6: gebouwd achter een schakelaar die uit staat,
+    maar niet gevalideerd; de poort kan een systematisch verkeerd hoogteprofiel niet herkennen).
 -   [x] Eén definitie van gelijkmatigheid gebruiken (2 december 2026, zie 1.2).
 -   [x] Chronic-load-berekening corrigeren (2 december 2026, zie 1.1).
 

@@ -338,7 +338,7 @@ object PerformancePageBuilder {
             val earlierTo = today.minusDays(t.windowDays.toLong())
             val earlierFrom = today.minusDays(2L * t.windowDays - 1)
             val change = t.changePct
-            val explanation = when (t.status) {
+            val explanation0 = when (t.status) {
                 EfVerdict.Status.INSUFFICIENT_DATA -> "Te weinig runs voor een oordeel: minstens ${EfVerdict.MIN_EASY_RUNS} stabiele runs per periode nodig " +
                     "(nu ${t.nEarlierText()} ervoor en ${t.nB} recent)."
                 EfVerdict.Status.STABLE -> if (t.equivalent)
@@ -354,6 +354,14 @@ object PerformancePageBuilder {
                 EfVerdict.Status.IMPROVED -> "Sterk bewijs: je legde recent ${PerformanceText.f(change)} % meer afstand af per hartslag dan ervoor: gunstig."
                 EfVerdict.Status.DECLINED -> "Sterk bewijs: je legde recent ${PerformanceText.f(change?.let { -it })} % minder afstand af per hartslag dan ervoor: ongunstig."
             }
+            val explanation = if (t.fallbackReason == com.running.strava.analysis.performance.TerrainComparison.FEATURE_OFF) explanation0
+            else explanation0 + " " + com.running.strava.analysis.performance.TerrainComparison.describe(
+                com.running.strava.analysis.performance.TerrainComparison.Selection(
+                    t.metric, true, t.eligibleOrdinaryA + t.eligibleOrdinaryB, t.eligibleGapA + t.eligibleGapB,
+                    t.nA + t.nB, t.mixedAvailability, t.fallbackReason,
+                ),
+                "stabiele runs",
+            )
             EfCompare(
                 stratum = t.stratum.text, windowDays = t.windowDays,
                 recentPeriod = PerfDates.range(recentFrom, today), earlierPeriod = PerfDates.range(earlierFrom, earlierTo),

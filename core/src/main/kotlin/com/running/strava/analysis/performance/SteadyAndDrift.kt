@@ -67,12 +67,36 @@ object GradeAdjusted {
         return Result(true, null, used.sumOf { it.dd } / t, gap, extreme)
     }
 
+    private fun usable(samples: List<Sample>): List<Sample> =
+        samples.filter { it.gradePct != null && kotlin.math.abs(it.gradePct) <= IGNORE_ABOVE_PCT }
+
+    /** Grade-adjusted equivalent distance (m): Σ(distance × factor) over usable samples. Null without a plausible grade stream. */
+    fun gapDistance(samples: List<Sample>, hasGradeStream: Boolean): Double? {
+        if (!assess(samples, hasGradeStream).available) return null
+        val used = usable(samples)
+        val d = used.sumOf { it.dd * factor(it.gradePct!!) }
+        return if (d > 0) d else null
+    }
+
+    /**
+     * Distance-weighted mean terrain factor Σ(dd·factor)/Σdd over the usable samples. Lets a caller apply the terrain
+     * factor to another distance of the same run (e.g. the Strava summary distance) so EF and GAP-EF share one source.
+     */
+    fun distanceFactor(samples: List<Sample>, hasGradeStream: Boolean): Double? {
+        if (!assess(samples, hasGradeStream).available) return null
+        val used = usable(samples)
+        val dist = used.sumOf { it.dd }
+        if (dist <= 0) return null
+        return used.sumOf { it.dd * factor(it.gradePct!!) } / dist
+    }
+
     /** EF on GAP: flat-equivalent distance per heartbeat. Null when the grade is not plausible. */
     fun efGap(samples: List<Sample>, hasGradeStream: Boolean): Double? {
         if (!assess(samples, hasGradeStream).available) return null
-        val used = samples.filter { it.gradePct != null && kotlin.math.abs(it.gradePct) <= IGNORE_ABOVE_PCT }
+        val used = usable(samples)
         val beats = used.sumOf { it.hr * it.dt }
-        return if (beats > 0) used.sumOf { it.dd * factor(it.gradePct!!) } / beats else null
+        val distance = used.sumOf { it.dd * factor(it.gradePct!!) }
+        return if (beats > 0) distance / beats else null
     }
 }
 

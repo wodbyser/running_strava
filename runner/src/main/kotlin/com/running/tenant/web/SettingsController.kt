@@ -17,6 +17,7 @@ import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
+import com.running.analysis.TerrainSettings
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.server.ResponseStatusException
 import org.springframework.web.servlet.mvc.support.RedirectAttributes
@@ -37,6 +38,7 @@ class SettingsController(
     private val backfill: TenantBackfill,
     private val users: AppUserRepository,
     private val garminSync: GarminSyncView,
+    private val terrain: TerrainSettings,
 ) {
     @GetMapping("/settings")
     fun settings(model: Model): String {
@@ -53,6 +55,7 @@ class SettingsController(
             model.addAttribute("stravaLinked", mode.usesStrava && tokens.get() != null)
             model.addAttribute("garminLast4", null)
             addDataAttributes(model, mode)
+            model.addAttribute("terrainAware", terrain.enabled())
             return "settings-owner"
         }
         val user = tenantUser(modes)
@@ -65,7 +68,14 @@ class SettingsController(
         model.addAttribute("username", user.username)
         addDataAttributes(model, mode)
         if (mode.usesStrava) model.addAttribute("backfillPhase", backfill.phase().name)
+        model.addAttribute("terrainAware", terrain.enabled())
         return "settings"
+    }
+
+    @PostMapping("/settings/terrain")
+    fun terrain(@RequestParam(defaultValue = "false") enabled: Boolean): String {
+        terrain.setEnabled(enabled)
+        return "redirect:/settings"
     }
 
     /** The data block ("Gegevens"): the sync buttons that used to sit on the dashboard (improvement plan 3.1). */

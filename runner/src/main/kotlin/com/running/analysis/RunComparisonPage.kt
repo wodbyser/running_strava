@@ -3,6 +3,7 @@ package com.running.analysis
 import com.running.analysis.RunComparisonService.Comparison
 import com.running.analysis.RunComparisonService.Entry
 import com.running.strava.analysis.Format
+import com.running.strava.analysis.performance.TerrainComparison
 import com.running.strava.analysis.TrainingAssessment.RatingLevel
 import com.running.strava.analysis.performance.RunComparison
 import com.running.strava.analysis.performance.RunComparison.AspectResult
@@ -104,6 +105,8 @@ data class CmpAspect(
     val discrete: Boolean = false,
     /** Compact layout: only the best [PRIMARY_ROWS] are shown, the rest is folded away. */
     val moreRows: List<CmpAspectRow> = emptyList(),
+    /** EFFICIENCY while terrain-aware is on: which metric the verdict rests on, the fallback reason and eligible counts. */
+    val metricNote: String? = null,
 ) {
     val caution: Boolean get() = cautions.isNotEmpty()
 }
@@ -573,6 +576,7 @@ object RunComparisonPage {
             }
             Caution.REP_STRUCTURE -> "andere opbouw van de reps (${runs.map { it.intervals?.signature ?: "gemengd" }.distinct().joinToString(", ")})"
             Caution.WHOLE_RUN -> "hele run in plaats van een stabiel deel: opwarming, pauzes en tempowissels tellen mee"
+            Caution.TECHNICAL_TERRAIN -> "trailrun erbij: technisch terrein zit niet in de hellingscorrectie (GAP)"
         }
     }
 
@@ -586,6 +590,7 @@ object RunComparisonPage {
         Caution.DURATION -> "ander stabiel deel"
         Caution.REP_STRUCTURE -> "andere opbouw"
         Caution.WHOLE_RUN -> "hele run"
+        Caution.TECHNICAL_TERRAIN -> "technisch terrein"
     }
 
     private fun aspect(a: AspectResult, runs: List<CmpRun>, entries: Map<Long, Entry>, dense: Boolean): CmpAspect {
@@ -702,6 +707,13 @@ object RunComparisonPage {
             bandTo = bandTo,
             discrete = discrete,
             moreRows = folded,
+            metricNote = if (a.aspect == CompareAspect.EFFICIENCY && a.fallbackReason != TerrainComparison.FEATURE_OFF && a.totalConsidered > 0) {
+                TerrainComparison.describe(
+                    TerrainComparison.Selection(
+                        a.metric, true, a.eligibleOrdinary, a.eligibleGap, a.totalConsidered, a.mixedAvailability, a.fallbackReason,
+                    ),
+                )
+            } else null,
         )
     }
 

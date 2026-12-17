@@ -35,6 +35,11 @@ data class ComparedRun(
     val evennessPct: Double?,
     val interval: IntervalSummary?,
     val execution: RatingLevel?,
+    /** GAP-EF of the steady window (same window as [steadyEf]); null without a plausible grade stream. */
+    val steadyEfGap: Double? = null,
+    /** Shared elevation assessment of the run, used only to select the metric for the cohort. */
+    val elevationAssessment: ElevationAssessment? = null,
+    val isTrail: Boolean = false,
 ) {
     val speed: Double get() = if (movingSeconds > 0) distanceMeters / movingSeconds else 0.0
 
@@ -127,7 +132,7 @@ object RunComparison {
     }
 
     /** Why an aspect is only compared with reservations. */
-    enum class Caution { SESSION_TYPE, DISTANCE, TERRAIN, TREADMILL, HEAT, HR_LEVEL, DURATION, REP_STRUCTURE, WHOLE_RUN }
+    enum class Caution { SESSION_TYPE, DISTANCE, TERRAIN, TREADMILL, HEAT, HR_LEVEL, DURATION, REP_STRUCTURE, WHOLE_RUN, TECHNICAL_TERRAIN }
 
     enum class Status {
         /** One run is clearly best. */
@@ -153,6 +158,13 @@ object RunComparison {
         val cautions: List<Caution>,
         /** EFFICIENCY only: true when no steady window was available and the whole run was used instead. */
         val wholeRun: Boolean = false,
+        /** Metric selected for the whole cohort of this aspect by [TerrainComparison]. */
+        val metric: ComparisonMetric = ComparisonMetric.ORDINARY_EF,
+        val fallbackReason: String? = null,
+        val mixedAvailability: Boolean = false,
+        val eligibleGap: Int = 0,
+        val eligibleOrdinary: Int = 0,
+        val totalConsidered: Int = 0,
     ) {
         val decided: Boolean get() = status == Status.WINNER || status == Status.SHARED
     }
@@ -184,13 +196,13 @@ object RunComparison {
         fun aspect(a: CompareAspect): AspectResult = aspects.first { it.aspect == a }
     }
 
-    fun compare(runs: List<ComparedRun>): Result {
+    fun compare(runs: List<ComparedRun>, terrainAware: Boolean = false): Result {
         require(runs.isNotEmpty())
         val comparability = comparability(runs)
         val aspects = buildList {
             add(speed(runs, comparability))
             add(gap(runs))
-            add(efficiency(runs))
+            add(efficiency(runs, terrainAware))
             add(decoupling(runs))
             add(evenness(runs))
             add(repSpeed(runs))
@@ -258,20 +270,37 @@ object RunComparison {
             if (with.map { it.sessionType }.distinct().size > 1) add(Caution.SESSION_TYPE)
             if (!similarDistance(with)) add(Caution.DISTANCE)
             if (tempDiffers(with)) add(Caution.HEAT)
+            if (with.any { it.isTrail }) add(Caution.TECHNICAL_TERRAIN)
         }
         return decide(CompareAspect.GAP, with.associate { it.id to it.gapSpeed!! }, cautions)
     }
 
     /** Steady-window EF when at least two runs have one; otherwise the whole run, with a caution. */
-    private fun efficiency(runs: List<ComparedRun>): AspectResult {
+    private fun efficiency(runs: List<ComparedRun>, terrainAware: Boolean): AspectResult {
         val steady = runs.filter { it.steadyEf != null }
         if (steady.size >= MIN_RUNS) {
             val cautions = buildList {
                 if (spread(steady.mapNotNull { it.steadyEfHr }) > STEADY_EF_HR_SPREAD) add(Caution.HR_LEVEL)
                 if (steady.map { it.terrain }.distinct().size > 1) add(Caution.TERRAIN)
                 if (tempDiffers(steady)) add(Caution.HEAT)
+                if (steady.any { it.isTrail }) add(Caution.TECHNICAL_TERRAIN)
             }
-            return decide(CompareAspect.EFFICIENCY, steady.associate { it.id to it.steadyEf!! }, cautions)
+            val selection = TerrainComparison.select(
+                steady.map { MetricObservation(it.steadyEf, it.steadyEfGap, it.elevationAssessment) },
+                terrainAware,
+            )
+            val values = when (selection.metric) {
+                ComparisonMetric.ORDINARY_EF -> steady.associate { it.id to it.steadyEf!! }
+                ComparisonMetric.GAP_EF -> steady.associate { it.id to it.steadyEfGap!! }
+            }
+            return decide(CompareAspect.EFFICIENCY, values, cautions).copy(
+                metric = selection.metric,
+                fallbackReason = selection.fallbackReason,
+                mixedAvailability = selection.mixedAvailability,
+                eligibleGap = selection.eligibleGap,
+                eligibleOrdinary = selection.eligibleOrdinary,
+                totalConsidered = selection.total,
+            )
         }
         val whole = runs.filter { it.wholeEf != null }
         val cautions = buildList {
@@ -281,8 +310,16 @@ object RunComparison {
             if (whole.map { it.terrain }.distinct().size > 1) add(Caution.TERRAIN)
             if (whole.map { it.isTrainer }.distinct().size > 1) add(Caution.TREADMILL)
             if (tempDiffers(whole)) add(Caution.HEAT)
+            if (whole.any { it.isTrail }) add(Caution.TECHNICAL_TERRAIN)
         }
-        return decide(CompareAspect.EFFICIENCY, whole.associate { it.id to it.wholeEf!! }, cautions).copy(wholeRun = true)
+        return decide(CompareAspect.EFFICIENCY, whole.associate { it.id to it.wholeEf!! }, cautions).copy(
+            wholeRun = true,
+            metric = ComparisonMetric.ORDINARY_EF,
+            fallbackReason = if (terrainAware) TerrainComparison.WHOLE_RUN else TerrainComparison.FEATURE_OFF,
+            eligibleGap = 0,
+            eligibleOrdinary = whole.size,
+            totalConsidered = whole.size,
+        )
     }
 
     private fun decoupling(runs: List<ComparedRun>): AspectResult {

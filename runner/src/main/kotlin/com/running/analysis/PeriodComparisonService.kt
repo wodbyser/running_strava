@@ -2,6 +2,9 @@ package com.running.analysis
 
 import com.running.garmin.spi.GarminRepository
 import com.running.strava.analysis.performance.TerrainClass
+import com.running.strava.analysis.performance.ComparisonMetric
+import com.running.strava.analysis.performance.MetricObservation
+import com.running.strava.analysis.performance.TerrainComparison
 import com.running.strava.analysis.ActivityTime
 import java.time.ZonedDateTime
 import com.running.strava.analysis.DateRange
@@ -38,7 +41,10 @@ class PeriodComparisonService(
     private val activityRepository: ActivityRepository,
     private val garminRepository: GarminRepository? = null,
     private val overrides: PhysiologyOverrides? = null,
+    private val terrain: TerrainSettings? = null,
+    elevation: ElevationAssessments? = null,
 ) {
+    private val elevation: ElevationAssessments? = elevation ?: terrain?.let { ElevationAssessments(activityRepository, it) }
 
     data class PeriodStats(
         val label: String,
@@ -106,6 +112,9 @@ class PeriodComparisonService(
         /** The same for period B. */
         val easySamplesB: List<EfficiencyFactor.DatedSample> = emptyList(),
         val intervalSamplesB: List<EfficiencyFactor.DatedSample> = emptyList(),
+        /** Metric of the easy-run verdict, chosen once for both periods (interval EF is always the ordinary EF of the reps). */
+        val easySelection: TerrainComparison.Selection = TerrainComparison.select(emptyList(), false),
+        val terrainNote: String = TerrainComparison.describe(easySelection, "rustige lopen"),
     )
 
     /** Per-period classification result, kept internal so the verdict can use per-session values. */
@@ -117,6 +126,10 @@ class PeriodComparisonService(
         val intervalSessionIds: List<Long> = emptyList(),
         val easySamples: List<EfficiencyFactor.DatedSample> = emptyList(),
         val intervalSamples: List<EfficiencyFactor.DatedSample> = emptyList(),
+        /** Ordinary EF, GAP-EF and elevation quality of each easy run; GAP only filled while terrain-aware is on. */
+        val easyObservations: List<MetricObservation> = emptyList(),
+        /** GAP sample per easy run: the same summary distance, time and HR as the ordinary sample, only scaled by the terrain factor from the stream. */
+        val easyGapSamples: List<Sample?> = emptyList(),
     )
 
     fun compare(rangeA: DateRange, rangeB: DateRange, labelA: String = "Periode A", labelB: String = "Periode B"): ComparisonResult {
@@ -124,25 +137,39 @@ class PeriodComparisonService(
         val lapsByActivity = activityRepository.findLapsForActivities(allRuns.map { it.id })
 
         val maxHr = estimateMaxHr(allRuns)
-        val a = classify(allRuns.filter { rangeA.contains(it) }, lapsByActivity, rangeA, labelA, maxHr)
-        val b = classify(allRuns.filter { rangeB.contains(it) }, lapsByActivity, rangeB, labelB, maxHr)
+        val a = classify(allRuns.filter { rangeA.contains(it) }, lapsByActivity, rangeA, labelA, maxHr, terrain?.enabled() == true)
+        val b = classify(allRuns.filter { rangeB.contains(it) }, lapsByActivity, rangeB, labelB, maxHr, terrain?.enabled() == true)
 
-        val easy = EfVerdict.evaluate(a.stats.easyEf, b.stats.easyEf, a.easyPerRunEf, b.easyPerRunEf, EfVerdict.MIN_EASY_RUNS)
+        val terrainOn = terrain?.enabled() == true
+        val selection = TerrainComparison.select(a.easyObservations + b.easyObservations, terrainOn)
+        val gap = selection.metric == ComparisonMetric.GAP_EF
+        fun gapEf(c: Classified) = c.easyGapSamples.filterNotNull().let { EfficiencyFactor.pooled(it) }
+        fun gapPerRun(c: Classified) = c.easyObservations.mapNotNull { it.gapEf }
+        val easyA = if (gap) gapEf(a) else a.stats.easyEf
+        val easyB = if (gap) gapEf(b) else b.stats.easyEf
+        val easy = EfVerdict.evaluate(
+            easyA, easyB, if (gap) gapPerRun(a) else a.easyPerRunEf, if (gap) gapPerRun(b) else b.easyPerRunEf, EfVerdict.MIN_EASY_RUNS,
+        )
+        val statsA = if (gap) a.stats.copy(easyEf = easyA, easyEfSd = EfVerdict.sd(gapPerRun(a))) else a.stats
+        val statsB = if (gap) b.stats.copy(easyEf = easyB, easyEfSd = EfVerdict.sd(gapPerRun(b))) else b.stats
         val interval = EfVerdict.evaluate(a.stats.intervalEf, b.stats.intervalEf, a.intervalPerSessionEf, b.intervalPerSessionEf, EfVerdict.MIN_INTERVAL_SESSIONS)
 
         return ComparisonResult(
-            periodA = a.stats,
-            periodB = b.stats,
+            periodA = statsA,
+            periodB = statsB,
             easyEfChangePct = easy.changePct,
             intervalEfChangePct = interval.changePct,
             easyVerdict = easy,
             intervalVerdict = interval,
-            verdict = buildVerdict(easy, interval, a.stats, b.stats),
+            verdict = buildVerdict(easy, interval, a.stats, b.stats) +
+                if (terrainOn) " " + TerrainComparison.describe(selection, "rustige lopen") + " Intervallen blijven op gewone EF." else "",
             monthlyTrend = buildMonthlyTrend(allRuns, lapsByActivity, maxHr),
             easySamplesA = a.easySamples,
             intervalSamplesA = a.intervalSamples,
             easySamplesB = b.easySamples,
             intervalSamplesB = b.intervalSamples,
+            easySelection = selection,
+            terrainNote = TerrainComparison.describe(selection, "rustige lopen"),
         )
     }
 
@@ -162,7 +189,7 @@ class PeriodComparisonService(
 
     private fun buildMonthlyTrend(runs: List<Activity>, lapsByActivity: Map<Long, List<Lap>>, maxHr: Int?): List<MonthlyPoint> =
         runs.groupBy { YearMonth.from(ActivityTime.localDate(it)) }.toSortedMap().map { (month, monthRuns) ->
-            val c = classify(monthRuns, lapsByActivity, DateRange.ALL, month.toString(), maxHr)
+            val c = classify(monthRuns, lapsByActivity, DateRange.ALL, month.toString(), maxHr, false)
             MonthlyPoint(
                 month = month.toString(),
                 easyEf = c.stats.easyEf,
@@ -175,7 +202,7 @@ class PeriodComparisonService(
             )
         }
 
-    private fun classify(runs: List<Activity>, lapsByActivity: Map<Long, List<Lap>>, range: DateRange, label: String, maxHr: Int?): Classified {
+    private fun classify(runs: List<Activity>, lapsByActivity: Map<Long, List<Lap>>, range: DateRange, label: String, maxHr: Int?, withTerrain: Boolean): Classified {
         val baseline = PersonalBaselines.of(activityRepository, garminRepository, overrides)
         val types = runs.associateWith { SessionClassifier.classify(lapsByActivity[it.id].orEmpty(), it.workoutType, TerrainClass.elevationPerKm(it), it, baseline) }
 
@@ -191,6 +218,18 @@ class PeriodComparisonService(
             )
         }
         val easySamples = easyDated.map { it.sample }
+        val gapSamples = ArrayList<Sample?>()
+        val observations = easyWithHr.mapIndexed { i, run ->
+            val ordinary = EfficiencyFactor.pooled(listOf(easySamples[i]))
+            val entry = if (withTerrain) elevation?.of(run) else null
+            if (entry == null) {
+                gapSamples += null
+                return@mapIndexed MetricObservation(ordinary, null, null)
+            }
+            val gapSample = entry.gapDistanceFactor?.let { Sample(run.distance.toDouble() * it, run.movingTime.toDouble(), run.averageHeartrate!!.toDouble()) }
+            gapSamples += gapSample
+            MetricObservation(ordinary, gapSample?.let { EfficiencyFactor.pooled(listOf(it)) }, entry.assessment)
+        }
         val easyPerRun = easySamples.mapNotNull { EfficiencyFactor.pooled(listOf(it)) }
 
         val intervalSessions = runs.filter { types[it] == SessionType.INTERVAL }
@@ -239,6 +278,8 @@ class PeriodComparisonService(
                 val date = ActivityTime.localDate(session)
                 reps.map { EfficiencyFactor.DatedSample(date, it) }
             },
+            easyObservations = observations,
+            easyGapSamples = gapSamples,
         )
     }
 

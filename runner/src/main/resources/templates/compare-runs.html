@@ -230,6 +230,7 @@
                     </details>
 
                     <p class="aspect-verdict" th:text="${a.verdict}">-</p>
+                    <p class="note-xs" th:if="${a.metricNote != null}" th:text="${a.metricNote}">-</p>
                     <p class="aspect-caution" th:if="${a.caution}"><strong>Onder voorbehoud:</strong> <span th:text="${#strings.listJoin(a.cautions, '; ')} + '.'">-</span></p>
                 </article>
             </div>

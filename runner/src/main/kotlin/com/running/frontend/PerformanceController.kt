@@ -1,6 +1,11 @@
 package com.running.frontend
 
 import com.running.analysis.PerformanceGlossary
+import com.running.analysis.ElevationAssessments
+import com.running.analysis.ElevationText
+import com.running.analysis.TerrainSettings
+import com.running.strava.analysis.ActivitySurface
+import org.springframework.web.bind.annotation.PostMapping
 import com.running.analysis.PerformancePageBuilder
 import com.running.analysis.PerformanceReport
 import com.fasterxml.jackson.annotation.JsonUnwrapped
@@ -35,6 +40,8 @@ class PerformanceController(
     private val comparison: PeriodComparisonService,
     private val activityRepository: ActivityRepository,
     private val markers: ChartMarkers,
+    private val terrain: TerrainSettings,
+    private val elevation: ElevationAssessments,
 ) {
 
     data class PerformanceData(
@@ -134,6 +141,10 @@ class PerformanceController(
             )
         }
         model.addAttribute("v", RunPageBuilder.build(r, sort, service::sportOf))
+        val elev = if (terrain.enabled()) activityRepository.findById(id)?.let {
+            ElevationText.view(id, elevation.of(it).assessment, terrain.ignored(id), true, ActivitySurface.isTrail(it))
+        } else null
+        model.addAttribute("elev", elev)
         model.addAttribute("why", deviations.explain(id)?.takeIf { it.deviating }?.let(DeviationPageBuilder::why))
         model.addAttribute("g", PerformanceGlossary.terms)
         model.addAttribute("cmp", r.comparable)
@@ -151,6 +162,14 @@ class PerformanceController(
             s.name.lowercase() to (runUrl(id, keep + ("cmpSort" to s.name.lowercase())) + "#h-cmp")
         })
         return "performance-run"
+    }
+
+    /** The "Ignore elevation correction" override of one run. Only a preference: the run's data and ordinary EF are untouched. */
+    @PostMapping("/performance/run/{id}/elevation-ignore")
+    fun ignoreElevation(@PathVariable id: Long, @RequestParam(defaultValue = "true") ignore: Boolean): String {
+        activityRepository.findById(id) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Run niet gevonden")
+        terrain.setIgnored(id, ignore)
+        return "redirect:/performance/run/$id#h-elev"
     }
 
     /**

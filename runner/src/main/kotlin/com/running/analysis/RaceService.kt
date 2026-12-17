@@ -12,6 +12,7 @@ import com.running.load.ReadinessType
 import com.running.load.SignalKey
 import com.running.load.TypeReadiness
 import com.running.race.*
+import com.running.strava.analysis.ActivitySurface
 import com.running.strava.analysis.ActivityTime
 import com.running.strava.analysis.BestEffortFinder
 import com.running.strava.analysis.HrZones
@@ -72,12 +73,20 @@ data class GoalView(
     val matchedRace: RaceRun?,
 )
 
-data class PacingRow(val id: Long, val date: LocalDate, val name: String, val distanceMeters: Double, val halves: Halves)
+data class PacingRow(
+    val id: Long,
+    val date: LocalDate,
+    val name: String,
+    val distanceMeters: Double,
+    val halves: Halves,
+    /** Terrain-aware reading of the completed race; null while the setting is off. [TerrainPlan.available] says whether it could be used. */
+    val terrain: TerrainPlan? = null,
+)
 
 /** What the daily recommendation needs from the race analysis: the next goal and the shared condition verdict. */
 data class RaceAdvice(val goal: RaceGoal?, val daysToGo: Long?, val condition: RPart)
 
-data class PacingView(val summary: Pacing.Summary, val rows: List<PacingRow>)
+data class PacingView(val summary: Pacing.Summary, val rows: List<PacingRow>, val terrainAware: Boolean = false)
 
 data class WeekCheckComponent(val kind: String, val label: String, val value: Double?, val median: Double?, val deviation: Double?, val band: String?)
 
@@ -166,6 +175,7 @@ class RaceService(
     private val properties: GarminProperties,
     private val clock: Clock,
     private val overrides: PhysiologyOverrides? = null,
+    private val terrain: TerrainSettings? = null,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val config: RaceConfig get() = properties.race.toConfig()
@@ -188,6 +198,23 @@ class RaceService(
     /** Only found results are cached: a stream that is not downloaded yet may arrive later. */
     private fun halves(a: Activity): Halves? = halvesCache[TenantKey.of(a.id)]
         ?: activityRepository.findStreams(a.id)?.let { Pacing.halves(it.time, it.distance) }?.also { halvesCache[TenantKey.of(a.id)] = it }
+
+    /**
+     * Pacing of completed races. With terrain-aware analysis on, each race also gets an equal-effort reading from its own
+     * recorded elevation, but only when the shared gate found no errors, the slope effect is material and it is no trail;
+     * the flat halves stay as they are.
+     */
+    private fun pacingView(races: List<RaceOutcome>, cfg: RaceConfig): PacingView {
+        val on = terrain?.enabled() == true
+        val rows = races.map { o ->
+            val plan = if (on) {
+                val trail = activityRepository.findById(o.race.id)?.let(ActivitySurface::isTrail) == true
+                TerrainPacing.plan(o.race.distanceMeters, o.race.movingSeconds.toDouble(), activityRepository.findStreams(o.race.id), terrain?.ignored(o.race.id) == true, trail)
+            } else null
+            PacingRow(o.race.id, o.race.date, o.race.name, o.race.distanceMeters, o.race.halves!!, plan)
+        }.sortedByDescending { it.date }
+        return PacingView(Pacing.summary(races.map { it.race.halves!! }, cfg), rows, on)
+    }
 
     private fun base(): Base {
         val today = today()
@@ -286,10 +313,7 @@ class RaceService(
         }
 
         val racesWithHalves = outcomes.filter { !it.trail && it.race.halves != null }
-        val pacing = PacingView(
-            Pacing.summary(racesWithHalves.map { it.race.halves!! }, cfg),
-            racesWithHalves.map { PacingRow(it.race.id, it.race.date, it.race.name, it.race.distanceMeters, it.race.halves!!) }.sortedByDescending { it.date },
-        )
+        val pacing = pacingView(racesWithHalves, cfg)
 
         // fitness block (#50)
         val refDistance = focus?.goal?.distanceMeters ?: 5000.0
@@ -475,10 +499,7 @@ class RaceService(
 
         val prep = Retrospective.rows(outcomes, snapshot.sessions, daily, w.retroWeeks, w.taperShortDays, w.taperLongDays)
         val racesWithHalves = outcomes.filter { !it.trail && it.race.halves != null }
-        val pacing = PacingView(
-            Pacing.summary(racesWithHalves.map { it.race.halves!! }, cfg),
-            racesWithHalves.map { PacingRow(it.race.id, it.race.date, it.race.name, it.race.distanceMeters, it.race.halves!!) }.sortedByDescending { it.date },
-        )
+        val pacing = pacingView(racesWithHalves, cfg)
         val logged = logged(b, cfg)
         log.info("Race history {}: races={} predicted={} ms={}", RaceAlgorithm.VERSION, outcomes.size, outcomes.count { it.errorPct != null }, (System.nanoTime() - started) / 1_000_000)
         return RaceHistoryReport(RaceAlgorithm.VERSION, b.today, w, outcomes, accuracy, post, taper, taperSummary, prep, Retrospective.groups(prep, cfg), pacing, logged.outcomes, logged.summary)

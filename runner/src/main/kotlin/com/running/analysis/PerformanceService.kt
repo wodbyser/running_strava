@@ -1,5 +1,6 @@
 package com.running.analysis
 
+import com.running.strava.analysis.ActivitySurface
 import com.running.strava.analysis.Format
 
 import com.running.tenant.TenantKey
@@ -58,6 +59,9 @@ data class RunAnalysis(
     val measuredPower: Boolean,
     @get:com.fasterxml.jackson.annotation.JsonIgnore val startLat: Double?,
     @get:com.fasterxml.jackson.annotation.JsonIgnore val startLon: Double?,
+    /** Shared elevation assessment; only computed while terrain-aware analysis is on, null otherwise. */
+    val elevation: ElevationAssessment? = null,
+    val trail: Boolean = false,
 ) {
     val steady: Boolean get() = steadyFailure == null
 }
@@ -168,8 +172,13 @@ class PerformanceService(
     private val properties: GarminProperties,
     private val clock: Clock,
     private val overrides: PhysiologyOverrides? = null,
+    private val terrain: TerrainSettings? = null,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
+
+    /** Terrain-aware analysis is permitted (setting on). Never true without the settings component. */
+    fun terrainAware(): Boolean = terrain?.enabled() == true
+
     private val cache = ConcurrentHashMap<TenantKey<Triple<Long, Int?, String>>, RunAnalysis>()
 
     /** Forgets everything cached for one tenant (reset, delete). */
@@ -226,12 +235,15 @@ class PerformanceService(
     private fun eligibleRuns(): List<Activity> = activityRepository.findAll().filter { it.isRun() && ComparableRuns.eligible(it) }
 
     private fun analyze(a: Activity, laps: List<Lap>, maxHr: Int?): RunAnalysis {
-        val key = TenantKey.of(Triple(a.id, maxHr, PerformanceAlgorithm.VERSION + config.hashCode()))
+        val key = TenantKey.of(Triple(a.id, maxHr, PerformanceAlgorithm.VERSION + config.hashCode() + terrainSignature(a.id)))
         cache[key]?.let { return it }
         val result = compute(a, laps, maxHr)
         if (result.hasStream) cache[key] = result
         return result
     }
+
+    private fun terrainSignature(id: Long): String =
+        terrain?.cacheSignature(id)?.takeIf { it != "off" }?.let { "|${ElevationGate.VERSION}|$it" } ?: ""
 
     private fun compute(a: Activity, laps: List<Lap>, maxHr: Int?): RunAnalysis {
         // A race is run flat out from the first to the last metre: no warm-up or cool-down to skip.
@@ -252,10 +264,15 @@ class PerformanceService(
         val coverageOk = cleaned != null && cleaned.coverage >= cfg.minHrCoverage && cleaned.validSeconds >= 300
         val elev = TerrainClass.elevationPerKm(a)
         val temp = cleaned?.let { Series.medianTemp(it.samples) }
+        val terrainOn = terrainAware()
+        val trail = ActivitySurface.isTrail(a)
+        val elevation = if (terrainOn) ElevationGate.assess(stream, terrain?.ignored(a.id) == true, trail) else null
         val ef = if (steady && cleaned != null) {
             val w = steadyRes.window
             EfRun(a.id, date, Series.distance(w), steadyRes.windowSeconds, steadyRes.avgHr!!, steadyRes.ef!!,
-                GradeAdjusted.efGap(w, cleaned.hasGrade), Series.medianTemp(w), elev)
+                GradeAdjusted.efGap(w, cleaned.hasGrade), Series.medianTemp(w), elev,
+                elevationAssessment = elevation,
+                gapDistanceMeters = if (terrainOn) GradeAdjusted.gapDistance(w, cleaned.hasGrade) else null)
         } else null
         val efforts = if (stream != null && !a.isTrainer) {
             CriticalSpeed.DISTANCES.mapNotNull { CriticalSpeed.effort(a.id, date, a.workoutType == 1, stream, it) }
@@ -276,6 +293,7 @@ class PerformanceService(
             tempC = temp, elevationPerKm = elev, terrain = TerrainClass.of(elev),
             watts = a.averageWatts?.toDouble(), measuredPower = PowerEfficiency.hasMeasuredPower(a),
             startLat = a.startLatlng?.getOrNull(0), startLon = a.startLatlng?.getOrNull(1),
+            elevation = elevation, trail = trail,
         )
     }
 
@@ -304,6 +322,7 @@ class PerformanceService(
     fun report(zonePref: String? = null, w: PerformanceWindows = PerformanceWindows.DEFAULT): PerformanceReport {
         val started = System.nanoTime()
         val cfg = config
+        val terrainOn = terrainAware()
         val today = today()
         val runs = eligibleRuns().sortedBy { it.startDate }
         val laps = activityRepository.findLapsForActivities(runs.map { it.id })
@@ -320,9 +339,9 @@ class PerformanceService(
 
         val efStrata = if (set != null) steadyRuns.map { it.ef!! to Stratum.of(it.ef.avgHr, set) } else emptyList()
         val windows = listOf(w.efShortDays, w.efLongDays).distinct().sorted()
-        val efTrends = if (set == null) emptyList() else Stratum.entries.flatMap { s -> windows.map { EfIndex.trend(efStrata, s, today, it, cfg) } }
+        val efTrends = if (set == null) emptyList() else Stratum.entries.flatMap { s -> windows.map { EfIndex.trend(efStrata, s, today, it, cfg, terrainOn) } }
         // The fitness view has its own window, independent of the EF section.
-        val efTrendsFitness = if (set == null) emptyList() else Stratum.entries.map { EfIndex.trend(efStrata, it, today, w.trendDays, cfg) }
+        val efTrendsFitness = if (set == null) emptyList() else Stratum.entries.map { EfIndex.trend(efStrata, it, today, w.trendDays, cfg, terrainOn) }
         val efMonthly = EfIndex.monthly(efStrata)
         val efPoints = steadyRuns.zip(efStrata).map { (run, ef) -> EfPoint(ef.first.activityId, ef.first.date, ef.first.ef, ef.second, run.name) }
         val steadyPerStratum = Stratum.entries.associateWith { s -> efStrata.count { it.second == s } }

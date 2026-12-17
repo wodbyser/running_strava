@@ -6,6 +6,7 @@ import com.running.analysis.PerfDates
 import com.running.analysis.RunComparisonGlossary
 import com.running.analysis.RunComparisonPage
 import com.running.analysis.RunComparisonService
+import com.running.strava.analysis.ActivitySurface
 import com.running.strava.analysis.ActivityTime
 import com.running.strava.analysis.Format
 import com.running.strava.analysis.performance.RunComparison
@@ -129,8 +130,8 @@ class RunComparisonController(
 
     /** Where the run took place: trail and treadmill/virtual runs are a different kind of running than the road. */
     private fun sport(a: Activity) = when {
-        a.isTrainer || a.type == "VirtualRun" -> "loopband"
-        a.type == "TrailRun" -> "trail"
+        a.isTrainer || ActivitySurface.stravaType(a) == "VirtualRun" -> "loopband"
+        ActivitySurface.isTrail(a) -> "trail"
         else -> "weg"
     }
 
