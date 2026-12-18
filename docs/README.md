@@ -10,8 +10,7 @@ Start here when you need documentation. Only the files listed under **Active** a
 | [`../AGENTS.md`](../AGENTS.md) | Architecture, build/run, endpoints, deployment, rules | Always, first |
 | [`../README.md`](../README.md) | Quick start for humans | Setting up the app |
 | [`ui-guidelines.md`](ui-guidelines.md) | Binding UI/layout/wording rules (owner feedback) | Any template or page change |
-| [`improvement-plan.md`](improvement-plan.md) | **The only current list of open improvements** | Deciding what to build next |
-| [`improvement-plan2.md`](improvement-plan2.md) | Audit 17 december 2026: code-, test-, browser- en data-bewijs en de daaruit volgende acties | Understanding audit findings and priorities |
+| [`improvement-plan.md`](improvement-plan.md) | **The only current list of open improvements** (one remaining item: Holm correction for EF trends; deliberate limitations listed below it) | Deciding what to build next |
 | [`ai-integration.md`](ai-integration.md) | In-app AI answer: provider, free models, limits, privacy | AI prompt/answer work |
 | [`garmin-status.md`](garmin-status.md) | Garmin integration: what is built, versions, what is left | Garmin sync or physiology work |
 | [`multi-user-status.md`](multi-user-status.md) | Multi-user: state, flag, pre-launch checklist | Tenant, security, admin, launch work |
@@ -19,8 +18,9 @@ Start here when you need documentation. Only the files listed under **Active** a
 | [`multi-user-capabilities.md`](multi-user-capabilities.md) | Which page needs which data source (`STRAVA`/`GARMIN`/`BOTH`) | Capability matrix work |
 | [`weekly_recommendation.md`](weekly_recommendation.md) | Weekly planner: audit, phase status, deviations, validation | Week forecast / `/week` work |
 
-Open work lives in `improvement-plan.md`; do not add a second "ideas" or "TODO" file. `improvement-plan2.md` is the
-read-only audit report behind the current open items, not a second backlog.
+Open work lives in `improvement-plan.md`; do not add a second "ideas" or "TODO" file. The 17 December 2026 audit is
+frozen in [`archive/improvement-plan2.md`](archive/improvement-plan2.md), together with the completed plan history in
+[`archive/improvement-plan.md`](archive/improvement-plan.md).
 
 ## Modules
 

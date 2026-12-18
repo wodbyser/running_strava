@@ -2,7 +2,7 @@
 
 > **Implementation priority:** Implement and test the shared reliability gate and settings control before enabling either improvement. The two improvements below remain required, but must not bypass these safeguards. Inspect the existing code and persistence model first; reuse existing elevation checks and GAP calculations rather than duplicating them.
 >
-> **Status 18 december 2026 (audit [`improvement-plan2.md`](improvement-plan2.md) §2.1):** the gate and settings control are built, the default documented here and in `improvement-plan.md` is OFF, and GAP-EF is still unvalidated against an independent elevation source. Turning the switch on now requires an explicit acknowledgement that GAP-EF is unvalidated; it is stored per gate version (`terrain_aware_performance_unvalidated_ack` = `elevation-v2`). A legacy `terrain_aware_performance = true` row without that acknowledgement is ignored and shown as off (it stays in the table until the user switches or confirms in the UI). Current pages fall back to ordinary EF, and no race receives a terrain-aware reading. Keep the switch off unless the user explicitly accepts the unvalidated method; validation against an independent source is still required before making it default.
+> **Status 18 december 2026 (audit [`improvement-plan2.md`](archive/improvement-plan2.md) §2.1):** the gate and settings control are built, the default documented here and in `archive/improvement-plan.md` is OFF, and GAP-EF is still unvalidated against an independent elevation source. Turning the switch on now requires an explicit acknowledgement that GAP-EF is unvalidated; it is stored per gate version (`terrain_aware_performance_unvalidated_ack` = `elevation-v2`). A legacy `terrain_aware_performance = true` row without that acknowledgement is ignored and shown as off (it stays in the table until the user switches or confirms in the UI). Current pages fall back to ordinary EF, and no race receives a terrain-aware reading. Keep the switch off unless the user explicitly accepts the unvalidated method; validation against an independent source is still required before making it default.
 
 ## User-controlled feature flag
 
@@ -44,13 +44,13 @@
 2. **Shadow validation:** With the flag OFF, prove outputs match baseline. With it ON, run both paths side by side on flat road runs, hilly road runs and trails with trustworthy profiles; compare conclusions, eligible cohorts, correction sizes, fallback reasons, planned split totals and unexpected outliers. Manually inspect changed verdicts and suspicious routes, including repeat-route elevation disagreements.
 3. **Safety tests:** Cover 8 m vs 30 m on the same route, 100 m+ genuine climbs, flat runs, missing streams, GPS gaps, noisy/spiky altitude, sustained climbs/descents, alternating grades, mixed-quality periods, manual exclusions, flag toggling/persistence, cache invalidation, migration defaults, and consistency across all three comparison services. Include property/invariant tests for finite outputs, no raw-data mutation, no mixed-metric verdicts and split-time sums.
 4. **Gate:** Do not enable by default until historical validation supports the chosen thresholds and comparison policy. If the data cannot establish a trustworthy gate, ship the feature behind the OFF-by-default toggle with conservative fallbacks; document unresolved limitations rather than relaxing quality checks.
-5. **Report:** Document thresholds and calibration rationale, source/quality signals available, files changed, historical comparison counts and verdict changes, exclusions/fallbacks, race pacing changes, test commands/results (`:core:test`, `:runner:test`) and remaining limitations. Update `improvement-plan.md` sections 1.6 and 4 and its checklist only after successful implementation and validation. Do not commit/push unrelated changes.
+5. **Report:** Document thresholds and calibration rationale, source/quality signals available, files changed, historical comparison counts and verdict changes, exclusions/fallbacks, race pacing changes, test commands/results (`:core:test`, `:runner:test`) and remaining limitations. Update `archive/improvement-plan.md` sections 1.6 and 4 and its checklist only after successful implementation and validation. Do not commit/push unrelated changes.
 
 ---
 
 # Implement improvement: GAP-corrected EF in all performance comparisons
 
-Implement the remaining work from `improvement-plan.md` §1.6.
+Implement the remaining work from `archive/improvement-plan.md` §1.6.
 
 ## Objective
 
@@ -104,7 +104,7 @@ Run `:core:test` and `:runner:test`.
 
 ## Documentation
 
-Update `improvement-plan.md` §1.6 and the checklist only after successful implementation and validation.
+Update `archive/improvement-plan.md` §1.6 and the checklist only after successful implementation and validation.
 
 Report:
 1. Files changed.
@@ -120,7 +120,7 @@ Implement the actual functionality. Do not stop after an audit or documentation 
 
 # Implement improvement: Elevation-aware race pacing and split analysis
 
-Implement the remaining elevation-related race pacing improvement described in `improvement-plan.md` §4.
+Implement the remaining elevation-related race pacing improvement described in `archive/improvement-plan.md` §4.
 
 ## Objective
 
@@ -209,6 +209,6 @@ Test:
 
 Run `:core:test` and `:runner:test`.
 
-Update `improvement-plan.md` §4 only after implementation and validation.
+Update `archive/improvement-plan.md` §4 only after implementation and validation.
 
 Report all changed files, formulas, validation results and limitations.

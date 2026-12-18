@@ -1,7 +1,28 @@
 # Audit- en verbeterplan 2 — Running Coach (17 december 2026)
 
+> **Archived 2026-12-18.** Frozen read-only audit of 17 December 2026, kept as evidence. The follow-up outcomes
+> as of 18 December 2026 are in the addendum below. Current open work lives only in
+> [`docs/improvement-plan.md`](../improvement-plan.md).
+
+### Addendum 18 december 2026 (status na de audit)
+
+- **§1.1 Weektotalen:** opgelost in commit `32d39d3` met regressietests voor afgelopen en gemengde weken.
+- **§2.1 GAP-EF:** de schakelaar is gebouwd en staat standaard uit; aanzetten vereist sinds commit `f04cc8d` een
+  expliciete bevestiging dat GAP-EF niet gevalideerd is. Validatie tegen een onafhankelijke hoogtebron blijft een
+  bewuste beperking.
+- **§2.3 Terreinclassificatie:** geïmplementeerd in commit `fcd1bbb` (ROAD/TRAIL/MIXED/UNKNOWN + technische
+  moeilijkheid, handmatige override beschermd tegen sync, titelsignalen, OSM-routecontrole achter de
+  betrouwbaarheidsgate, controle-/bulkpagina en cohortregels in de vergelijkingen).
+- **§2.5 Holm-correctie voor de EF-trends:** nog open en het enige actieve verbeterpunt in
+  [`docs/improvement-plan.md`](../improvement-plan.md).
+- **§3 Dagelijkse snapshots:** gebouwd in commit `2c11d2d` (`DailySnapshotService`, `GET /history`, geen backfill).
+  Weeksnapshots/replay, expliciet verplaatsen, temperatuur/weer, onafhankelijke hoogtebron en parcoursprofiel/GPX
+  blijven bewuste beperkingen.
+- **§4 Weekkop en zekerheidstekst:** opgelost samen met §1.1.
+- **§6 Resterend werk:** bijgewerkt; alleen de Holm-correctie voor EF-trends is nog actief werk.
+
 > **Status:** read-only audit uitgevoerd op 17 december 2026 op commit `0e5c1fb`. Open werk wordt bijgehouden in
-> [`improvement-plan.md`](improvement-plan.md); dit document is het volledige onderzoeksrapport met code-, test- en
+> [`docs/improvement-plan.md`](../improvement-plan.md); dit document is het volledige onderzoeksrapport met code-, test- en
 > data-bewijs en de daaruit volgende acties.
 
 ## 0. Scope en uitgevoerde controles

@@ -5,7 +5,7 @@ correct in their numbers but hard to read: long tables, internal jargon, ISO dat
 difficult terms. The owner had to ask for a full redesign. Build new pages like this from the start.
 
 Revised 2026-12-12: the owner's most important requirement for the whole frontend is that it looks and feels
-**professional and premium**. Sections 10 to 13 turn that into rules; the plan behind it is `docs/improvement-plan.md`
+**professional and premium**. Sections 10 to 13 turn that into rules; the plan behind it is `docs/archive/improvement-plan.md`
 chapter 3 (3.2 navigation, 3.3 charts, 3.4 consistency, 3.6 UX details, 3.7 performance).
 
 Reference implementations: `templates/dashboard.html` (conclusion first, tiles with a sparkline, one period choice),
@@ -202,7 +202,7 @@ There are two kinds of period. Keep them apart.
 
 ## 9. Navigation
 
-The target structure is `docs/improvement-plan.md` 3.2: three levels, each with one fixed component.
+The target structure is `docs/archive/improvement-plan.md` 3.2: three levels, each with one fixed component.
 
 1. **Section** (topbar): Vandaag · Planning · Trainingen · Analyse · Wedstrijd, plus one profile menu on the right
    (Profiel en zones, AI-analyse, Instellingen, Gebruikers for the owner, theme, Afmelden). No dropdown menus. On a

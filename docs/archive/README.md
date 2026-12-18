@@ -16,6 +16,8 @@ works today. Each file starts with a banner saying where the current version liv
 | `verbeterpunten.md`, `improvement-proposals.md`, `new-feature-ideas.md` | Earlier improvement reviews and idea lists | [`improvement-plan.md`](../improvement-plan.md) |
 | `MULTI_USER_PROGRESS.md`, `MULTI_USER_PROMPT.md` | Phase-by-phase build log and reusable prompt (feature complete) | [`multi-user-status.md`](../multi-user-status.md) |
 | `deploy-agent-prompt.md` | One-time Windows install prompt (install is done) | `deploy/DEPLOY.md`, `deploy/START-STOP.md` |
+| `improvement-plan.md` | Completed improvement plan, all statuses and the original review text (now implemented or deliberate limitation) | [`improvement-plan.md`](../improvement-plan.md) |
+| `improvement-plan2.md` | Read-only audit of 17 December 2026: findings, code/test/browser/data evidence and priorities (follow-up statuses in the addendum) | [`improvement-plan.md`](../improvement-plan.md) |
 
 ## Files that are still useful as reference
 
