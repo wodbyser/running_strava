@@ -2,6 +2,7 @@ package com.running.analysis
 
 import com.running.settings.db.AppSettingEntity
 import com.running.settings.db.AppSettingJpaRepository
+import com.running.strava.analysis.performance.ElevationGate
 import com.running.tenant.TenantKey
 import org.springframework.stereotype.Component
 import java.time.Instant
@@ -9,9 +10,13 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * `terrainAwarePerformanceEnabled` and the per-activity "Ignore elevation correction" override, kept in the
- * existing `app_settings` key/value table of the current database (the owner's or the tenant's). Default is off.
- * Nothing here touches activities, streams or EF; both are derived-analysis preferences. A write clears the cache and
- * bumps [revision], which is part of every derived-result cache key.
+ * existing `app_settings` key/value table of the current database (the owner's or the tenant's).
+ *
+ * GAP-EF is not validated against an independent elevation source, so turning the switch on requires an explicit
+ * acknowledgement for the current [ElevationGate.VERSION]. A legacy `terrain_aware_performance = true` row without
+ * that acknowledgement stays off until the user confirms it in the UI (audit 17 Dec 2026 §2.1). Default is off.
+ * Nothing here touches activities, streams or EF; both are derived-analysis preferences. A write clears the cache
+ * and bumps [revision] through [cacheSignature], which is part of every derived-result cache key.
  */
 @Component
 class TerrainSettings(private val repository: AppSettingJpaRepository) {
@@ -24,17 +29,34 @@ class TerrainSettings(private val repository: AppSettingJpaRepository) {
         val now = System.currentTimeMillis()
         cache[key]?.takeIf { now - it.at < TTL_MILLIS }?.let { return it }
         val rows = repository.findAll()
-        val enabled = rows.firstOrNull { it.key == ENABLED_KEY }?.value == "true"
+        val requested = rows.firstOrNull { it.key == ENABLED_KEY }?.value == "true"
+        val acknowledged = rows.firstOrNull { it.key == UNVALIDATED_ACK_KEY }?.value == ElevationGate.VERSION
+        val enabled = requested && acknowledged
         val ignored = rows.filter { it.key.startsWith(IGNORE_PREFIX) }.mapNotNull { it.key.removePrefix(IGNORE_PREFIX).toLongOrNull() }.toSet()
         return Entry(now, enabled, ignored).also { cache[key] = it }
     }
 
-    /** True only when the user switched terrain-aware analysis on. Every failure to read means off. */
+    /**
+     * True only when the user switched terrain-aware analysis on AND explicitly acknowledged that GAP-EF is not
+     * validated against an independent elevation source for the current gate version. Every failure means off.
+     */
     fun enabled(): Boolean = runCatching { read().enabled }.getOrDefault(false)
 
-    fun setEnabled(on: Boolean) {
-        if (on) repository.save(AppSettingEntity(ENABLED_KEY, "true", Instant.now()))
-        else if (repository.existsById(ENABLED_KEY)) repository.deleteById(ENABLED_KEY)
+    /**
+     * Switching off removes both rows (no trace). Switching on requires [acknowledgeUnvalidated] and stores the
+     * acknowledgement for the current gate version; without it nothing changes.
+     */
+    fun setEnabled(on: Boolean, acknowledgeUnvalidated: Boolean = false) {
+        if (on && !acknowledgeUnvalidated) {
+            throw IllegalArgumentException("Enabling terrain-aware analysis requires explicit acknowledgement that GAP-EF is unvalidated")
+        }
+        if (on) {
+            val now = Instant.now()
+            repository.save(AppSettingEntity(ENABLED_KEY, "true", now))
+            repository.save(AppSettingEntity(UNVALIDATED_ACK_KEY, ElevationGate.VERSION, now))
+        } else {
+            listOf(ENABLED_KEY, UNVALIDATED_ACK_KEY).forEach { if (repository.existsById(it)) repository.deleteById(it) }
+        }
         cache.remove(TenantKey.of(Unit))
     }
 
@@ -55,6 +77,7 @@ class TerrainSettings(private val repository: AppSettingJpaRepository) {
 
     companion object {
         const val ENABLED_KEY = "terrain_aware_performance"
+        const val UNVALIDATED_ACK_KEY = "terrain_aware_performance_unvalidated_ack"
         const val IGNORE_PREFIX = "ignore_elevation:"
         private const val TTL_MILLIS = 30_000L
     }

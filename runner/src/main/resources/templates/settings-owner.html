@@ -23,10 +23,15 @@
     <section class="card" aria-labelledby="h-terrain">
         <h2 id="h-terrain">Terreinbewuste prestaties en wedstrijdpacing</h2>
         <p>Gebruikt hellingsgecorrigeerde analyse (GAP) alleen als in de hoogtedata geen meetfouten gevonden worden en de helling er echt toe doet. Anders gelden de gewone berekeningen. Trailruns blijven altijd op de gewone berekening: technisch terrein zit niet in de correctie.</p>
-        <p><strong th:text="${terrainAware} ? 'Staat aan' : 'Staat uit'">Staat uit</strong>
+        <p class="note">Deze methode is niet gevalideerd tegen een onafhankelijke hoogtebron. De poort vindt ruis, sprongen en gaten, maar kan systematische vertekening, drift, een verschoven of omgekeerd hoogteprofiel niet herkennen.</p>
+        <p><strong th:text="${terrainAware} ? 'Staat aan (niet gevalideerd)' : 'Staat uit'">Staat uit</strong>
             <span class="note-xs">Uit is de standaard. Uitzetten wijzigt geen activiteiten, metingen of gewone EF; bij de volgende weergave zijn de oude berekeningen terug.</span></p>
         <form method="post" action="/settings/terrain" class="actions">
             <input type="hidden" name="enabled" th:value="${!terrainAware}">
+            <label class="compare-switch" th:if="${!terrainAware}">
+                <input type="checkbox" name="acknowledged" value="true" required>
+                Ik begrijp dat GAP-EF niet gevalideerd is tegen een onafhankelijke hoogtebron en wil dit toch aanzetten.
+            </label>
             <button type="submit" class="btn btn-secondary" th:text="${terrainAware} ? 'Uitzetten' : 'Aanzetten'">Aanzetten</button>
         </form>
     </section>

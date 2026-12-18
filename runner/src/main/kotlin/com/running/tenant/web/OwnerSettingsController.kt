@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestParam
 import com.running.analysis.TerrainSettings
+import org.springframework.web.servlet.mvc.support.RedirectAttributes
 
 /**
  * Instellingen for the single-user app (multi-user flag off). There is no tenant settings page in that mode, but the
@@ -46,8 +47,20 @@ class OwnerSettingsController(
     }
 
     @PostMapping("/settings/terrain")
-    fun terrain(@RequestParam(defaultValue = "false") enabled: Boolean): String {
-        terrain.setEnabled(enabled)
+    fun terrain(
+        @RequestParam(defaultValue = "false") enabled: Boolean,
+        @RequestParam(defaultValue = "false") acknowledged: Boolean,
+        ra: RedirectAttributes,
+    ): String {
+        if (enabled && !acknowledged) {
+            ra.addFlashAttribute(
+                "flashMessage",
+                "Terreinbewuste prestaties staan nog uit: bevestig eerst dat GAP-EF niet gevalideerd is tegen een onafhankelijke hoogtebron.",
+            )
+            ra.addFlashAttribute("flashType", "warning")
+            return "redirect:/settings"
+        }
+        terrain.setEnabled(enabled, acknowledgeUnvalidated = acknowledged)
         return "redirect:/settings"
     }
 }

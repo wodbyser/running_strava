@@ -15,8 +15,8 @@ staat, wat ontbreekt en wat er moet gebeuren.
 | Punt | Wat ontbreekt | Waar |
 |---|---|---|
 | Weekoverzicht: totalen van afgelopen weken | **Gedaan (17 december 2026).** `WeeklyPlanner.stats()` telt de hele periode: afgelopen dagen wat werkelijk gelopen is, vandaag en later het advies; rustdagen en zekerheid eveneens over de hele week, met regressietests voor een afgelopen en een gemengde week | `improvement-plan2.md` §1.1 |
-| Terreinbewuste schakelaar in productie | De schakelaar staat in de productiedatabase op `true`, terwijl de gedocumenteerde stand “standaard uit” is (niet gevalideerd). Bevestigen of dit bewust is en daarna database of documentatie gelijktrekken | `improvement-plan2.md` §1.2, 1.6 |
-| GAP-gecorrigeerde EF in de vergelijkingen | Gebouwd achter de schakelaar "Terreinbewuste prestaties en wedstrijdpacing" (standaard uit), **niet gevalideerd**: de poort vindt meetfouten, maar kan niet aantonen dat de hoogte klopt (geen onafhankelijke hoogtebron). Houd de schakelaar uit tot validatie | 1.6 |
+| Terreinbewuste schakelaar in productie | **Gedaan in code (18 december 2026).** Aanzetten vereist een expliciete bevestiging dat GAP-EF niet gevalideerd is tegen een onafhankelijke hoogtebron (`terrain_aware_performance_unvalidated_ack` = `elevation-v2`). Een bestaande rij `terrain_aware_performance = true` zonder die bevestiging geldt als uit; de productie-instelling wordt daarmee veilig zonder databasewijziging. GAP-EF zelf blijft onbewezen | `improvement-plan2.md` §1.2, 1.6, 2.1 |
+| GAP-gecorrigeerde EF in de vergelijkingen | Gebouwd achter de schakelaar "Terreinbewuste prestaties en wedstrijdpacing" (standaard uit), **niet gevalideerd**: de poort vindt meetfouten, maar kan niet aantonen dat de hoogte klopt (geen onafhankelijke hoogtebron). Alleen aan te zetten na expliciete bevestiging; houd de schakelaar uit tot validatie | 1.6 |
 | Trainingskalender | Gedaan (16 december 2026): maandkalender `/calendar` over dezelfde planrijen. Expliciet verplaatsen bestaat bewust niet (zie 2.5) | 2.5 |
 | Hoogteverschillen in de wedstrijdpacing | Terreinbewuste lezing van afgelopen wedstrijden gebouwd (zelfde schakelaar), maar op de huidige historiek krijgt geen enkele wedstrijd ze (zie 1.6). Planning voor een toekomstige wedstrijd wacht op een parcoursprofiel, dat de app niet heeft | §4 |
 | Temperatuur/weer in de analyses | Geen enkele run heeft een temperatuurstroom (0 van 566); temperatuur is daardoor altijd onbekend en kan EF/HR-veranderingen niet verklaren. Datagat; UI/prompt mogen niet suggereren dat dit is meegenomen | `improvement-plan2.md` §2.2, 3 |
@@ -560,14 +560,19 @@ hartslag meten. Noem dit dus een schatting.
 
 **Hoge prioriteit — Algoritme**
 
-**Status: gebouwd achter een schakelaar die standaard uit staat, niet gevalideerd (17 december 2026).** Instellingen
-heeft de schakelaar "Terreinbewuste prestaties en wedstrijdpacing" (`app_settings`, sleutel `terrain_aware_performance`,
-ook voor de eigenaar; geen nieuwe tabel). Standaard uit voor nieuwe en bestaande gebruikers. Uit betekent: geen enkele
-hoogtestream wordt voor deze functie gelezen en alle pagina's rekenen zoals vóór de functie (getest; een bewaarde
-basislijn-snapshot van de historiek bestaat niet). Het vinkje in hoofdstuk 5 blijft open tot de poort gevalideerd is.
+**Status: gebouwd achter een schakelaar die standaard uit staat, niet gevalideerd (17 december 2026; bevestiging
+aangescherpt 18 december 2026).** Instellingen heeft de schakelaar "Terreinbewuste prestaties en wedstrijdpacing"
+(`app_settings`, sleutel `terrain_aware_performance`, ook voor de eigenaar; geen nieuwe tabel). Standaard uit voor
+nieuwe en bestaande gebruikers. Aanzetten vereist een expliciete bevestiging dat GAP-EF niet gevalideerd is tegen een
+onafhankelijke hoogtebron; de bevestiging wordt bewaard in `terrain_aware_performance_unvalidated_ack` met de
+poortversie (`elevation-v2`) en moet bij een nieuwe poortversie opnieuw. Een bestaande `true`-rij zonder bevestiging
+geldt als uit. Uit betekent: geen enkele hoogtestream wordt voor deze functie gelezen en alle pagina's rekenen zoals
+vóór de functie (getest; een bewaarde basislijn-snapshot van de historiek bestaat niet). Het vinkje in hoofdstuk 5
+blijft open tot de poort gevalideerd is.
 **Let op (audit 17 december 2026):** in de productiedatabase staat de sleutel op `true` (bijgewerkt 2026-12-17
-11:06:54 UTC); dat wijkt af van de hier gedocumenteerde stand en moet worden bevestigd en gelijkgetrokken
-(`improvement-plan2.md` §1.2).
+11:06:54 UTC); dat wijkt af van de hier gedocumenteerde stand. Sinds 18 december 2026 telt die rij zonder de expliciete
+bevestiging als uit, zodat de productie-instelling zonder databasewijziging met de veilige stand overeenkomt tot de
+gebruiker de bevestiging in Instellingen geeft (`improvement-plan2.md` §1.2, §2.1).
 
 -   **Eén poort** (`ElevationGate`, versie `elevation-v2`) met vier klassen en redencodes, uit hoogte-, afstand-, tijd-
     en hellingsstream: ontbrekende of niet-eindige waarden, opnamepauzes, gps-gaten, hoogtesprongen, schommeling (ruwe
@@ -2183,7 +2188,9 @@ Afgerond:
 Nog open:
 
 -   **GAP-EF** is gebouwd maar uit en niet gevalideerd (1.6): de poort vindt meetfouten, maar zonder onafhankelijke
-    hoogtebron kan niemand zeggen of een HIGH-profiel klopt. Aanzetten wacht op zo'n bron of op herhaalroutes.
+    hoogtebron kan niemand zeggen of een HIGH-profiel klopt. Aanzetten wacht op zo'n bron of op herhaalroutes, en kan
+    daarnaast alleen na een expliciete bevestiging dat de methode niet gevalideerd is; een bestaande `true`-rij zonder
+    die bevestiging telt als uit.
 -   **Racepacing, afgelopen wedstrijden**: de terreinbewuste lezing vraagt nu HIGH, een materieel hellingseffect en
     geen trail, en rekent per split het gemiddelde Minetti-effect over het gladgestreken profiel (een split die 40 m
     stijgt en weer daalt telt niet meer als vlak). Op de huidige historiek haalt geen enkele wedstrijd dat: wedstrijden
@@ -2213,7 +2220,8 @@ met onderaan wat er precies ontbreekt.*
 -   [x] HRV-classificatie centraliseren (2 december 2026, zie 1.2).
 -   [ ] GAP-EF gebruiken voor relevante prestatievergelijkingen (zie 1.6: gebouwd achter een schakelaar die uit staat,
     maar niet gevalideerd; de poort kan een systematisch verkeerd hoogteprofiel niet herkennen). Let op: de productie-DB
-    heeft de schakelaar toch op `true` staan (audit 17 december 2026), te bevestigen en gelijk te trekken.
+    heeft de schakelaar toch op `true` staan (audit 17 december 2026), maar sinds 18 december 2026 geldt die rij zonder
+    expliciete bevestiging dat de methode niet gevalideerd is als uit; aanzetten vraagt die bevestiging in Instellingen.
 -   [x] Eén definitie van gelijkmatigheid gebruiken (2 december 2026, zie 1.2).
 -   [x] Chronic-load-berekening corrigeren (2 december 2026, zie 1.1).
 

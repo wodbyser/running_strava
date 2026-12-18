@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
@@ -51,13 +52,41 @@ class TerrainSettingsTest {
         val rows = linkedMapOf<String, AppSettingEntity>()
         val first = TerrainSettings(fakeRepo(rows))
         assertFalse(first.enabled())
-        first.setEnabled(true)
+        first.setEnabled(true, acknowledgeUnvalidated = true)
         assertTrue(first.enabled())
         assertTrue(TerrainSettings(fakeRepo(rows)).enabled(), "a restart reads the stored value")
+        assertEquals(ElevationGate.VERSION, rows[TerrainSettings.UNVALIDATED_ACK_KEY]?.value)
         first.setEnabled(false)
         assertFalse(first.enabled())
         assertFalse(TerrainSettings(fakeRepo(rows)).enabled())
         assertTrue(rows.isEmpty(), "switching off leaves no trace")
+    }
+
+    @Test
+    fun `enabling without the explicit unvalidated acknowledgement is refused and changes nothing`() {
+        val rows = linkedMapOf<String, AppSettingEntity>()
+        val s = TerrainSettings(fakeRepo(rows))
+        assertThrows(IllegalArgumentException::class.java) { s.setEnabled(true) }
+        assertThrows(IllegalArgumentException::class.java) { s.setEnabled(true, acknowledgeUnvalidated = false) }
+        assertFalse(s.enabled())
+        assertTrue(rows.isEmpty())
+    }
+
+    @Test
+    fun `a legacy enabled row without acknowledgement stays off until confirmed for the current gate version`() {
+        val rows = linkedMapOf(
+            TerrainSettings.ENABLED_KEY to AppSettingEntity(TerrainSettings.ENABLED_KEY, "true", Instant.parse("2026-12-17T11:06:54Z")),
+        )
+        val legacy = TerrainSettings(fakeRepo(rows))
+        assertFalse(legacy.enabled(), "a stored true row alone must not activate unvalidated GAP")
+        legacy.setEnabled(true, acknowledgeUnvalidated = true)
+        assertTrue(TerrainSettings(fakeRepo(rows)).enabled())
+        assertEquals(ElevationGate.VERSION, rows[TerrainSettings.UNVALIDATED_ACK_KEY]?.value)
+        // An acknowledgement of another gate version no longer counts as confirming this method.
+        rows[TerrainSettings.UNVALIDATED_ACK_KEY] = AppSettingEntity(TerrainSettings.UNVALIDATED_ACK_KEY, "elevation-v1", Instant.now())
+        assertFalse(TerrainSettings(fakeRepo(rows)).enabled())
+        TerrainSettings(fakeRepo(rows)).setEnabled(false)
+        assertTrue(rows.isEmpty())
     }
 
     @Test
@@ -85,7 +114,7 @@ class TerrainSettingsTest {
     fun `the cache signature changes with the flag and the override, and is empty-equivalent while off`() {
         val s = TerrainSettings(fakeRepo())
         assertEquals("off", s.cacheSignature(1))
-        s.setEnabled(true)
+        s.setEnabled(true, acknowledgeUnvalidated = true)
         val on = s.cacheSignature(1)
         s.setIgnored(1, true)
         val ignored = s.cacheSignature(1)
@@ -132,7 +161,7 @@ class TerrainSettingsTest {
         assertEquals(baseline, off)
         assertEquals(ComparisonMetric.ORDINARY_EF, off.metric)
 
-        settings.setEnabled(true)
+        settings.setEnabled(true, acknowledgeUnvalidated = true)
         val on = bigTrend(service.report())
         assertEquals(ComparisonMetric.GAP_EF, on.metric, on.fallbackReason)
         assertEquals(6, on.eligibleGapA)
@@ -149,7 +178,7 @@ class TerrainSettingsTest {
         val settings = TerrainSettings(fakeRepo())
         val service = perf(s, settings)
         assertNull(service.allAnalyses().first().elevation)
-        settings.setEnabled(true)
+        settings.setEnabled(true, acknowledgeUnvalidated = true)
         val first = service.allAnalyses().first()
         assertNotNull(first.elevation)
         assertTrue(first.elevation!!.usableForDecision, first.elevation.toString())
@@ -166,7 +195,7 @@ class TerrainSettingsTest {
     @Test
     fun `mixed quality in the cohort falls back as a whole to ordinary EF without dropping runs`() {
         val s = setup(noElevation = setOf(1L))
-        val settings = TerrainSettings(fakeRepo()).also { it.setEnabled(true) }
+        val settings = TerrainSettings(fakeRepo()).also { it.setEnabled(true, acknowledgeUnvalidated = true) }
         val baseline = bigTrend(perf(s, null).report())
         val on = bigTrend(perf(s, settings).report())
         assertEquals(ComparisonMetric.ORDINARY_EF, on.metric)
@@ -179,7 +208,7 @@ class TerrainSettingsTest {
     @Test
     fun `an ignored run sends the whole cohort back to ordinary EF but is not deleted from it`() {
         val s = setup()
-        val settings = TerrainSettings(fakeRepo()).also { it.setEnabled(true); it.setIgnored(1, true) }
+        val settings = TerrainSettings(fakeRepo()).also { it.setEnabled(true, acknowledgeUnvalidated = true); it.setIgnored(1, true) }
         val on = bigTrend(perf(s, settings).report())
         assertEquals(ComparisonMetric.ORDINARY_EF, on.metric)
         assertEquals(12, on.nA + on.nB)
@@ -190,7 +219,7 @@ class TerrainSettingsTest {
         val a = DateRange(LocalDate.of(2026, 9, 20), LocalDate.of(2026, 10, 5))
         val b = DateRange(LocalDate.of(2026, 10, 6), LocalDate.of(2026, 10, 30))
         for ((name, s) in listOf("clean" to setup(), "mixed" to setup(noElevation = setOf(1L)), "noisy" to setup(noisy = setOf(2L)))) {
-            val settings = TerrainSettings(fakeRepo()).also { it.setEnabled(true) }
+            val settings = TerrainSettings(fakeRepo()).also { it.setEnabled(true, acknowledgeUnvalidated = true) }
             val repo = FakeActivityRepository(s.runs, streams = s.streams)
             val service = PerformanceService(repo, GarminStub(), GarminProperties(), clock, terrain = settings)
             val trend = bigTrend(service.report())
@@ -214,7 +243,7 @@ class TerrainSettingsTest {
         val settings = TerrainSettings(fakeRepo())
         val off = PeriodComparisonService(repo, terrain = settings).compare(a, b)
         assertEquals(baseline, off)
-        settings.setEnabled(true)
+        settings.setEnabled(true, acknowledgeUnvalidated = true)
         val on = PeriodComparisonService(repo, terrain = settings).compare(a, b)
         assertEquals(ComparisonMetric.GAP_EF, on.easySelection.metric, on.terrainNote)
         assertTrue(on.verdict.contains("GAP-EF"))

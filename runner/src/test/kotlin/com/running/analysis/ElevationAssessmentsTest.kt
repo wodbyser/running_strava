@@ -40,7 +40,7 @@ class ElevationAssessmentsTest {
                 else -> error("unexpected ${m.name}")
             }
         } as AppSettingJpaRepository
-        return TerrainSettings(repo).also { it.setEnabled(on) }
+        return TerrainSettings(repo).also { it.setEnabled(on, acknowledgeUnvalidated = true) }
     }
 
     private fun stream(speed: Double, pct: Double, hr: Int = 150): ActivityStream {

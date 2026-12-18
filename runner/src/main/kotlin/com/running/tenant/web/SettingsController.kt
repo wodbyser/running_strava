@@ -73,8 +73,20 @@ class SettingsController(
     }
 
     @PostMapping("/settings/terrain")
-    fun terrain(@RequestParam(defaultValue = "false") enabled: Boolean): String {
-        terrain.setEnabled(enabled)
+    fun terrain(
+        @RequestParam(defaultValue = "false") enabled: Boolean,
+        @RequestParam(defaultValue = "false") acknowledged: Boolean,
+        ra: RedirectAttributes,
+    ): String {
+        if (enabled && !acknowledged) {
+            ra.addFlashAttribute(
+                "flashMessage",
+                "Terreinbewuste prestaties staan nog uit: bevestig eerst dat GAP-EF niet gevalideerd is tegen een onafhankelijke hoogtebron.",
+            )
+            ra.addFlashAttribute("flashType", "warning")
+            return "redirect:/settings"
+        }
+        terrain.setEnabled(enabled, acknowledgeUnvalidated = acknowledged)
         return "redirect:/settings"
     }
 
