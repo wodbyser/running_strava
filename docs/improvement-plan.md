@@ -20,7 +20,7 @@ staat, wat ontbreekt en wat er moet gebeuren.
 | Trainingskalender | Gedaan (16 december 2026): maandkalender `/calendar` over dezelfde planrijen. Expliciet verplaatsen bestaat bewust niet (zie 2.5) | 2.5 |
 | Hoogteverschillen in de wedstrijdpacing | Terreinbewuste lezing van afgelopen wedstrijden gebouwd (zelfde schakelaar), maar op de huidige historiek krijgt geen enkele wedstrijd ze (zie 1.6). Planning voor een toekomstige wedstrijd wacht op een parcoursprofiel, dat de app niet heeft | §4 |
 | Temperatuur/weer in de analyses | Geen enkele run heeft een temperatuurstroom (0 van 566); temperatuur is daardoor altijd onbekend en kan EF/HR-veranderingen niet verklaren. Datagat; UI/prompt mogen niet suggereren dat dit is meegenomen | `improvement-plan2.md` §2.2, 3 |
-| Planningssnapshots/replay en expliciet verplaatsen | Bewust nog niet gebouwd; pas advies kan daardoor niet worden teruggerekend en een gemiste sessie blijft op zijn datum staan | `improvement-plan2.md` §3, 6 |
+| Planningssnapshots/replay en expliciet verplaatsen | **Dagelijkse snapshots gebouwd (18 december 2026):** `DailySnapshotService` bewaart één onveranderlijke snapshot per dag van het dagadvies, met invoercontext en herkomst (gemeten/berekend/app-schatting/onbekend), versies (`daily-advisor-v1`, `load-v3`) en verwijzingen naar de planregel en gedane trainingen. Vastleggen gebeurt na elke start/deploy en optioneel via cron; `GET /history` toont de historiek naast gepland en gedaan, GET schrijft nooit en er is geen backfill. De wekelijkse planner bewaart nog geen weeksnapshots en expliciet verplaatsen bestaat nog steeds niet, dus een gemiste sessie blijft op zijn datum staan | `improvement-plan2.md` §3, 6 |
 
 De checklist in hoofdstuk 5 volgt dezelfde stand.
 

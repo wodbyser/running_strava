@@ -29,6 +29,7 @@ dependencies {
 tasks.test {
     systemProperty("strava.sync.startup.enabled", "false")
     systemProperty("garmin.sync.startup.enabled", "false")
+    systemProperty("daily.snapshot.startup.enabled", "false")
 }
 
 // LangChain4j imports Jackson 2.23.0; Spring Boot 3.4.4 is built and tested against 2.18.3. Keep the

@@ -300,9 +300,11 @@ extern gevalideerde wetenschap.
 - **Geen onafhankelijke hoogtebron.** Dit blokkeert validatie van GAP en houdt de schakelaarbeslissing open (§1.6).
 - **Geen temperatuur-/weerintegratie.** Nul runs hebben een temperatuurstroom; weer is ook niet beschikbaar voor
   toekomstige wedstrijden of historische trendcontext.
-- **Geen planningssnapshots / replay.** `weekly_recommendation.md` §0.5 en §0.6 documenteren de bewuste afwijking:
-  alles wordt op aanvraag opnieuw berekend, dus wat eerder geadviseerd werd kan niet worden teruggerekend of
-  vergeleken met wat er echt gedaan is. Alleen uitgevoerde sessies/plannen zijn zichtbaar.
+- **Weeksnapshots en replay van de weekplanning ontbreken nog; dagelijkse snapshots bestaan sinds 18 december 2026.**
+  De app bewaart één onveranderlijke snapshot per dag van het dagadvies, met invoercontext, herkomst (gemeten,
+  berekend, app-schatting, onbekend), versies en verwijzingen naar de planregel en gedane trainingen. `GET /history`
+  toont die naast gepland en gedaan. De wekelijkse planner bewaart zelf nog geen weeksnapshots en eerdere dagen
+  worden niet achteraf ingevuld (geen backfill). Zie `weekly_recommendation.md` §0.5, §0.6 en §8.2.
 - **Geen expliciet verplaatsen van een geplande sessie.** Bewust volgens plan §2.5: een gemiste sessie blijft op
   zijn datum staan en `/calendar` schrijft nooit. Een verstandige keuze voor veiligheid, maar wel een gat in de
   dagelijkse planningsworkflow.
@@ -395,9 +397,10 @@ extern gevalideerde wetenschap.
    810/499 = 1309), corrigeer de verouderde uitspraak “geen looptraining sinds 31 oktober” in
    `weekly_recommendation.md` §0.6, werk de GAP-“standaard uit”-tekst bij na de configuratiebeslissing en commit
    of behoud bewust de bestaande 234-regelige verwijdering in `docs/improvement-plan.md`.
-6. **Optionele vervolgfuncties, in waardeorde:** planningssnapshots/replay (zodat eerder advies te auditen is),
-   expliciet verplaatsen van een geplande sessie met bevestiging (nu bewust afwezig) en multi-user-launchwerk
-   (vlag staat uit; niet nodig voor persoonlijk dagelijks gebruik).
+6. **Optionele vervolgfuncties, in waardeorde:** dagelijkse snapshots/replay zijn gebouwd (18 december 2026:
+   vastleggen na start/deploy en optioneel via cron, `GET /history` met invoercontext, herkomst en versies, zonder
+   backfill); weeksnapshots van de wekelijkse planner en expliciet verplaatsen van een geplande sessie bestaan nog
+   niet, en multi-user-launchwerk (vlag staat uit; niet nodig voor persoonlijk dagelijks gebruik) blijft open.
 
 ---
 

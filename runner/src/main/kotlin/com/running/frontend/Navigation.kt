@@ -51,6 +51,7 @@ object NavPlan {
             NavTab("recovery", "Herstel", "/recovery"),
             NavTab("performance", "Prestaties", "/performance"),
             NavTab("patterns", "Patronen", "/patterns"),
+            NavTab("history", "Dagadvies-historiek", "/history"),
             NavTab("pain", "Klachten", "/pain"),
         ),
         NavSection.RACE to listOf(
@@ -82,6 +83,7 @@ object NavPlan {
         PathRule(NavSection.ANALYSIS, "performance", "/performance"),
         PathRule(NavSection.ANALYSIS, "patterns", "/patterns"),
         PathRule(NavSection.ANALYSIS, "patterns", "/deviations"),
+        PathRule(NavSection.ANALYSIS, "history", "/history"),
         PathRule(NavSection.ANALYSIS, "pain", "/pain"),
         PathRule(NavSection.RACE, "prep", "/race/prep"),
         PathRule(NavSection.RACE, "history", "/race/history"),

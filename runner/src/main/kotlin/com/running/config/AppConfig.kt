@@ -33,7 +33,7 @@ import java.time.Clock
 import java.time.ZoneId
 
 @Configuration
-@EnableConfigurationProperties(StravaProperties::class, GarminProperties::class)
+@EnableConfigurationProperties(StravaProperties::class, GarminProperties::class, DailySnapshotProperties::class)
 class AppConfig {
 
     @Bean

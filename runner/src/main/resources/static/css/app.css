@@ -1539,6 +1539,9 @@ details.picker[open] > summary { margin-bottom: var(--sp-3); }
 /* Inline checkbox in a table row (Training beoordelen). */
 .pick-check { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; cursor: pointer; }
 .pick-check input { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
+/* Select-all checkbox in a table header (Terrein bulk classification): it turns the column heading into the toggle. */
+.check-all { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 32px; cursor: pointer; color: inherit; }
+.check-all input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; flex: none; }
 td.pick-cell { width: 1%; padding-right: 0; vertical-align: middle; }
 tr:has(.pick-check input:checked) { background: var(--accent-soft); }
 /* Compare action that follows the reader down a long list once something is ticked: a light, frosted dock with a

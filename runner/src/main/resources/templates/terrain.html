@@ -38,7 +38,13 @@
                 <caption class="sr-only">Trainingen ter controle van de terreinclassificatie</caption>
                 <thead>
                 <tr>
-                    <th scope="col">Training</th>
+                    <th scope="col">
+                        <label class="check-all">
+                            <input type="checkbox" id="checkAllReview" data-check-all="bulkReviewForm"
+                                   aria-label="Selecteer alle trainingen ter controle">
+                            <span>Training</span>
+                        </label>
+                    </th>
                     <th scope="col">Waarom ter controle</th>
                     <th scope="col">Huidige classificatie</th>
                     <th scope="col">Aanpassen</th>
@@ -86,7 +92,7 @@
         </div>
 
         <form id="bulkReviewForm" method="post" action="/terrain/bulk" class="actions mt-2" th:if="${!v.review.isEmpty()}">
-            <strong class="field-label">Bulk voor aangevinkte trainingen</strong>
+            <strong class="field-label" data-check-label="bulkReviewForm">Bulk voor aangevinkte trainingen</strong>
             <label class="sr-only" for="bulkTerrain">Terrein</label>
             <select id="bulkTerrain" name="terrain">
                 <option th:each="o : ${terrainOptions}" th:value="${o.value}" th:text="${o.label}">-</option>
@@ -111,7 +117,13 @@
                 <caption class="sr-only">Runs met onbekend terrein</caption>
                 <thead>
                 <tr>
-                    <th scope="col">Training</th>
+                    <th scope="col">
+                        <label class="check-all">
+                            <input type="checkbox" id="checkAllUnknown" data-check-all="bulkUnknownForm"
+                                   aria-label="Selecteer alle trainingen met onbekend terrein">
+                            <span>Training</span>
+                        </label>
+                    </th>
                     <th scope="col">Classificatie</th>
                     <th scope="col">Aanpassen</th>
                 </tr>
@@ -149,7 +161,7 @@
             </table>
         </div>
         <form id="bulkUnknownForm" method="post" action="/terrain/bulk" class="actions mt-2" th:if="${!v.unknown.isEmpty()}">
-            <strong class="field-label">Bulk voor aangevinkte trainingen</strong>
+            <strong class="field-label" data-check-label="bulkUnknownForm">Bulk voor aangevinkte trainingen</strong>
             <label class="sr-only" for="bulkTerrainU">Terrein</label>
             <select id="bulkTerrainU" name="terrain">
                 <option th:each="o : ${terrainOptions}" th:value="${o.value}" th:text="${o.label}">-</option>

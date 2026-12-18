@@ -124,6 +124,15 @@ garmin:
     log-cron: 0 0 7 * * *
     warm-up: true
 
+daily:
+  snapshot:
+    enabled: true
+    cron: 0 5 7 * * *
+    # One capture shortly after a start-up or deploy; a day that already has a snapshot is left untouched.
+    startup:
+      enabled: true
+      delay: 10s
+
 logging:
   level:
     com.running: DEBUG

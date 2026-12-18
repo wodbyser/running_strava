@@ -244,6 +244,12 @@ data class DailyAdvice(
  * afterwards, but it never decides the intensity.
  */
 object DailyAdvisor {
+    /**
+     * Version of the deterministic rules below. Stored with every daily snapshot so an earlier recommendation can
+     * be told apart from one made after a rule change, without changing any rule or outcome here.
+     */
+    const val VERSION = "daily-advisor-v1"
+
     const val PAIN_ALERT_SEVERITY = 7
     const val PAIN_NOTE_SEVERITY = 4
     const val SLEEP_SHORTFALL_MINUTES = 60.0

@@ -40,6 +40,7 @@ STRAVA_CLIENT_ID=xxx STRAVA_CLIENT_SECRET=xxx ./gradlew :runner:bootRun
 | `POST /sync` | Sync only new activities since last sync |
 | `GET /` | Dashboard, the Vandaag section (Thymeleaf) |
 | `GET /today` | Daily recommendation: what to train today and why, plus planned vs recommended vs done (read-only, computed on demand; `/today/prompt` is the AI explanation prompt) |
+| `GET /history` | Daily advice history: immutable per-day snapshots of the Daily Advisor's recommendation with input context, provenance (measured/calculated/estimated/unknown) and versions, next to planned and completed training (`?date=YYYY-MM-DD`); read-only, no backfill. Captured after start-up/deploy and optionally via cron (`daily.snapshot.*`) |
 | `GET /activities` | Activity list, with the run picker that starts Vergelijken (`/compare-runs`); the old list `/rate-training` redirects here |
 | `GET /activity/{id}` | Activity detail |
 | `GET /recovery`, `/performance`, `/load`, `/load/response` | Garmin recovery, performance, training load and "reaction to training" pages (read-only, computed on demand; `/load/data` is the JSON) |
@@ -60,6 +61,8 @@ STRAVA_CLIENT_ID=xxx STRAVA_CLIENT_SECRET=xxx ./gradlew :runner:bootRun
 Scheduled sync: daily at 06:00 Strava and 06:30 Garmin (`strava.sync.cron`, `garmin.sync.cron`), guarded by token/key
 presence. A start-up or deploy also syncs once, in the background ~10 s after the app is ready
 (`strava.sync.startup.*`, `garmin.sync.startup.*`; a restart within `min-interval` of a successful sync is skipped).
+The daily advice snapshot is captured the same way after start-up/deploy and optionally at 07:05 (`daily.snapshot.*`),
+idempotent per date.
 
 ## Testing & Linting
 

@@ -1,6 +1,6 @@
 # Feature: Weekly Planner & Training Forecast
 
-**Status:** Done (Fase 1–6; historische validatie met de beperking dat er geen snapshots zijn opgeslagen)  
+**Status:** Done (Fase 1–6; de wekelijkse planner bewaart nog geen weeksnapshots — sinds 18 december 2026 bewaart de app wel dagelijkse snapshots van het dagadvies in `/history`, zonder backfill van eerdere dagen)  
 **Priority:** High  
 **Scope:** Core + Runner + Frontend  
 **Depends on:** Daily Advisor v2 (`improvement-plan.md` §2.1.1)
@@ -62,7 +62,7 @@
 5. **Fase 5 (AI) — done:** `AiAnalysisService.buildWeeklyPlanPrompt()`, `/week/prompt`, `/week/prompt/download`, tests.
 6. **Fase 6 (validatie) — done:** historische weken op de echte database, controle op afstand, dagen, onbekend en rust; bevindingen en beperking in §0.6 en §12.3.
 
-> **Afwijking van de specificatie:** de planner bewaart geen planningssnapshots in de database (spec §8.2 zegt “onderzoek … vermijd onnodige databasecomplexiteit”). De eerste versie rekent alles on demand opnieuw; de what-if- en herberekenfunctionaliteit is daardoor altijd actueel en er is geen migratie nodig. Dit staat als aandachtspunt in §0.6.
+> **Afwijking van de specificatie:** de wekelijkse planner bewaart zelf geen weeksnapshots in de database (spec §8.2 zegt “onderzoek … vermijd onnodige databasecomplexiteit”); hij rekent alles on demand opnieuw, zodat what-if en herberekening altijd actueel zijn. Wel bewaart de Daily Advisor sinds 18 december 2026 één onveranderlijke **dagsnapshot** per dag (advies, invoercontext met herkomst, versies en verwijzingen; `GET /history`, zonder backfill). Die dagsnapshots zijn geen weeksnapshots: de historische validatie van oude weken blijft reconstrueren met de huidige code. Dit staat als aandachtspunt in §0.6.
 
 ### 0.6 Stand per fase
 
@@ -100,7 +100,7 @@ Tests: `runner/src/test/.../WeeklyPlanningServiceTest.kt` (vandaag identiek aan 
 - **Afstand en dagen kloppen exact met de database** voor de historische reconstructie met vaste klok. De audit van 17 december 2026 (`improvement-plan2.md` §1.1) vond dat een afgelopen week die live via de navigatie op `/week` werd bekeken alleen de dagen vanaf vandaag telde; dat is hersteld. De weekstatistieken dekken nu de hele getoonde periode: afgelopen dagen tellen wat gedaan is, vandaag en later het advies. Voor twaalf opeenvolgende weken (3 aug – 26 okt 2026) is `stats.doneKm` van de pagina gelijk aan de SQL-som per week: 72,9 / 17,1 / 37,4 / 70,3 / 75,8 / 39,2 / 79,5 / 85,3 / 57,5 / 45,7 / 0,0 / 32,1 km. Ook het aantal dagen met een training klopt per week.
 - **Onbekend blijft onbekend.** Weken zonder registratie én zonder horlogebewijs (9 nov – 6 dec) tonen zeven dagen `Onbekend`, geen rust en geen training.
 - **Gevonden en hersteld tijdens de validatie:** een bevestigde rustdag in het verleden werd als `Uitgevoerd` met "Geen training" getoond; dat is nu `DaySource.REST` met "Rust". Een dag met een andere sport dan lopen heet nu "Andere activiteit". Beide zijn met tests vastgelegd.
-- **Beperking:** omdat er bewust geen snapshots worden bewaard (§0.5, afwijking), is niet te herspelen wat de app op dat moment had geadviseerd. De validatie controleert daarom de reconstrueerbare delen (uitgevoerd, onbekend, rust, eigen plan) en de invarianten van de verdeling zitten in de core-tests. Wie later een echt "toen versus nu" wil, heeft daarvoor wél opslag van de input nodig.
+- **Beperking:** de wekelijkse planner bewaart geen weeksnapshots (§0.5, afwijking), dus voor de historische validatie is niet te herspelen wat de app toen per week adviseerde. Sinds 18 december 2026 bewaart de app wel dagelijkse snapshots van het dagadvies (`GET /history`, vanaf die dag, zonder backfill van eerdere dagen), zodat vanaf dan "toen versus nu" per dag kan worden bekeken. De validatie controleert de reconstrueerbare delen (uitgevoerd, onbekend, rust, eigen plan) en de invarianten van de verdeling zitten in de core-tests.
 - **Datacontrole:** de owner-database had sinds 31 oktober 2026 geen looptraining. De week van 9 december laat daarom terecht een herstelopbouw zien en de confidence staat op laag; dat is gedrag van de bestaande Daily Advisor, niet van de weeklaag. (Achterhaald: zie §0.7 hieronder — inmiddels staan er weer runs tot en met 7 december 2026 in de database.)
 
 Frontend gecontroleerd in een browser (Chrome, echte data, tweede instantie op poort 8091, de app op 8080 bleef draaien): `/week` op 1280 px en op 390 px (echte mobiele viewport), `/week?days=14`, een what-if dat door de daglaag geweigerd wordt, `/week/prompt` en het dashboard met de weekkaart. Daarbij zijn de encoding van `–` en `·`, de dubbele "vandaag, vandaag" in de prompt, de kop boven een 14-daagse week en de onduidelijke weergave van een geweigerde what-if hersteld.
@@ -109,7 +109,7 @@ Frontend gecontroleerd in een browser (Chrome, echte data, tweede instantie op p
 
 Doel: controleren of de verdeling die de weeklaag voorstelt klopt met wat de eigenaar werkelijk doet, en alleen dat aanpassen wat de data aantoont. De Daily Advisor blijft de enige dagelijkse beslissing; er zijn geen nieuwe fysiologische drempels, opbouwpercentages of deload-schema's toegevoegd.
 
-**Methode (en waarom ze beperkt is).** De app bewaart geen planningssnapshots (§0.5), dus wat er op een maandag écht geadviseerd werd, staat nergens. Daarom is de audit opnieuw uitgevoerd met de echte code: de app-stack (zelfde jar, zelfde `core`) tegen een **kopie van de owner-database die op de beslisdatum is afgekapt** (alle activiteiten, Garmin-dagrijen, planregels, pijnlog, wedstrijddoelen en voorspellingslog van ná die datum verwijderd), met een vaste klok op die datum. Dat is een reconstructie met de code van vandaag, geen opgeslagen advies. Wat de vergelijking wél kan: aantonen dat de app alleen data van vóór de beslisdatum gebruikt, en de voorgestelde week naast de werkelijk gelopen week leggen.
+**Methode (en waarom ze beperkt is).** Bij deze audit (stand 10 december 2026) bewaarde de app geen planningssnapshots (§0.5), dus wat er op een maandag écht geadviseerd werd, stond nergens. Daarom is de audit opnieuw uitgevoerd met de echte code: de app-stack (zelfde jar, zelfde `core`) tegen een **kopie van de owner-database die op de beslisdatum is afgekapt** (alle activiteiten, Garmin-dagrijen, planregels, pijnlog, wedstrijddoelen en voorspellingslog van ná die datum verwijderd), met een vaste klok op die datum. Dat is een reconstructie met de code van vandaag, geen opgeslagen advies. Wat de vergelijking wél kan: aantonen dat de app alleen data van vóór de beslisdatum gebruikt, en de voorgestelde week naast de werkelijk gelopen week leggen.
 
 Per beslismoment (maandag) is `/week/data?week=<maandag>&mode=RECOMMEND` opgevraagd; `runs` zijn de toekomstige loopdagen in de verdeling (een run die op de beslisochtend al gedaan was, staat als `DONE`/`REST` en telt daar niet mee), `q` is het aantal kwaliteitstrainingen, `km` de weeksom.
 
@@ -144,7 +144,7 @@ Per beslismoment (maandag) is `/week/data?week=<maandag>&mode=RECOMMEND` opgevra
 - **Na een onderbreking gaat de week meteen terug naar het oude volume, inclusief de lange duurloop.** 19 oktober (na ~2 weken zonder lopen): drie hersteldagen van 4,4–7,0 km via `na_onderbreking`, daarna 9,6–11,3 km en een lange duurloop van 23,5–27,0 km op 24 oktober, vijf dagen na de herstart (46–59 km vóór de audit, 56–71 km erna). Er is geen weekregel voor hervatten; alleen de daglaag remt de eerste dagen. De eigenaar liep die week niets, dus dit is niet te valideren. Bewust niet aangepast: dat zou een nieuwe fysiologische regel zijn.
 - **Een vaste weekdag kan een sessie opslokken.** `qualityDays` en `longDay` zijn vaste weekdagen uit de geschiedenis. Valt de kwaliteitsdag op de beslisochtend zelf (16 november: doel 1, kwaliteitsdag maandag, maandag al gelopen), dan wordt die sessie niet naar een andere dag verschoven en blijft de week op 0 kwaliteit. Niet aangepast: het vraagt een ander weekday-model, en de winst (1 sessie in 1 van de 8 weken) weegt niet op tegen het risico op kwaliteit/lange-duurloop-botsingen.
 - **Het gat in loopdagen blijft.** Ook na de aanpassing plant de week in een stabiel 6-daags ritme 4–5 loopdagen (16 en 23 november). De mediaan over acht weken bevat de twee weken zonder lopen (12 en 19 oktober) en zakt daardoor naar 5; de dag van de beslisochtend telt bovendien al mee. Het is een mediaan van gemeten weken, geen opbouwdoel, en de app verhoogt niet vanzelf.
-- **Geen snapshots.** Zonder opgeslagen input blijft "wat zei de app toen" onbekend; deze audit reconstrueert met de huidige code. Een echte "toen versus nu" vraagt opslag van de invoer per beslismoment.
+- **Geen snapshots bij die audit.** Zonder opgeslagen input bleef "wat zei de app toen" onbekend; deze audit reconstrueerde met de huidige code. Sinds 18 december 2026 bewaart de app één dagsnapshot van het dagadvies per dag (`GET /history`), met de invoer en herkomst erbij en zonder backfill van eerdere dagen.
 - **Toekomstige belasting is geschat, niet gemeten.** Km en minuten voor dagen na vandaag komen uit de eigen gebruikelijke duur en het eigen tempoband; herstel, slaap, HRV, signalen en het acute laadvenster zijn voor die dagen onbekend (`WeeklyInput.context` maakt ze leeg) en de confidence zakt vanaf dag 7 naar laag.
 - **Meerweekse ondersteuning is 14 dagen, geen periodisering.** De tweede week gebruikt hetzelfde template en is gemarkeerd als vooruitblik; er is geen progressie of deload tussen weken (bewust: geen verzonnen opbouwregels).
 - **De opmerking in §0.6 dat er sinds 31 oktober geen looptraining was, klopt niet meer** met de database van 10 december: er staan runs tot 7 december (o.a. 13, 20 en 28 november, 2, 5 en 7 december). De replay hierboven gebruikt die data.
@@ -606,6 +606,13 @@ Dit maakt het mogelijk om te zien:
 - Waarom de planning veranderde.
 - Welke trainingen uiteindelijk werden uitgevoerd.
 
+**Stand (18 december 2026).** Dagelijkse snapshots van het dagadvies zijn gebouwd: één onveranderlijke rij per
+dag in de additieve tabel `daily_advice_snapshot` (unieke datum, alleen invoegen, geen update of delete), met het
+advies, de invoercontext en herkomst (gemeten, berekend, app-schatting, onbekend), de versies van dagadvies en
+belasting en verwijzingen naar de planregel en gedane trainingen. `DailySnapshotService` legt vast na een
+start/deploy (en optioneel via cron); `GET /history` toont de historiek naast gepland en gedaan en schrijft nooit.
+Er is geen backfill van dagen van vóór de uitrol, en de wekelijkse planner bewaart zelf nog geen weeksnapshots.
+
 Vermijd onnodige databasecomplexiteit in de eerste implementatie.
 
 ---
@@ -834,7 +841,7 @@ Onderzoek specifiek of de planner realistische weken genereert en geen trainings
 
 Historische validatie is een kwaliteitscontrole, geen bewijs dat een bepaalde planning fysiologisch optimaal is.
 
-**Uitgevoerd (zie §0.6).** Twaalf weken op de echte database: afstand en trainingsdagen per week kloppen exact met SQL, onbekende weken blijven onbekend, en een bevestigde rustdag in het verleden wordt sindsdien als rust getoond. De aanbevelingen van de planner zijn niet te herspelen omdat er geen snapshots worden bewaard (bewuste afwijking, §0.5); de invarianten daarvan zijn in de core-tests afgedekt.
+**Uitgevoerd (zie §0.6).** Twaalf weken op de echte database: afstand en trainingsdagen per week kloppen exact met SQL, onbekende weken blijven onbekend, en een bevestigde rustdag in het verleden wordt sindsdien als rust getoond. De weeksnapshots van de planner worden niet bewaard (bewuste afwijking, §0.5) en eerdere dagen worden niet achteraf ingevuld; sinds 18 december 2026 bewaart de app wel dagelijkse snapshots van het dagadvies (`GET /history`), zodat adviezen vanaf die dag te vergelijken zijn met gepland en gedaan. De invarianten van de verdeling zijn in de core-tests afgedekt.
 
 ### 12.4 Frontend tests
 

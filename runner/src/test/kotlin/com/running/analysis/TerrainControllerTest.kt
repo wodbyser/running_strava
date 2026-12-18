@@ -50,6 +50,9 @@ class TerrainControllerTest @Autowired constructor(
         assertTrue(html.contains("Onbekend terrein"))
         assertTrue(html.contains("Opgeslagen") || html.contains("Review") || html.contains("Terrein"))
         assertFalse(html.contains("\${"))
+        // Both tables offer a select-all toggle in the header that drives their bulk form.
+        assertTrue(html.contains("data-check-all=\"bulkReviewForm\""))
+        assertTrue(html.contains("data-check-all=\"bulkUnknownForm\""))
 
         // Saving a manual choice goes back to the activity page and honours only an in-app return target.
         val result = mvc.perform(

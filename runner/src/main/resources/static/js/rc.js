@@ -343,6 +343,32 @@
             });
         });
 
+        // Select all in a table header: <input type="checkbox" data-check-all="formId"> ticks every checkbox[name="ids"]
+        // that belongs to that form (inside it or through the form attribute). Partial selections show the mixed state
+        // and the form's [data-check-label] reports how many rows are selected.
+        document.querySelectorAll('input[type="checkbox"][data-check-all]').forEach(function (master) {
+            var form = document.getElementById(master.getAttribute('data-check-all'));
+            if (!form) return;
+            var boxes = Array.prototype.slice.call(document.querySelectorAll('input[type="checkbox"][name="ids"]'))
+                .filter(function (b) { return b !== master && b.form === form; });
+            var labels = Array.prototype.slice.call(form.querySelectorAll('[data-check-label]'));
+            var idle = labels.map(function (l) { return l.textContent; });
+            function sync() {
+                var n = boxes.filter(function (b) { return b.checked; }).length;
+                master.checked = boxes.length > 0 && n === boxes.length;
+                master.indeterminate = n > 0 && n < boxes.length;
+                labels.forEach(function (l, i) {
+                    l.textContent = n === 0 ? idle[i] : n + ' van ' + boxes.length + ' geselecteerd';
+                });
+            }
+            master.addEventListener('change', function () {
+                boxes.forEach(function (b) { b.checked = master.checked; });
+                sync();
+            });
+            boxes.forEach(function (b) { b.addEventListener('change', sync); });
+            sync();
+        });
+
         // Choosing runs to compare: <form data-pick="20"> with checkboxes name="ids" (and optional fixed hidden ids).
         // Keeps the count, blocks more than the maximum, enables the button from two runs on, and filters on [data-pick-search].
         document.querySelectorAll('form[data-pick]').forEach(function (form) {

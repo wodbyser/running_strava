@@ -27,6 +27,7 @@ fun main(args: Array<String>) {
                 "garmin.race.warm-up" to "false",
                 "strava.sync.startup.enabled" to "false",
                 "garmin.sync.startup.enabled" to "false",
+                "daily.snapshot.startup.enabled" to "false",
             ),
         )
     }

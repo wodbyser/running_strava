@@ -49,6 +49,8 @@ object CapabilityMatrix {
         PageCapability("/load", "Belasting", Level.PARTIAL, Level.FULL, stravaNote = "Gedeeltelijk beschikbaar: zonder Garmin berekent de app de belasting uit je hartslag per training, zonder Garmin-trainingseffect."),
         PageCapability("/today", "Vandaag", Level.PARTIAL, Level.FULL, stravaNote = "Gedeeltelijk beschikbaar: zonder Garmin mist het advies je herstelmetingen en leunt het op je belasting, planning en pijnjournaal."),
         PageCapability("/pain", "Klachten", Level.FULL, Level.FULL),
+        PageCapability("/history", "Dagadvies-historiek", Level.PARTIAL, Level.FULL,
+            stravaNote = "Gedeeltelijk beschikbaar: zonder Garmin mist een snapshot de herstelmetingen en leunt het advies op je belasting, planning en pijnjournaal."),
         PageCapability("/race", "Wedstrijd", Level.FULL, Level.PARTIAL, garminNote = "Gedeeltelijk beschikbaar: de voorspelling werkt op wedstrijdtijden; tempoplan en specificiteit hebben seconde-data nodig."),
         PageCapability("/ai", "Vraag AI", Level.FULL, Level.PARTIAL, garminNote = "Gedeeltelijk beschikbaar: de prompt bevat alleen wat Garmin levert (geen rondes, geen hoogtemeters)."),
         PageCapability("/next-training", "Volgende training", Level.FULL, Level.PARTIAL, garminNote = GARMIN_NO_STREAMS),

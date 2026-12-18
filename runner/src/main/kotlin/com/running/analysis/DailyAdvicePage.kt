@@ -54,7 +54,7 @@ object DailyAdvicePageBuilder {
         css = css(advice.tone),
         confidenceText = confidence(advice.confidence),
         confidenceCss = confidenceCss(advice.confidence),
-        ruleText = rule(advice.rule),
+        ruleText = ruleText(advice.rule),
         reasons = advice.reasons.map { AdviceReasonView(it.title, it.detail, reasonCss(it)) },
         planned = planned(advice),
         plannedCss = if (advice.plan == null) "tone-none" else "",
@@ -95,7 +95,7 @@ object DailyAdvicePageBuilder {
     }
 
     /** The rule that decided, in the owner's words. It is the short answer to "waarom deze en niet iets anders?". */
-    private fun rule(rule: String) = when (rule) {
+    internal fun ruleText(rule: String) = when (rule) {
         "training_al_gedaan" -> "Je training van vandaag is al binnen."
         "pijn" -> "Een klacht in je pijnjournaal weegt zwaarder dan je planning."
         "opbouw" -> "De app heeft nog te weinig geschiedenis om je te vergelijken."
@@ -177,7 +177,7 @@ object DailyAdvicePageBuilder {
         advice.distanceText?.let { appendLine("Afstand: $it") }
         advice.durationText?.let { appendLine("Duur: $it") }
         appendLine("Uitgelegd in één zin: ${advice.lead}")
-        appendLine("Beslissende regel: ${rule(advice.rule)}")
+        appendLine("Beslissende regel: ${ruleText(advice.rule)}")
         appendLine("Betrouwbaarheid: ${confidence(advice.confidence)}")
         appendLine("Waarom:")
         advice.reasons.forEach { appendLine("- ${it.title}: ${it.detail}") }

@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
+<th:block th:fragment="content">
+    <div th:replace="~{fragments :: pageHead('Dagadvies-historiek', ${h.intro}, null, null)}"/>
+
+    <th:block th:replace="~{fragments :: tabs('analyse', 'history')}"/>
+
+    <p class="disclaimer" th:text="${h.safety}">Geen medische beoordeling.</p>
+
+    <th:block th:if="${h.empty}">
+        <div th:replace="~{fragments :: emptyState(${h.emptyTitle}, ${h.emptyText}, ~{::historyEmptyAction})}">
+            <th:block th:fragment="historyEmptyAction">
+                <a class="btn btn-secondary btn-sm" href="/today">Naar vandaag</a>
+            </th:block>
+        </div>
+    </th:block>
+
+    <th:block th:unless="${h.empty}">
+        <p class="note mb-2" th:if="${h.invalidDate}">Die datum begrijp ik niet. Hieronder staat de nieuwste bewaarde dag.</p>
+        <p class="note mb-2" th:if="${h.requestedMissing != null}"
+           th:text="'Voor ' + ${h.requestedMissing} + ' is geen snapshot bewaard. De app vult die dag niet aan; hieronder staat de nieuwste bewaarde dag.'">-</p>
+
+        <div th:with="d=${h.selected}" th:if="${h.selected != null}">
+            <nav class="toc" aria-label="Onderdelen van deze pagina">
+                <a href="#conclusie">Conclusie</a>
+                <a href="#vergelijking">Gepland, aanbevolen en gedaan</a>
+                <a href="#waarom">Waarom dit advies?</a>
+                <a href="#invoer">Waarop het advies rustte</a>
+                <a href="#dagen">Bewaarde dagen</a>
+                <a href="#uitleg">Hoe de historiek werkt</a>
+            </nav>
+
+            <div id="conclusie">
+                <div th:replace="~{fragments :: conclusion(${d.heroCss}, 'calc', 'berekend',
+                    'Een snapshot is het advies zoals de app het op die dag gaf, niet herberekend met latere gegevens.',
+                    ${d.headline}, ${d.sub}, null, ${d.conclusionLines}, null, null, null, ~{::historyHeroFacts}, null, null)}">
+                    <th:block th:fragment="historyHeroFacts">
+                        <div class="hero-facts">
+                            <span><strong>Datum</strong>: <span th:text="${d.dateLong}">woensdag 16 december 2026</span></span>
+                            <span th:if="${d.capturedAtText != null}"><strong>Bewaard</strong>: <span th:text="${d.capturedAtText}">16 dec 2026 7:05</span></span>
+                            <span th:if="${d.distanceText != null}"><strong>Afstand</strong>: <span th:text="${d.distanceText}">8,0 km</span></span>
+                            <span th:if="${d.durationText != null}"><strong>Duur</strong>: <span th:text="${d.durationText}">45 min</span></span>
+                            <span th:if="${d.goalText != null}"><strong>Doel</strong>: <span th:text="${d.goalText}">halve marathon</span></span>
+                            <span><strong>Versies</strong>: <span th:text="${d.advisorVersion + ' · ' + d.loadVersion}">daily-advisor-v1 · load-v3</span></span>
+                        </div>
+                    </th:block>
+                </div>
+            </div>
+
+            <p class="note mb-2" th:if="${d.alternativeText != null}">
+                <strong>Alternatief bij vermoeidheid:</strong> <span th:text="${d.alternativeText}">Korte, zeer rustige duurloop of rust.</span>
+            </p>
+
+            <!--/* 1. Planned, recommended and done side by side, as they were at capture time */-->
+            <section class="card perf-section" id="vergelijking" aria-labelledby="h-vergelijking">
+                <div class="card-head">
+                    <h2 id="h-vergelijking">Gepland, aanbevolen en gedaan op deze dag</h2>
+                    <th:block th:replace="~{fragments :: badge('badge-calc', 'berekend', 'Drie aparte gegevens: je plan van toen, het advies van toen en de trainingen die op dat moment al binnen waren.')}"/>
+                </div>
+                <p class="lead">Deze drie hoeven niet overeen te komen. Het advies kijkt naar je herstel en belasting van die dag; een afwijking is geen fout.</p>
+                <div class="stat-grid">
+                    <div class="stat stat-text" th:classappend="${d.comparison.plannedCss}">
+                        <span class="label">Gepland</span>
+                        <span class="value" th:text="${d.comparison.planned}">Rustige duurloop (8,0 km)</span>
+                        <span class="stat-sub">Je eigen weekplanning bij de snapshot</span>
+                    </div>
+                    <div class="stat stat-text">
+                        <span class="label">Aanbevolen</span>
+                        <span class="value" th:text="${d.comparison.recommended}">Rustige duurloop · 8,0 km · 45 min</span>
+                        <span class="stat-sub">Wat de app die dag aanraadde</span>
+                    </div>
+                    <div class="stat stat-text" th:classappend="${d.comparison.doneCss}">
+                        <span class="label">Gedaan</span>
+                        <span class="value" th:text="${d.comparison.done}">Ochtendloop · 8,0 km · 44 min</span>
+                        <span class="stat-sub">Wat er op dat moment al binnen was</span>
+                    </div>
+                </div>
+                <p class="note mt-2" th:if="${d.planDiffers}">Het advies van die dag week af van je planning. Dat kwam door je herstel of je belasting van die dag, niet door een fout in je plan.</p>
+                <div class="table-wrap mt-2" th:if="${!d.comparison.completed.isEmpty()}">
+                    <table>
+                        <thead>
+                        <tr><th>Gedane training</th><th class="num">Afstand en duur</th><th>Status in de database</th></tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="c : ${d.comparison.completed}">
+                            <td>
+                                <a th:if="${c.found}" th:href="@{'/activity/' + ${c.id}}" th:text="${c.name}">Ochtendloop</a>
+                                <span th:unless="${c.found}" th:text="${c.name}">Training 7</span>
+                            </td>
+                            <td class="num" th:text="${c.detail}">8,0 km · 44 min</td>
+                            <td>
+                                <span class="badge badge-calc" th:if="${c.found}">gevonden</span>
+                                <span class="badge badge-calc" th:unless="${c.found}">niet meer beschikbaar</span>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p class="note-xs mt-2" th:if="${!d.comparison.completed.isEmpty()}">Een training die later uit de database verdween, blijft in de snapshot als verwijzing staan; de app verzint er geen gegevens bij.</p>
+            </section>
+
+            <!--/* 2. Why the advice was what it was */-->
+            <section class="card perf-section" id="waarom" aria-labelledby="h-waarom">
+                <div class="card-head">
+                    <h2 id="h-waarom">Waarom dit advies?</h2>
+                    <th:block th:replace="~{fragments :: badge('badge-calc', 'berekend', 'Elke regel komt uit een berekening op je eigen gegevens, zoals ze bij de snapshot bekend waren.')}"/>
+                </div>
+                <p class="lead">De bovenste regel besliste; de andere regels ondersteunen of nuanceren het advies. Deze tekst staat er zoals hij bij de snapshot was.</p>
+                <ul class="reason-list" th:unless="${d.reasons.isEmpty()}">
+                    <li th:each="r : ${d.reasons}" th:classappend="${r.css}">
+                        <span class="reason-title" th:text="${r.title}">Belasting</span>
+                        <span class="reason-detail" th:text="${r.detail}">-</span>
+                    </li>
+                </ul>
+                <p class="note" th:if="${d.reasons.isEmpty()}">Nog te weinig gegevens om dit advies te onderbouwen.</p>
+                <p class="note-xs mt-2">Algoritmeversie dagadvies <span th:text="${d.advisorVersion}">daily-advisor-v1</span>; belasting <span th:text="${d.loadVersion}">load-v3</span>.</p>
+            </section>
+
+            <!--/* 3. Input context with provenance */-->
+            <section class="card perf-section" id="invoer" aria-labelledby="h-invoer">
+                <div class="card-head">
+                    <h2 id="h-invoer">Waarop het advies rustte</h2>
+                    <th:block th:replace="~{fragments :: badge('badge-calc', 'gemengd', 'Elke waarde draagt een eigen herkomst: gemeten, berekend, app-schatting of onbeschikbaar.')}"/>
+                </div>
+                <p class="lead">Dit wist de app bij het maken van de snapshot. Ontbrekende waarden staan er als onbeschikbaar; ze zijn nooit als nul geteld.</p>
+
+                <h3>Belasting</h3>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Waarde</th><th>Wat het was</th><th>Herkomst</th><th>Bron</th></tr></thead>
+                        <tbody>
+                        <tr th:each="f : ${d.loadFacts}">
+                            <td th:text="${f.label}">Acute belasting</td>
+                            <td th:text="${f.value}">510,0</td>
+                            <td><th:block th:replace="~{fragments :: badge(${f.badge.css}, ${f.badge.text}, ${f.badge.help})}"/></td>
+                            <td class="note-xs" th:text="${f.note}">-</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <h3 class="mt-2">Herstel</h3>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Waarde</th><th>Wat het was</th><th>Herkomst</th><th>Bron</th></tr></thead>
+                        <tbody>
+                        <tr th:each="f : ${d.recoveryFacts}">
+                            <td th:text="${f.label}">Afwijkende herstelwaarden</td>
+                            <td th:text="${f.value}">1 waarde</td>
+                            <td><th:block th:replace="~{fragments :: badge(${f.badge.css}, ${f.badge.text}, ${f.badge.help})}"/></td>
+                            <td class="note-xs" th:text="${f.note}">-</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <h4 class="mt-2">Klaar voor welke training?</h4>
+                <div class="table-wrap" th:if="${!d.readiness.isEmpty()}">
+                    <table>
+                        <thead><tr><th>Soort training</th><th>Oordeel</th><th>Tegensignalen</th></tr></thead>
+                        <tbody>
+                        <tr th:each="r : ${d.readiness}">
+                            <td th:text="${r.label}">Rustig</td>
+                            <td th:text="${r.level}">Geen tegensignalen</td>
+                            <td th:text="${r.against}">geen tegensignalen</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p class="note" th:if="${d.readiness.isEmpty()}">Geen klaarheidsberekening in deze snapshot.</p>
+
+                <h3 class="mt-2">Profiel en zones</h3>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Parameter</th><th>Waarde</th><th>Herkomst</th><th>Notitie</th></tr></thead>
+                        <tbody>
+                        <tr th:each="f : ${d.physiologyFacts}">
+                            <td th:text="${f.label}">Maximale hartslag</td>
+                            <td th:text="${f.value}">184,0 bpm</td>
+                            <td><th:block th:replace="~{fragments :: badge(${f.badge.css}, ${f.badge.text}, ${f.badge.help})}"/></td>
+                            <td class="note-xs" th:text="${f.note}">-</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <h3 class="mt-2">Planning</h3>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Wanneer</th><th>Wat was gepland</th><th>Herkomst</th><th>Bron</th></tr></thead>
+                        <tbody>
+                        <tr th:each="f : ${d.planFacts}">
+                            <td th:text="${f.label}">Gepland voor deze dag</td>
+                            <td th:text="${f.value}">Rustige duurloop (8,0 km)</td>
+                            <td><th:block th:replace="~{fragments :: badge(${f.badge.css}, ${f.badge.text}, ${f.badge.help})}"/></td>
+                            <td class="note-xs" th:text="${f.note}">-</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <h3 class="mt-2">Pijnjournaal</h3>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Waarde</th><th>Wat het was</th><th>Herkomst</th><th>Bron</th></tr></thead>
+                        <tbody>
+                        <tr th:each="f : ${d.painFacts}">
+                            <td th:text="${f.label}">Pijnmelding</td>
+                            <td th:text="${f.value}">onbekend</td>
+                            <td><th:block th:replace="~{fragments :: badge(${f.badge.css}, ${f.badge.text}, ${f.badge.help})}"/></td>
+                            <td class="note-xs" th:text="${f.note}">-</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <div th:replace="~{fragments :: limits(${d.warnings}, null)}"/>
+
+            <!--/* 4. All stored days, newest first */-->
+            <section class="card perf-section" id="dagen" aria-labelledby="h-dagen">
+                <div class="card-head">
+                    <h2 id="h-dagen">Bewaarde dagen</h2>
+                    <span class="badge badge-calc" th:text="${h.rows.size()} + (${h.rows.size()} == 1 ? ' snapshot' : ' snapshots')">3 snapshots</span>
+                </div>
+                <p class="lead">Nieuwste eerst. Klik op een datum om die snapshot te bekijken; een latere klik of een nieuw bezoek verandert niets aan een bewaarde dag.</p>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                        <tr><th>Datum</th><th>Aanbevolen</th><th>Gepland</th><th>Gedaan</th><th>Versies</th></tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="r : ${h.rows}">
+                            <td class="nowrap">
+                                <a th:href="@{/history(date=${r.iso})}" th:text="${r.dateText}">16 dec 2026</a>
+                                <span class="badge badge-est" th:if="${r.selected}">bekeken</span>
+                                <div class="note-xs" th:text="${r.dateLong}">woensdag 16 december 2026</div>
+                            </td>
+                            <td>
+                                <span th:text="${r.kind}">Rustige duurloop</span>
+                                <div class="note-xs" th:if="${r.recommendation != r.kind}" th:text="${r.recommendation}">-</div>
+                            </td>
+                            <td th:text="${r.planned}">Rustige duurloop (8,0 km)</td>
+                            <td th:text="${r.done}">Ochtendloop · 8,0 km · 44 min</td>
+                            <td class="note-xs">
+                                <span th:text="${r.advisorVersion}">daily-advisor-v1</span><br>
+                                <span th:text="${r.loadVersion}">load-v3</span>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!--/* 5. Method: how the history works, folded away */-->
+            <details class="explain card" id="uitleg">
+                <summary>Hoe de historiek werkt</summary>
+                <div>
+                    <p th:each="m : ${d.method}" th:text="${m}">-</p>
+                </div>
+            </details>
+        </div>
+    </th:block>
+</th:block>
+</html>
