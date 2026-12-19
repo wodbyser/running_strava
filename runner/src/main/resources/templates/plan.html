@@ -105,100 +105,24 @@
                     <span class="pill" th:classappend="${d.statusCss}" th:text="${d.status.label}">gepland</span>
                 </div>
 
-                <div class="day-fields">
-                    <div class="filter-group">
-                        <label th:for="'kind-' + ${d.iso}">Training</label>
-                        <select th:id="'kind-' + ${d.iso}" name="kind" data-plan-kind>
-                            <option value="" th:selected="${!d.hasPlan}">&mdash; geen plan &mdash;</option>
-                            <option th:each="k : ${v.kinds}" th:value="${k.first}" th:text="${k.second}"
-                                    th:selected="${d.planName == k.first}">Interval</option>
-                        </select>
-                    </div>
-
-                    <div class="filter-group">
-                        <label th:for="'km-' + ${d.iso}">Totale afstand (km)</label>
-                        <input type="number" step="0.1" min="0.1" max="200" inputmode="decimal"
-                               th:id="'km-' + ${d.iso}" name="km" th:value="${d.km}" placeholder="bv. 8" data-plan-distance>
-                    </div>
-                </div>
-
-                <div class="filter-group" data-plan-simple>
-                    <label th:for="'paceFast-' + ${d.iso}">Tempo (min/km)</label>
-                    <div class="pace-band">
-                        <input type="text" inputmode="decimal" maxlength="8" name="paceFast"
-                               th:id="'paceFast-' + ${d.iso}" th:value="${d.paceFast}"
-                               placeholder="van 4:00" aria-label="Snelste tempo in minuten per kilometer" data-plan-pace>
-                        <span class="unit">&ndash;</span>
-                        <input type="text" inputmode="decimal" maxlength="8" name="paceSlow"
-                               th:value="${d.paceSlow}" placeholder="tot 4:20"
-                               aria-label="Rustigste tempo in minuten per kilometer" data-plan-pace>
-                    </div>
-                </div>
-
-                <div class="day-extra" data-plan-extra>
-                    <div class="day-pair">
-                        <div class="filter-group">
-                            <label th:for="'form-' + ${d.iso}">Soort</label>
-                            <select th:id="'form-' + ${d.iso}" name="form" data-plan-form>
-                                <option value="" th:selected="${d.form == ''}">&mdash; nog niet gekozen &mdash;</option>
-                                <optgroup label="Intervallen" data-plan-group="INTERVAL">
-                                    <option th:each="f : ${v.intervalForms}" th:value="${f.name}" th:text="${f.label}"
-                                            th:selected="${d.form == f.name}">Korte intervallen</option>
-                                </optgroup>
-                                <optgroup label="Tempo" data-plan-group="TEMPO">
-                                    <option th:each="f : ${v.tempoForms}" th:value="${f.name}" th:text="${f.label}"
-                                            th:selected="${d.form == f.name}">Duurtempo</option>
-                                </optgroup>
-                            </select>
+                <!--/* The compact overview: what is planned, live from the fields below; the editor stays folded away. */-->
+                <div class="day-summary">
+                    <p class="day-summary-title">
+                        <span class="kind-dot" data-plan-kind-dot th:classappend="${d.kindCss}" aria-hidden="true"></span>
+                        <span data-plan-title th:text="${d.planTitle}">Interval</span>
+                    </p>
+                    <p class="day-summary-meta" data-plan-meta th:text="${d.planMeta}">10,0 km · middellange intervallen</p>
+                    <div class="day-facts" data-plan-facts
+                         th:hidden="${d.structure == null and d.estimate == null and (d.isRest or !d.hasPlan)}">
+                        <p class="day-structure" data-plan-summary th:text="${d.structure}" th:hidden="${d.structure == null}"></p>
+                        <div class="day-load" th:if="${d.estimate != null}">
+                            <span th:text="${d.estimate}">&asymp; 42 punten</span>
+                            <th:block th:replace="~{fragments :: badge('badge-est', 'schatting', 'Geschat uit je eigen vergelijkbare trainingen.')}"/>
                         </div>
-
-                        <div class="filter-group">
-                            <label th:for="'tpl-' + ${d.iso}">Voorbeeld als start</label>
-                            <select th:id="'tpl-' + ${d.iso}" data-plan-template>
-                                <option value="">&mdash; kies een voorbeeld &mdash;</option>
-                                <option value="6x400">6 &times; 400 m</option>
-                                <option value="5x1000">5 &times; 1 km</option>
-                                <option value="3x2000">3 &times; 2 km</option>
-                                <option value="pyramid">Piramide 200-400-600-800-600-400-200</option>
-                                <option value="ladder">Ladder 400-800-1200</option>
-                                <option value="mixed">400 en 800 afwisselend, 4 keer</option>
-                                <option value="progressive">Progressief: 3 km, 2 km, 1 km</option>
-                                <option value="onoff">Wisseltempo: 3 &times; (1 km rustig + 1 km snel)</option>
-                                <option value="onoff2">Wisseltempo: 4 &times; (2 km rustig + 1 km snel)</option>
-                            </select>
+                        <div class="day-load day-load--none" th:if="${d.hasPlan and !d.isRest and d.estimate == null}">
+                            Nog niet te schatten
                         </div>
                     </div>
-
-                    <div class="steps" data-plan-steps>
-                        <p class="field-label">Stappen</p>
-                        <div class="steps-list" data-plan-step-list></div>
-                        <button type="button" class="btn btn-secondary btn-sm" data-plan-add-step>+ Stap toevoegen</button>
-                        <p class="field-hint">Herhalingen &times; afstand, tempo en pauze in seconden. Voor wisseltempo maak je twee stappen en vul je hieronder in hoe vaak het blok herhaalt.</p>
-                    </div>
-                    <input type="hidden" name="steps" th:value="${d.steps}" data-plan-steps-value>
-
-                    <div class="filter-group day-half">
-                        <label th:for="'blockRepeat-' + ${d.iso}">Herhaal het hele blok (keer)</label>
-                        <input type="number" min="1" max="50" inputmode="numeric"
-                               th:id="'blockRepeat-' + ${d.iso}" name="blockRepeat" th:value="${d.blockRepeat}"
-                               placeholder="1 = niet herhalen" data-plan-block>
-                    </div>
-                </div>
-
-                <div class="filter-group">
-                    <label th:for="'note-' + ${d.iso}">Notitie</label>
-                    <input type="text" maxlength="200" th:id="'note-' + ${d.iso}" name="note"
-                           th:value="${d.note}" placeholder="bv. 6 &times; 800 m">
-                </div>
-
-                <p class="day-structure" data-plan-summary th:text="${d.structure}"></p>
-
-                <div class="day-load" th:if="${d.estimate != null}">
-                    <span th:text="${d.estimate}">&asymp; 42 punten</span>
-                    <th:block th:replace="~{fragments :: badge('badge-est', 'schatting', 'Geschat uit je eigen vergelijkbare trainingen.')}"/>
-                </div>
-                <div class="day-load day-load--none" th:if="${d.hasPlan and !d.isRest and d.estimate == null}">
-                    Belasting nog niet te schatten
                 </div>
 
                 <div class="day-done">
@@ -208,6 +132,100 @@
                         <span class="note-xs" th:text="${r.meta}">10.0 km &middot; rustig</span>
                     </a>
                 </div>
+
+                <details class="day-details">
+                    <summary><span class="when-closed">Details tonen</span><span class="when-open">Details verbergen</span></summary>
+
+                    <div class="day-body">
+                        <div class="day-fields">
+                            <div class="filter-group">
+                                <label th:for="'kind-' + ${d.iso}">Training</label>
+                                <select th:id="'kind-' + ${d.iso}" name="kind" data-plan-kind>
+                                    <option value="" th:selected="${!d.hasPlan}">&mdash; geen plan &mdash;</option>
+                                    <option th:each="k : ${v.kinds}" th:value="${k.first}" th:text="${k.second}"
+                                            th:selected="${d.planName == k.first}">Interval</option>
+                                </select>
+                            </div>
+
+                            <div class="filter-group">
+                                <label th:for="'km-' + ${d.iso}">Totale afstand (km)</label>
+                                <input type="number" step="0.1" min="0.1" max="200" inputmode="decimal"
+                                       th:id="'km-' + ${d.iso}" name="km" th:value="${d.km}" placeholder="bv. 8" data-plan-distance>
+                            </div>
+                        </div>
+
+                        <div class="filter-group" data-plan-simple>
+                            <label th:for="'paceFast-' + ${d.iso}">Tempo (min/km)</label>
+                            <div class="pace-band">
+                                <input type="text" inputmode="decimal" maxlength="8" name="paceFast"
+                                       th:id="'paceFast-' + ${d.iso}" th:value="${d.paceFast}"
+                                       placeholder="van 4:00" aria-label="Snelste tempo in minuten per kilometer" data-plan-pace>
+                                <span class="unit">&ndash;</span>
+                                <input type="text" inputmode="decimal" maxlength="8" name="paceSlow"
+                                       th:value="${d.paceSlow}" placeholder="tot 4:20"
+                                       aria-label="Rustigste tempo in minuten per kilometer" data-plan-pace>
+                            </div>
+                        </div>
+
+                        <div class="day-extra" data-plan-extra>
+                            <div class="day-pair">
+                                <div class="filter-group">
+                                    <label th:for="'form-' + ${d.iso}">Soort</label>
+                                    <select th:id="'form-' + ${d.iso}" name="form" data-plan-form>
+                                        <option value="" th:selected="${d.form == ''}">&mdash; nog niet gekozen &mdash;</option>
+                                        <optgroup label="Intervallen" data-plan-group="INTERVAL">
+                                            <option th:each="f : ${v.intervalForms}" th:value="${f.name}" th:text="${f.label}"
+                                                    th:attr="data-short=${f.shortLabel}"
+                                                    th:selected="${d.form == f.name}">Korte intervallen</option>
+                                        </optgroup>
+                                        <optgroup label="Tempo" data-plan-group="TEMPO">
+                                            <option th:each="f : ${v.tempoForms}" th:value="${f.name}" th:text="${f.label}"
+                                                    th:attr="data-short=${f.shortLabel}"
+                                                    th:selected="${d.form == f.name}">Duurtempo</option>
+                                        </optgroup>
+                                    </select>
+                                </div>
+
+                                <div class="filter-group">
+                                    <label th:for="'tpl-' + ${d.iso}">Voorbeeld als start</label>
+                                    <select th:id="'tpl-' + ${d.iso}" data-plan-template>
+                                        <option value="">&mdash; kies een voorbeeld &mdash;</option>
+                                        <option value="6x400">6 &times; 400 m</option>
+                                        <option value="5x1000">5 &times; 1 km</option>
+                                        <option value="3x2000">3 &times; 2 km</option>
+                                        <option value="pyramid">Piramide 200-400-600-800-600-400-200</option>
+                                        <option value="ladder">Ladder 400-800-1200</option>
+                                        <option value="mixed">400 en 800 afwisselend, 4 keer</option>
+                                        <option value="progressive">Progressief: 3 km, 2 km, 1 km</option>
+                                        <option value="onoff">Wisseltempo: 3 &times; (1 km rustig + 1 km snel)</option>
+                                        <option value="onoff2">Wisseltempo: 4 &times; (2 km rustig + 1 km snel)</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="steps" data-plan-steps>
+                                <p class="field-label">Stappen</p>
+                                <div class="steps-list" data-plan-step-list></div>
+                                <button type="button" class="btn btn-secondary btn-sm" data-plan-add-step>+ Stap toevoegen</button>
+                                <p class="field-hint">Herhalingen &times; afstand, tempo en pauze in seconden. Voor wisseltempo maak je twee stappen en vul je hieronder in hoe vaak het blok herhaalt.</p>
+                            </div>
+                            <input type="hidden" name="steps" th:value="${d.steps}" data-plan-steps-value>
+
+                            <div class="filter-group day-half">
+                                <label th:for="'blockRepeat-' + ${d.iso}">Herhaal het hele blok (keer)</label>
+                                <input type="number" min="1" max="50" inputmode="numeric"
+                                       th:id="'blockRepeat-' + ${d.iso}" name="blockRepeat" th:value="${d.blockRepeat}"
+                                       placeholder="1 = niet herhalen" data-plan-block>
+                            </div>
+                        </div>
+
+                        <div class="filter-group">
+                            <label th:for="'note-' + ${d.iso}">Notitie</label>
+                            <input type="text" maxlength="200" th:id="'note-' + ${d.iso}" name="note"
+                                   th:value="${d.note}" placeholder="bv. 6 &times; 800 m">
+                        </div>
+                    </div>
+                </details>
             </div>
         </div>
 
@@ -395,6 +413,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 var extra = card.querySelector('[data-plan-extra]');
                 var form = card.querySelector('[data-plan-form]');
                 var summary = card.querySelector('[data-plan-summary]');
+                var titleEl = card.querySelector('[data-plan-title]');
+                var metaEl = card.querySelector('[data-plan-meta]');
+                var dotEl = card.querySelector('[data-plan-kind-dot]');
+                var factsEl = card.querySelector('[data-plan-facts]');
+                var loadEl = factsEl ? factsEl.querySelector('.day-load') : null;
                 var km = card.querySelector('[data-plan-distance]');
                 var paces = card.querySelectorAll('[data-plan-pace]');
                 var simple = card.querySelector('[data-plan-simple]');
@@ -403,6 +426,10 @@ document.addEventListener('DOMContentLoaded', function () {
                 var block = card.querySelector('[data-plan-block]');
                 var template = card.querySelector('[data-plan-template]');
                 var add = card.querySelector('[data-plan-add-step]');
+                var KIND_CSS = {
+                    EASY: 'k-easy', RECOVERY: 'k-easy', LONG: 'k-long', TEMPO: 'k-tempo',
+                    INTERVAL: 'k-interval', RACE: 'k-race', REST: 'k-rest'
+                };
 
                 function structured() {
                     return STRUCTURED.indexOf(select.value) >= 0;
@@ -456,35 +483,66 @@ document.addEventListener('DOMContentLoaded', function () {
                     });
                 }
 
-                function writeSummary() {
-                    if (!summary) return;
-                    if (select.value === 'REST' || select.value === '') {
-                        summary.textContent = '';
-                        return;
-                    }
+                function kmText() {
+                    var raw = km ? km.value.trim().replace(',', '.') : '';
+                    var value = parseFloat(raw);
+                    return raw && !isNaN(value) && value > 0 ? RC.numFixed(value, 1) + ' km' : '';
+                }
+
+                function kindLabel() {
+                    if (select.value === '') return 'Geen plan';
+                    var option = select.options[select.selectedIndex];
+                    return option ? option.text : '';
+                }
+
+                // The same line the server builds: "10,0 km · middellange intervallen" or "10,0 km · 4:10–4:20/km".
+                function metaText() {
+                    if (select.value === '') return 'Nog niets gepland';
+                    if (select.value === 'REST') return 'Bewust niet lopen';
                     var parts = [];
-                    var formOption = form && form.selectedIndex > 0 ? form.options[form.selectedIndex] : null;
-                    if (structured() && formOption && formOption.value) parts.push(formOption.text.toLowerCase());
+                    var distance = kmText();
+                    if (distance) parts.push(distance);
                     if (structured()) {
-                        var steps = readRows().filter(function (r) { return r.meters !== '' && parseFloat(r.meters) > 0; }).map(function (r) {
-                            var reps = parseInt(r.reps, 10) || 1;
-                            var text = (reps > 1 ? reps + ' × ' : '') + meters(parseFloat(r.meters));
-                            var range = paceRange(r.fast, r.slow);
-                            if (range) text += ' aan ' + range + '/km';
-                            var rest = recoverySeconds(r.rest);
-                            if (rest && rest > 0) text += ', pauze ' + duration(rest);
-                            return text;
-                        });
-                        if (steps.length) {
-                            var repeat = parseInt(block && block.value, 10) || 1;
-                            var body = steps.join(' + ');
-                            parts.push(repeat > 1 ? repeat + ' × (' + body + ')' : body);
-                        }
+                        var option = form && form.selectedIndex > 0 ? form.options[form.selectedIndex] : null;
+                        if (option && option.value) parts.push((option.getAttribute('data-short') || option.text).toLowerCase());
                     } else {
                         var range = paceRange(paces[0] && paces[0].value, paces[1] && paces[1].value);
                         if (range) parts.push(range + '/km');
                     }
-                    summary.textContent = parts.join(' · ');
+                    return parts.length ? parts.join(' · ') : 'Nog geen afstand of tempo';
+                }
+
+                // Only the steps for interval and tempo; the form label is already in the meta line.
+                function structureText() {
+                    if (select.value === '' || select.value === 'REST' || !structured()) return '';
+                    var steps = readRows().filter(function (r) { return r.meters !== '' && parseFloat(r.meters) > 0; }).map(function (r) {
+                        var reps = parseInt(r.reps, 10) || 1;
+                        var text = (reps > 1 ? reps + ' × ' : '') + meters(parseFloat(r.meters));
+                        var range = paceRange(r.fast, r.slow);
+                        if (range) text += ' aan ' + range + '/km';
+                        var rest = recoverySeconds(r.rest);
+                        if (rest && rest > 0) text += ', pauze ' + duration(rest);
+                        return text;
+                    });
+                    if (!steps.length) return '';
+                    var repeat = parseInt(block && block.value, 10) || 1;
+                    var body = steps.join(' + ');
+                    return repeat > 1 ? repeat + ' × (' + body + ')' : body;
+                }
+
+                function writeSummary() {
+                    if (titleEl) titleEl.textContent = kindLabel();
+                    if (metaEl) metaEl.textContent = metaText();
+                    if (dotEl) dotEl.className = 'kind-dot ' + (KIND_CSS[select.value] || 'k-none');
+                    var structure = structureText();
+                    if (summary) {
+                        summary.textContent = structure;
+                        summary.hidden = !structure;
+                    }
+                    // The estimate is stored per plan, so it only makes sense once a training is planned.
+                    var hasPlan = select.value !== '' && select.value !== 'REST';
+                    if (loadEl) loadEl.hidden = !hasPlan;
+                    if (factsEl) factsEl.hidden = !structure && !(loadEl && !loadEl.hidden);
                 }
 
                 function sync(userChange) {
@@ -552,9 +610,13 @@ document.addEventListener('DOMContentLoaded', function () {
                 };
             });
 
-            // A rejected save reloads the page; keep what was typed so nothing has to be filled in again.
+            // A rejected save reloads the page: open the editor and keep what was typed, so nothing is lost.
             var planForm = document.getElementById('dagen');
             var draftKey = 'plan-draft:' + (planForm.querySelector('[name="week"]') || {}).value;
+            var saveFailed = document.querySelector('.plan-save-status.is-error, .flash-error');
+            if (saveFailed) {
+                planForm.querySelectorAll('.day-details').forEach(function (details) { details.open = true; });
+            }
             function markDirty() { planForm.classList.add('is-dirty'); }
             planForm.addEventListener('input', markDirty);
             planForm.addEventListener('change', markDirty);
@@ -568,8 +630,7 @@ document.addEventListener('DOMContentLoaded', function () {
             });
             try {
                 var saved = sessionStorage.getItem(draftKey);
-                var failed = document.querySelector('.plan-save-status.is-error, .flash-error');
-                if (saved && failed) {
+                if (saved && saveFailed) {
                     var days = JSON.parse(saved);
                     planForm.querySelectorAll('.day-card').forEach(function (c, i) {
                         if (days[i] && c.planRestore) c.planRestore(days[i]);

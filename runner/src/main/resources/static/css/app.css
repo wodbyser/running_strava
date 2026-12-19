@@ -874,15 +874,15 @@ tr[hidden] { display: none; }
 details.explain { margin-top: var(--sp-4); font-size: var(--fs-sm); color: var(--ink-2); }
 details.explain summary { cursor: pointer; font-weight: 600; min-height: 36px; display: flex; align-items: center; }
 /* Disclosures show a chevron that turns when they open, so a folded section never reads as a plain heading. */
-details.explain > summary, details.more > summary, details.picker > summary { list-style: none; gap: 9px; }
-details.explain > summary::-webkit-details-marker, details.more > summary::-webkit-details-marker, details.picker > summary::-webkit-details-marker { display: none; }
-details.explain > summary::before, details.more > summary::before, details.picker > summary::before {
+details.explain > summary, details.more > summary, details.picker > summary, details.day-details > summary { list-style: none; gap: 9px; }
+details.explain > summary::-webkit-details-marker, details.more > summary::-webkit-details-marker, details.picker > summary::-webkit-details-marker, details.day-details > summary::-webkit-details-marker { display: none; }
+details.explain > summary::before, details.more > summary::before, details.picker > summary::before, details.day-details > summary::before {
     content: ""; flex: none; width: 6px; height: 6px; margin-left: 2px;
     border-right: 1.75px solid currentColor; border-bottom: 1.75px solid currentColor;
     transform: rotate(-45deg); opacity: 0.7; transition: transform 0.16s ease;
 }
-details.explain[open] > summary::before, details.more[open] > summary::before, details.picker[open] > summary::before { transform: rotate(45deg); }
-details.explain > summary:hover, details.more > summary:hover, details.picker > summary:hover { text-decoration: underline; text-underline-offset: 3px; }
+details.explain[open] > summary::before, details.more[open] > summary::before, details.picker[open] > summary::before, details.day-details[open] > summary::before { transform: rotate(45deg); }
+details.explain > summary:hover, details.more > summary:hover, details.picker > summary:hover, details.day-details > summary:hover { text-decoration: underline; text-underline-offset: 3px; }
 details.explain > div { margin-top: var(--sp-2); padding: var(--sp-4); background: var(--surface-2); border-radius: var(--radius-sm); }
 details.explain > div p + p { margin-top: var(--sp-3); }
 
@@ -2046,16 +2046,37 @@ a.duel-race:hover { color: var(--accent); text-decoration: underline; }
 .day-card .step-remove:focus-visible { outline: none; box-shadow: var(--focus); }
 .day-card .steps .field-hint { margin-top: -1px; }
 .day-card .steps .btn-secondary { align-self: flex-start; }
-.day-structure { margin: 0; font-size: var(--fs-xs); color: var(--ink-2); }
-.day-structure:not(:empty) { padding: var(--sp-2) var(--sp-3); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-xs); }
-.day-structure:empty { display: none; }
+/* The compact overview above the folded editor: kind, meta and the plan's own numbers. */
+.day-summary { display: flex; flex-direction: column; gap: var(--sp-1); }
+.day-summary-title {
+    display: flex; align-items: center; gap: var(--sp-2); margin: 0;
+    font-family: var(--font-display); font-size: var(--fs-lg); font-weight: 600; line-height: 1.2; color: var(--ink);
+}
+.day-summary-title .kind-dot { width: 0.6rem; height: 0.6rem; }
+.day-summary-meta { margin: 0; font-size: var(--fs-sm); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.day-facts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-4); margin-top: var(--sp-1); }
+.day-facts[hidden] { display: none; }
+.day-structure { flex: 1 1 14rem; min-width: 0; margin: 0; font-size: var(--fs-sm); color: var(--ink); font-variant-numeric: tabular-nums; }
+.day-structure[hidden], .day-structure:empty { display: none; }
 .day-load {
     display: flex; align-items: center; gap: var(--sp-1) var(--sp-2); flex-wrap: wrap;
-    font-size: var(--fs-xs); font-weight: 500; color: var(--ink-2);
+    font-size: var(--fs-xs); font-weight: 500; color: var(--ink-2); font-variant-numeric: tabular-nums;
 }
+.day-load[hidden] { display: none; }
+.day-facts .day-load { margin-left: auto; }
+.day-structure[hidden] + .day-load { margin-left: 0; }
 .day-load--none { color: var(--muted); font-weight: 400; font-style: italic; }
+/* The editor sits folded under the overview; the field order inside is unchanged. */
+details.day-details { border-top: 1px solid var(--line); }
+details.day-details > summary {
+    cursor: pointer; display: flex; align-items: center; min-height: 36px;
+    font-size: var(--fs-xs); font-weight: 600; color: var(--ink-2);
+}
+details.day-details:not([open]) .when-open { display: none; }
+details.day-details[open] .when-closed { display: none; }
+.day-body { display: flex; flex-direction: column; gap: var(--sp-3); padding-top: var(--sp-2); }
 .day-done {
-    display: flex; flex-direction: column; gap: 2px; margin-top: auto; padding-top: var(--sp-3);
+    display: flex; flex-direction: column; gap: 2px; padding-top: var(--sp-3);
     border-top: 1px solid var(--line); font-size: var(--fs-xs); color: var(--muted);
 }
 .day-done-label { font-weight: 600; color: var(--ink-2); font-size: var(--fs-xs); }
@@ -2112,6 +2133,7 @@ form.is-dirty .plan-dirty { display: inline-flex; }
     .week-stepper a { width: 44px; height: 44px; }
     .week-stepper-label { flex: 1 1 auto; text-align: center; }
     .day-run { min-height: 44px; }
+    details.day-details > summary { min-height: 44px; }
     .day-card { padding: var(--sp-3); }
     .day-fields, .day-pair { grid-template-columns: 1fr; }
     .day-card .day-half { width: 100%; }

@@ -123,7 +123,8 @@ class PlanControllerTest @Autowired constructor(
 
         val html = mvc.perform(get("/plan?week=$monday")).andExpect(status().isOk)
             .andReturn().response.contentAsString
-        assertTrue(html.contains("korte intervallen · 6 × 800 m aan 3:50–4:10/km, pauze 90 s"))
+        assertTrue(html.contains("10,0 km · korte intervallen"))
+        assertTrue(html.contains("6 × 800 m aan 3:50–4:10/km, pauze 90 s"))
         assertTrue(html.contains("value=\"INTERVAL_SHORT\""))
         assertTrue(html.contains("selected=\"selected\""))
         assertTrue(html.contains("value=\"6|800|3:50|4:10|90\""))

@@ -35,7 +35,7 @@ data class WeeklyPlanTile(
 data class WeeklyPlanRun(val id: Long, val name: String, val meta: String)
 
 /** One option in the "soort training" dropdown of the plan form. [kind] is the enum name of the planned kind it fits. */
-data class WeeklyPlanFormOption(val name: String, val label: String, val kind: String)
+data class WeeklyPlanFormOption(val name: String, val label: String, val kind: String, val shortLabel: String)
 
 data class WeeklyPlanDay(
     val iso: String,
@@ -46,6 +46,9 @@ data class WeeklyPlanDay(
     val hasPlan: Boolean,
     val isRest: Boolean,
     val planName: String,
+    val planTitle: String,
+    val planMeta: String,
+    val kindCss: String,
     val km: String,
     val note: String,
     val estimate: String?,
@@ -376,6 +379,24 @@ object PlanPageBuilder {
             day.date == today -> "Nog niets vandaag"
             else -> "Nog te komen"
         }
+        val planTitle = plan?.kind?.label ?: "Geen plan"
+        val planMeta = when {
+            plan == null -> "Nog niets gepland"
+            plan.kind.isRest -> "Bewust niet lopen"
+            else -> listOfNotNull(
+                plan.distanceKm?.let { Format.decimal(it, 1, unit = "km") },
+                plan.form?.let { PlanDescription.label(plan) } ?: PlanDescription.paceText(plan),
+            ).joinToString(" · ").ifEmpty { "Nog geen afstand of tempo" }
+        }
+        val kindCss = when (plan?.kind) {
+            PlannedKind.EASY, PlannedKind.RECOVERY -> "k-easy"
+            PlannedKind.LONG -> "k-long"
+            PlannedKind.TEMPO -> "k-tempo"
+            PlannedKind.INTERVAL -> "k-interval"
+            PlannedKind.RACE -> "k-race"
+            PlannedKind.REST -> "k-rest"
+            PlannedKind.OTHER, null -> "k-none"
+        }
         return WeeklyPlanDay(
             iso = day.date.toString(),
             dayName = PerfDates.dayLong(day.date).substringBefore(' '),
@@ -385,6 +406,9 @@ object PlanPageBuilder {
             hasPlan = plan != null,
             isRest = plan?.kind?.isRest == true,
             planName = plan?.kind?.name ?: "",
+            planTitle = planTitle,
+            planMeta = planMeta,
+            kindCss = kindCss,
             // An <input type="number"> only accepts a dot; the Dutch comma would show an empty field.
             km = plan?.distanceKm?.let { "%.1f".format(java.util.Locale.ROOT, it).removeSuffix(".0") } ?: "",
             note = plan?.note ?: "",
@@ -408,14 +432,15 @@ object PlanPageBuilder {
             // A single target (or an old row with only a target) fills the fast field; the slow field stays empty so
             // the form does not suggest a band of two equal paces.
             paceSlow = PlanTargetPace.format(plan?.paceSlowSecondsPerKm) ?: "",
-            structure = plan?.takeUnless { it.kind.isRest }?.let { p ->
-                if (p.form != null) PlanDescription.full(p) else PlanDescription.details(p)
-            },
+            // The structure only (steps), without the form label: the overview shows that label next to the distance.
+            structure = plan?.takeUnless { it.kind.isRest }
+                ?.takeIf { it.form != null || it.steps.isNotEmpty() }
+                ?.let { PlanDescription.details(it) },
         )
     }
 
     private fun formOptions(kind: PlannedKind): List<WeeklyPlanFormOption> =
-        PlannedForm.of(kind).map { WeeklyPlanFormOption(it.name, it.label, kind.name) }
+        PlannedForm.of(kind).map { WeeklyPlanFormOption(it.name, it.label, kind.name, it.shortLabel) }
 
     private fun runView(s: LoadSession) = WeeklyPlanRun(
         id = s.id,
