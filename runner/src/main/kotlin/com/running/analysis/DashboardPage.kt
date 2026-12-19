@@ -18,7 +18,6 @@ import com.running.strava.analysis.Format
 import com.running.strava.analysis.speedMs
 import com.running.strava.analysis.performance.FitnessView
 import com.running.strava.domain.Activity
-import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -31,23 +30,16 @@ import kotlin.math.roundToInt
 /** One narrow line above the header. Only shown when something needs action (improvement plan 3.1). */
 data class DashSignal(val text: String, val href: String, val cta: String)
 
-/** One polyline inside a sparkline. [points] is an SVG path ("x,y x,y"), [count] the number of points. */
-data class SparkSegment(val points: String, val css: String, val dotted: Boolean, val count: Int)
-
-/** A small trend line next to a tile. Server-rendered SVG: no chart library and no JavaScript. */
-data class Sparkline(val label: String, val segments: List<SparkSegment>) {
-    val hasData: Boolean get() = segments.any { it.count >= 2 }
-}
-
-/** One status tile: a word, a sub line and a sparkline. The link opens the page behind it with the same period. */
+/** One status tile: a word, a supporting fact, an explicit period and (for predictions) an estimate tag. */
 data class DashTile(
     val key: String,
     val label: String,
     val word: String,
-    val sub: String,
+    val stat: String?,
+    val period: String?,
+    val tag: String?,
     val tone: String,
     val href: String,
-    val spark: Sparkline?,
 )
 
 /** One day of the week strip: what was planned (hollow dot) and what was done (filled dot). */
@@ -66,11 +58,22 @@ data class DashWeekDay(
     val href: String,
 )
 
+/** Planned, completed and remaining kilometres of the week. Unknown distances are never summed as zero. */
+data class DashWeekTotals(
+    val done: String,
+    val planned: String?,
+    val remaining: String?,
+    /** Planned non-rest sessions on today or later that are not done yet; null when the week has no plan. */
+    val remainingSessions: Int?,
+    val progressPct: Int?,
+    val note: String?,
+)
+
 data class DashWeek(
     val title: String,
     val subtitle: String,
     val days: List<DashWeekDay>,
-    val kmLine: String,
+    val totals: DashWeekTotals,
     val openUrl: String,
     val prevUrl: String?,
     val nextUrl: String?,
@@ -96,6 +99,10 @@ data class DashRun(
 /** The hero of the dashboard: today's training. */
 data class DashboardHero(
     val kind: String,
+    /** Presentation status with the tone that belongs to it, e.g. Training aanbevolen · voorzichtig. */
+    val status: String,
+    /** Pill colour class matching the hero accent: is-ok, is-warn, is-alert or is-na. */
+    val statusCss: String,
     val css: String,
     val distance: String?,
     val duration: String?,
@@ -172,7 +179,7 @@ object DashboardPageBuilder {
             periodLabel = i.periodLabel,
             periodDescription = i.periodDescription,
             hero = hero(i),
-            tiles = tiles(i, i.range),
+            tiles = tiles(i),
             totals = totals(i.runs),
             week = week(i),
             lastRun = lastRun(i),
@@ -237,8 +244,28 @@ object DashboardPageBuilder {
             ?: p.reasons.firstOrNull()?.detail
             ?: p.lead
         val raceLine = if (p.goal != null && p.goalDays != null) "${p.goal} · ${p.goalDays}" else null
+        val advice = i.advice
+        val completed = advice?.rule == "training_al_gedaan"
+        val kind = if (completed) "Training voltooid" else p.kind
+        val baseStatus = when {
+            completed -> "Vandaag afgerond"
+            advice?.kind == AdviceKind.REST -> "Rustdag"
+            advice?.kind == AdviceKind.RECOVERY -> "Herstel"
+            advice?.kind == AdviceKind.RACE -> "Wedstrijddag"
+            else -> "Training aanbevolen"
+        }
+        // The status pill carries the same tone as the hero accent, so a cautionary advice never shows a green pill.
+        val (suffix, statusCss) = when (p.css) {
+            "hero-ok" -> "" to "is-ok"
+            "hero-warn" -> " · voorzichtig" to "is-warn"
+            "hero-alert" -> " · let op" to "is-alert"
+            else -> " · nog weinig data" to "is-na"
+        }
+        val status = baseStatus + suffix
         return DashboardHero(
-            kind = p.kind,
+            kind = kind,
+            status = status,
+            statusCss = statusCss,
             css = p.css,
             distance = p.distance,
             duration = p.duration,
@@ -250,16 +277,16 @@ object DashboardPageBuilder {
 
     // ------------------------------------------------------------------ tiles
 
-    private fun tiles(i: DashboardInput, range: com.running.strava.analysis.DateRange): List<DashTile> {
+    private fun tiles(i: DashboardInput): List<DashTile> {
         val out = mutableListOf<DashTile>()
-        recovery(i, range)?.let { out += it }
-        load(i, range)?.let { out += it }
+        recovery(i)?.let { out += it }
+        load(i)?.let { out += it }
         condition(i)?.let { out += it }
-        race(i, range)?.let { out += it }
+        race(i)?.let { out += it }
         return out
     }
 
-    private fun recovery(i: DashboardInput, range: com.running.strava.analysis.DateRange): DashTile {
+    private fun recovery(i: DashboardInput): DashTile {
         val series = i.snapshot?.series
         val sustained = if (series != null && series.hrv.isNotEmpty()) {
             HrvClassifier.sustained(series.hrv, series.hrvBalancedLow, series.hrvBalancedUpper, i.today)
@@ -273,26 +300,25 @@ object DashboardPageBuilder {
             SustainedDirection.INSUFFICIENT -> "geen data" to "tone-none"
         }
         val latest = series?.hrv?.get(i.today)?.roundToInt()
-        val sub = when {
-            latest != null -> "HRV vannacht $latest ms"
-            series?.hrv?.isNotEmpty() == true && series.hrv.keys.max() < i.today -> "geen HRV vannacht, laatste meting ${PerfDates.dayShort(series.hrv.keys.max())}"
-            else -> "nog geen HRV-metingen"
+        val (stat, period) = when {
+            latest != null -> "HRV $latest ms" to "vannacht"
+            series?.hrv?.isNotEmpty() == true && series.hrv.keys.max() < i.today ->
+                "geen meting vannacht" to "laatste ${PerfDates.dayShort(series.hrv.keys.max())}"
+            else -> "nog geen HRV-metingen" to null
         }
-        val values = series?.let { s ->
-            dayValues(range, s.hrv.keys.maxOrNull(), i.today) { d -> s.hrv[d] }
-        }.orEmpty()
         return DashTile(
             key = "herstel",
             label = "Herstel",
             word = word,
-            sub = sub,
+            stat = stat,
+            period = period,
+            tag = null,
             tone = tone,
             href = "/recovery${i.periodQuery}",
-            spark = sparkline("HRV per dag", listOf(values to "spark-a"), dotted = emptySet()),
         )
     }
 
-    private fun load(i: DashboardInput, range: com.running.strava.analysis.DateRange): DashTile {
+    private fun load(i: DashboardInput): DashTile {
         val o = i.snapshot?.overview
         val level = o?.acuteBand?.level ?: OwnLevel.UNKNOWN
         val (word, tone) = when (level) {
@@ -303,57 +329,50 @@ object DashboardPageBuilder {
         }
         val sum = o?.acute?.sum
         val diff = o?.differencePct
-        val sub = when {
-            sum == null -> "belasting nog niet te berekenen"
-            diff == null -> "${number(sum)} punten in ${o?.windows?.acuteDays ?: 7} dagen"
-            else -> "${number(sum)} punten, ${Format.percent(abs(diff), 0)} ${if (diff >= 0) "boven" else "onder"} je gemiddelde week"
+        val (stat, period) = when {
+            sum == null -> "nog niet te berekenen" to null
+            diff == null -> "${number(sum)} punten" to "in ${o?.windows?.acuteDays ?: 7} dagen"
+            else -> "${number(sum)} punten" to
+                "${Format.percent(abs(diff), 0)} ${if (diff >= 0) "boven" else "onder"} je gemiddelde week"
         }
-        val day = i.snapshot?.days.orEmpty()
-        val values = dayValues(range, day.minOfOrNull { it.date }, i.today) { d -> day.firstOrNull { it.date == d }?.trimp }
         return DashTile(
             key = "belasting",
             label = "Belasting",
             word = word,
-            sub = sub,
+            stat = stat,
+            period = period,
+            tag = null,
             tone = tone,
             href = "/load${i.periodQuery}",
-            spark = sparkline("Belasting per dag", listOf(values to "spark-a"), dotted = emptySet()),
         )
     }
 
     private fun condition(i: DashboardInput): DashTile? {
         val f = i.fitness
+        // Same wording as the condition page: a direction among the indicators, never a proven improvement.
         val (word, tone) = when {
             f == null || !f.hasSummary -> "geen data" to "tone-none"
-            f.favourable > 0 && f.unfavourable == 0 -> "verbetert" to "tone-good"
-            f.unfavourable > 0 && f.favourable == 0 -> "verslechtert" to "tone-bad"
-            else -> "stabiel" to "tone-neutral"
+            f.favourable > 0 && f.unfavourable == 0 -> "gunstige richting" to "tone-good"
+            f.unfavourable > 0 && f.favourable == 0 -> "ongunstige richting" to "tone-bad"
+            f.favourable > 0 && f.unfavourable > 0 -> "gemengd beeld" to "tone-neutral"
+            else -> "geen richting" to "tone-neutral"
         }
-        val sub = when {
-            f == null || !f.hasSummary -> "nog te weinig runs voor een trend"
-            else -> "${f.favourable} gunstig, ${f.unfavourable} ongunstig · ${i.trendDays} dagen"
-        }
-        if (i.monthly.isEmpty()) {
-            return DashTile("conditie", "Conditie", word, sub, tone, "/performance${i.periodQuery}", null)
-        }
-        val easy = i.monthly.map { it.easyEf }
-        val interval = i.monthly.map { it.intervalEf }
+        val summary = f != null && f.hasSummary
+        val stat = if (summary) "${f!!.favourable} gunstig, ${f!!.unfavourable} ongunstig" else "nog te weinig runs voor een trend"
+        val period = if (summary) "${i.trendDays} dagen · ${f!!.indicators.size} indicatoren" else null
         return DashTile(
             key = "conditie",
             label = "Conditie",
             word = word,
-            sub = sub,
+            stat = stat,
+            period = period,
+            tag = null,
             tone = tone,
             href = "/performance${i.periodQuery}#evolution",
-            spark = sparkline(
-                "Efficiëntie van rustige lopen en intervallen per maand",
-                listOf(easy to "spark-a", interval to "spark-b"),
-                dotted = setOf(1),
-            ),
         )
     }
 
-    private fun race(i: DashboardInput, range: com.running.strava.analysis.DateRange): DashTile? {
+    private fun race(i: DashboardInput): DashTile? {
         val goal = i.goal ?: return null
         val rows = i.predictions.filter { abs(it.distanceMeters - goal.distanceMeters) < 1.0 }.sortedBy { it.date }
         val latest = rows.lastOrNull()
@@ -365,18 +384,22 @@ object DashboardPageBuilder {
             else -> "$label · nog ${RaceFmt.days(days)}"
         }
         if (latest == null) {
-            return DashTile("wedstrijd", "Wedstrijd", "geen data", "$sub · open Wedstrijd voor een voorspelling", "tone-none", "/race${i.periodQuery}", null)
+            return DashTile(
+                "wedstrijd", "Wedstrijd", "geen data",
+                "$sub · open Wedstrijd voor een voorspelling", null, null,
+                "tone-none", "/race${i.periodQuery}",
+            )
         }
         val target = goal.targetSeconds?.let { " · doel ${RaceFmt.time(it.toDouble())}" }.orEmpty()
-        val values = dayValues(range, rows.minOfOrNull { it.date }, i.today) { d -> rows.lastOrNull { it.date == d }?.seconds }
         return DashTile(
             key = "wedstrijd",
             label = "Wedstrijd",
             word = RaceFmt.time(latest.seconds),
-            sub = sub + target,
+            stat = sub + target,
+            period = null,
+            tag = "schatting",
             tone = "tone-neutral",
             href = "/race${i.periodQuery}",
-            spark = sparkline("Voorspelde tijd per dag", listOf(values to "spark-a"), dotted = emptySet()),
         )
     }
 
@@ -420,18 +443,66 @@ object DashboardPageBuilder {
                 href = i.weekOpenUrl,
             )
         }
-        val planned = plan.stats.plannedKm
-        val done = plan.stats.doneKm
-        val kmLine = if (planned > 0.0) "${one(done)} van ${one(planned)} km" else "${one(done)} km gelopen"
+        val totals = weekTotals(plan)
         return DashWeek(
             title = "Week van ${PerfDates.dayShort(plan.startDate)}",
             subtitle = PerfDates.range(plan.startDate, plan.endDate),
             days = days,
-            kmLine = kmLine,
+            totals = totals,
             openUrl = i.weekOpenUrl,
             prevUrl = i.weekPrevUrl,
             nextUrl = i.weekNextUrl,
         )
+    }
+
+    /**
+     * Kilometres of the week in the owner's own plan. A planned training without a distance makes the planned total
+     * incomplete, so remaining kilometres and the progress bar stay hidden instead of implying a full plan.
+     */
+    private fun weekTotals(plan: WeeklyPlan): DashWeekTotals {
+        val done = plan.stats.doneKm
+        val planned = plan.stats.plannedKm
+        val missingDistance = plan.dayPlans.any { day ->
+            val p = day.plan
+            p != null && !p.kind.isRest && p.distanceKm == null
+        }
+        // Only sessions that are explicitly in the owner's plan, fall on today or later and have no run yet.
+        val remainingSessions = if (planned > 0.0) {
+            plan.dayPlans.count { day ->
+                val dayPlan = day.plan
+                !day.date.isBefore(plan.today) &&
+                    dayPlan != null && !dayPlan.kind.isRest &&
+                    day.done.isEmpty()
+            }
+        } else {
+            null
+        }
+        return when {
+            planned > 0.0 && !missingDistance -> DashWeekTotals(
+                done = "${one(done)} km",
+                planned = "${one(planned)} km",
+                remaining = "${one(maxOf(0.0, planned - done))} km",
+                remainingSessions = remainingSessions,
+                progressPct = ((done / planned).coerceIn(0.0, 1.0) * 100).roundToInt(),
+                note = null,
+            )
+            planned > 0.0 -> DashWeekTotals(
+                done = "${one(done)} km",
+                planned = null,
+                remaining = null,
+                remainingSessions = remainingSessions,
+                progressPct = null,
+                note = "Niet elke geplande training heeft een afstand.",
+            )
+            else -> DashWeekTotals(
+                done = "${one(done)} km",
+                planned = null,
+                remaining = null,
+                remainingSessions = null,
+                progressPct = null,
+                note = null,
+            )
+        }
     }
 
     private fun note(day: WeeklyPlanDay): String {
@@ -517,70 +588,9 @@ object DashboardPageBuilder {
         )
     }
 
-    // ------------------------------------------------------------------ sparkline
-
-    /**
-     * One or two lines over the days of the period. Missing days stay gaps: never a zero. Lines share one scale so a
-     * second line is really comparable with the first.
-     */
-    private fun sparkline(label: String, lines: List<Pair<List<Double?>, String>>, dotted: Set<Int>): Sparkline? {
-        val all = lines.flatMap { it.first }.filterNotNull()
-        if (all.size < 2) return null
-        val min = all.min()
-        val max = all.max()
-        val flat = max - min <= 1e-9
-        val span = if (flat) 1.0 else max - min
-        val width = 100.0
-        val height = 28.0
-        val pad = 3.0
-        val segments = mutableListOf<SparkSegment>()
-        lines.forEachIndexed { index, (values, css) ->
-            val n = values.size
-            if (n < 2) return@forEachIndexed
-            var current = mutableListOf<Pair<Double, Double>>()
-            fun flush() {
-                if (current.size >= 2) {
-                    val points = current.joinToString(" ") { "${coord(it.first)},${coord(it.second)}" }
-                    segments += SparkSegment(points, css, index in dotted, current.size)
-                }
-                current = mutableListOf()
-            }
-            values.forEachIndexed { i, v ->
-                if (v == null) {
-                    flush()
-                } else {
-                    val x = i * width / (n - 1)
-                    // A flat line sits in the middle instead of on the bottom edge, where it reads as a border.
-                    val y = if (flat) height / 2 else height - pad - (v - min) / span * (height - 2 * pad)
-                    current += x to y
-                }
-            }
-            flush()
-        }
-        return Sparkline(label, segments)
-    }
-
-    /** Values per day between the start and the end of the period; null for a day without a value. */
-    private fun dayValues(
-        range: com.running.strava.analysis.DateRange,
-        firstKnown: LocalDate?,
-        today: LocalDate,
-        value: (LocalDate) -> Double?,
-    ): List<Double?> {
-        val start = listOfNotNull(range.from, firstKnown).maxOrNull() ?: return emptyList()
-        val end = listOfNotNull(range.till, today).minOrNull() ?: today
-        if (start.isAfter(end)) return emptyList()
-        val days = Duration.between(start.atStartOfDay(), end.plusDays(1).atStartOfDay()).toDays().toInt()
-        if (days <= 0) return emptyList()
-        // A year or more of days is compressed into at most ~370 points, so the SVG stays small.
-        val step = maxOf(1, (days + 369) / 370)
-        return (0 until days step step).map { value(start.plusDays(it.toLong())) }
-    }
+    // ------------------------------------------------------------------ helpers
 
     private fun number(v: Double): String = Format.integer(v.roundToInt())
 
     private fun one(v: Double): String = Format.decimal(v, 1)
-
-    /** SVG coordinates always use a dot and two decimals, whatever the machine's locale says. */
-    private fun coord(v: Double): String = "%.2f".format(ROOT, v)
 }

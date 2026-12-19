@@ -78,16 +78,20 @@
     </section>
 </th:block>
 
-<!--/* The dashboard tile, shared by every page that puts a status word and a sparkline next to each other.
-       label/value/word/sub are plain text, spark = Sparkline (may be null), href = the page behind it,
-       tone = tone-good/tone-bad/tone-uncertain/tone-neutral/tone-none. */-->
-<a th:fragment="tile(label, value, word, sub, spark, href, tone)" class="tile" th:classappend="${tone + (href == null ? ' tile-static' : '')}"
+<!--/* The dashboard tile, shared by every page that puts a status word and a supporting fact next to each other.
+       label/value/word/sub/tag/period are plain text, spark = Sparkline (may be null, always null on the dashboard since
+       its tiles no longer draw decorative charts), href = the page behind it, tone = tone-good/tone-bad/tone-uncertain/
+       tone-neutral/tone-none. */-->
+<a th:fragment="tile(label, value, word, sub, spark, href, tone, tag, period)" class="tile" th:classappend="${tone + (href == null ? ' tile-static' : '')}"
    th:attr="href=${href}">
     <span class="tile-head">
         <span class="tile-label" th:text="${label}">-</span>
         <span class="tile-arrow" aria-hidden="true">&rarr;</span>
     </span>
-    <span class="tile-word" th:if="${word != null}" th:text="${word}">-</span>
+    <span class="tile-main" th:if="${word != null or tag != null}">
+        <span class="tile-word" th:if="${word != null}" th:text="${word}">-</span>
+        <span class="tile-tag badge badge-est" th:if="${tag != null}" th:text="${tag}">-</span>
+    </span>
     <span class="tile-value" th:if="${value != null}" th:text="${value}">-</span>
     <svg class="tile-spark" th:if="${spark != null and spark.hasData}" viewBox="0 0 100 28" preserveAspectRatio="none"
          role="img" th:attr="aria-label=${spark.label}">
@@ -96,6 +100,7 @@
                   fill="none" vector-effect="non-scaling-stroke"/>
     </svg>
     <span class="tile-sub" th:if="${sub != null}" th:text="${sub}">-</span>
+    <span class="tile-period" th:if="${period != null}" th:text="${period}">-</span>
 </a>
 
 <!--/* "Wat de app niet weet": one title, one shape and one place (just above the glossary) on every page.

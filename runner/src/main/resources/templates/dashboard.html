@@ -55,12 +55,12 @@
             </div>
         </div>
 
-        <!--/* 2. Vandaag: the one shared conclusion card, with the day's action. */-->
+        <!--/* 2. Vandaag: the one shared conclusion card, with the day's action and status. */-->
         <th:block th:if="${d != null and d.hero != null}">
         <div class="dash-hero">
         <div th:replace="~{fragments :: conclusion(${d.hero.css}, 'calc', 'berekend',
             'Berekend uit je belasting, herstel, planning en doel. Geen meting en geen advies van een AI-model.',
-            ${d.hero.kind}, ${d.hero.why}, null, null, null, null, null, ~{::dashHeroExtra}, null, null)}">
+            ${d.hero.kind}, ${d.hero.why}, null, null, null, null, null, ~{::dashHeroExtra}, ${d.hero.status}, ${d.hero.statusCss})}">
             <th:block th:fragment="dashHeroExtra">
                 <div class="hero-facts">
                     <span th:if="${d.hero.distance != null}"><strong>Afstand</strong>: <span th:text="${d.hero.distance}">8,2–9,1 km</span></span>
@@ -77,14 +77,17 @@
         </div>
         </th:block>
 
-        <!--/* 3. Status in the chosen period: one word, a sparkline and the totals line. */-->
+        <!--/* 3. Status in the chosen period: one word, its supporting fact, an explicit period and the totals. */-->
         <section class="dash-status" aria-label="Status in de gekozen periode">
             <div class="tiles" th:if="${d != null and !d.tiles.isEmpty()}" th:classappend="${d.tiles.size() == 3} ? ' is-three'">
                 <th:block th:each="t : ${d.tiles}">
-                    <div th:replace="~{fragments :: tile(${t.label}, null, ${t.word}, ${t.sub}, ${t.spark}, @{${t.href}}, ${t.tone})}"/>
+                    <div th:replace="~{fragments :: tile(${t.label}, null, ${t.word}, ${t.stat}, null, @{${t.href}}, ${t.tone}, ${t.tag}, ${t.period})}"/>
                 </th:block>
             </div>
-            <p class="dash-totals" th:if="${d != null}" th:text="${d.totals}">142 km · 16 runs · 13 u 20 · 1.840 hm</p>
+            <p class="dash-totals" th:if="${d != null}">
+                <span class="dash-totals-period" th:text="${d.periodLabel}">4 weken</span>
+                <span th:text="${d.totals}">142 km · 16 runs · 13 u 20 · 1.840 hm</span>
+            </p>
         </section>
 
         <!--/* 4. Week: seven days, planned (hollow) and done (filled), with the week arrows. */-->
@@ -96,46 +99,66 @@
                 </div>
                 <div class="dash-week-nav">
                     <a th:if="${d.week.prevUrl != null}" th:href="@{${d.week.prevUrl}}" aria-label="Vorige week" title="Vorige week">&lsaquo;</a>
-                    <span class="dash-week-km" th:text="${d.week.kmLine}">18 van 32 km</span>
                     <a th:if="${d.week.nextUrl != null}" th:href="@{${d.week.nextUrl}}" aria-label="Volgende week" title="Volgende week">&rsaquo;</a>
                 </div>
             </div>
+            <div class="dash-week-summary">
+                <div class="dash-week-kpis">
+                    <span class="dash-week-kpi" th:if="${d.week.totals.planned != null}">
+                        <span class="dash-week-kpi-label">Gepland</span>
+                        <span class="dash-week-kpi-value" th:text="${d.week.totals.planned}">14,0 km</span>
+                    </span>
+                    <span class="dash-week-kpi">
+                        <span class="dash-week-kpi-label">Gelopen</span>
+                        <span class="dash-week-kpi-value" th:text="${d.week.totals.done}">6,0 km</span>
+                    </span>
+                    <span class="dash-week-kpi" th:if="${d.week.totals.remaining != null}">
+                        <span class="dash-week-kpi-label">Nog</span>
+                        <span class="dash-week-kpi-value" th:text="${d.week.totals.remaining}">8,0 km</span>
+                        <span class="dash-week-kpi-sub" th:if="${d.week.totals.remainingSessions != null and d.week.totals.remainingSessions > 0}"
+                              th:text="${d.week.totals.remainingSessions == 1 ? '1 training' : d.week.totals.remainingSessions + ' trainingen'}">1 training</span>
+                    </span>
+                </div>
+                <progress class="dash-week-progress" th:if="${d.week.totals.progressPct != null}"
+                          max="100" th:value="${d.week.totals.progressPct}"
+                          th:attr="aria-label=${d.week.totals.done + ' van ' + d.week.totals.planned + ' gelopen'}">43 %</progress>
+                <p class="note-xs" th:if="${d.week.totals.note != null}" th:text="${d.week.totals.note}">-</p>
+            </div>
             <div class="dash-days">
                 <a th:each="day : ${d.week.days}" class="dash-day" th:href="@{${day.href}}" th:title="${day.title}"
+                   th:attr="aria-current=${day.isToday} ? 'date' : null"
                    th:classappend="${day.isToday} ? ' is-today' : (${day.isPast} ? ' is-past' : '')">
                     <span class="dash-day-name" th:text="${day.dayName}">ma</span>
                     <span class="dash-day-number" th:text="${day.dayNumber}">8</span>
                     <span class="dash-dot" aria-hidden="true"
                           th:classappend="${day.done} ? ${day.doneIntensity} : (${day.planned} ? ${day.plannedIntensity} + ' is-planned' : 'intensity-none is-empty')"></span>
+                    <span class="dash-day-today" th:if="${day.isToday}">vandaag</span>
                 </a>
             </div>
-            <p class="dash-week-open"><a th:href="@{${d.week.openUrl}}">Open de week &rarr;</a></p>
+            <div class="dash-week-foot">
+                <p class="dash-week-legend">
+                    <span class="dash-week-legend-item"><span class="legend-dot is-planned" aria-hidden="true"></span>Gepland</span>
+                    <span class="dash-week-legend-item"><span class="legend-dot" aria-hidden="true"></span>Gelopen</span>
+                </p>
+                <a class="btn btn-secondary btn-sm" th:href="@{${d.week.openUrl}}">Open de week &rarr;</a>
+            </div>
         </section>
 
-        <!--/* 5. Laatste training: name, distance, pace and the verdict of the training analysis. */-->
+        <!--/* 5. Laatste training: compact name, facts and the verdict, with one clear link to the analysis. */-->
         <section class="card dash-last" th:if="${d != null and d.lastRun != null}" aria-labelledby="h-last">
-            <div class="card-head">
+            <div class="dash-last-head">
                 <h2 id="h-last">Laatste training</h2>
-                <a class="btn btn-ghost btn-sm" th:href="@{${d.lastRun.href}}">Open training &rarr;</a>
+                <a class="btn btn-secondary btn-sm" th:href="@{${d.lastRun.href}}">Bekijk analyse &rarr;</a>
             </div>
-            <a class="dash-run" th:href="@{${d.lastRun.href}}">
-                <div class="dash-run-main">
-                    <p class="dash-run-name" th:text="${d.lastRun.name}">Ochtendduurloop</p>
-                    <p class="dash-run-meta">
-                        <span th:text="${d.lastRun.date}">8 december</span>
-                        <span th:text="${d.lastRun.distance}">10,2 km</span>
-                        <span th:text="${d.lastRun.pace}">5:12 /km</span>
-                        <span th:text="${d.lastRun.duration}">53 min</span>
-                        <span th:if="${d.lastRun.hr != '-'}" th:text="${d.lastRun.hr}">142 bpm</span>
-                    </p>
-                    <p class="dash-run-verdict" th:classappend="${d.lastRun.tone}" th:text="${d.lastRun.verdict}">Je liep gelijkmatig.</p>
-                </div>
-                <div class="dash-zones" th:if="${!d.lastRun.zones.isEmpty()}" role="img" aria-label="Tijd in hartslagzones">
-                    <span th:each="z : ${d.lastRun.zones}" th:classappend="'zone-' + ${z.label}"
-                          th:style="'height: ' + ${z.pct} + '%'"
-                          th:title="${z.label} + ': ' + ${z.minutes} + ' (' + ${z.range} + ')'"></span>
-                </div>
-            </a>
+            <p class="dash-run-name" th:text="${d.lastRun.name}">Ochtendduurloop</p>
+            <p class="dash-run-meta">
+                <span th:text="${d.lastRun.date}">8 december</span>
+                <span th:text="${d.lastRun.distance}">10,2 km</span>
+                <span th:text="${d.lastRun.duration}">53:00</span>
+                <span th:text="${d.lastRun.pace}">5:12 /km</span>
+                <span th:if="${d.lastRun.hr != '-'}"><span class="dash-meta-label">gem. HR</span> <span th:text="${d.lastRun.hr}">142 bpm</span></span>
+            </p>
+            <p class="dash-run-verdict" th:classappend="${d.lastRun.tone}" th:text="${d.lastRun.verdict}">Je liep gelijkmatig.</p>
         </section>
     </div>
 </th:block>

@@ -7,11 +7,11 @@
 
     <section class="card" aria-label="Kerncijfers">
         <div class="tiles">
-            <div th:replace="~{fragments :: tile('Afstand', ${a.distance}, null, null, null, null, null)}"/>
-            <div th:replace="~{fragments :: tile('Tempo', ${a.pace}, null, null, null, null, null)}"/>
-            <div th:replace="~{fragments :: tile('Duur (in beweging)', ${a.duration}, null, null, null, null, null)}"/>
-            <div th:replace="~{fragments :: tile('Gem. HR', ${a.avgHr}, null, null, null, null, null)}"/>
-            <div th:replace="~{fragments :: tile('Cadans', ${a.cadence}, null, ${a.isRun ? 'beide voeten' : null}, null, null, null)}"/>
+            <div th:replace="~{fragments :: tile('Afstand', ${a.distance}, null, null, null, null, null, null, null)}"/>
+            <div th:replace="~{fragments :: tile('Tempo', ${a.pace}, null, null, null, null, null, null, null)}"/>
+            <div th:replace="~{fragments :: tile('Duur (in beweging)', ${a.duration}, null, null, null, null, null, null, null)}"/>
+            <div th:replace="~{fragments :: tile('Gem. HR', ${a.avgHr}, null, null, null, null, null, null, null)}"/>
+            <div th:replace="~{fragments :: tile('Cadans', ${a.cadence}, null, ${a.isRun ? 'beide voeten' : null}, null, null, null, null, null)}"/>
         </div>
 
         <h2 id="h-details" class="sr-only">Details</h2>
