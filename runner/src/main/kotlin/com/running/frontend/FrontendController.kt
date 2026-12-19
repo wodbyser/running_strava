@@ -264,9 +264,16 @@ class FrontendController(
             )
         }
         // The kind of session comes from the laps, exactly as on the Prestaties and Trainingen vergelijken pages.
+        // Trail sits in the same filter but is the terrain of the run (manual label first), not a session kind.
         val kinds = if (idSet != null) emptyMap() else sessionKindService.kinds(candidates)
+        val trailIds = sessionKindService.trailIds(candidates)
         val wantedKind = sessionKindService.parse(kind)
-        val filtered = if (wantedKind == null) candidates else candidates.filter { kinds[it.id] == wantedKind }
+        val trailOnly = sessionKindService.isTrail(kind)
+        val filtered = when {
+            trailOnly -> candidates.filter { it.id in trailIds }
+            wantedKind == null -> candidates
+            else -> candidates.filter { kinds[it.id] == wantedKind }
+        }
 
         val effectiveSort = sort ?: "date"
         val effectiveOrder = order ?: "desc"
@@ -301,9 +308,21 @@ class FrontendController(
         model.addAttribute("filterDurationMin", durationMin ?: "")
         model.addAttribute("filterDurationMax", durationMax ?: "")
         model.addAttribute("filterQuery", search?.trim().orEmpty())
-        model.addAttribute("filterKind", wantedKind?.name?.lowercase().orEmpty())
-        model.addAttribute("kindOptions", sessionKindService.options(kinds.values))
-        model.addAttribute("sessionKindHelp", PerformanceGlossary.terms["sessietype"])
+        model.addAttribute("filterKind", if (trailOnly) SessionKindService.TRAIL else wantedKind?.name?.lowercase().orEmpty())
+        model.addAttribute(
+            "kindOptions",
+            sessionKindService.options(kinds.values) + listOfNotNull(sessionKindService.trailOption(trailIds.size)),
+        )
+        // The help of the shared term, plus what Trail in this same filter means (terrain, not the laps).
+        model.addAttribute(
+            "sessionKindHelp",
+            PerformanceGlossary.terms["sessietype"]?.let {
+                it.copy(
+                    text = it.text + " Trail in dezelfde filter komt uit het terrein van de training " +
+                        "(je handmatige label of Strava TrailRun), niet uit je rondes.",
+                )
+            },
+        )
         model.addAttribute("filterIds", idSet?.joinToString(","))
         model.addAttribute("filterLabel", label?.takeIf { it.isNotBlank() }?.take(120))
         model.addAttribute("maxRuns", RunComparison.MAX_RUNS)

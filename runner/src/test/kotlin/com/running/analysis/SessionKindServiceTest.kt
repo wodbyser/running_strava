@@ -1,6 +1,7 @@
 package com.running.analysis
 
 import com.running.garmin.domain.GarminHeartRateZones
+import com.running.strava.analysis.terrain.Terrain
 import com.running.garmin.spi.GarminRepository
 import com.running.strava.domain.Lap
 import com.running.strava.domain.SessionType
@@ -59,5 +60,26 @@ class SessionKindServiceTest {
         assertNull(service.parse(""))
         assertNull(service.parse("onzin"))
         assertNull(service.parse(null))
+        assertTrue(service.isTrail("TRAIL"))
+        assertTrue(service.isTrail(" trail "))
+        assertFalse(service.isTrail("interval"))
+        assertFalse(service.isTrail(null))
+    }
+
+    @Test
+    fun `trail runs are the runs with trail terrain, from the manual label first, and never a ride`() {
+        val manual = Fixtures.run(1, start, 10_000.0, 3600, terrain = Terrain.TRAIL, terrainConfirmed = true)
+        val road = Fixtures.run(2, start, 10_000.0, 3600, terrain = Terrain.ROAD, terrainConfirmed = true)
+        // A Strava TrailRun is classified TRAIL by the same central verdict, without a manual label.
+        val strava = Fixtures.run(3, start, 10_000.0, 3600, type = "TrailRun")
+        val ride = Fixtures.run(4, start, 30_000.0, 3600, type = "Ride", terrain = Terrain.TRAIL, terrainConfirmed = true)
+        val service = SessionKindService(FakeActivityRepository(listOf(manual, road, strava, ride)), GarminStub())
+
+        assertEquals(setOf(1L, 3L), service.trailIds(listOf(manual, road, strava, ride)))
+        val option = service.trailOption(2)!!
+        assertEquals(SessionKindService.TRAIL, option.value)
+        assertEquals("trail", option.label)
+        assertEquals(2, option.count)
+        assertNull(service.trailOption(0))
     }
 }

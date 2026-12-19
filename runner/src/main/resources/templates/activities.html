@@ -33,7 +33,7 @@
                 <label for="kind">Soort training <th:block th:replace="~{fragments :: help(${sessionKindHelp})}"/></label>
                 <select name="kind" id="kind" data-autosubmit="true">
                     <option value="">Alle soorten</option>
-                    <option th:each="o : ${kindOptions}" th:value="${o.value}" th:selected="${filterKind == o.value}" th:text="${#strings.capitalize(o.label)} + ' (' + ${o.count} + ')'">Interval (12)</option>
+                    <option th:each="o : ${kindOptions}" th:value="${o.value}" th:selected="${filterKind == o.value}" th:title="${o.title}" th:text="${#strings.capitalize(o.label)} + ' (' + ${o.count} + ')'">Interval (12)</option>
                 </select>
             </span>
         </div>
