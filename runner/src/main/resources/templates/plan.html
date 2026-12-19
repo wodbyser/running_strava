@@ -177,7 +177,7 @@
                     </div>
                     <input type="hidden" name="steps" th:value="${d.steps}" data-plan-steps-value>
 
-                    <div class="filter-group">
+                    <div class="filter-group day-half">
                         <label th:for="'blockRepeat-' + ${d.iso}">Herhaal het hele blok (keer)</label>
                         <input type="number" min="1" max="50" inputmode="numeric"
                                th:id="'blockRepeat-' + ${d.iso}" name="blockRepeat" th:value="${d.blockRepeat}"
@@ -363,12 +363,16 @@ document.addEventListener('DOMContentLoaded', function () {
 
             function stepRowHtml() {
                 return '<div class="step-row">' +
-                    '<label>Herhalingen<input type="number" min="1" max="50" inputmode="numeric" data-f="reps" placeholder="6"></label>' +
-                    '<label>Afstand (m)<input type="number" min="50" max="20000" step="10" inputmode="numeric" data-f="meters" placeholder="400"></label>' +
-                    '<label>Snelste (min/km)<input type="text" maxlength="6" inputmode="decimal" data-f="fast" placeholder="3:50"></label>' +
-                    '<label>Rustigste (min/km)<input type="text" maxlength="6" inputmode="decimal" data-f="slow" placeholder="3:55"></label>' +
-                    '<label>Pauze (s)<input type="text" maxlength="6" inputmode="numeric" data-f="rest" placeholder="90"></label>' +
-                    '<button type="button" class="btn btn-ghost btn-sm" data-plan-remove aria-label="Stap verwijderen">&times;</button>' +
+                    '<div class="step-head"><span class="step-no">Stap</span>' +
+                    '<button type="button" class="step-remove" data-plan-remove aria-label="Stap verwijderen">&times;</button></div>' +
+                    '<label class="step-field">Herhalingen<input type="number" min="1" max="50" inputmode="numeric" data-f="reps" placeholder="6"></label>' +
+                    '<label class="step-field">Afstand (m)<input type="number" min="50" max="20000" step="10" inputmode="numeric" data-f="meters" placeholder="400"></label>' +
+                    '<label class="step-field step-field--pace">Tempo (min/km)<span class="pace-band">' +
+                    '<input type="text" maxlength="6" inputmode="decimal" data-f="fast" placeholder="3:40" aria-label="Snelste tempo in minuten per kilometer">' +
+                    '<span class="unit">&ndash;</span>' +
+                    '<input type="text" maxlength="6" inputmode="decimal" data-f="slow" placeholder="3:50" aria-label="Rustigste tempo in minuten per kilometer">' +
+                    '</span></label>' +
+                    '<label class="step-field">Pauze (s)<input type="text" maxlength="6" inputmode="numeric" data-f="rest" placeholder="90"></label>' +
                     '</div>';
             }
 
@@ -419,6 +423,15 @@ document.addEventListener('DOMContentLoaded', function () {
                     hidden.value = structured() ? parts.join(';') : '';
                 }
 
+                function renumber() {
+                    Array.prototype.forEach.call(list.querySelectorAll('.step-row'), function (row, i) {
+                        var no = row.querySelector('.step-no');
+                        if (no) no.textContent = 'Stap ' + (i + 1);
+                        var remove = row.querySelector('.step-remove');
+                        if (remove) remove.setAttribute('aria-label', 'Stap ' + (i + 1) + ' verwijderen');
+                    });
+                }
+
                 function addRow(values) {
                     if (list.querySelectorAll('.step-row').length >= MAX_STEPS) return;
                     var holder = document.createElement('div');
@@ -432,6 +445,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         row.querySelector('[data-f="rest"]').value = values[4];
                     }
                     list.appendChild(row);
+                    renumber();
                 }
 
                 function loadFromHidden() {
@@ -504,6 +518,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     var button = event.target.closest('[data-plan-remove]');
                     if (!button) return;
                     button.closest('.step-row').remove();
+                    renumber();
                     writeHidden();
                     writeSummary();
                 });

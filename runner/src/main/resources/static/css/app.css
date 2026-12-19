@@ -2002,9 +2002,9 @@ a.duel-race:hover { color: var(--accent); text-decoration: underline; }
 .day-card select, .day-card input[type="text"], .day-card input[type="number"] { width: 100%; }
 .day-card .filter-group { width: 100%; min-width: 0; }
 .day-card .filter-group label, .day-card .field-label { white-space: normal; }
-.day-fields { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.85fr); gap: var(--sp-2) var(--sp-3); align-items: stretch; }
-.day-fields > .filter-group, .day-pair > .filter-group { justify-content: flex-end; }
-.day-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2) var(--sp-3); align-items: end; }
+/* One field grid for every row inside a day card, so the seams line up from top to bottom. */
+.day-fields, .day-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2) var(--sp-3); align-items: end; }
+.day-card .day-half { width: calc(50% - (var(--sp-3) / 2)); }
 .day-card .pace-band { display: flex; align-items: center; gap: var(--sp-1); }
 .day-card .pace-band input { width: 100%; min-width: 0; }
 .day-card .pace-band .unit { flex: none; color: var(--muted); font-size: var(--fs-xs); }
@@ -2017,18 +2017,33 @@ a.duel-race:hover { color: var(--accent); text-decoration: underline; }
 .day-card .steps > .field-label { margin: 0; }
 .day-card .steps-list { display: flex; flex-direction: column; gap: var(--sp-2); }
 .day-card .steps-list:empty { display: none; }
+/* One step is a small well: a numbered head with its own remove button, then the fields on one line. */
 .day-card .step-row {
-    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2);
-    align-items: end; padding: var(--sp-2); background: var(--surface);
+    display: grid;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 0.95fr) minmax(0, 1.6fr) minmax(0, 0.85fr);
+    gap: var(--sp-2) var(--sp-3);
+    align-items: end; padding: var(--sp-1) var(--sp-3) var(--sp-3); background: var(--surface);
     border: 1px solid var(--line); border-radius: var(--radius-sm);
 }
 .step-row .step-head {
     grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2);
+    min-height: 28px;
     font-size: var(--fs-2xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted);
 }
 .day-card .step-row label { display: flex; flex-direction: column; gap: 3px; font-size: var(--fs-2xs); font-weight: 500; color: var(--ink-2); min-width: 0; white-space: normal; letter-spacing: 0; text-transform: none; }
-.day-card .step-row input { width: 100%; min-width: 0; }
-.day-card .step-row [data-plan-remove] { padding: 0 var(--sp-2); color: var(--muted); }
+.day-card .step-row input { width: 100%; min-width: 0; padding: 0 var(--sp-2); }
+.day-card .step-row .pace-band { display: flex; align-items: center; gap: var(--sp-1); }
+.day-card .step-row .pace-band input { flex: 1 1 0; width: auto; }
+.day-card .step-remove {
+    position: relative;
+    display: inline-flex; align-items: center; justify-content: center; flex: none;
+    width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-xs);
+    background: transparent; color: var(--ink-2); font: 400 1.05rem/1 var(--font-body); cursor: pointer;
+    transition: background-color 0.14s ease, color 0.14s ease;
+}
+.day-card .step-remove::after { content: ""; position: absolute; inset: -8px; } /* 44px tap height without growing the head */
+.day-card .step-remove:hover { background: var(--bad-soft); color: var(--bad); }
+.day-card .step-remove:focus-visible { outline: none; box-shadow: var(--focus); }
 .day-card .steps .field-hint { margin-top: -1px; }
 .day-card .steps .btn-secondary { align-self: flex-start; }
 .day-structure { margin: 0; font-size: var(--fs-xs); color: var(--ink-2); }
@@ -2098,8 +2113,10 @@ form.is-dirty .plan-dirty { display: inline-flex; }
     .week-stepper-label { flex: 1 1 auto; text-align: center; }
     .day-run { min-height: 44px; }
     .day-card { padding: var(--sp-3); }
+    .day-fields, .day-pair { grid-template-columns: 1fr; }
+    .day-card .day-half { width: 100%; }
     .day-card .step-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .day-card .step-row [data-plan-remove] { justify-self: end; }
+    .day-card .step-row .step-field--pace { grid-column: 1 / -1; }
     .day-card .day-head .today-tag { margin-left: 0; }
     .plan-savebar .btn { width: 100%; margin-left: 0; min-width: 0; }
     .plan-savebar .plan-dirty { order: -1; }
