@@ -72,6 +72,7 @@
                 <div>
                     <p>Elke indicator vergelijkt de laatste <span th:text="${w.trendDays}">90</span> dagen met de <span th:text="${w.trendDays}">90</span> dagen daarvoor (aan te passen hierboven). De pijl toont de richting (hoger, lager, stabiel); de kleur toont of die richting gunstig is: groen = gunstig, rood = ongunstig, grijs = geen duidelijk verschil, oranje gestreept = onzeker.</p>
                     <p>De 4 indicatoren worden niet opgeteld tot één score. Snelle factoren (slaap, herstel, vermoeidheid van gisteren) horen er bewust niet bij: die vind je op de pagina Herstel. Een gunstige trend zegt iets over je basisconditie, niet over je wedstrijdvorm op één dag.</p>
+                    <p><strong>EF-indicator en Holm-correctie.</strong> De EF-indicator hierboven hoort bij dezelfde familie als de EF-vergelijkingen onder Efficiëntie: de app corrigeert alle EF-trends die samen op deze pagina staan met Holm. Een oordeel dat die correctie niet doorstaat, wordt hooguit een indicatie of 'geen verschil aangetoond'.</p>
                     <p th:text="${association}">-</p>
                 </div>
             </details>
@@ -126,6 +127,7 @@
             <th:block th:replace="~{fragments :: windowForm(${ {'short', 'long'} }, 'ef')}"/>
         </details>
         <p class="note-xs mb-2">Elke periode wordt vergeleken met even veel dagen daarvoor.</p>
+        <p class="note mb-2" th:if="${!p.ef.noZones}" th:text="${p.ef.correctionNote}">-</p>
 
         <p class="callout" th:if="${p.ef.noZones}">Geen hartslagzones beschikbaar: de efficiëntie kan niet per zonegroep vergeleken worden.</p>
         <div class="cmp-grid" th:if="${!p.ef.compares.isEmpty()}">
@@ -166,6 +168,7 @@
                 <p><strong>Ervoor en recent.</strong> 'Recent' zijn de laatste X dagen tot vandaag, 'ervoor' de X dagen daarvoor. Onder elke kolom staat hoeveel stabiele runs in die periode vielen. Met minder dan 5 runs in een van beide periodes geeft de app geen oordeel: één toevallig goede of slechte dag zou dan te veel wegen.</p>
                 <p><strong>Wanneer is het gunstig?</strong> Als je recent meer dan 3 % meer meter per hartslag aflegde én dat verschil groter is dan de normale schommeling tussen je runs.</p>
                 <p><strong>Zonegroepen.</strong> Runs worden alleen vergeleken met runs met een gelijkaardige gemiddelde hartslag (zone 1-2, zone 3 of zone 4+), omdat je bij een hogere hartslag ook sneller loopt.</p>
+                <p><strong>Correctie voor meerdere vergelijkingen (Holm).</strong> Omdat de app meerdere EF-trends tegelijk toont (de zichtbare zonegroep- en periodetrends plus de EF-indicator in de Conditietrend), corrigeert ze de p-waarden met Holm. Een trend die ruw significant was maar die correctie niet doorstaat, zakt van sterk bewijs naar een indicatie of 'geen verschil aangetoond'. Richting, puntschatting en marge blijven staan.</p>
                 <p>Deze EF verschilt van de EF over de hele run op de pagina Vergelijken: hier telt alleen het stabiele deel, en de waarde wordt getoond als meter per hartslag.</p>
                 <p th:text="${association}">-</p>
             </div>

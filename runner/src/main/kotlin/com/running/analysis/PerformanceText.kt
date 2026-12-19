@@ -1,5 +1,7 @@
 package com.running.analysis
 
+import com.running.evidence.Conclusions
+import com.running.evidence.Evidence
 import com.running.strava.analysis.EfVerdict
 import com.running.strava.analysis.Format
 import com.running.strava.analysis.performance.*
@@ -90,6 +92,19 @@ object PerformanceText {
         EfVerdict.Status.INSUFFICIENT_DATA -> "onvoldoende data"
     }
 
+    /** Names the EF family and states the Holm correction, shown once above the EF comparisons and in their explanation. */
+    fun efCorrectionNote(correctedOver: Int): String {
+        val tests = when (correctedOver) {
+            0 -> "Op dit moment is er nog geen toetsbare vergelijking."
+            1 -> "Dat is nu 1 toets."
+            else -> "Dat zijn nu $correctedOver toetsen."
+        }
+        return "De Holm-correctie geldt voor alle EF-vergelijkingen op deze pagina samen: de zichtbare zonegroep- en " +
+            "periodetrends onder Efficiëntie en de EF-indicator in de Conditietrend. $tests Een verschil dat die " +
+            "correctie niet doorstaat, zakt van sterk bewijs naar een indicatie of 'geen verschil aangetoond'; richting " +
+            "en geschat verschil blijven staan."
+    }
+
     fun statusTone(s: EfVerdict.Status) = when (s) {
         EfVerdict.Status.IMPROVED -> Tone.GOOD
         EfVerdict.Status.DECLINED -> Tone.BAD
@@ -167,6 +182,7 @@ data class EfSection(
     val shortDays: Int,
     val longDays: Int,
     val noZones: Boolean,
+    val correctionNote: String,
 )
 
 data class DriftTableRow(val id: Long, val date: String, val name: String, val minutes: String, val drift: String, val driftTone: Tone, val decoupling: String, val decouplingTone: Tone, val gapDecoupling: String)
@@ -338,6 +354,17 @@ object PerformancePageBuilder {
             val earlierTo = today.minusDays(t.windowDays.toLong())
             val earlierFrom = today.minusDays(2L * t.windowDays - 1)
             val change = t.changePct
+            val rawP = t.pValue
+            val adjustedP = t.pAdjusted
+            val lostAfterHolm = !t.tempCapped && rawP != null && adjustedP != null &&
+                rawP < Conclusions.ALPHA && adjustedP >= Conclusions.ALPHA
+            val holmNote = if (lostAfterHolm) when {
+                t.status == EfVerdict.Status.STABLE && !t.equivalent ->
+                    " Na de Holm-correctie voor de EF-vergelijkingen op deze pagina blijft er geen aantoonbaar verschil over."
+                t.status == EfVerdict.Status.UNCERTAIN ->
+                    " Na de Holm-correctie voor de EF-vergelijkingen op deze pagina is dit verschil niet meer significant: het blijft een indicatie."
+                else -> ""
+            } else ""
             val explanation0 = when (t.status) {
                 EfVerdict.Status.INSUFFICIENT_DATA -> "Te weinig runs voor een oordeel: minstens ${EfVerdict.MIN_EASY_RUNS} stabiele runs per periode nodig " +
                     "(nu ${t.nEarlierText()} ervoor en ${t.nB} recent)."
@@ -349,11 +376,11 @@ object PerformancePageBuilder {
                     "maar het is te klein om het 'verbeterd' of 'verslechterd' te noemen. De onzekerheid is bovendien te groot om te " +
                     "bevestigen dat je binnen de band bleef."
                 EfVerdict.Status.UNCERTAIN -> "Indicatie: er is een verschil van ${PerformanceText.pct(change)}, maar nog niet genoeg bewijs om het 'verbeterd' of 'verslechterd' te noemen." +
-                    (if (t.evidence == com.running.evidence.Evidence.INDICATION) " Daarvoor zijn minstens ${com.running.evidence.Conclusions.STRONG_MIN_PER_SIDE} runs per periode en een significante Welch t-test nodig." else "") +
+                    (if (t.evidence == Evidence.INDICATION && !lostAfterHolm) " Daarvoor zijn minstens ${Conclusions.STRONG_MIN_PER_SIDE} runs per periode en een significante Welch t-test nodig." else "") +
                     if (t.tempCapped) " Bovendien verschilde de temperatuur meer dan 8 °C tussen beide periodes." else ""
                 EfVerdict.Status.IMPROVED -> "Sterk bewijs: je legde recent ${PerformanceText.f(change)} % meer afstand af per hartslag dan ervoor: gunstig."
                 EfVerdict.Status.DECLINED -> "Sterk bewijs: je legde recent ${PerformanceText.f(change?.let { -it })} % minder afstand af per hartslag dan ervoor: ongunstig."
-            }
+            } + holmNote
             val cohort = t.cohort
             val terrainCohortNote = when {
                 cohort == null -> ""
@@ -404,7 +431,7 @@ object PerformancePageBuilder {
                 },
             )
         }
-        return EfSection(compares, missingNote, shortDays, longDays, r.zoneSet == null)
+        return EfSection(compares, missingNote, shortDays, longDays, r.zoneSet == null, PerformanceText.efCorrectionNote(r.efCorrectedOver))
     }
 
     private fun EfTrend.nEarlierText() = nA.toString()

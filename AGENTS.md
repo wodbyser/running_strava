@@ -122,7 +122,7 @@ that prompt to an external chatbot, and (optionally) send it from inside the app
   only when a task names it; never treat it as current.
 - Garmin integration status and open items: `docs/garmin-status.md`.
 - Audit 17 december 2026 (read-only; findings, evidence and priorities): `docs/archive/improvement-plan2.md`; open work
-  stays in `docs/improvement-plan.md` (one active item: Holm correction for EF trends; deliberate limitations below it).
+  stays in `docs/improvement-plan.md` (no open active items; deliberate limitations below it).
 
 ## Multi-user (built behind `app.multi-user.enabled`, default false; all phases done, flag off in production)
 

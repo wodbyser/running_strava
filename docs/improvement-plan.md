@@ -1,43 +1,16 @@
 # Verbeterpunten voor Running Coach
 
-> **Source of truth for active improvements.** Bijgewerkt 18 december 2026. Alleen nog open, inhoudelijk zinvolle
+> **Source of truth for active improvements.** Bijgewerkt 19 december 2026. Alleen nog open, inhoudelijk zinvolle
 > verbeteringen staan hier. De volledige afgeronde geschiedenis en het oorspronkelijke reviewmateriaal staan in
 > [`archive/improvement-plan.md`](archive/improvement-plan.md); de read-only audit van 17 december 2026 staat in
 > [`archive/improvement-plan2.md`](archive/improvement-plan2.md). Bewuste beperkingen staan onderaan.
 
 ## 1. Nog open
 
-### 1.1 Family-wise correctie voor de EF-trends (Holm)
-
-**Prioriteit: midden — Algoritme** (audit 17 december 2026 §2.5)
-
-**Probleem.** `/performance` toont de EF-trend per hartslagzone (3 strata) voor twee vensters (`PerformanceWindows`:
-kort en lang) plus de conditietrend-indicator (`trendDays`). `PerformanceService.report` roept `EfIndex.trend` daarvoor
-per stratum en venster aan. Elke `EfIndex.trend` toetst zelfstandig met `EfVerdict`/`EvidenceStats` op 5 % en past geen
-correctie voor meerdere testen toe. `Patterns.correct()` (Holm over de zes patronen) en `LoadResponsePage` (Holm over
-de familie) doen dat wel. Met één toetsbare trend is de huidige blootstelling klein, maar met meer data/strata stijgt
-de kans op een toevallig "sterk bewijs".
-
-**Wat er moet gebeuren.**
-
-- Alle EF-trendtoetsen die samen als één familie op de prestatiespagina worden getoond (de zichtbare stratum ×
-  venster-trends en de conditietrend-indicator) samen Holm corrigeren, via de bestaande bewijsklasse en
-  `EvidenceStats.holm`; geen eigen drempels of p-waarde-logica per pagina.
-- De gecorrigeerde p-waarde bepaalt de uiteindelijke klasse: een "sterk bewijs" dat de Holm-correctie niet doorstaat,
-  zakt naar "indicatie" (of "klein verschil onder de drempel"/"geen verschil" volgens de bestaande
-  `Conclusions`-regels); richting, puntschatting en marge blijven staan.
-- De correctie expliciet in de tekst/uitleg tonen (zoals bij `/patterns` en `/load/response`) en de gebruikte familie
-  benoemen.
-- De bestaande `EfVerdict`, drempels, toetsen en `TerrainComparison.select` niet wijzigen; alleen de classificatie na
-  de toetsen.
-- Tests: een familie met meerdere toetsen waarin een ruwe p < 0,05 na Holm niet sterk blijft, een enkele toets die
-  ongewijzigd blijft, en een bestaande situatie met één toetsbare trend die hetzelfde oordeel houdt.
-- Controleren op echte data dat alleen de bedoelde oordelen veranderen en de pagina's in licht/donker op 1280 en
-  375 px nog kloppen.
-
-**Waar:** `core/.../strava/analysis/performance/EfIndex.kt`, `core/.../evidence/Evidence.kt` (hergebruik
-`EvidenceStats.holm`/`Conclusions`), `runner/.../analysis/PerformanceService.kt`, `PerformanceText.kt` en
-`performance.html` (teksten over de correctie).
+Geen open actieve verbeterpunten. De laatste, de family-wise Holm-correctie voor de EF-trends op `/performance`
+(audit 17 december 2026 §2.5), is op 19 december 2026 afgerond: de zichtbare EF-trends en de EF-indicator van de
+conditietrend worden samen gecorrigeerd (`EfIndex.correct` via `EvidenceStats.holm`), een klasse die de correctie niet
+doorstaat zakt volgens `Conclusions.afterHolm`, en de pagina benoemt de familie en de correctie.
 
 ## 2. Bewuste beperkingen (geen actief werk)
 

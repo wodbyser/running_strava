@@ -119,6 +119,8 @@ data class PerformanceReport(
     val efTrends: List<EfTrend>,
     /** The two comparison windows (days) used for [efTrends], shortest first. */
     val efWindows: List<Int>,
+    /** Number of EF trend tests in the family that was corrected together with Holm. */
+    val efCorrectedOver: Int,
     /** Every period used on the overview, as chosen by the user (defaults otherwise). */
     val windows: PerformanceWindows,
     val efMonthly: List<EfMonth>,
@@ -362,9 +364,26 @@ class PerformanceService(
 
         val efStrata = if (set != null) steadyRuns.map { it.ef!! to Stratum.of(it.ef.avgHr, set) } else emptyList()
         val windows = listOf(w.efShortDays, w.efLongDays).distinct().sorted()
-        val efTrends = if (set == null) emptyList() else Stratum.entries.flatMap { s -> windows.map { EfIndex.trend(efStrata, s, today, it, cfg, terrainOn) } }
-        // The fitness view has its own window, independent of the EF section.
-        val efTrendsFitness = if (set == null) emptyList() else Stratum.entries.map { EfIndex.trend(efStrata, it, today, w.trendDays, cfg, terrainOn) }
+        val rawTrends = mutableMapOf<Pair<Stratum, Int>, EfTrend>()
+        fun rawTrend(s: Stratum, days: Int): EfTrend = rawTrends.getOrPut(s to days) {
+            EfIndex.trend(efStrata, s, today, days, cfg, terrainOn)
+        }
+        val efTrendsRaw = if (set == null) emptyList() else Stratum.entries.flatMap { s -> windows.map { rawTrend(s, it) } }
+        // The fitness view has its own window, independent of the EF section, and shows the stratum with the most runs.
+        val fitnessRaw: EfTrend? = if (set == null) null else {
+            Stratum.entries.map { rawTrend(it, w.trendDays) }.maxByOrNull { it.nA + it.nB }
+        }
+        // One family: every EF trend shown in the comparison cards plus the EF indicator of the condition trend. The
+        // same trend shown in both places is one test, not two; Holm ignores comparisons without a p-value.
+        val family = buildList {
+            addAll(efTrendsRaw.filter { it.nA + it.nB > 0 })
+            val f = fitnessRaw
+            if (f != null && none { it.stratum == f.stratum && it.windowDays == f.windowDays }) add(f)
+        }
+        val familyCorrected = EfIndex.correct(family)
+        val correctedByKey = familyCorrected.associateBy { it.stratum to it.windowDays }
+        val efTrends = efTrendsRaw.map { correctedByKey[it.stratum to it.windowDays] ?: it }
+        val efTrendsFitness = fitnessRaw?.let { f -> listOf(correctedByKey[f.stratum to f.windowDays] ?: f) } ?: emptyList()
         val efMonthly = EfIndex.monthly(efStrata)
         val efPoints = steadyRuns.zip(efStrata).map { (run, ef) -> EfPoint(ef.first.activityId, ef.first.date, ef.first.ef, ef.second, run.name) }
         val steadyPerStratum = Stratum.entries.associateWith { s -> efStrata.count { it.second == s } }
@@ -456,7 +475,7 @@ class PerformanceService(
 
         val report = PerformanceReport(
             PerformanceAlgorithm.VERSION, today, all.size, all.count { it.hasStream }, all.count { it.histogram != null || (it.hasStream && it.steadyFailure != SteadyFailure.NO_HR) },
-            steadyRuns.size, failures, set, zoneNote, maxHr, consistency, efTrends, windows, w, efMonthly, efPoints, steadyPerStratum, driftRows, driftSummary, fitness, cs,
+            steadyRuns.size, failures, set, zoneNote, maxHr, consistency, efTrends, windows, family.count { it.pValue != null }, w, efMonthly, efPoints, steadyPerStratum, driftRows, driftSummary, fitness, cs,
             weeks, months, mixWeeks, mix4, durRows, durSummary, durabilitySkipped, longRows, longSummary, intervalRows, groups, hrr, hrrAll.size, power,
             all.sortedByDescending { it.date }.take(40).map { RecentRun(it) },
         )

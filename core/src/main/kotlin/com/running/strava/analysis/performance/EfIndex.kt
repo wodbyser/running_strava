@@ -1,6 +1,8 @@
 package com.running.strava.analysis.performance
 
+import com.running.evidence.Conclusions
 import com.running.evidence.Evidence
+import com.running.evidence.EvidenceStats
 import com.running.strava.analysis.EfVerdict
 import com.running.strava.analysis.EfficiencyFactor
 import com.running.strava.analysis.terrain.Terrain
@@ -68,6 +70,8 @@ data class EfTrend(
     val evidence: Evidence = Evidence.INSUFFICIENT,
     val effectG: Double? = null,
     val pValue: Double? = null,
+    /** Holm-adjusted p-value over the EF-trend family shown together on the performance page. */
+    val pAdjusted: Double? = null,
     /** True when an equivalence test shows the change stays inside ±the practical band. */
     val equivalent: Boolean = false,
     /** Metric selected for the whole cohort by [TerrainComparison]. */
@@ -180,6 +184,30 @@ object EfIndex {
             cohort = cohort,
             excludedOtherTerrain = excludedOther,
         )
+    }
+
+    /**
+     * Correct a family of EF trends together with Holm ([EvidenceStats.holm]) and reclassify each verdict with the
+     * one evidence rule ([Conclusions.afterHolm]). The caller decides which trends are one family: all EF comparisons
+     * shown together on the performance page. The point estimate, effect size and raw p-value stay as they were;
+     * only a significance-based class (and the status derived from it) that does not survive the correction is lowered.
+     */
+    fun correct(trends: List<EfTrend>): List<EfTrend> {
+        val adjusted = EvidenceStats.holm(trends.map { it.pValue })
+        return trends.mapIndexed { i, t ->
+            val pAdj = adjusted[i]
+            val evidence = Conclusions.afterHolm(t.evidence, t.pValue, pAdj)
+            val status = when {
+                evidence == t.evidence -> t.status
+                t.tempCapped -> t.status
+                evidence == Evidence.INDICATION && (t.status == EfVerdict.Status.IMPROVED || t.status == EfVerdict.Status.DECLINED) ->
+                    EfVerdict.Status.UNCERTAIN
+                evidence == Evidence.NO_DIFFERENCE && t.status == EfVerdict.Status.BELOW_THRESHOLD ->
+                    EfVerdict.Status.STABLE
+                else -> t.status
+            }
+            t.copy(status = status, evidence = evidence, pAdjusted = pAdj)
+        }
     }
 
     fun monthly(runs: List<Pair<EfRun, Stratum>>): List<EfMonth> =

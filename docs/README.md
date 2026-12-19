@@ -10,7 +10,7 @@ Start here when you need documentation. Only the files listed under **Active** a
 | [`../AGENTS.md`](../AGENTS.md) | Architecture, build/run, endpoints, deployment, rules | Always, first |
 | [`../README.md`](../README.md) | Quick start for humans | Setting up the app |
 | [`ui-guidelines.md`](ui-guidelines.md) | Binding UI/layout/wording rules (owner feedback) | Any template or page change |
-| [`improvement-plan.md`](improvement-plan.md) | **The only current list of open improvements** (one remaining item: Holm correction for EF trends; deliberate limitations listed below it) | Deciding what to build next |
+| [`improvement-plan.md`](improvement-plan.md) | **The only current list of open improvements** (no open active items; deliberate limitations listed below) | Deciding what to build next |
 | [`ai-integration.md`](ai-integration.md) | In-app AI answer: provider, free models, limits, privacy | AI prompt/answer work |
 | [`garmin-status.md`](garmin-status.md) | Garmin integration: what is built, versions, what is left | Garmin sync or physiology work |
 | [`multi-user-status.md`](multi-user-status.md) | Multi-user: state, flag, pre-launch checklist | Tenant, security, admin, launch work |

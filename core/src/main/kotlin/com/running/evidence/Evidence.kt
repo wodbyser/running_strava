@@ -334,6 +334,25 @@ object Conclusions {
     }
 
     /**
+     * Final class after a family-wise correction (Holm) of [pValue] into [pAdjusted]. Only the statistical
+     * detectability depends on the p-value: a [Evidence.STRONG] or [Evidence.BELOW_THRESHOLD] conclusion that rested
+     * on a significant raw test but no longer passes [ALPHA] steps down according to the same rules as [classify]
+     * (STRONG -> INDICATION, BELOW_THRESHOLD -> NO_DIFFERENCE). Direction, effect estimate and margin are untouched.
+     * The Holm-adjusted p is never below the raw p, so a class can only become weaker, never stronger.
+     */
+    fun afterHolm(evidence: Evidence, pValue: Double?, pAdjusted: Double?): Evidence {
+        if (evidence != Evidence.STRONG && evidence != Evidence.BELOW_THRESHOLD) return evidence
+        if (pValue == null || pAdjusted == null) return evidence
+        val lostSignificance = pValue < ALPHA && pAdjusted >= ALPHA
+        if (!lostSignificance) return evidence
+        return when (evidence) {
+            Evidence.STRONG -> Evidence.INDICATION
+            Evidence.BELOW_THRESHOLD -> Evidence.NO_DIFFERENCE
+            else -> evidence
+        }
+    }
+
+    /**
      * Compare two groups on a relative scale. [meaningfulPct] is the smallest change that matters, for example 3 % for
      * EF. [equivalenceMarginPct] is the mirror image: the band within which "no meaningful change" is claimed by an
      * equivalence test. The equivalence test never makes a meaningful difference disappear; it only keeps a small but

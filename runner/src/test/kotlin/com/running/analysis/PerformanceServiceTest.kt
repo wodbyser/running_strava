@@ -70,6 +70,36 @@ class PerformanceServiceTest {
     }
 
     @Test
+    fun `EF trends are corrected as one family and the page names that family`() {
+        val (s, _) = service()
+        val r = s.report()
+        val visible = r.efTrends.filter { it.nA + it.nB > 0 }
+        // Only the short window has runs on both sides here, so the visible comparison is the one Holm tests.
+        assertEquals(1, visible.count { it.pValue != null })
+        assertEquals(visible.count { it.pValue != null }, r.efCorrectedOver)
+        val expected = com.running.evidence.EvidenceStats.holm(visible.map { it.pValue })
+        assertEquals(expected, visible.map { it.pAdjusted })
+        val page = PerformancePageBuilder.build(r)
+        assertTrue(page.ef.correctionNote.contains("Holm"), page.ef.correctionNote)
+        assertTrue(page.ef.correctionNote.contains("EF-indicator"), page.ef.correctionNote)
+        assertTrue(page.ef.correctionNote.contains("zonegroep"), page.ef.correctionNote)
+        assertTrue(page.ef.correctionNote.contains("1 toets"), page.ef.correctionNote)
+        assertTrue(page.ef.compares.all { it.explanation.isNotBlank() })
+    }
+
+    @Test
+    fun `another fitness window adds its chosen EF trend to the same family`() {
+        val (s, _) = service()
+        val r = s.report(w = PerformanceWindows(trendDays = 42))
+        val visible = r.efTrends.filter { it.nA + it.nB > 0 }
+        // The short window (28 days) and the fitness window (42 days, both sides populated) are two tests; the long
+        // window (90 days) has nothing in the earlier period and stays without a p-value.
+        assertEquals(2, r.efCorrectedOver)
+        assertTrue(visible.filter { it.pValue != null }.all { it.pAdjusted != null })
+        assertTrue(visible.filter { it.pValue == null }.all { it.pAdjusted == null })
+    }
+
+    @Test
     fun `critical speed shows its walk forward error and is usable when it predicts well`() {
         val (s, _) = service()
         val r = s.report()
