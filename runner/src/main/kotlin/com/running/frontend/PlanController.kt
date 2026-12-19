@@ -35,6 +35,8 @@ class PlanController(
         model.addAttribute("g", PlanGlossary.terms)
         model.addAttribute("glossary", PlanGlossary.forPage("/plan"))
         model.addAttribute("rangeInvalid", !week.isNullOrBlank() && requested == null)
+        // The plan form shows the save result at the #dagen anchor instead of at the top of the page.
+        model.addAttribute("hideFlash", true)
         return "plan"
     }
 

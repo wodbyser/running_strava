@@ -64,7 +64,7 @@
         <span th:text="${s.label}">Vandaag</span>
     </a>
 </nav>
-<div th:if="${flashMessage}" class="flash-wrap">
+<div th:if="${flashMessage != null and !(hideFlash ?: false)}" class="flash-wrap">
     <div class="flash" th:classappend="'flash-' + ${flashType}" role="status"
          th:with="flashIcon=${flashType == 'success' ? 'ok' : (flashType == 'error' ? 'error' : 'warn')},
                   flashLabel=${flashType == 'success' ? 'Gelukt' : (flashType == 'error' ? 'Mislukt' : 'Let op')}">

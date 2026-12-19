@@ -19,7 +19,30 @@
     <p class="disclaimer">Geen medische beoordeling. Pijn, ziekte en je eigen gevoel wegen zwaarder dan deze planning. Dagen na vandaag zijn een verwachting, geen meting.</p>
     <p class="flash flash-error" th:if="${rangeInvalid}">Die week begrijp ik niet. Kies een week via de knoppen hierboven.</p>
 
-    <!--/* 1. Conclusion of the week (the one shared card, improvement plan 3.4) */-->
+    <!--/* 1. Which week: follow your own plan or let the app recommend, and how many days */-->
+    <section class="week-modebar" aria-labelledby="h-modus">
+        <h2 id="h-modus" class="sr-only">Welke week wil je zien?</h2>
+        <div class="mode-choice">
+            <a class="mode-option" th:href="@{${v.urlPlanMode}}" th:classappend="${v.modeParam == 'OPTIMIZE_PLAN'} ? 'is-active'"
+               th:attr="aria-current=${v.modeParam == 'OPTIMIZE_PLAN'} ? 'page'">
+                <strong>Mijn plan volgen <span class="mode-flag" th:if="${v.modeParam == 'OPTIMIZE_PLAN'}">Actief</span></strong>
+                <span>Jouw schema blijft staan. De app controleert elke dag op herstel en zegt het als iets niet past.</span>
+            </a>
+            <a class="mode-option" th:href="@{${v.urlRecommendMode}}" th:classappend="${v.modeParam == 'RECOMMEND'} ? 'is-active'"
+               th:attr="aria-current=${v.modeParam == 'RECOMMEND'} ? 'page'">
+                <strong>Aanbevolen week <span class="mode-flag" th:if="${v.modeParam == 'RECOMMEND'}">Actief</span></strong>
+                <span>De app kiest zelf de training per dag. Jouw plan geeft het ritme: welke dagen je loopt, kwaliteit doet of rust neemt.</span>
+            </a>
+        </div>
+        <div class="seg" role="group" aria-label="Lengte van de vooruitblik">
+            <a th:href="@{${v.url7}}" th:classappend="${v.daysParam == '7'} ? 'is-active'"
+               th:attr="aria-current=${v.daysParam == '7'} ? 'page'">7 dagen</a>
+            <a th:href="@{${v.url14}}" th:classappend="${v.daysParam == '14'} ? 'is-active'"
+               th:attr="aria-current=${v.daysParam == '14'} ? 'page'">14 dagen</a>
+        </div>
+    </section>
+
+    <!--/* 2. Conclusion of the week (the one shared card, improvement plan 3.4) */-->
     <div id="conclusie">
         <div th:replace="~{fragments :: conclusion(null, 'calc', 'berekend',
         'Berekend uit je belasting, herstel, planning, historiek en doel. Geen meting en geen advies van een AI-model.',
@@ -28,7 +51,6 @@
             <div class="hero-facts">
                 <span><strong>Periode</strong>: <span th:text="${v.range}">7 dec – 13 dec 2026</span></span>
                 <span><strong>Weergave</strong>: <span th:text="${v.modeLabel}">Mijn plan volgen</span></span>
-                <span><strong>Zekerheid</strong>: <span th:text="${v.confidenceLabel}">middel</span> (<span th:text="${v.confidenceNote}">dagen na vandaag zijn een verwachting</span>)</span>
             </div>
             <details class="explain">
                 <summary>Hoe komt deze week tot stand?</summary>
@@ -42,7 +64,16 @@
         </th:block>
     </div>
 
-    <!--/* 2. What-if result */-->
+    <!--/* 3. The week in numbers: one flat strip, no second set of cards */-->
+    <section class="metric-strip mb-2" aria-label="Kerncijfers van deze week">
+        <div class="metric" th:each="s : ${v.stats}" th:classappend="${s.tone}">
+            <span class="metric-label" th:text="${s.label}">Trainingen</span>
+            <span class="metric-value" th:text="${s.value}">4</span>
+            <span class="metric-sub" th:if="${s.sub != null}" th:text="${s.sub}">1 kwaliteit</span>
+        </div>
+    </section>
+
+    <!--/* 4. What-if result */-->
     <section class="card" th:if="${v.scenarioTitle != null}" aria-labelledby="h-watals">
         <div class="card-head">
             <h2 id="h-watals" th:text="${v.scenarioTitle}">Wat als je donderdag een interval doet?</h2>
@@ -54,38 +85,8 @@
         </div>
     </section>
 
-    <!--/* 3. Which week: follow the own plan, or let the app recommend */-->
-    <section class="card" aria-labelledby="h-modus">
-        <div class="card-head">
-            <h2 id="h-modus">Welke week wil je zien?</h2>
-            <div class="seg" role="group" aria-label="Lengte van de vooruitblik">
-                <a th:href="@{${v.url7}}" th:classappend="${v.daysParam == '7'} ? 'is-active'">7 dagen</a>
-                <a th:href="@{${v.url14}}" th:classappend="${v.daysParam == '14'} ? 'is-active'">14 dagen</a>
-            </div>
-        </div>
-        <div class="mode-choice">
-            <a class="mode-option" th:href="@{${v.urlPlanMode}}" th:classappend="${v.modeParam == 'OPTIMIZE_PLAN'} ? 'is-active'"
-               th:attr="aria-current=${v.modeParam == 'OPTIMIZE_PLAN'} ? 'page'">
-                <strong>Mijn plan volgen</strong>
-                <span>Jouw schema blijft staan. De app controleert elke dag op herstel en zegt het als iets niet past.</span>
-            </a>
-            <a class="mode-option" th:href="@{${v.urlRecommendMode}}" th:classappend="${v.modeParam == 'RECOMMEND'} ? 'is-active'"
-               th:attr="aria-current=${v.modeParam == 'RECOMMEND'} ? 'page'">
-                <strong>Aanbevolen week</strong>
-                <span>De app kiest zelf de training per dag. Jouw plan geeft het ritme: welke dagen je loopt, kwaliteit doet of rust neemt.</span>
-            </a>
-        </div>
-        <div class="stat-grid mt-2">
-            <div class="stat" th:each="s : ${v.stats}" th:classappend="${s.tone}">
-                <span class="label" th:text="${s.label}">Trainingen</span>
-                <span class="value" th:text="${s.value}">4</span>
-                <span class="stat-sub" th:if="${s.sub != null}" th:text="${s.sub}">1 kwaliteit</span>
-            </div>
-        </div>
-    </section>
-
-    <!--/* 4. The days: own plan next to the app's advice */-->
-    <section class="card" id="dagen" aria-labelledby="h-dagen">
+    <!--/* 5. The days: own plan next to the app's advice */-->
+    <section class="card perf-section" id="dagen" aria-labelledby="h-dagen">
         <div class="card-head">
             <h2 id="h-dagen">Per dag</h2>
             <th:block th:replace="~{fragments :: badge('badge-calc', 'berekend', 'Elke dag is opnieuw gecontroleerd door dezelfde Daily Advisor.')}"/>
@@ -94,18 +95,18 @@
             ? 'Links wat je zelf plande, rechts wat de app aanraadt. Het label zegt of beide hetzelfde zijn.'
             : 'Links wat je zelf plande, rechts wat de app er na controle van maakt. Het label zegt of je plan past.'">Links je plan, rechts de app.</p>
 
-        <div class="wk-legend" aria-hidden="true">
-            <span class="wk-key k-easy">Rustig</span>
-            <span class="wk-key k-long">Lange duurloop</span>
-            <span class="wk-key k-tempo">Tempo</span>
-            <span class="wk-key k-interval">Interval</span>
-            <span class="wk-key k-race">Wedstrijd</span>
-            <span class="wk-key k-rest">Rust</span>
+        <div class="kind-legend wk-legend" aria-hidden="true">
+            <span class="kind-key k-easy">Rustig</span>
+            <span class="kind-key k-long">Lange duurloop</span>
+            <span class="kind-key k-tempo">Tempo</span>
+            <span class="kind-key k-interval">Interval</span>
+            <span class="kind-key k-race">Wedstrijd</span>
+            <span class="kind-key k-rest">Rust</span>
         </div>
 
         <div class="wk" th:classappend="${v.modeParam == 'RECOMMEND'} ? 'wk--rec' : 'wk--plan'">
             <div class="wk-cols" aria-hidden="true">
-                <span>Dag</span><span>Jouw plan</span><span>App</span><span></span>
+                <span>Dag</span><span>Jouw plan</span><span>App-advies</span><span></span>
             </div>
             <th:block th:each="d : ${v.days}">
                 <h3 class="wk-week" th:if="${d.weekHeading != null}" th:text="${d.weekHeading}">Week van 14 dec</h3>
@@ -113,7 +114,7 @@
                     <div class="wk-date">
                         <span class="wk-dayname" th:text="${d.dayName}">maandag</span>
                         <span class="wk-daynum" th:text="${d.dayShort}">7 dec</span>
-                        <span class="wk-today" th:if="${d.isToday}">vandaag</span>
+                        <span class="today-tag" th:if="${d.isToday}">vandaag</span>
                     </div>
                     <div class="wk-plan">
                         <span class="wk-mobile-label">Jouw plan</span>
@@ -121,7 +122,7 @@
                         <span class="wk-none" th:if="${d.planLine == null}">niets gepland</span>
                     </div>
                     <div class="wk-app">
-                        <span class="wk-mobile-label" th:text="${d.isPast} ? 'Gedaan' : 'App'">App</span>
+                        <span class="wk-mobile-label">App</span>
                         <span class="wk-main" th:text="${d.kind}">Rustige duurloop</span>
                         <span class="wk-detail" th:if="${d.detail != null}" th:text="${d.detail}">8,2–9,1 km · 45–50 min</span>
                         <span class="wk-detail" th:if="${d.done != null}" th:text="${d.done}">Ochtendloop</span>
@@ -144,7 +145,7 @@
                             <p class="note-xs" th:if="${d.confidence != null}" th:text="${d.confidence}">zekerheid: middel</p>
 
                             <th:block th:if="${d.canAskWhatIf}">
-                                <form method="post" action="/week/what-if">
+                                <form method="post" action="/week/what-if" class="wk-detail-form">
                                     <input type="hidden" name="week" th:value="${v.weekIso}">
                                     <input type="hidden" name="days" th:value="${v.daysParam}">
                                     <input type="hidden" name="mode" th:value="${v.modeParam}">
@@ -159,23 +160,25 @@
                                         <button class="btn btn-secondary btn-sm" type="submit">Bekijk</button>
                                     </div>
                                 </form>
-                                <form method="post" action="/week/unavailable" class="mt-2">
-                                    <input type="hidden" name="week" th:value="${v.weekIso}">
-                                    <input type="hidden" name="days" th:value="${v.daysParam}">
-                                    <input type="hidden" name="mode" th:value="${v.modeParam}">
-                                    <input type="hidden" name="date" th:value="${d.dateIso}">
-                                    <input type="hidden" name="value" th:value="${!d.unavailable}">
-                                    <button class="btn btn-secondary btn-sm" type="submit"
-                                            th:text="${d.unavailable} ? 'Kan weer wel' : 'Kan niet op deze dag'">Kan niet op deze dag</button>
-                                </form>
-                                <form method="post" action="/week/plan" class="mt-2" th:if="${d.dateIso == v.scenarioDateIso}">
-                                    <input type="hidden" name="week" th:value="${v.weekIso}">
-                                    <input type="hidden" name="days" th:value="${v.daysParam}">
-                                    <input type="hidden" name="mode" th:value="${v.modeParam}">
-                                    <input type="hidden" name="date" th:value="${d.dateIso}">
-                                    <input type="hidden" name="kind" th:value="${whatIfKind}">
-                                    <button class="btn btn-primary btn-sm" type="submit">Zet de wat-als in mijn plan</button>
-                                </form>
+                                <div class="wk-action-row">
+                                    <form method="post" action="/week/unavailable">
+                                        <input type="hidden" name="week" th:value="${v.weekIso}">
+                                        <input type="hidden" name="days" th:value="${v.daysParam}">
+                                        <input type="hidden" name="mode" th:value="${v.modeParam}">
+                                        <input type="hidden" name="date" th:value="${d.dateIso}">
+                                        <input type="hidden" name="value" th:value="${!d.unavailable}">
+                                        <button class="btn btn-secondary btn-sm" type="submit"
+                                                th:text="${d.unavailable} ? 'Kan weer wel' : 'Kan niet op deze dag'">Kan niet op deze dag</button>
+                                    </form>
+                                    <form method="post" action="/week/plan" th:if="${d.dateIso == v.scenarioDateIso}">
+                                        <input type="hidden" name="week" th:value="${v.weekIso}">
+                                        <input type="hidden" name="days" th:value="${v.daysParam}">
+                                        <input type="hidden" name="mode" th:value="${v.modeParam}">
+                                        <input type="hidden" name="date" th:value="${d.dateIso}">
+                                        <input type="hidden" name="kind" th:value="${whatIfKind}">
+                                        <button class="btn btn-primary btn-sm" type="submit">Zet de wat-als in mijn plan</button>
+                                    </form>
+                                </div>
                             </th:block>
 
                             <div class="day-links">
@@ -189,12 +192,10 @@
         </div>
     </section>
 
-    <!--/* 5. What the app does not know: the one shared block (improvement plan 3.4) */-->
+    <!--/* 6. What the app does not know: the one shared block (improvement plan 3.4) */-->
     <div th:replace="~{fragments :: limits(${v.warnings}, null)}"/>
-    </div>
 
     <p class="disclaimer">Verband, geen oorzaak. De week is een vooruitblik op basis van de gegevens van nu; nieuwe trainingen, herstelmetingen of pijn veranderen de rest van de week meteen.</p>
 
 </th:block>
 </html>
-

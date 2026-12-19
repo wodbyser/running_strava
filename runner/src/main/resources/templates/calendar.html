@@ -25,7 +25,7 @@
         ${v.heroHeadline}, ${v.heroSub}, ${v.heroFacts}, ${v.heroLines}, ${v.heroMethod}, null, null, null, null, null)}"/>
     </div>
 
-    <!--/* 2. The month: summary tiles, compact day cells and weekly volumes */-->
+    <!--/* 2. The month: summary strip, one sheet of weeks and a compact day cell */-->
     <section class="card perf-section" id="maand" aria-labelledby="h-maand">
         <div class="card-head">
             <h2 id="h-maand" th:text="'Maandkalender ' + ${v.monthLabel}">Maandkalender december 2026</h2>
@@ -35,21 +35,27 @@
         </div>
         <p class="lead">Klik op een dag voor de planning, het advies en je trainingen. Elke week telt zijn geplande en gelopen kilometers; de maandtotalen gaan over de dagen van deze maand.</p>
 
-        <div class="stat-grid cal-stats">
-            <div class="stat" th:each="t : ${v.tiles}" th:classappend="${t.css}">
-                <div class="label" th:text="${t.label}">Gepland</div>
-                <div class="value" th:text="${t.value}">40,0 km</div>
-                <div class="stat-sub" th:text="${t.sub}">-</div>
+        <div class="metric-strip cal-stats" aria-label="Maandtotalen">
+            <div class="metric" th:each="t : ${v.tiles}" th:classappend="${t.css}">
+                <div class="metric-label" th:text="${t.label}">Gepland</div>
+                <div class="metric-value" th:text="${t.value}">40,0 km</div>
+                <div class="metric-sub" th:text="${t.sub}">-</div>
             </div>
         </div>
 
-        <div class="wk-legend cal-legend" aria-hidden="true">
-            <span class="wk-key k-easy">Rustig</span>
-            <span class="wk-key k-long">Lange duurloop</span>
-            <span class="wk-key k-tempo">Tempo</span>
-            <span class="wk-key k-interval">Interval</span>
-            <span class="wk-key k-race">Wedstrijd</span>
-            <span class="wk-key k-rest">Rust</span>
+        <div class="cal-legend-row">
+            <div class="kind-legend" aria-hidden="true">
+                <span class="kind-key k-easy">Rustig</span>
+                <span class="kind-key k-long">Lange duurloop</span>
+                <span class="kind-key k-tempo">Tempo</span>
+                <span class="kind-key k-interval">Interval</span>
+                <span class="kind-key k-race">Wedstrijd</span>
+                <span class="kind-key k-rest">Rust</span>
+            </div>
+            <div class="cal-encoding">
+                <span class="cal-enc cal-enc--advice">Advies van de app</span>
+                <span class="cal-enc cal-enc--done"><svg class="icon" aria-hidden="true" focusable="false"><use th:href="@{'/img/icons.svg#' + 'ok'}"/></svg>Gelopen</span>
+            </div>
         </div>
 
         <p class="note mb-2" th:if="${v.monthEmpty}">
@@ -68,8 +74,14 @@
                         <span class="cal-week-now" th:if="${w.isCurrent}">deze week</span>
                     </span>
                     <span class="cal-week-vol">
-                        <span class="cal-vol" th:classappend="${!w.hasPlan} ? ' is-empty' : ''"><span class="cal-vol-label">Gepland</span><span class="cal-vol-value" th:text="${w.plannedText}">35,0 km</span></span>
-                        <span class="cal-vol cal-vol--done" th:classappend="${w.isFuture} ? ' is-pending' : ''"><span class="cal-vol-label">Gelopen</span><span class="cal-vol-value" th:text="${w.doneText}">28,0 km</span></span>
+                        <span class="cal-vol" th:classappend="${!w.hasPlan} ? ' is-empty' : ''">
+                            <span class="cal-vol-label">Gepland</span>
+                            <span class="cal-vol-value" th:text="${w.plannedText}">35,0 km</span>
+                        </span>
+                        <span class="cal-vol cal-vol--done" th:classappend="${w.isFuture} ? ' is-pending' : ''">
+                            <span class="cal-vol-label">Gelopen</span>
+                            <span class="cal-vol-value" th:text="${w.doneText}">28,0 km</span>
+                        </span>
                     </span>
                 </div>
                 <div class="cal-grid">
@@ -79,26 +91,28 @@
                         <span class="cal-day-head">
                             <span class="cal-dayname" aria-hidden="true" th:text="${v.dayNames[it.index]}">ma</span>
                             <span class="cal-daynum" th:text="${d.dayNumber}">16</span>
-                            <span class="cal-today" th:if="${d.isToday}">vandaag</span>
+                            <span class="today-tag" th:if="${d.isToday}">vandaag</span>
                         </span>
                         <span class="cal-body">
-                            <span class="cal-tag cal-tag--plan" th:if="${d.planText != null}">
-                                <span class="cal-tag-label">Plan</span>
-                                <span class="cal-tag-value" th:text="${d.planText}">Interval</span>
-                                <span class="cal-tag-meta" th:if="${d.planMeta != null}" th:text="${d.planMeta}">8,0 km</span>
+                            <span class="cal-line cal-line--plan" th:if="${d.planText != null}">
+                                <span class="kind-dot" aria-hidden="true"></span>
+                                <span class="cal-line-label">Plan</span>
+                                <span class="cal-line-value" th:text="${d.planText}">Interval</span>
+                                <span class="cal-line-meta" th:if="${d.planMeta != null}" th:text="${d.planMeta}">8,0 km</span>
                             </span>
-                            <span class="cal-tag cal-tag--done" th:if="${d.doneText != null}">
-                                <span class="cal-tag-label"><svg class="icon cal-ico" aria-hidden="true" focusable="false"><use th:href="@{'/img/icons.svg#' + 'ok'}"/></svg>Gelopen</span>
-                                <span class="cal-tag-value" th:text="${d.doneText}">10,0 km</span>
+                            <span class="cal-line cal-line--done" th:if="${d.doneText != null}">
+                                <svg class="icon" aria-hidden="true" focusable="false"><use th:href="@{'/img/icons.svg#' + 'ok'}"/></svg>
+                                <span class="cal-line-label">Gelopen</span>
+                                <span class="cal-line-value" th:text="${d.doneText}">10,0 km</span>
                             </span>
-                            <span class="cal-tag cal-tag--advice" th:if="${d.adviceText != null}"
-                                  th:classappend="${d.adviceDiffers} ? 'is-different' : ''">
-                                <span class="cal-tag-label">Advies</span>
-                                <span class="cal-tag-value" th:text="${d.adviceText}">Tempo</span>
-                                <span class="cal-tag-meta" th:if="${d.adviceMeta != null}" th:text="${d.adviceMeta}">7,0 km</span>
+                            <span class="cal-line cal-line--advice" th:if="${d.adviceText != null}"
+                                  th:classappend="${d.adviceDiffers} ? ' is-different' : ''">
+                                <span class="cal-line-label">Advies</span>
+                                <span class="cal-line-value" th:text="${d.adviceText}">Tempo</span>
+                                <span class="cal-line-meta" th:if="${d.adviceMeta != null}" th:text="${d.adviceMeta}">7,0 km</span>
                             </span>
                             <span class="cal-race" th:if="${d.raceText != null}">
-                                <svg class="icon cal-ico" aria-hidden="true" focusable="false"><use th:href="@{'/img/icons.svg#' + 'race'}"/></svg>
+                                <svg class="icon" aria-hidden="true" focusable="false"><use th:href="@{'/img/icons.svg#' + 'race'}"/></svg>
                                 <span th:text="${d.raceText}">Wedstrijd</span>
                             </span>
                             <span class="pill cal-status" th:if="${d.statusBadge != null}" th:classappend="${d.statusCss}" th:text="${d.statusBadge}">niet gedaan</span>
@@ -117,15 +131,15 @@
     <th:block th:if="${v.detail != null}">
         <section class="card perf-section cal-detail" id="dag-detail" aria-labelledby="h-dag">
             <div class="card-head">
-                <h2 id="h-dag" th:text="${v.detail.dateLong}">woensdag 16 december 2026</h2>
+                <h2 id="h-dag" th:text="${#strings.capitalize(v.detail.dateLong)}">Woensdag 16 december 2026</h2>
                 <span class="pill" th:classappend="${v.detail.statusCss}" th:text="${v.detail.statusLabel}">gedaan</span>
                 <span class="pill tone-key" th:if="${v.detail.isRace}">Wedstrijd</span>
-                <span class="pill tone-key" th:if="${v.detail.isToday}">Vandaag</span>
+                <span class="today-tag" th:if="${v.detail.isToday}">Vandaag</span>
             </div>
             <p class="lead">Gepland, aanbevolen en gelopen staan naast elkaar. Ze hoeven niet hetzelfde te zijn: een afwijking is geen fout.</p>
 
             <div class="cal-detail-grid">
-                <div class="cal-detail-block" th:classappend="${'k-' + v.detail.kindKey}">
+                <div class="cal-detail-block cal-detail-block--plan" th:classappend="${'k-' + v.detail.kindKey}">
                     <h3>Gepland</h3>
                     <p class="cal-detail-main" th:if="${v.detail.planTitle != null}" th:text="${v.detail.planTitle}">Interval · 6 × 800 m</p>
                     <p class="note" th:if="${v.detail.planTitle == null}" th:text="${v.detail.planEmptyText}">Niets gepland.</p>

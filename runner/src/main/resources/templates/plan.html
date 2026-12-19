@@ -44,15 +44,15 @@
         </div>
         <p class="note mb-2" th:text="${v.rangeLabel}">30 nov 2026 – 6 dec 2026</p>
 
-        <div class="stat-grid">
-            <div class="stat" th:each="t : ${v.tiles}" th:classappend="${t.css}">
-                <div class="label">
+        <div class="metric-strip">
+            <div class="metric" th:each="t : ${v.tiles}" th:classappend="${t.css}">
+                <div class="metric-label">
                     <span th:text="${t.label}">Gepland</span>
                     <span class="badge badge-est" th:if="${t.estimate}">schatting</span>
                     <th:block th:if="${t.tip != null}" th:replace="~{fragments :: help(${g.get(t.tip)})}"/>
                 </div>
-                <div class="value" th:text="${t.value}">-</div>
-                <div class="stat-sub" th:text="${t.sub}">-</div>
+                <div class="metric-value" th:text="${t.value}">-</div>
+                <div class="metric-sub" th:text="${t.sub}">-</div>
             </div>
         </div>
         <p class="note-xs mt-2" th:if="${v.usualText != null}">
@@ -65,7 +65,7 @@
     <form method="post" action="/plan/save" id="dagen" class="card perf-section" aria-labelledby="h-dagen">
         <div class="card-head">
             <h2 id="h-dagen">Per dag</h2>
-            <button type="submit" class="btn btn-primary btn-sm">Week opslaan</button>
+            <button type="submit" class="btn btn-secondary btn-sm">Week opslaan</button>
         </div>
         <p class="lead">Kies per dag een type training. Laat een veld leeg als je het nog niet weet: de app toetst alleen wat je invult.</p>
         <details class="explain mb-2">
@@ -81,6 +81,19 @@
         </div>
         <input type="hidden" name="week" th:value="${v.startIso}">
 
+        <div class="plan-save-status" th:if="${flashMessage != null}"
+             th:with="flashIcon=${flashType == 'success' ? 'ok' : 'error'}"
+             th:classappend="${flashType == 'success'} ? 'is-success' : 'is-error'" role="status">
+            <svg class="icon" aria-hidden="true" focusable="false"><use th:href="@{'/img/icons.svg#' + ${flashIcon}}"/></svg>
+            <div>
+                <span class="sr-only" th:text="${flashType == 'success'} ? 'Gelukt: ' : 'Mislukt: '">Melding: </span>
+                <span th:text="${flashMessage}">Plan opgeslagen.</span>
+                <ul class="plain" th:if="${flashErrors != null and !flashErrors.isEmpty()}">
+                    <li th:each="err : ${flashErrors}" th:text="${err}"></li>
+                </ul>
+            </div>
+        </div>
+
         <div class="week-grid">
             <div class="day-card" th:each="d : ${v.days}" th:id="'dag-' + ${d.iso}"
                  th:classappend="${d.isToday} ? 'is-today' : (${d.isPast} ? 'is-past' : '')">
@@ -88,25 +101,30 @@
                 <div class="day-head">
                     <span class="day-name" th:text="${d.dayName}">maandag</span>
                     <span class="day-date" th:text="${d.dateText}">30 nov</span>
+                    <span class="today-tag" th:if="${d.isToday}">vandaag</span>
                     <span class="pill" th:classappend="${d.statusCss}" th:text="${d.status.label}">gepland</span>
                 </div>
 
-                <label class="field-label" th:for="'kind-' + ${d.iso}">Training</label>
-                <select th:id="'kind-' + ${d.iso}" name="kind" data-plan-kind>
-                    <option value="" th:selected="${!d.hasPlan}">&mdash; geen plan &mdash;</option>
-                    <option th:each="k : ${v.kinds}" th:value="${k.first}" th:text="${k.second}"
-                            th:selected="${d.planName == k.first}">Interval</option>
-                </select>
+                <div class="day-fields">
+                    <div class="filter-group">
+                        <label th:for="'kind-' + ${d.iso}">Training</label>
+                        <select th:id="'kind-' + ${d.iso}" name="kind" data-plan-kind>
+                            <option value="" th:selected="${!d.hasPlan}">&mdash; geen plan &mdash;</option>
+                            <option th:each="k : ${v.kinds}" th:value="${k.first}" th:text="${k.second}"
+                                    th:selected="${d.planName == k.first}">Interval</option>
+                        </select>
+                    </div>
 
-                <span class="filter-group">
-                    <label th:for="'km-' + ${d.iso}">Totale afstand (km)</label>
-                    <input type="number" step="0.1" min="0.1" max="200" inputmode="decimal"
-                           th:id="'km-' + ${d.iso}" name="km" th:value="${d.km}" placeholder="bv. 8" data-plan-distance>
-                </span>
+                    <div class="filter-group">
+                        <label th:for="'km-' + ${d.iso}">Totale afstand (km)</label>
+                        <input type="number" step="0.1" min="0.1" max="200" inputmode="decimal"
+                               th:id="'km-' + ${d.iso}" name="km" th:value="${d.km}" placeholder="bv. 8" data-plan-distance>
+                    </div>
+                </div>
 
-                <span class="filter-group" data-plan-simple>
+                <div class="filter-group" data-plan-simple>
                     <label th:for="'paceFast-' + ${d.iso}">Tempo (min/km)</label>
-                    <span class="pace-band">
+                    <div class="pace-band">
                         <input type="text" inputmode="decimal" maxlength="8" name="paceFast"
                                th:id="'paceFast-' + ${d.iso}" th:value="${d.paceFast}"
                                placeholder="van 4:00" aria-label="Snelste tempo in minuten per kilometer" data-plan-pace>
@@ -114,40 +132,42 @@
                         <input type="text" inputmode="decimal" maxlength="8" name="paceSlow"
                                th:value="${d.paceSlow}" placeholder="tot 4:20"
                                aria-label="Rustigste tempo in minuten per kilometer" data-plan-pace>
-                    </span>
-                </span>
+                    </div>
+                </div>
 
                 <div class="day-extra" data-plan-extra>
-                    <span class="filter-group">
-                        <label th:for="'form-' + ${d.iso}">Soort</label>
-                        <select th:id="'form-' + ${d.iso}" name="form" data-plan-form>
-                            <option value="" th:selected="${d.form == ''}">&mdash; nog niet gekozen &mdash;</option>
-                            <optgroup label="Intervallen" data-plan-group="INTERVAL">
-                                <option th:each="f : ${v.intervalForms}" th:value="${f.name}" th:text="${f.label}"
-                                        th:selected="${d.form == f.name}">Korte intervallen</option>
-                            </optgroup>
-                            <optgroup label="Tempo" data-plan-group="TEMPO">
-                                <option th:each="f : ${v.tempoForms}" th:value="${f.name}" th:text="${f.label}"
-                                        th:selected="${d.form == f.name}">Duurtempo</option>
-                            </optgroup>
-                        </select>
-                    </span>
+                    <div class="day-pair">
+                        <div class="filter-group">
+                            <label th:for="'form-' + ${d.iso}">Soort</label>
+                            <select th:id="'form-' + ${d.iso}" name="form" data-plan-form>
+                                <option value="" th:selected="${d.form == ''}">&mdash; nog niet gekozen &mdash;</option>
+                                <optgroup label="Intervallen" data-plan-group="INTERVAL">
+                                    <option th:each="f : ${v.intervalForms}" th:value="${f.name}" th:text="${f.label}"
+                                            th:selected="${d.form == f.name}">Korte intervallen</option>
+                                </optgroup>
+                                <optgroup label="Tempo" data-plan-group="TEMPO">
+                                    <option th:each="f : ${v.tempoForms}" th:value="${f.name}" th:text="${f.label}"
+                                            th:selected="${d.form == f.name}">Duurtempo</option>
+                                </optgroup>
+                            </select>
+                        </div>
 
-                    <span class="filter-group">
-                        <label th:for="'tpl-' + ${d.iso}">Voorbeeld als start</label>
-                        <select th:id="'tpl-' + ${d.iso}" data-plan-template>
-                            <option value="">&mdash; kies een voorbeeld &mdash;</option>
-                            <option value="6x400">6 &times; 400 m</option>
-                            <option value="5x1000">5 &times; 1 km</option>
-                            <option value="3x2000">3 &times; 2 km</option>
-                            <option value="pyramid">Piramide 200-400-600-800-600-400-200</option>
-                            <option value="ladder">Ladder 400-800-1200</option>
-                            <option value="mixed">400 en 800 afwisselend, 4 keer</option>
-                            <option value="progressive">Progressief: 3 km, 2 km, 1 km</option>
-                            <option value="onoff">Wisseltempo: 3 &times; (1 km rustig + 1 km snel)</option>
-                            <option value="onoff2">Wisseltempo: 4 &times; (2 km rustig + 1 km snel)</option>
-                        </select>
-                    </span>
+                        <div class="filter-group">
+                            <label th:for="'tpl-' + ${d.iso}">Voorbeeld als start</label>
+                            <select th:id="'tpl-' + ${d.iso}" data-plan-template>
+                                <option value="">&mdash; kies een voorbeeld &mdash;</option>
+                                <option value="6x400">6 &times; 400 m</option>
+                                <option value="5x1000">5 &times; 1 km</option>
+                                <option value="3x2000">3 &times; 2 km</option>
+                                <option value="pyramid">Piramide 200-400-600-800-600-400-200</option>
+                                <option value="ladder">Ladder 400-800-1200</option>
+                                <option value="mixed">400 en 800 afwisselend, 4 keer</option>
+                                <option value="progressive">Progressief: 3 km, 2 km, 1 km</option>
+                                <option value="onoff">Wisseltempo: 3 &times; (1 km rustig + 1 km snel)</option>
+                                <option value="onoff2">Wisseltempo: 4 &times; (2 km rustig + 1 km snel)</option>
+                            </select>
+                        </div>
+                    </div>
 
                     <div class="steps" data-plan-steps>
                         <p class="field-label">Stappen</p>
@@ -157,17 +177,19 @@
                     </div>
                     <input type="hidden" name="steps" th:value="${d.steps}" data-plan-steps-value>
 
-                    <span class="filter-group">
+                    <div class="filter-group">
                         <label th:for="'blockRepeat-' + ${d.iso}">Herhaal het hele blok (keer)</label>
                         <input type="number" min="1" max="50" inputmode="numeric"
                                th:id="'blockRepeat-' + ${d.iso}" name="blockRepeat" th:value="${d.blockRepeat}"
                                placeholder="1 = niet herhalen" data-plan-block>
-                    </span>
+                    </div>
                 </div>
 
-                <label class="field-label" th:for="'note-' + ${d.iso}">Notitie</label>
-                <input type="text" maxlength="200" th:id="'note-' + ${d.iso}" name="note"
-                       th:value="${d.note}" placeholder="bv. 6 &times; 800 m">
+                <div class="filter-group">
+                    <label th:for="'note-' + ${d.iso}">Notitie</label>
+                    <input type="text" maxlength="200" th:id="'note-' + ${d.iso}" name="note"
+                           th:value="${d.note}" placeholder="bv. 6 &times; 800 m">
+                </div>
 
                 <p class="day-structure" data-plan-summary th:text="${d.structure}"></p>
 
@@ -189,9 +211,10 @@
             </div>
         </div>
 
-        <div class="card-foot">
-            <button type="submit" class="btn btn-primary">Week opslaan</button>
+        <div class="plan-savebar" id="plan-opslaan">
+            <span class="plan-dirty" aria-live="polite">Niet opgeslagen wijzigingen</span>
             <span class="field-hint">Een leeg type maakt de dag leeg. Je plan telt pas mee als je op opslaan klikt.</span>
+            <button type="submit" class="btn btn-primary">Week opslaan</button>
         </div>
     </form>
 
@@ -203,13 +226,15 @@
             bij elkaar in de buurt blijven. Een week zonder plan heeft geen 'gepland'-balk; een week die nog moet
             komen geen 'gedaan'-balk.
         </p>
-        <div class="chart-box" th:if="${!v.chart.isEmpty()}">
-            <canvas id="cPlan" role="img" aria-label="Geplande en gedane kilometers per week"></canvas>
-        </div>
-        <div class="legend" th:if="${!v.chart.isEmpty()}">
-            <span><span class="legend-dot dot-plan"></span>Gepland</span>
-            <span><span class="legend-dot dot-series-a"></span>Gedaan</span>
-            <span>De cijfers achter de grafiek staan in de tabel.</span>
+        <div class="plan-chart" th:if="${!v.chart.isEmpty()}">
+            <div class="chart-box">
+                <canvas id="cPlan" role="img" aria-label="Geplande en gedane kilometers per week"></canvas>
+            </div>
+            <div class="plan-chart-key">
+                <span><span class="legend-swatch legend-swatch--plan"></span>Gepland</span>
+                <span><span class="legend-swatch legend-swatch--done"></span>Gelopen</span>
+                <span class="note-xs">De cijfers achter de grafiek staan in de tabel.</span>
+            </div>
         </div>
         <details class="more">
             <summary>Toon als tabel</summary>
@@ -253,7 +278,7 @@ document.addEventListener('DOMContentLoaded', function () {
             var el = document.getElementById('cPlan');
             if (!el || !C.labels) return;
             RC.timeChart(el, {
-                grain: 'week', labels: C.labels, dates: C.labels, unit: 'km', digits: 1,
+                grain: 'week', labels: C.labels, dates: C.labels, unit: 'km', digits: 1, legend: false,
                 yTitle: 'Kilometer per week', yShort: 'km',
                 rangeUrls: C.labels.map(function (l) { return RC.rangeUrl(l, RC.addDays(l, 6), 'run'); }),
                 series: [
@@ -515,6 +540,9 @@ document.addEventListener('DOMContentLoaded', function () {
             // A rejected save reloads the page; keep what was typed so nothing has to be filled in again.
             var planForm = document.getElementById('dagen');
             var draftKey = 'plan-draft:' + (planForm.querySelector('[name="week"]') || {}).value;
+            function markDirty() { planForm.classList.add('is-dirty'); }
+            planForm.addEventListener('input', markDirty);
+            planForm.addEventListener('change', markDirty);
             planForm.addEventListener('submit', function () {
                 try {
                     var days = Array.prototype.map.call(planForm.querySelectorAll('.day-card'), function (c) {
@@ -525,18 +553,20 @@ document.addEventListener('DOMContentLoaded', function () {
             });
             try {
                 var saved = sessionStorage.getItem(draftKey);
-                var failed = document.querySelector('.flash-error');
+                var failed = document.querySelector('.plan-save-status.is-error, .flash-error');
                 if (saved && failed) {
                     var days = JSON.parse(saved);
                     planForm.querySelectorAll('.day-card').forEach(function (c, i) {
                         if (days[i] && c.planRestore) c.planRestore(days[i]);
                     });
+                    markDirty();
                 }
                 sessionStorage.removeItem(draftKey);
             } catch (e) { /* ignore */ }
         })();
 
 });
+
 </script>
 </th:block>
 </html>
