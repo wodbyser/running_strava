@@ -119,17 +119,19 @@
     --font-body: 'Barlow', -apple-system, 'Segoe UI', Roboto, sans-serif;
     --font-display: 'Barlow Condensed', 'Arial Narrow', 'Segoe UI', sans-serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    --fs-2xs: 0.6875rem;
-    --fs-xs: 0.75rem;
+    /* Six steps: 12 / 14 / 16 / 20 / 28 / 40 px. Running text is 14 px or larger; only meta (badges,
+       table heads, labels) uses 12 px. --fs-xs and --fs-sm both map to 14 px so old rules stay on the scale. */
+    --fs-2xs: 0.75rem;
+    --fs-xs: 0.875rem;
     --fs-sm: 0.875rem;
     --fs-md: 1rem;
     --fs-lg: 1.25rem;
     --fs-xl: 1.75rem;
-    --fs-2xl: 2.25rem;
+    --fs-2xl: 2.5rem;
 
     /* The five steps a page actually uses (improvement plan 3.4): page title, card title, tile value,
        body and meta. Everything else is a shade of these, never a loose number. */
-    --fs-page: clamp(1.75rem, 1.45rem + 1vw, 2.15rem);
+    --fs-page: clamp(1.75rem, 1.55rem + 0.8vw, 2.5rem);
     --fs-card: var(--fs-lg);
     --fs-tile: var(--fs-2xl);
     --fs-body: var(--fs-md);
@@ -250,7 +252,7 @@ a:hover { color: var(--accent-hover); }
 h1, h2, h3, h4 { font-family: var(--font-display); font-weight: 600; line-height: 1.2; color: var(--ink); text-wrap: balance; }
 h1 { font-size: var(--fs-page); letter-spacing: -0.005em; }
 h2 { font-size: var(--fs-card); }
-h3 { font-size: 1.05rem; }
+h3 { font-size: var(--fs-md); }
 code { font-family: var(--font-mono); font-size: 0.85em; background: var(--surface-2); padding: 0 0.25em; border-radius: 3px; }
 small { font-size: var(--fs-xs); color: var(--muted); }
 .skip-link { position: absolute; left: -999px; top: 0; display: inline-flex; align-items: center; min-height: 44px; background: var(--surface); padding: var(--sp-2) var(--sp-4); z-index: 10000; border-radius: 0 0 var(--radius-sm) 0; }
@@ -376,7 +378,7 @@ small { font-size: var(--fs-xs); color: var(--muted); }
 }
 .run-head .page-head { margin-bottom: var(--sp-2); align-items: center; }
 .run-head .page-head-main { flex-basis: 20rem; }
-.run-head .page-head h1 { font-size: clamp(1.35rem, 1.2rem + 0.7vw, 1.75rem); line-height: 1.15; }
+.run-head .page-head h1 { font-size: clamp(1.25rem, 1.1rem + 0.7vw, 1.75rem); line-height: 1.15; }
 .run-facts { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); margin: 0 0 var(--sp-2); }
 .run-facts > span { display: flex; flex-direction: column; gap: 1px; }
 .run-facts .label { font-size: var(--fs-2xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
@@ -385,6 +387,8 @@ small { font-size: var(--fs-xs); color: var(--muted); }
     position: sticky; top: calc(var(--topbar-h) + var(--runhead-h, 146px)); z-index: 39;
     margin: 0 0 var(--sp-4); background: var(--bg); border-bottom: 1px solid var(--line);
 }
+/* Jump links on Analyse clear the sticky header and tabs; html scroll-padding already clears the topbar. */
+.run-toc ~ .card[id] { scroll-margin-top: calc(var(--runhead-h, 146px) + 41px); }
 /* Terrein lives once, compact in the shared header, with the full explanation and form folded away. */
 details.terrain-inline { margin: 0 0 var(--sp-1); }
 details.terrain-inline > summary {
@@ -471,6 +475,8 @@ details.terrain-inline > summary:hover { color: var(--ink); }
     /* On a phone the full header stays in the flow; the tab row stays reachable under the topbar. */
     .run-head { position: static; padding-top: 0; }
     .run-head + .run-tabs { top: var(--topbar-h); }
+    .run-toc ~ .card[id] { scroll-margin-top: 41px; }
+    details.terrain-inline > summary { min-height: 44px; }
     .run-facts { gap: var(--sp-1) var(--sp-3); }
     .run-facts strong { font-size: 0.95rem; }
     .terrain-meta { display: none; }
@@ -1195,7 +1201,7 @@ body.ai-open { overflow: hidden; }
 .hero.hero-alert { border-left-color: var(--bad-line); }
 .hero.hero-na { border-left: 6px dashed var(--line-strong); }
 .hero-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2) var(--sp-4); margin-bottom: var(--sp-3); }
-.hero-label { font-family: var(--font-display); font-size: clamp(1.9rem, 1.5rem + 1.2vw, 2.4rem); font-weight: 700; line-height: 1.08; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.hero-label { font-family: var(--font-display); font-size: clamp(1.75rem, 1.4rem + 1.8vw, var(--fs-2xl)); font-weight: 700; line-height: 1.08; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
 .hero-ok .hero-label { color: var(--ok); }
 .hero-warn .hero-label { color: var(--warn); }
 .hero-alert .hero-label { color: var(--bad); }
@@ -2722,7 +2728,7 @@ html.theme-switching *::after {
     .flash-wrap { padding: 0 var(--sp-3); }
     .prompt-box { min-height: 360px; white-space: pre-wrap; overflow-wrap: anywhere; }
     .hero { padding: var(--sp-4); }
-    .hero-label { font-size: 1.85rem; }
+    .hero-label { font-size: var(--fs-xl); }
     .toc { gap: var(--sp-3); }
     .toc a { font-size: var(--fs-xs); min-height: 44px; padding: 9px 0 10px; }
     /* Touch: full-width actions and sortable headers get a comfortable 44px row. */
@@ -2742,8 +2748,7 @@ html.theme-switching *::after {
     .facts:not(.facts-sm) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3) var(--sp-4); }
     /* Labels wrap to different heights; keep the values of one row on one line. */
     .facts dd { margin-top: auto; }
-    /* Meta text (badges, pills, table labels) at arm's length: 11px is too small on a phone. */
-    :root { --fs-2xs: 0.75rem; }
+    /* Meta text (badges, pills, table labels) stays on the 12 px step on a phone too (see --fs-2xs). */
     /* Only a table that really is wider than the phone shows the swipe hint. */
     .table-wrap { overscroll-behavior-x: contain; }
     .table-wrap.is-scrollable + .scroll-hint {

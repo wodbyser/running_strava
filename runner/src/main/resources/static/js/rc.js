@@ -574,6 +574,50 @@
             });
         });
 
+        // One training, three tabs (Overzicht · Analyse · Beoordeling): the sticky header reports its real height so
+        // the sticky tab row always sits right under it (also with a long title), folded sections remember their
+        // state and the reading position is kept when switching tabs.
+        (function () {
+            var head = document.querySelector('.run-head');
+            if (head) {
+                var setHead = function () {
+                    var h = Math.round(head.getBoundingClientRect().height);
+                    if (h > 0) document.documentElement.style.setProperty('--runhead-h', h + 'px');
+                };
+                setHead();
+                if (window.ResizeObserver) new ResizeObserver(setHead).observe(head);
+                window.addEventListener('resize', setHead);
+                if (document.fonts && document.fonts.ready) document.fonts.ready.then(setHead);
+            }
+            document.querySelectorAll('details[data-remember]').forEach(function (d) {
+                var key = 'rc-details:' + d.getAttribute('data-remember');
+                try {
+                    var saved = localStorage.getItem(key);
+                    if (saved === '1') d.open = true; else if (saved === '0') d.open = false;
+                } catch (e) {}
+                d.addEventListener('toggle', function () {
+                    try { localStorage.setItem(key, d.open ? '1' : '0'); } catch (e) {}
+                });
+            });
+            var tabs = document.querySelectorAll('.run-tabs a');
+            if (!tabs.length) return;
+            var scrollKey = 'rc-run-tab-scroll';
+            try {
+                var last = JSON.parse(sessionStorage.getItem(scrollKey) || 'null');
+                if (last && typeof last.y === 'number' && Date.now() - last.t < 8000) {
+                    sessionStorage.removeItem(scrollKey);
+                    var jump = function () { window.scrollTo(0, last.y); };
+                    jump();
+                    if (document.fonts && document.fonts.ready) document.fonts.ready.then(jump);
+                }
+            } catch (e) {}
+            tabs.forEach(function (a) {
+                a.addEventListener('click', function () {
+                    try { sessionStorage.setItem(scrollKey, JSON.stringify({ y: window.scrollY, t: Date.now() })); } catch (e) {}
+                });
+            });
+        })();
+
         // Long pages: keep the jump list in sync with the section you are reading.
         var toc = document.querySelector('.toc');
         if (toc && 'IntersectionObserver' in window) {

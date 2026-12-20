@@ -121,9 +121,9 @@
     <section class="card" th:if="${!#lists.isEmpty(v.repRows)}" aria-labelledby="h-reps">
         <h2 id="h-reps" th:text="'De ' + ${#lists.size(v.repRows)} + ' reps'">De reps</h2>
         <p class="lead" th:if="${v.repNote != null}" th:text="${v.repNote}">-</p>
-        <details class="more">
+        <details class="more" th:attr="data-remember=${'reps-' + activityId}">
             <summary>Alle reps met tempo en hartslag</summary>
-            <div class="table-wrap">
+            <div class="table-wrap scroll-list">
                 <table>
                     <caption class="sr-only">Alle reps met tempo en hartslag</caption>
                     <thead>
