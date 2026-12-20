@@ -659,6 +659,7 @@ tr.row-muted td { color: var(--muted); }
     .table-stack td.stack-meta ~ td.stack-meta { grid-column: 3 / -1; justify-content: flex-end; }
     .table-stack td.stack-meta::before { content: none !important; }
     .table-stack td.stack-action { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; gap: 0 var(--sp-5); }
+    .table-stack td.stack-wide { grid-column: 1 / -1; }
     .table-stack td.stack-action .btn { width: 100%; }
     .table-stack td.stack-action .row-action + .row-action { margin-left: 0; }
     .table-stack .table-empty td { grid-column: 1 / -1; text-align: center !important; }
@@ -929,6 +930,7 @@ ul.plain li + li { margin-top: var(--sp-1); }
 .check input { width: 17px; height: 17px; accent-color: var(--accent); }
 .chart-box--tall { height: var(--chart-h-lg); }
 .chart-empty { display: flex; align-items: center; justify-content: center; height: 160px; color: var(--muted); font-size: var(--fs-sm); background: var(--surface-2); border-radius: var(--radius-sm); }
+.chart-empty[hidden] { display: none; }
 
 /* ---------- Time charts and the explanation panel (improvement plan 3.3) ---------- */
 /* One chart next to its explanation: the chart keeps the full width until a point is clicked. */
@@ -1265,12 +1267,16 @@ body.ai-open { overflow: hidden; }
 .toc a:hover { color: var(--ink); }
 .toc a.is-active { color: var(--ink); }
 .toc a.is-active::after { background: var(--accent); }
+.toc-sep { flex: none; width: 1px; align-self: stretch; margin: 10px 0; background: var(--line); }
 @media (max-width: 900px) {
     .toc { gap: var(--sp-3); }
 }
 /* html scroll-padding already clears the topbar; this only has to clear the sticky jump list. */
-.perf-section { scroll-margin-top: 52px; }
+#fitness, .perf-section { scroll-margin-top: 52px; }
 .perf-section .card-head { margin-bottom: var(--sp-2); }
+/* Quiet chapter marker between the overview and the deeper analyses. */
+.section-label { display: flex; align-items: center; gap: var(--sp-3); margin: var(--sp-6) 0 var(--sp-3); font: 600 var(--fs-2xs) var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.section-label::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .lead { color: var(--ink-2); max-width: 80ch; margin-bottom: var(--sp-4); }
 .lead strong { color: var(--ink); font-weight: 600; }
 .sub-head { font: 600 var(--fs-md) var(--font-display); letter-spacing: 0.02em; color: var(--ink); margin: var(--sp-5) 0 var(--sp-2); display: flex; align-items: center; gap: var(--sp-2); scroll-margin-top: 52px; }

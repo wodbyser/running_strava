@@ -585,6 +585,18 @@
                     a.classList.toggle('is-active', on);
                     if (on) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
                 });
+                var active = toc.querySelector('a.is-active');
+                if (active && toc.scrollWidth > toc.clientWidth) {
+                    var tr = toc.getBoundingClientRect();
+                    var ar = active.getBoundingClientRect();
+                    if (ar.left < tr.left || ar.right > tr.right) {
+                        var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                        toc.scrollBy({
+                            left: (ar.left + ar.right) / 2 - (tr.left + tr.right) / 2,
+                            behavior: reduce ? 'auto' : 'smooth'
+                        });
+                    }
+                }
             };
             if (tocSections.length) {
                 var tocObserver = new IntersectionObserver(function (entries) {

@@ -26,6 +26,7 @@
     <nav class="toc" aria-label="Onderdelen van deze pagina">
         <a href="#fitness">Conditietrend</a>
         <a href="#evolution">Rustig en intervallen per maand</a>
+        <span class="toc-sep" aria-hidden="true"></span>
         <a href="#ef">Efficiëntie</a>
         <a href="#cs">Kritische snelheid</a>
         <a href="#intervals">Intervallen</a>
@@ -36,6 +37,7 @@
         <a href="#intensity">Intensiteit</a>
         <a href="#consistency">Regelmaat</a>
         <a href="#power">Loopvermogen</a>
+        <span class="toc-sep" aria-hidden="true"></span>
         <a href="#data">Welke runs tellen mee</a>
         <a href="#begrippen">Begrippen</a>
     </nav>
@@ -63,7 +65,7 @@
                         <span class="pill" th:text="${c.verdict}">gunstig</span>
                         <span th:text="${c.meaning}">-</span>
                         <span class="note-xs" th:text="${c.detail}">-</span>
-                        <span class="note-xs"><a th:href="'#' + ${c.anchor}">Details</a></span>
+                        <span class="note-xs"><a th:href="'#' + ${c.anchor}" th:attr="aria-label='Details: ' + ${c.title}">Details</a></span>
                     </div>
                 </div>
             </div>
@@ -116,6 +118,7 @@
     </section>
 
     <!--/* 2. Aerobe efficiëntie */-->
+    <h2 class="section-label">Diepere analyse</h2>
     <section class="card perf-section" id="ef" aria-labelledby="h-ef">
         <div class="card-head">
             <h2 id="h-ef">Aerobe efficiëntie <th:block th:replace="~{fragments :: badge('badge-calc', 'berekend', 'Met een vaste formule berekend uit je gemeten data.')}"/><th:block th:replace="~{fragments :: help(${g['ef']})}"/></h2>
@@ -126,8 +129,6 @@
             <summary>Instellingen voor deze berekening</summary>
             <th:block th:replace="~{fragments :: windowForm(${ {'short', 'long'} }, 'ef')}"/>
         </details>
-        <p class="note-xs mb-2">Elke periode wordt vergeleken met even veel dagen daarvoor.</p>
-        <p class="note mb-2" th:if="${!p.ef.noZones}" th:text="${p.ef.correctionNote}">-</p>
 
         <p class="callout" th:if="${p.ef.noZones}">Geen hartslagzones beschikbaar: de efficiëntie kan niet per zonegroep vergeleken worden.</p>
         <div class="cmp-grid" th:if="${!p.ef.compares.isEmpty()}">
@@ -154,6 +155,8 @@
                 <p><span th:text="${c.explanation}">-</span> <span class="note-xs" th:text="'Zonegroep ' + ${c.stratum} + '; mediaan per hartslag, tempo en hartslag.'">-</span></p>
             </article>
         </div>
+        <p class="note-xs mt-2">Elke periode wordt vergeleken met even veel dagen daarvoor.</p>
+        <p class="note mt-2" th:if="${!p.ef.noZones}" th:text="${p.ef.correctionNote}">-</p>
         <p class="note mt-2" th:if="${p.ef.missingNote != null}" th:text="${p.ef.missingNote}">-</p>
 
         <h3 class="sub-head">Verloop per run</h3>
@@ -235,8 +238,8 @@
                 </tr></tbody>
             </table></div>
         </th:block>
-        <th:block th:if="${!p.intervals.rows.isEmpty()}">
-            <h3 class="sub-head">Alle intervaltrainingen (nieuwste eerst)</h3>
+        <details class="more" th:if="${!p.intervals.rows.isEmpty()}">
+            <summary th:text="'Toon alle intervaltrainingen (' + ${p.intervals.rows.size()} + ', nieuwste eerst)'">Toon alle intervaltrainingen</summary>
             <div class="table-wrap" data-paginate><table>
                 <thead><tr>
                     <th>Datum</th><th>Run</th><th>Opbouw</th><th>Type</th><th class="num">Gem. reptempo</th><th>Reps (hoger = sneller)</th>
@@ -257,7 +260,7 @@
                 </tr></tbody>
             </table></div>
             <p class="note-xs mt-2">Het verval is de trend over alle vergelijkbare reps, niet de laatste tegenover de eerste. De variatie is de variatiecoëfficiënt van de reptempo's, met per intervaltype eigen grenzen. Reps van een andere lengte (warming-up, cooling-down of onvolledig) tellen niet mee. Statistieken pas vanaf 3 vergelijkbare reps.</p>
-        </th:block>
+        </details>
         <h3 class="sub-head" id="hrr">Hartslagherstel na een rep <th:block th:replace="~{fragments :: help(${g['hrr']})}"/></h3>
         <details class="calc-settings">
             <summary>Instellingen voor deze berekening</summary>
@@ -533,6 +536,7 @@
     </section>
 
     <!--/* 12. Databasis */-->
+    <h2 class="section-label">Data en uitleg</h2>
     <section class="card perf-section" id="data" aria-labelledby="h-data">
         <div class="card-head">
             <h2 id="h-data">Welke runs tellen mee?</h2>
@@ -568,19 +572,24 @@
     <!--/* 13. Recente runs */-->
     <section class="card perf-section" id="recent" aria-labelledby="h-recent">
         <h2 id="h-recent">Recente runs</h2>
-        <p class="note mb-2">Open een run voor de analyse van die ene run en vergelijkbare runs.</p>
-        <div class="table-wrap"><table>
-            <thead><tr><th>Datum</th><th>Naam</th><th>Soort</th><th>Stabiele run <th:block th:replace="~{fragments :: help(${g['stabiele-run']})}"/></th><th class="num">Hartslagdekking <th:block th:replace="~{fragments :: help(${g['hartslagdekking']})}"/></th></tr></thead>
-            <tbody>
-            <tr th:each="r : ${p.recent}">
-                <td class="nowrap"><a th:href="@{/performance/run/{id}(id=${r.id})}" th:text="${r.date}">-</a></td>
-                <td th:text="${r.name}">-</td>
-                <td th:text="${r.type}">-</td>
-                <td><span th:if="${r.steady}" class="pill tone-good">ja</span><span th:unless="${r.steady}" class="note" th:text="'nee: ' + ${r.reason}">-</span></td>
-                <td class="num" th:text="${r.coverage}">-</td>
-            </tr>
-            </tbody>
-        </table></div>
+        <details class="more" th:if="${!p.recent.isEmpty()}">
+            <summary th:text="'Toon de laatste ' + ${p.recent.size()} + ' runs'">Toon recente runs</summary>
+            <p class="note mb-2">Open een run voor de analyse van die ene run en vergelijkbare runs.</p>
+            <div class="table-wrap">
+                <table class="rows table-stack">
+                    <thead><tr><th>Datum</th><th>Naam</th><th>Soort</th><th>Stabiele run <th:block th:replace="~{fragments :: help(${g['stabiele-run']})}"/></th><th class="num">Hartslagdekking <th:block th:replace="~{fragments :: help(${g['hartslagdekking']})}"/></th></tr></thead>
+                    <tbody>
+                    <tr th:each="r : ${p.recent}">
+                        <td class="nowrap stack-meta"><a th:href="@{/performance/run/{id}(id=${r.id})}" th:text="${r.date}">-</a></td>
+                        <td class="stack-title"><a class="row-link" th:href="@{/performance/run/{id}(id=${r.id})}" th:text="${r.name}">-</a></td>
+                        <td class="stack-meta" th:text="${r.type}">-</td>
+                        <td class="stack-wide" data-label="Stabiele run"><span th:if="${r.steady}" class="pill tone-good">ja</span><span th:unless="${r.steady}" class="note" th:text="'nee: ' + ${r.reason}">-</span></td>
+                        <td class="num" data-label="Hartslagdekking" th:text="${r.coverage}">-</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </details>
     </section>
 
     <!--/* 14. Begrippen */-->
@@ -772,7 +781,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 var lowInt = evoIntervalSessionCount.map(function (n) { return (n || 0) < 2; });
                 RC.timeChart(evoCanvas, {
                     grain: 'month', labels: evoMonths, dates: evoMonths, yBeginAtZero: false,
-                    yTitle: 'Efficiëntiefactor (m/s per bpm) · as begint niet bij 0', yShort: 'EF',
+                    yTitle: 'Efficiëntiefactor (m/s per bpm)', yShort: 'EF',
                     y2Title: 'Aantal lopen / reps', y2Short: 'aantal', legend: true,
                     titleFor: function (i) { return RC.dateFull(evoMonths[i], 'month'); },
                     note: function (i) {
