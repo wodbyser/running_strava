@@ -778,7 +778,10 @@ class FrontendController(
         model.addAttribute("activityName", a.name)
         model.addAttribute(
             "runHeader",
-            RunHeaders.of(a, RunHeaders.RATE, analyse = caps.stravaUsed() && a.isRun(), rate = true),
+            RunHeaders.of(
+                a, RunHeaders.RATE, analyse = caps.stravaUsed() && a.isRun(), rate = true,
+                stravaUrl = if (caps.stravaUsed()) "https://www.strava.com/activities/${a.id}" else null,
+            ),
         )
         model.addAttribute("terrainClassification", terrainService.classify(a))
         model.addAttribute("terrainOptions", TerrainPageBuilder.TERRAIN_OPTIONS)

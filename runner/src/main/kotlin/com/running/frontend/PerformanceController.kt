@@ -45,6 +45,7 @@ class PerformanceController(
     private val terrain: TerrainSettings,
     private val elevation: ElevationAssessments,
     private val terrainService: TerrainService,
+    private val caps: com.running.tenant.web.TenantCapabilities,
 ) {
 
     data class PerformanceData(
@@ -141,7 +142,10 @@ class PerformanceController(
         activity?.let { a ->
             model.addAttribute(
                 "runHeader",
-                RunHeaders.of(a, RunHeaders.ANALYSE, analyse = true, rate = a.isRun()),
+                RunHeaders.of(
+                    a, RunHeaders.ANALYSE, analyse = true, rate = a.isRun(),
+                    stravaUrl = if (caps.stravaUsed()) "https://www.strava.com/activities/${a.id}" else null,
+                ),
             )
             model.addAttribute("terrainClassification", terrainService.classify(a))
             model.addAttribute("terrainOptions", TerrainPageBuilder.TERRAIN_OPTIONS)
