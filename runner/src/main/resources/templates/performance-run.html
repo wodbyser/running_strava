@@ -64,19 +64,30 @@
             <button type="submit" class="btn btn-secondary btn-sm">Toepassen</button>
             <span class="field-hint" th:text="'standaard: ' + ${defaultDays} + ' dagen'">standaard</span>
         </form>
-        <div class="metric-list">
-            <div class="metric" th:each="m : ${v.metrics}">
-                <div class="metric-name"><span th:text="${m.label}">-</span><th:block th:replace="~{fragments :: help(${m.tip == null ? null : g[m.tip]})}"/></div>
-                <div class="metric-value" th:classappend="${!m.available} ? 'is-na'" th:text="${m.available} ? ${m.value} : 'niet beschikbaar'">-</div>
-                <div class="metric-text"><span th:text="${m.explanation}">-</span><span class="ctx" th:if="${m.context != null && m.context != ''}" th:text="${m.context}">-</span></div>
+        <th:block th:with="metAvail=${v.metrics.?[available]}, metMissing=${v.metrics.?[!available]}">
+            <div class="metric-list" th:if="${!#lists.isEmpty(metAvail)}">
+                <div class="metric" th:each="m : ${metAvail}">
+                    <div class="metric-name"><span th:text="${m.label}">-</span><th:block th:replace="~{fragments :: help(${m.tip == null ? null : g[m.tip]})}"/></div>
+                    <div class="metric-value" th:text="${m.value}">-</div>
+                    <div class="metric-text"><span th:text="${m.explanation}">-</span><span class="ctx" th:if="${m.context != null && m.context != ''}" th:text="${m.context}">-</span></div>
+                </div>
             </div>
-        </div>
+            <details class="more metric-missing" th:if="${!#lists.isEmpty(metMissing)}">
+                <summary th:text="'Niet beschikbaar (' + ${#lists.size(metMissing)} + ')'">Niet beschikbaar</summary>
+                <ul class="plain">
+                    <li th:each="m : ${metMissing}">
+                        <strong th:text="${m.label}">-</strong>: <span th:text="${m.explanation}">-</span>
+                        <span class="note-xs" th:if="${m.context != null && m.context != ''}" th:text="${m.context}">-</span>
+                    </li>
+                </ul>
+            </details>
+        </th:block>
         <p class="note-xs mt-2" th:text="${association}">-</p>
     </section>
 
     <section class="card" id="h-zones" aria-labelledby="h-zones-title">
         <h2 id="h-zones-title">Tijd in hartslagzones <th:block th:replace="~{fragments :: help(${g['zones']})}"/></h2>
-        <p class="callout" th:if="${v.zoneShares == null}">Niet beschikbaar: geen hartslagzones of minder dan 90 % hartslagdekking.</p>
+        <p class="note empty-line" th:if="${v.zoneShares == null}">Niet beschikbaar: geen hartslagzones of minder dan 90 % hartslagdekking.</p>
         <th:block th:if="${v.zoneShares != null}">
             <div class="zone-bar" role="img" aria-label="Verdeling van de looptijd over de hartslagzones; zie de legende hieronder">
                 <div th:each="z : ${v.zoneShares}" th:if="${z.pct > 0}" th:class="'zone-bg-' + ${z.zone}" th:style="'flex:' + ${#numbers.formatDecimal(z.pct, 1, 'POINT', 2, 'POINT')}" th:text="${z.pct >= 6} ? ${#numbers.formatDecimal(z.pct, 1, 'POINT', 0, 'COMMA')} + '%' : ''" th:title="'Zone ' + ${z.zone} + ': ' + ${z.minutes}">-</div>
@@ -119,6 +130,11 @@
         <p class="lead" th:if="${v.cmpSort.name() == 'SIMILARITY'}">Runs die op deze run lijken. Bovenaan staat deze run zelf. De ✓ en ✗ tonen op welke punten een run extra goed overeenkomt; runs met meer ✓ staan hoger. <strong>Vink runs aan en kies "Vergelijk geselecteerde runs"</strong> om te zien welke het snelst, het zuinigst en het best uitgevoerd was.</p>
         <p class="lead" th:if="${v.cmpSort.name() == 'DATE'}">Dezelfde vergelijkbare runs, nu van nieuw naar oud gerangschikt; deze run staat op zijn eigen datum tussen de andere. De ✓ en ✗ tonen op welke punten een run overeenkomt; sorteren op datum verandert niet welke runs meetellen. <strong>Vink runs aan en kies "Vergelijk geselecteerde runs"</strong> om ze naast elkaar te zien.</p>
         <p class="callout" th:if="${v.cmpMessage != null}" th:text="${v.cmpMessage}">-</p>
+        <p class="note empty-line" th:if="${cmpTooFew}">Te weinig data: er zijn minstens 3 runs nodig om te vergelijken (nu <strong th:text="${v.cmpRows.size()}">1</strong>).</p>
+        <p class="note-xs" th:if="${!v.cmpRows.isEmpty() and (!cmpHasEf or !cmpHasDrift)}">
+            Verborgen zonder meting:
+            <th:block th:if="${!cmpHasEf}">EF</th:block><th:block th:if="${!cmpHasEf and !cmpHasDrift}"> en </th:block><th:block th:if="${!cmpHasDrift}">drift</th:block>.
+        </p>
         <form method="get" action="/compare-runs" th:attr="data-pick=${maxRuns}" data-pick-noun="runs" th:if="${!v.cmpRows.isEmpty()}" aria-label="Runs kiezen om naast deze run te leggen">
         <input type="hidden" name="ids" th:value="${a.id}">
         <div class="pick-filters cmp-filters" role="group" aria-label="Lijst met vergelijkbare runs filteren">
@@ -156,13 +172,14 @@
             <span class="field-hint">Aangevinkte runs blijven zichtbaar.</span>
         </div>
         <div class="table-wrap scroll-list" data-scroll data-cmp-list><table>
+            <caption class="sr-only">Vergelijkbare runs</caption>
             <thead><tr>
                 <th class="pick-cell"><span class="sr-only">Vergelijken</span></th>
                 <th>Datum</th><th>Run</th><th class="num">Afstand</th><th class="num">Tempo</th>
                 <th class="num">GAP <th:block th:replace="~{fragments :: help(${g['gap']})}"/></th>
                 <th class="num">Hartslag</th>
-                <th class="num">EF <th:block th:replace="~{fragments :: help(${g['ef']})}"/></th>
-                <th class="num">Drift <th:block th:replace="~{fragments :: help(${g['drift']})}"/></th>
+                <th class="num" th:if="${cmpHasEf}">EF <th:block th:replace="~{fragments :: help(${g['ef']})}"/></th>
+                <th class="num" th:if="${cmpHasDrift}">Drift <th:block th:replace="~{fragments :: help(${g['drift']})}"/></th>
                 <th class="crit" th:each="h : ${v.cmpHeads}" th:title="${h.long}" th:text="${h.short}">-</th>
             </tr></thead>
             <tbody>
@@ -178,8 +195,8 @@
                 <td class="num" th:text="${m.pace}">-</td>
                 <td class="num" th:text="${m.gap}">-</td>
                 <td class="num" th:text="${m.hr}">-</td>
-                <td class="num" th:text="${m.ef}">-</td>
-                <td class="num" th:text="${m.drift}">-</td>
+                <td class="num" th:if="${cmpHasEf}" th:text="${m.ef}">-</td>
+                <td class="num" th:if="${cmpHasDrift}" th:text="${m.drift}">-</td>
                 <td class="crit" th:each="c : ${m.cells}" th:classappend="${c.css}" th:title="${c.title}"><span th:text="${c.symbol}">-</span><span class="sr-only" th:text="${c.title}">-</span></td>
             </tr>
             <tr class="table-empty" data-cmp-empty hidden><td colspan="99">Geen run gevonden met deze filters.</td></tr>

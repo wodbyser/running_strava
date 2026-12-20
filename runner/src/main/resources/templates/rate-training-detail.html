@@ -125,14 +125,15 @@
             <summary>Alle reps met tempo en hartslag</summary>
             <div class="table-wrap">
                 <table>
+                    <caption class="sr-only">Alle reps met tempo en hartslag</caption>
                     <thead>
                     <tr>
                         <th scope="col">Rep</th>
                         <th scope="col" class="num">Afstand</th>
                         <th scope="col" class="num">Tijd</th>
                         <th scope="col" class="num">Tempo</th>
-                        <th scope="col" class="num">HR gem.</th>
-                        <th scope="col" class="num">HR max</th>
+                        <th scope="col" class="num" th:if="${repHasHr}">HR gem.</th>
+                        <th scope="col" class="num" th:if="${repHasMaxHr}">HR max</th>
                     </tr>
                     </thead>
                     <tbody>
@@ -141,8 +142,8 @@
                         <td class="num" data-label="Afstand" th:text="${r.distance}">-</td>
                         <td class="num" data-label="Tijd" th:text="${r.time}">-</td>
                         <td class="num" data-label="Tempo" th:text="${r.pace}">-</td>
-                        <td class="num" data-label="HR gem." th:text="${r.hr}">-</td>
-                        <td class="num" data-label="HR max" th:text="${r.maxHr}">-</td>
+                        <td class="num" data-label="HR gem." th:if="${repHasHr}" th:text="${r.hr}">-</td>
+                        <td class="num" data-label="HR max" th:if="${repHasMaxHr}" th:text="${r.maxHr}">-</td>
                     </tr>
                     </tbody>
                 </table>

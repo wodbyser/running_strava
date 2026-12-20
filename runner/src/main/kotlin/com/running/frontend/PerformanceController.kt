@@ -147,7 +147,11 @@ class PerformanceController(
             model.addAttribute("terrainOptions", TerrainPageBuilder.TERRAIN_OPTIONS)
             model.addAttribute("technicalityOptions", TerrainPageBuilder.TECHNICALITY_OPTIONS)
         }
-        model.addAttribute("v", RunPageBuilder.build(r, sort, service::sportOf))
+        val page = RunPageBuilder.build(r, sort, service::sportOf)
+        model.addAttribute("v", page)
+        model.addAttribute("cmpHasEf", page.cmpRows.any { it.ef != PerformanceText.NO_MEASUREMENT })
+        model.addAttribute("cmpHasDrift", page.cmpRows.any { it.drift != PerformanceText.NO_MEASUREMENT })
+        model.addAttribute("cmpTooFew", page.cmpRows.size in 1..2)
         val elev = if (terrain.enabled()) activity?.let {
             ElevationText.view(
                 id, elevation.of(it).assessment, terrain.ignored(id), true,

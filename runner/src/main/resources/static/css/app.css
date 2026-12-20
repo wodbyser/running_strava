@@ -413,6 +413,13 @@ details.terrain-inline > summary:hover { color: var(--ink); }
     border-radius: var(--radius-sm); display: flex; flex-direction: column; gap: var(--sp-2);
 }
 .terrain-inline-body .inline-form { margin-top: var(--sp-1); }
+.empty-line {
+    margin: var(--sp-2) 0; padding: var(--sp-2) var(--sp-3);
+    background: var(--surface-2); border-radius: var(--radius-sm); color: var(--muted);
+}
+.metric-missing > summary { margin-top: var(--sp-2); }
+.metric-missing .plain { margin: var(--sp-1) 0 0; padding-left: 1.2em; }
+.metric-missing .plain li + li { margin-top: var(--sp-1); }
 /* Folded details on the training tabs keep their state across tab switches. */
 .fact-groups { margin-top: var(--sp-4); }
 .fact-group + .fact-group { margin-top: var(--sp-4); padding-top: var(--sp-4); border-top: 1px solid var(--line); }

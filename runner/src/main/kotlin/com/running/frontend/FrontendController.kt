@@ -783,6 +783,8 @@ class FrontendController(
         model.addAttribute("terrainClassification", terrainService.classify(a))
         model.addAttribute("terrainOptions", TerrainPageBuilder.TERRAIN_OPTIONS)
         model.addAttribute("technicalityOptions", TerrainPageBuilder.TECHNICALITY_OPTIONS)
+        model.addAttribute("repHasHr", view.repRows.any { it.hr != "-" })
+        model.addAttribute("repHasMaxHr", view.repRows.any { it.maxHr != "-" })
         val glossary = TrainingRatingGlossary.all.map { it.copy(page = "/rate-training/${a.id}") }
         model.addAttribute("glossary", glossary)
         model.addAttribute("g", glossary.associateBy { it.key })
