@@ -554,6 +554,8 @@ small { font-size: var(--fs-xs); color: var(--muted); }
 .no-measure { color: var(--muted); font-weight: 500; font-size: var(--fs-xs); font-variant-numeric: normal; }
 a.stat { text-decoration: none; color: inherit; transition: background-color 0.14s ease, border-color 0.14s ease; }
 a.stat:hover { background: var(--surface-2); border-left-color: var(--accent); }
+.stat .stat-sub.stat-action { color: var(--accent); font-weight: 600; margin-top: 2px; }
+a.stat:hover .stat-sub.stat-action { color: var(--accent-hover); }
 .stat-empty .value { color: var(--muted); }
 
 /* ---------- Tables ---------- */
@@ -1537,11 +1539,17 @@ details.picker[open] > summary { margin-bottom: var(--sp-3); }
 .pick-name { font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pick-meta { display: flex; flex-direction: column; align-items: flex-end; font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; }
 .pick-empty { padding: var(--sp-4); color: var(--muted); font-size: var(--fs-sm); text-align: center; }
+/* The action bar sits directly under the scrolling list, never floating over its rows. */
 .pick-foot {
-    position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3);
-    padding: var(--sp-3) 0 var(--sp-1); background: var(--surface); box-shadow: 0 -1px 0 var(--line);
+    display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3);
+    padding-top: var(--sp-3); border-top: 1px solid var(--line);
 }
 .pick-count { font-size: var(--fs-sm); color: var(--ink-2); font-weight: 500; }
+/* Same quiet, off-state as the compare dock: a disabled primary action reads as unavailable, not as a dull green button. */
+.pick-foot .btn-primary[disabled] {
+    opacity: 1; cursor: not-allowed; background: var(--surface-2); color: var(--muted);
+    border: 1px dashed var(--line-strong); box-shadow: none;
+}
 /* Inline checkbox in a table row (Training beoordelen). */
 .pick-check { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; cursor: pointer; }
 .pick-check input { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }

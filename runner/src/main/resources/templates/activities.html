@@ -55,7 +55,12 @@
                 </span>
             </fieldset>
             <button type="submit" class="btn btn-primary btn-sm sr-only">Filter</button>
-            <a href="?" class="btn btn-ghost btn-sm">Filters wissen</a>
+            <a href="?" class="btn btn-ghost btn-sm" th:if="${(filterPeriod != null and filterPeriod != 'all')
+                or !#strings.isEmpty(filterQuery)
+                or (filterType != 'all' and !#strings.isEmpty(filterType))
+                or !#strings.isEmpty(filterKind)
+                or !#strings.isEmpty(filterDistanceMin) or !#strings.isEmpty(filterDistanceMax)
+                or !#strings.isEmpty(filterDurationMin) or !#strings.isEmpty(filterDurationMax)}">Filters wissen</a>
         </div>
     </form>
     <form method="get" action="/compare-runs" th:attr="data-pick=${maxRuns}" aria-label="Trainingen kiezen om te vergelijken">

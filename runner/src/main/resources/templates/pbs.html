@@ -21,7 +21,7 @@
                 </select>
             </span>
             <button type="submit" class="btn btn-primary btn-sm">Toepassen</button>
-            <a href="?" class="btn btn-ghost btn-sm">Filters wissen</a>
+            <a href="?" class="btn btn-ghost btn-sm" th:if="${filterPeriod != 'all' or filterType != 'run'}">Filters wissen</a>
         </div>
     </form>
 
@@ -42,6 +42,7 @@
                     <div class="stat-sub" th:text="${pb.name}">-</div>
                     <div class="stat-sub" th:text="${pb.source}">-</div>
                     <div class="stat-sub" th:if="${pb.crossCheck != null}" th:text="${pb.crossCheck}">-</div>
+                    <div class="stat-sub stat-action">Bekijk training <span aria-hidden="true">&rarr;</span></div>
                 </a>
                 <div th:if="${pb.activityId == null}" class="stat stat-empty">
                     <div class="label" th:text="${pb.label}">-</div>

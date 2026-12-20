@@ -8,16 +8,7 @@
     <th:block th:replace="~{fragments :: tabs('trainingen', 'terrain')}"/>
 
     <section class="card" aria-labelledby="h-intro">
-        <h2 id="h-intro">Zo classificeren we terrein</h2>
-        <p class="lead" th:text="'Ter controle: ' + ${v.review.size()} + ' · nog onbekend terrein: ' + ${v.unknownCount}">-</p>
-        <p>Een gewone Strava <em>Run</em> betekent niet automatisch dat je op de weg liep. De app gebruikt
-            jouw handmatige keuze eerst, dan expliciete Strava-metadata (<em>sport_type TrailRun</em>), en daarna alleen
-            betrouwbare kaartgegevens (OSM) van je GPS-route. Een titel met "trail" is alleen een signaal om je een
-            suggestie te tonen; de app wijzigt daarop nooit zelf een classificatie.</p>
-        <p class="note-xs">Terrein (ondergrond) staat los van technische moeilijkheid: een vlakke bosweg kan trail zijn
-            zonder technisch te zijn. Alleen technisch terrein blokkeert GAP; de bestaande kwaliteitscontrole van de
-            hoogtedata blijft ongewijzigd en de GAP-schakelaar staat standaard uit.</p>
-        <p class="note-xs" th:text="${v.osmHint}">-</p>
+        <h2 id="h-intro">Verdeling over terrein</h2>
         <div class="stat-grid mt-2">
             <div class="stat"><span class="label">Weg</span><span class="value" th:text="${v.roadCount}">0</span></div>
             <div class="stat"><span class="label">Trail</span><span class="value" th:text="${v.trailCount}">0</span></div>
@@ -25,6 +16,19 @@
             <div class="stat"><span class="label">Onbekend</span><span class="value" th:text="${v.unknownCount}">0</span></div>
             <div class="stat"><span class="label">Handmatig bevestigd</span><span class="value" th:text="${v.confirmedCount}">0</span></div>
         </div>
+        <details class="explain">
+            <summary>Zo classificeren we terrein</summary>
+            <div>
+                <p>Een gewone Strava <em>Run</em> betekent niet automatisch dat je op de weg liep. De app gebruikt
+                    jouw handmatige keuze eerst, dan expliciete Strava-metadata (<em>sport_type TrailRun</em>), en daarna alleen
+                    betrouwbare kaartgegevens (OSM) van je GPS-route. Een titel met "trail" is alleen een signaal om je een
+                    suggestie te tonen; de app wijzigt daarop nooit zelf een classificatie.</p>
+                <p class="note-xs">Terrein (ondergrond) staat los van technische moeilijkheid: een vlakke bosweg kan trail zijn
+                    zonder technisch te zijn. Alleen technisch terrein blokkeert GAP; de bestaande kwaliteitscontrole van de
+                    hoogtedata blijft ongewijzigd en de GAP-schakelaar staat standaard uit.</p>
+                <p class="note-xs" th:text="${v.osmHint}">-</p>
+            </div>
+        </details>
     </section>
 
     <section class="card" aria-labelledby="h-review">
