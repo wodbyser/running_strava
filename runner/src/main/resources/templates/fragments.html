@@ -196,16 +196,16 @@
         </div>
         <details class="terrain-inline" th:if="${terrainClassification != null}" th:attr="data-remember=${'terrain-' + h.id}">
             <summary>
-                <span class="terrain-chip"><span class="label">Terrein</span><strong th:text="${terrainClassification.terrain.full}">Weg</strong></span>
+                <span class="terrain-chip"><span class="label">Ondergrond</span><strong th:text="${terrainClassification.terrain.full}">Weg</strong></span>
                 <span class="terrain-meta" th:text="${terrainClassification.describe()}">-</span>
                 <span class="terrain-toggle" aria-hidden="true">Aanpassen</span>
             </summary>
             <div class="terrain-inline-body">
                 <p class="note-xs" th:if="${terrainClassification.suggestion != null}" th:text="'Suggestie (niet bindend): ' + ${terrainClassification.suggestion.terrain.full} + ' — ' + ${terrainClassification.suggestion.reason}">-</p>
-                <p class="note-xs">Een handmatige keuze heeft altijd voorrang en blijft behouden bij synchronisatie. Alleen technisch terrein blokkeert GAP; de hoogtedata-kwaliteit blijft de eigen controle.</p>
+                <p class="note-xs">Een handmatige keuze heeft voorrang en blijft staan bij synchronisatie. Alleen technische ondergrond blokkeert GAP; de hoogtedata-kwaliteit blijft de eigen controle.</p>
                 <form method="post" th:action="@{'/terrain/' + ${h.id}}" class="inline-form">
                     <input type="hidden" name="back" th:value="${active == 'overview' ? '/activity/' + h.id : (active == 'analyse' ? '/performance/run/' + h.id : '/rate-training/' + h.id)}">
-                    <label class="sr-only" for="terrainSelf">Terrein</label>
+                    <label class="sr-only" for="terrainSelf">Ondergrond</label>
                     <select id="terrainSelf" name="terrain">
                         <option th:each="o : ${terrainOptions}" th:value="${o.value}" th:text="${o.label}"
                                 th:selected="${terrainClassification.terrain.name == o.value}">-</option>
@@ -215,7 +215,7 @@
                         <option th:each="o : ${technicalityOptions}" th:value="${o.value}" th:text="${o.label}"
                                 th:selected="${terrainClassification.technicality.name == o.value}">-</option>
                     </select>
-                    <button type="submit" name="action" value="save" class="btn btn-primary btn-sm">Terrein opslaan</button>
+                    <button type="submit" name="action" value="save" class="btn btn-primary btn-sm">Opslaan</button>
                     <button type="submit" name="action" value="reset" class="btn btn-ghost btn-sm">Automatisch</button>
                     <button type="submit" th:formaction="@{'/terrain/' + ${h.id} + '/route'}" class="btn btn-secondary btn-sm">Route controleren (OSM)</button>
                 </form>
@@ -399,7 +399,7 @@
         </ul>
     </div>
 
-    <p class="note-xs mt-2">Verband, geen oorzaak: de app noemt wat kan meespelen, niet wat het zeker veroorzaakte.</p>
+    <p class="note-xs mt-2">Verband, geen oorzaak.</p>
     <p class="note-xs"><a th:href="@{/deviations}">Alle verklaringen van je trainingen &rarr;</a></p>
     <p class="note-xs" th:if="${runId != null}"><a th:href="@{/activity/{id}(id=${runId})}">Open de training &rarr;</a></p>
 </div>

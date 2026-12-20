@@ -5,9 +5,10 @@
     <th:block th:replace="~{fragments :: runHeader(${runHeader}, 'rate', 'activity')}"/>
 
     <!--/* ============================== conclusion ============================== */-->
+    <th:block th:with="heroFacts=${v.hero.facts.?[first == 'Hoogtemeters']}">
     <div th:replace="~{fragments :: conclusion(${v.hero.levelCss}, 'est', 'app-schatting',
         'Conclusie van de app uit je rondes, tempo en hartslag. Geen meting en geen medisch oordeel.',
-        ${v.hero.headline}, ${v.hero.sub}, ${v.hero.facts}, ${v.hero.conclusion}, ${v.hero.method},
+        ${v.hero.headline}, ${v.hero.sub}, ${heroFacts}, ${v.hero.conclusion}, ${v.hero.method},
         ${v.hero.footnote}, 'Kleurrand = het oordeel van de app over dat onderdeel. Een ontbrekend oordeel is geen slecht teken: dan zegt de data te weinig.',
         ~{::ratingPoints}, ${v.hero.levelLabel}, ${v.hero.levelTone.css})}">
         <th:block th:fragment="ratingPoints">
@@ -22,6 +23,7 @@
             </div>
         </th:block>
     </div>
+    </th:block>
 
     <!--/* ============================== planned vs done ============================== */-->
     <section class="card" aria-labelledby="h-plan">
@@ -81,8 +83,7 @@
             <th:block th:replace="~{fragments :: badge('badge-est', 'app-schatting', 'Conclusies van de app uit je rondes, plan, vergelijkbare trainingen en Garmin. Geen meting en geen medisch oordeel.')}"/>
         </div>
         <p class="lead">
-            Zes vaste vragen na elke training: volgde je je plan, was de inspanning zoals gepland, waren de herhalingen consistent,
-            was er verval, hoe efficiënt liep je ten opzichte van vergelijkbare trainingen, en hoe reageerde je lichaam de volgende ochtend?
+            Zes vaste vragen na elke training, beantwoord met je rondes, plan, vergelijkbare trainingen en Garmin.
         </p>
         <div class="stat-grid">
             <div class="stat stat-text" th:each="p : ${v.analysis}" th:classappend="${p.tone.css}">
@@ -94,7 +95,6 @@
                 <span class="stat-sub" th:text="${p.sub}">-</span>
             </div>
         </div>
-        <p class="note-xs">Een ontbrekend oordeel is geen slecht teken: dan zegt de data te weinig. Kleur is een signaal, geen cijfer.</p>
     </section>
 
     <!--/* ============================== next morning ============================== */-->
@@ -154,7 +154,7 @@
     <!--/* ============================== load context ============================== */-->
     <section class="card" aria-labelledby="h-load">
         <h2 id="h-load">Je week rond deze training</h2>
-        <p class="lead">Wat er in de dagen ervoor gebeurde. Dit is een beschrijving van je week, geen oordeel en geen blessurerisico: de app kent je schema niet.</p>
+        <p class="lead">Wat er in de dagen ervoor gebeurde, geen oordeel en geen blessurerisico.</p>
         <div class="stat-grid">
             <div class="stat" th:each="t : ${v.load.tiles}" th:classappend="${t.tone.css}">
                 <span class="label" th:text="${t.label}">-</span>
@@ -168,7 +168,7 @@
     <!--/* ============================== compare ============================== */-->
     <section class="card link-card" aria-label="Vergelijken met andere trainingen">
         <span><strong>Hoe deed je het tegenover andere keren?</strong> Zet deze training naast 1 tot 5 andere runs en zie per onderdeel welke het snelst, het zuinigst en het best uitgevoerd was. Runs die erop lijken staan bovenaan.</span>
-        <a class="btn btn-secondary btn-sm" th:href="@{/compare-runs(ids=${activityId})}">Vergelijk met andere trainingen &rarr;</a>
+        <a class="btn btn-primary btn-sm" th:href="@{/compare-runs(ids=${activityId})}">Vergelijk met andere trainingen &rarr;</a>
     </section>
 
     <div th:replace="~{fragments :: limits(${v.caveats}, null)}"/>

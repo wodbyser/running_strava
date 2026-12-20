@@ -4,7 +4,7 @@
     <th:block th:replace="~{fragments :: runHeader(${runHeader}, 'analyse', 'activity')}"/>
 
     <nav class="toc run-toc" aria-label="Onderdelen van deze training">
-        <a href="#h-basis">Overzicht</a>
+        <a href="#h-basis">Kenmerken</a>
         <a href="#h-metrics">Metingen</a>
         <a href="#h-zones">Hartslagzones</a>
         <a href="#h-int" th:if="${!v.reps.isEmpty()}">Intervallen</a>
@@ -13,11 +13,9 @@
         <a href="#h-elev" th:if="${elev != null}">Hoogtedata</a>
     </nav>
 
-    <p class="disclaimer" th:text="${safety}">-</p>
-
     <section class="card" id="h-basis" aria-labelledby="h-basis-title">
-        <h2 id="h-basis-title">Overzicht</h2>
-        <div class="fact-groups" th:with="prestatie=${v.facts.?[label == 'Afstand' or label == 'Gemiddeld tempo' or label == 'Sessietype']}, hartslag=${v.facts.?[label == 'Gemiddelde hartslag' or label == 'Hartslagdekking']}, overig=${v.facts.?[label == 'Stabiele run?' or label == 'Terrein']}">
+        <h2 id="h-basis-title">Kenmerken van de run</h2>
+        <div class="fact-groups" th:with="prestatie=${v.facts.?[label == 'Sessietype' and value != '-']}, hartslag=${v.facts.?[label == 'Hartslagdekking' and value != 'geen meting']}, overig=${v.facts.?[(label == 'Stabiele run?' or label == 'Terreinklasse')]}">
             <div class="fact-group" th:if="${!#lists.isEmpty(prestatie)}">
                 <h3 class="fact-group-title">Prestatie</h3>
                 <div class="stat-grid">
@@ -52,8 +50,8 @@
     </section>
 
     <section class="card" id="h-metrics" aria-labelledby="h-metrics-title">
-        <h2 id="h-metrics-title">Metingen van de run <th:block th:replace="~{fragments :: badge('badge-calc', 'berekend', 'Met een vaste formule berekend uit je gemeten data.')}"/></h2>
-        <div class="lead">Wat elke waarde betekent, en hoe ze zich verhoudt tot je eigen stabiele runs van de laatste <span th:text="${days}">90</span> dagen. De meeste waarden bestaan alleen voor <strong>stabiele runs</strong> <th:block th:replace="~{fragments :: help(${g['stabiele-run']})}"/></div>
+        <h2 id="h-metrics-title">Metingen van de run <th:block th:replace="~{fragments :: badge('badge-calc', 'berekend', 'Met een vaste formule berekend uit je gemeten data. Geen medische beoordeling; pijn of klachten wegen zwaarder dan elke score.')}"/></h2>
+        <div class="lead">Hoe deze run scoort tegenover je eigen stabiele runs van de laatste <span th:text="${days}">90</span> dagen. De meeste waarden bestaan alleen voor <strong>stabiele runs</strong> <th:block th:replace="~{fragments :: help(${g['stabiele-run']})}"/></div>
         <form method="get" th:action="@{/performance/run/{id}(id=${a.id})} + '#h-metrics'" class="window-form" aria-label="Periode voor je eigen mediaan">
             <input type="hidden" name="zones" th:if="${zonesParam != ''}" th:value="${zonesParam}">
             <input type="hidden" name="cmpSort" th:value="${v.cmpSort.name.toLowerCase()}">
@@ -127,8 +125,8 @@
                 <a th:href="${cmpSortUrls['date']}" th:attr="aria-current=${v.cmpSort.name() == 'DATE'} ? 'page' : null">Datum</a>
             </div>
         </div>
-        <p class="lead" th:if="${v.cmpSort.name() == 'SIMILARITY'}">Runs die op deze run lijken. Bovenaan staat deze run zelf. De ✓ en ✗ tonen op welke punten een run extra goed overeenkomt; runs met meer ✓ staan hoger. <strong>Vink runs aan en kies "Vergelijk geselecteerde runs"</strong> om te zien welke het snelst, het zuinigst en het best uitgevoerd was.</p>
-        <p class="lead" th:if="${v.cmpSort.name() == 'DATE'}">Dezelfde vergelijkbare runs, nu van nieuw naar oud gerangschikt; deze run staat op zijn eigen datum tussen de andere. De ✓ en ✗ tonen op welke punten een run overeenkomt; sorteren op datum verandert niet welke runs meetellen. <strong>Vink runs aan en kies "Vergelijk geselecteerde runs"</strong> om ze naast elkaar te zien.</p>
+        <p class="lead" th:if="${v.cmpSort.name() == 'SIMILARITY'}">Runs die op deze run lijken. Bovenaan staat deze run zelf. De ✓ en ✗ tonen extra overeenkomsten; meer ✓ staat hoger. <strong>Vink runs aan en kies &ldquo;Vergelijk geselecteerde runs&rdquo;</strong> om ze naast elkaar te leggen.</p>
+        <p class="lead" th:if="${v.cmpSort.name() == 'DATE'}">Dezelfde runs, van nieuw naar oud; deze run staat op zijn eigen datum. Sorteren op datum verandert de selectie niet. <strong>Vink runs aan en kies &ldquo;Vergelijk geselecteerde runs&rdquo;</strong> om ze naast elkaar te leggen.</p>
         <p class="callout" th:if="${v.cmpMessage != null}" th:text="${v.cmpMessage}">-</p>
         <p class="note empty-line" th:if="${cmpTooFew}">Te weinig data: er zijn minstens 3 runs nodig om te vergelijken (nu <strong th:text="${v.cmpRows.size()}">1</strong>).</p>
         <p class="note-xs" th:if="${!v.cmpRows.isEmpty() and (!cmpHasEf or !cmpHasDrift)}">
@@ -219,7 +217,6 @@
                 <p><strong>Altijd vereist</strong> (anders valt een run af): zelfde soort training, allebei buiten of allebei op de loopband, afstand tussen 0,8 en 1,25 keer deze run, zelfde terreinklasse, en allebei met of allebei zonder hartslag.</p>
                 <p><strong>Extra overeenkomsten</strong> (de vinkjes): bepalen alleen de volgorde bij "Gelijkenis". Bij een gelijk aantal vinkjes komt de run die het dichtst in de tijd ligt eerst. Met "Datum" staan dezelfde runs van nieuw naar oud. Er is geen gelijkenisscore.</p>
                 <p th:if="${!v.hiddenCriteria.isEmpty()}" th:text="'Niet getoond omdat de data bij geen enkele run beschikbaar is: ' + ${#strings.listJoin(v.hiddenCriteria, ', ')} + '.'">-</p>
-                <p th:text="${association}">-</p>
             </div>
         </details>
     </section>

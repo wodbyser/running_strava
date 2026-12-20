@@ -4,14 +4,6 @@
     <th:block th:replace="~{fragments :: runHeader(${runHeader}, 'overview', 'activity')}"/>
 
     <section class="card" aria-label="Kerncijfers">
-        <div class="tiles">
-            <th:block th:if="${a.distance != '-'}"><div th:replace="~{fragments :: tile('Afstand', ${a.distance}, null, null, null, null, null, null, null)}"/></th:block>
-            <th:block th:if="${a.pace != '-'}"><div th:replace="~{fragments :: tile('Tempo', ${a.pace}, null, null, null, null, null, null, null)}"/></th:block>
-            <th:block th:if="${a.duration != '-'}"><div th:replace="~{fragments :: tile('Duur (in beweging)', ${a.duration}, null, null, null, null, null, null, null)}"/></th:block>
-            <th:block th:if="${a.avgHr != '-'}"><div th:replace="~{fragments :: tile('Gem. HR', ${a.avgHr}, null, null, null, null, null, null, null)}"/></th:block>
-            <th:block th:if="${a.cadence != '-'}"><div th:replace="~{fragments :: tile('Cadans', ${a.cadence}, null, ${a.isRun ? 'beide voeten' : null}, null, null, null, null, null)}"/></th:block>
-        </div>
-
         <h2 id="h-details" class="sr-only">Details</h2>
         <div class="fact-groups" role="group" aria-labelledby="h-details">
             <div class="fact-group" th:if="${a.elapsed != '-' or a.maxSpeed != '-'}">
@@ -27,11 +19,12 @@
                     <div th:if="${a.maxHr != '-'}"><dt>Max. HR</dt><dd th:text="${a.maxHr}">-</dd></div>
                 </dl>
             </div>
-            <div class="fact-group" th:if="${a.avgWatts != '-' or a.maxWatts != '-'}">
+            <div class="fact-group" th:if="${a.avgWatts != '-' or a.maxWatts != '-' or a.cadence != '-'}">
                 <h3 class="fact-group-title">Vermogen &amp; cadans</h3>
                 <dl class="facts">
                     <div th:if="${a.avgWatts != '-'}"><dt>Gem. vermogen</dt><dd th:text="${a.avgWatts}">-</dd></div>
                     <div th:if="${a.maxWatts != '-'}"><dt>Max vermogen</dt><dd th:text="${a.maxWatts}">-</dd></div>
+                    <div th:if="${a.cadence != '-'}"><dt>Cadans</dt><dd><span th:text="${a.cadence}">-</span><span class="note-xs" th:if="${a.isRun}"> · beide voeten</span></dd></div>
                 </dl>
             </div>
             <div class="fact-group" th:if="${a.elevation != '-' or a.calories != '-' or a.sufferScore != '-'}">
@@ -58,8 +51,7 @@
         <div class="callout mb-2" th:if="${sessionType != null}">
             Sessietype: <strong th:text="${sessionType}">-</strong>
             <th:block th:replace="~{fragments :: badge('badge-est', 'automatisch herkend', 'Heuristiek van de app op basis van tempo per ronde, geen meting.')}"/><br>
-            De kolom "Type" wordt door de app afgeleid uit het tempo per ronde (heuristiek) en kan fout zijn, bv. bij
-            heuvels, tijdsgebaseerde reps of GPS-fouten.
+            De kolom &ldquo;Type&rdquo; is herkend uit het tempo per ronde en kan afwijken, bv. bij heuvels of GPS-fouten.
         </div>
         <div class="table-wrap">
             <table>
