@@ -3,28 +3,46 @@
 <th:block th:fragment="content">
     <th:block th:replace="~{fragments :: runHeader(${runHeader}, 'overview', 'activity')}"/>
 
-    <th:block th:if="${terrainClassification != null}" th:replace="~{fragments :: terrainCard(${terrainClassification}, ${a.id}, ${'/activity/' + a.id})}"/>
-
     <section class="card" aria-label="Kerncijfers">
         <div class="tiles">
-            <div th:replace="~{fragments :: tile('Afstand', ${a.distance}, null, null, null, null, null, null, null)}"/>
-            <div th:replace="~{fragments :: tile('Tempo', ${a.pace}, null, null, null, null, null, null, null)}"/>
-            <div th:replace="~{fragments :: tile('Duur (in beweging)', ${a.duration}, null, null, null, null, null, null, null)}"/>
-            <div th:replace="~{fragments :: tile('Gem. HR', ${a.avgHr}, null, null, null, null, null, null, null)}"/>
-            <div th:replace="~{fragments :: tile('Cadans', ${a.cadence}, null, ${a.isRun ? 'beide voeten' : null}, null, null, null, null, null)}"/>
+            <th:block th:if="${a.distance != '-'}"><div th:replace="~{fragments :: tile('Afstand', ${a.distance}, null, null, null, null, null, null, null)}"/></th:block>
+            <th:block th:if="${a.pace != '-'}"><div th:replace="~{fragments :: tile('Tempo', ${a.pace}, null, null, null, null, null, null, null)}"/></th:block>
+            <th:block th:if="${a.duration != '-'}"><div th:replace="~{fragments :: tile('Duur (in beweging)', ${a.duration}, null, null, null, null, null, null, null)}"/></th:block>
+            <th:block th:if="${a.avgHr != '-'}"><div th:replace="~{fragments :: tile('Gem. HR', ${a.avgHr}, null, null, null, null, null, null, null)}"/></th:block>
+            <th:block th:if="${a.cadence != '-'}"><div th:replace="~{fragments :: tile('Cadans', ${a.cadence}, null, ${a.isRun ? 'beide voeten' : null}, null, null, null, null, null)}"/></th:block>
         </div>
 
         <h2 id="h-details" class="sr-only">Details</h2>
-        <dl class="facts facts-divided" aria-labelledby="h-details">
-            <div><dt>Max. HR</dt><dd th:text="${a.maxHr}">-</dd></div>
-            <div><dt>Elevatie</dt><dd th:text="${a.elevation}">-</dd></div>
-            <div><dt>Totale tijd (incl. stilstand)</dt><dd th:text="${a.elapsed}">-</dd></div>
-            <div><dt>Snelste moment (max. snelheid)</dt><dd th:text="${a.maxSpeed}">-</dd></div>
-            <div><dt>Gem. vermogen</dt><dd th:text="${a.avgWatts}">-</dd></div>
-            <div><dt>Max vermogen</dt><dd th:text="${a.maxWatts}">-</dd></div>
-            <div><dt>Calorieën</dt><dd th:text="${a.calories}">-</dd></div>
-            <div><dt>Suffer Score</dt><dd th:text="${a.sufferScore}">-</dd></div>
-        </dl>
+        <div class="fact-groups" role="group" aria-labelledby="h-details">
+            <div class="fact-group" th:if="${a.elapsed != '-' or a.maxSpeed != '-'}">
+                <h3 class="fact-group-title">Prestatie</h3>
+                <dl class="facts">
+                    <div th:if="${a.elapsed != '-'}"><dt>Totale tijd (incl. stilstand)</dt><dd th:text="${a.elapsed}">-</dd></div>
+                    <div th:if="${a.maxSpeed != '-'}"><dt>Snelste moment (max. snelheid)</dt><dd th:text="${a.maxSpeed}">-</dd></div>
+                </dl>
+            </div>
+            <div class="fact-group" th:if="${a.maxHr != '-'}">
+                <h3 class="fact-group-title">Hartslag</h3>
+                <dl class="facts">
+                    <div th:if="${a.maxHr != '-'}"><dt>Max. HR</dt><dd th:text="${a.maxHr}">-</dd></div>
+                </dl>
+            </div>
+            <div class="fact-group" th:if="${a.avgWatts != '-' or a.maxWatts != '-'}">
+                <h3 class="fact-group-title">Vermogen &amp; cadans</h3>
+                <dl class="facts">
+                    <div th:if="${a.avgWatts != '-'}"><dt>Gem. vermogen</dt><dd th:text="${a.avgWatts}">-</dd></div>
+                    <div th:if="${a.maxWatts != '-'}"><dt>Max vermogen</dt><dd th:text="${a.maxWatts}">-</dd></div>
+                </dl>
+            </div>
+            <div class="fact-group" th:if="${a.elevation != '-' or a.calories != '-' or a.sufferScore != '-'}">
+                <h3 class="fact-group-title">Overig</h3>
+                <dl class="facts">
+                    <div th:if="${a.elevation != '-'}"><dt>Elevatie</dt><dd th:text="${a.elevation}">-</dd></div>
+                    <div th:if="${a.calories != '-'}"><dt>Calorieën</dt><dd th:text="${a.calories}">-</dd></div>
+                    <div th:if="${a.sufferScore != '-'}"><dt>Suffer Score</dt><dd th:text="${a.sufferScore}">-</dd></div>
+                </dl>
+            </div>
+        </div>
     </section>
 
     <section th:if="${a.description != null and a.description != '-' and not #strings.isEmpty(#strings.trim(a.description))}" class="card" aria-labelledby="h-notes">

@@ -172,28 +172,57 @@
        'activity' with its own id, so the panel gets exactly this training. */-->
 <th:block th:fragment="runHeader(h, active, promptPage)">
     <a class="back-link" th:href="@{/activities}">&larr; Alle trainingen</a>
-    <div class="page-head">
-        <div class="page-head-main">
-            <h1 th:text="${h.name}">-</h1>
-            <p class="page-meta">
-                <span class="badge" th:classappend="'badge-' + ${h.typeClass}" th:text="${h.type}">Loop</span>
-                <span th:text="${h.date}">-</span>
-            </p>
+    <div class="run-head">
+        <div class="page-head">
+            <div class="page-head-main">
+                <h1 th:text="${h.name}">-</h1>
+                <p class="page-meta">
+                    <span class="badge" th:classappend="'badge-' + ${h.typeClass}" th:text="${h.type}">Loop</span>
+                    <span th:text="${h.date}">-</span>
+                </p>
+            </div>
+            <div class="page-actions">
+                <a class="btn btn-secondary btn-sm" th:if="${h.stravaUrl != null}" th:href="${h.stravaUrl}" target="_blank" rel="noopener">Bekijk op Strava &rarr;<span class="sr-only"> (opent in nieuw tabblad)</span></a>
+                <button type="button" class="btn btn-ghost btn-sm" data-ai-open data-ai-page="activity"
+                        th:if="${promptPage != null and promptPage != 'none'}"
+                        th:attr="data-ai-params=${'activityId=' + h.id}"
+                        title="Stel je vraag over deze training, met de context van deze pagina">
+                    <svg class="icon" aria-hidden="true" focusable="false"><use th:href="@{'/img/icons.svg#' + 'ai'}"/></svg>Vraag AI
+                </button>
+            </div>
         </div>
-        <div class="page-actions">
-            <a class="btn btn-secondary btn-sm" th:if="${h.stravaUrl != null}" th:href="${h.stravaUrl}" target="_blank" rel="noopener">Bekijk op Strava &rarr;<span class="sr-only"> (opent in nieuw tabblad)</span></a>
-            <button type="button" class="btn btn-ghost btn-sm" data-ai-open data-ai-page="activity"
-                    th:if="${promptPage != null and promptPage != 'none'}"
-                    th:attr="data-ai-params=${'activityId=' + h.id}"
-                    title="Stel je vraag over deze training, met de context van deze pagina">
-                <svg class="icon" aria-hidden="true" focusable="false"><use th:href="@{'/img/icons.svg#' + 'ai'}"/></svg>Vraag AI
-            </button>
+        <div class="run-facts" th:if="${!#lists.isEmpty(h.facts)}" aria-label="Kerncijfers">
+            <span th:each="f : ${h.facts}"><span class="label" th:text="${f.first}">Afstand</span><strong th:text="${f.second}">-</strong></span>
         </div>
+        <details class="terrain-inline" th:if="${terrainClassification != null}" th:attr="data-remember=${'terrain-' + h.id}">
+            <summary>
+                <span class="terrain-chip"><span class="label">Terrein</span><strong th:text="${terrainClassification.terrain.full}">Weg</strong></span>
+                <span class="terrain-meta" th:text="${terrainClassification.describe()}">-</span>
+                <span class="terrain-toggle" aria-hidden="true">Aanpassen</span>
+            </summary>
+            <div class="terrain-inline-body">
+                <p class="note-xs" th:if="${terrainClassification.suggestion != null}" th:text="'Suggestie (niet bindend): ' + ${terrainClassification.suggestion.terrain.full} + ' — ' + ${terrainClassification.suggestion.reason}">-</p>
+                <p class="note-xs">Een handmatige keuze heeft altijd voorrang en blijft behouden bij synchronisatie. Alleen technisch terrein blokkeert GAP; de hoogtedata-kwaliteit blijft de eigen controle.</p>
+                <form method="post" th:action="@{'/terrain/' + ${h.id}}" class="inline-form">
+                    <input type="hidden" name="back" th:value="${active == 'overview' ? '/activity/' + h.id : (active == 'analyse' ? '/performance/run/' + h.id : '/rate-training/' + h.id)}">
+                    <label class="sr-only" for="terrainSelf">Terrein</label>
+                    <select id="terrainSelf" name="terrain">
+                        <option th:each="o : ${terrainOptions}" th:value="${o.value}" th:text="${o.label}"
+                                th:selected="${terrainClassification.terrain.name == o.value}">-</option>
+                    </select>
+                    <label class="sr-only" for="techSelf">Technische moeilijkheid</label>
+                    <select id="techSelf" name="technicality">
+                        <option th:each="o : ${technicalityOptions}" th:value="${o.value}" th:text="${o.label}"
+                                th:selected="${terrainClassification.technicality.name == o.value}">-</option>
+                    </select>
+                    <button type="submit" name="action" value="save" class="btn btn-primary btn-sm">Terrein opslaan</button>
+                    <button type="submit" name="action" value="reset" class="btn btn-ghost btn-sm">Automatisch</button>
+                    <button type="submit" th:formaction="@{'/terrain/' + ${h.id} + '/route'}" class="btn btn-secondary btn-sm">Route controleren (OSM)</button>
+                </form>
+            </div>
+        </details>
     </div>
-    <div class="run-facts" th:if="${!#lists.isEmpty(h.facts)}">
-        <span th:each="f : ${h.facts}"><span class="label" th:text="${f.first}">Afstand</span><strong th:text="${f.second}">-</strong></span>
-    </div>
-    <nav class="tabs" aria-label="Onderdelen van deze training">
+    <nav class="tabs run-tabs" aria-label="Onderdelen van deze training">
         <a th:href="@{/activity/{id}(id=${h.id})}" th:classappend="${active == 'overview'} ? 'is-active' : ''"
            th:attr="aria-current=${active == 'overview'} ? 'page' : null">Overzicht</a>
         <a th:if="${h.analyse}" th:href="@{/performance/run/{id}(id=${h.id})}" th:classappend="${active == 'analyse'} ? 'is-active' : ''"
@@ -612,32 +641,6 @@
         </footer>
     </div>
 </dialog>
-
-<!--/* Terreinclassificatie (plan 2.3): één centrale classificatie met herkomst en handmatige correctie.
-       De tekst komt uit TerrainClassification; het formulier schrijft alleen de terreinvelden van deze training. */-->
-<section th:fragment="terrainCard(c, id, back)" class="card" aria-labelledby="h-terrain">
-    <h2 id="h-terrain">Terrein</h2>
-    <p><strong th:text="${c.terrain.full}">-</strong><span th:if="${c.terrain.name != 'ROAD' and c.terrain.name != 'UNKNOWN'}">, <span th:text="${c.technicality.label}">-</span></span></p>
-    <p class="note-xs" th:text="${c.describe()}">-</p>
-    <p class="note-xs" th:if="${c.suggestion != null}" th:text="'Suggestie (niet bindend): ' + ${c.suggestion.terrain.full} + ' — ' + ${c.suggestion.reason}">-</p>
-    <p class="note-xs">Een handmatige keuze heeft altijd voorrang en blijft behouden bij synchronisatie. Alleen technisch terrein blokkeert GAP; de hoogtedata-kwaliteit blijft de eigen controle.</p>
-    <form method="post" th:action="@{'/terrain/' + ${id}}" class="inline-form">
-        <input type="hidden" name="back" th:value="${back}">
-        <label class="sr-only" for="terrainSelf">Terrein</label>
-        <select id="terrainSelf" name="terrain">
-            <option th:each="o : ${terrainOptions}" th:value="${o.value}" th:text="${o.label}"
-                    th:selected="${c.terrain.name == o.value}">-</option>
-        </select>
-        <label class="sr-only" for="techSelf">Technische moeilijkheid</label>
-        <select id="techSelf" name="technicality">
-            <option th:each="o : ${technicalityOptions}" th:value="${o.value}" th:text="${o.label}"
-                    th:selected="${c.technicality.name == o.value}">-</option>
-        </select>
-        <button type="submit" name="action" value="save" class="btn btn-primary btn-sm">Terrein opslaan</button>
-        <button type="submit" name="action" value="reset" class="btn btn-ghost btn-sm">Automatisch</button>
-        <button type="submit" th:formaction="@{'/terrain/' + ${id} + '/route'}" class="btn btn-secondary btn-sm">Route controleren (OSM)</button>
-    </form>
-</section>
 
 </body>
 </html>

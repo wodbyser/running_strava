@@ -369,10 +369,58 @@ small { font-size: var(--fs-xs); color: var(--muted); }
 .tabs a:focus-visible { outline: none; box-shadow: var(--focus); border-radius: 3px; }
 
 /* The shared header of one training (Overzicht · Analyse · Beoordeling). */
-.run-facts { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-5); margin: 0 0 var(--sp-4); }
+.run-head {
+    position: sticky; top: var(--topbar-h); z-index: 40;
+    background: var(--bg); border-bottom: 1px solid var(--line);
+    padding-top: var(--sp-2); margin: 0 0 var(--sp-2);
+}
+.run-head .page-head { margin-bottom: var(--sp-2); align-items: center; }
+.run-head .page-head-main { flex-basis: 20rem; }
+.run-head .page-head h1 { font-size: clamp(1.35rem, 1.2rem + 0.7vw, 1.75rem); line-height: 1.15; }
+.run-facts { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); margin: 0 0 var(--sp-2); }
 .run-facts > span { display: flex; flex-direction: column; gap: 1px; }
-.run-facts .label { font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
-.run-facts strong { font: 600 1.05rem var(--font-display); font-variant-numeric: tabular-nums; color: var(--ink); }
+.run-facts .label { font-size: var(--fs-2xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.run-facts strong { font: 600 1rem var(--font-display); font-variant-numeric: tabular-nums; color: var(--ink); line-height: 1.2; }
+.run-head + .run-tabs {
+    position: sticky; top: calc(var(--topbar-h) + var(--runhead-h, 146px)); z-index: 39;
+    margin: 0 0 var(--sp-4); background: var(--bg); border-bottom: 1px solid var(--line);
+}
+/* Terrein lives once, compact in the shared header, with the full explanation and form folded away. */
+details.terrain-inline { margin: 0 0 var(--sp-1); }
+details.terrain-inline > summary {
+    list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2);
+    min-height: 30px; padding: 1px 0; cursor: pointer; color: var(--ink-2);
+}
+details.terrain-inline > summary::-webkit-details-marker { display: none; }
+details.terrain-inline > summary::before {
+    content: ""; flex: none; width: 6px; height: 6px; margin-left: 2px;
+    border-right: 1.75px solid currentColor; border-bottom: 1.75px solid currentColor;
+    transform: rotate(-45deg); opacity: 0.7; transition: transform 0.16s ease;
+}
+details.terrain-inline[open] > summary::before { transform: rotate(45deg); }
+details.terrain-inline > summary:hover { color: var(--ink); }
+.terrain-chip {
+    display: inline-flex; align-items: baseline; gap: var(--sp-1); padding: 0.1rem 0.55rem;
+    border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface);
+    font-size: var(--fs-xs); color: var(--ink);
+}
+.terrain-chip .label { font-size: var(--fs-2xs); font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+.terrain-chip strong { font-weight: 600; }
+.terrain-meta { font-size: var(--fs-xs); color: var(--muted); }
+.terrain-toggle { font-size: var(--fs-xs); font-weight: 600; color: var(--accent); }
+.terrain-inline-body {
+    margin-top: var(--sp-2); padding: var(--sp-3); background: var(--surface-2);
+    border-radius: var(--radius-sm); display: flex; flex-direction: column; gap: var(--sp-2);
+}
+.terrain-inline-body .inline-form { margin-top: var(--sp-1); }
+/* Folded details on the training tabs keep their state across tab switches. */
+.fact-groups { margin-top: var(--sp-4); }
+.fact-group + .fact-group { margin-top: var(--sp-4); padding-top: var(--sp-4); border-top: 1px solid var(--line); }
+.fact-group-title {
+    font: 600 var(--fs-xs) var(--font-body); letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--muted); margin: 0 0 var(--sp-2);
+}
+.run-toc { position: static; }
 
 /* The five sections as a fixed bar at the bottom of a phone; the top shows brand and profile only. */
 .tabbar-mobile { display: none; }
@@ -413,6 +461,12 @@ small { font-size: var(--fs-xs); color: var(--muted); }
         -webkit-mask-image: linear-gradient(to right, #000 92%, transparent);
         mask-image: linear-gradient(to right, #000 92%, transparent);
     }
+    /* On a phone the full header stays in the flow; the tab row stays reachable under the topbar. */
+    .run-head { position: static; padding-top: 0; }
+    .run-head + .run-tabs { top: var(--topbar-h); }
+    .run-facts { gap: var(--sp-1) var(--sp-3); }
+    .run-facts strong { font-size: 0.95rem; }
+    .terrain-meta { display: none; }
 }
 
 /* ---------- Layout ---------- */

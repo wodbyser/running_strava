@@ -368,7 +368,6 @@ class FrontendController(
                 RunHeaders.OVERVIEW,
                 analyse = caps.stravaUsed() && a.isRun(),
                 rate = a.isRun(),
-                withFacts = false,
                 stravaUrl = if (caps.stravaUsed()) "https://www.strava.com/activities/${a.id}" else null,
             ),
         )
@@ -781,16 +780,9 @@ class FrontendController(
             "runHeader",
             RunHeaders.of(a, RunHeaders.RATE, analyse = caps.stravaUsed() && a.isRun(), rate = true),
         )
-        model.addAttribute(
-            "activityMeta",
-            buildList {
-                add(PerfDates.day(ActivityTime.localDate(a)))
-                if (a.distance > 0) add(Format.km(a.distance))
-                if (a.movingTime > 0) add(Format.duration(a.movingTime))
-                if (a.speedMs() > 0) add("${Format.pace(a.speedMs())} gemiddeld")
-                a.averageHeartrate?.let { add("${Format.hr(it)} gemiddeld") }
-            }.joinToString(" · "),
-        )
+        model.addAttribute("terrainClassification", terrainService.classify(a))
+        model.addAttribute("terrainOptions", TerrainPageBuilder.TERRAIN_OPTIONS)
+        model.addAttribute("technicalityOptions", TerrainPageBuilder.TECHNICALITY_OPTIONS)
         val glossary = TrainingRatingGlossary.all.map { it.copy(page = "/rate-training/${a.id}") }
         model.addAttribute("glossary", glossary)
         model.addAttribute("g", glossary.associateBy { it.key })
