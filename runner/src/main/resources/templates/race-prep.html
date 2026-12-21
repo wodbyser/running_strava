@@ -42,7 +42,7 @@
         <div class="card-head">
             <h2 id="h-evolutie">Evolutie naar je doel <th:block th:replace="~{fragments :: badge('badge-est', 'app-schatting', 'De lijn is een schatting uit je ankers; de stippen zijn wat de app op die dag vastlegde.')}"/></h2>
         </div>
-        <p class="lead">Wordt je voorspelling voor deze afstand echt sneller? De lijn rekent elke week opnieuw met alleen de gegevens van dat moment. De stippen zijn de voorspellingen die de app dagelijks vastlegde. Omhoog is sneller<span th:if="${p.goalHasTarget}">; de streepjeslijn is je doeltempo</span>.</p>
+        <p class="lead">Wordt je voorspelling voor deze afstand echt sneller? De lijn rekent elke week opnieuw met alleen de gegevens van dat moment. De stippen zijn de voorspellingen die de app dagelijks vastlegde. Omhoog is sneller; de horizontale lijn is je doeltempo.</p>
         <details class="calc-settings">
             <summary>Instellingen voor deze berekening</summary>
             <th:block th:replace="~{fragments :: windowForm(${ {'progress'} }, 'evolutie')}"/>
@@ -56,7 +56,7 @@
             <div class="chart-box chart-box--tall mt-2" th:if="${p.evolution.hasChart}">
                 <canvas id="cEvolution" role="img" aria-label="Voorspeld tempo voor de doelafstand door de tijd, met je doel als horizontale lijn en de dagelijks vastgelegde voorspellingen als stippen"></canvas>
             </div>
-            <p class="legend" th:if="${p.evolution.hasChart}"><span>Lijn: wekelijkse voorspelling</span><span>Stippen: dagelijks vastgelegd</span><span th:if="${p.goalHasTarget}">Streepjeslijn: je doeltempo</span><span>Vlaggetje: een wedstrijd</span></p>
+            <p class="legend" th:if="${p.evolution.hasChart}"><span>Lijn: wekelijkse voorspelling</span><span>Stippen: dagelijks vastgelegd</span><span>Streepjeslijn: je doeltempo</span></p>
             <p class="note-xs mt-2" th:if="${p.evolution.sourceText != null}" th:text="${p.evolution.sourceText}">-</p>
             <p class="note-xs" th:if="${p.evolution.goalSetText != null}" th:text="${p.evolution.goalSetText}">-</p>
         </th:block>
@@ -157,14 +157,14 @@ document.addEventListener('DOMContentLoaded', function () {
             function mmss(s) { s = Math.round(s); var m = Math.floor(s / 60), r = s % 60; return m + ':' + (r < 10 ? '0' : '') + r; }
             function pace(v) { return mmss(v) + ' per km'; }
             var series = [
-                { label: 'Wekelijkse voorspelling', values: C.predicted, color: 'blue', width: 2, radius: 0, spanGaps: true, format: pace },
+                { label: 'Wekelijkse voorspelling', values: C.predicted, color: 'blue', width: 2, radius: 0, format: pace },
                 { label: 'Dagelijks vastgelegd', values: C.frozen, color: 'accent', showLine: false, radius: 3, format: pace }
             ];
             if (C.goal != null) {
                 series.push({ label: 'Je doeltempo', values: C.labels.map(function () { return C.goal; }), color: 'orange', width: 2, radius: 0, dash: [6, 4], format: pace });
             }
             RC.timeChart(canvas, {
-                grain: 'day', labels: C.labels, dates: C.labels, yReverse: true, yBeginAtZero: false, yMin: C.min, yMax: C.max, yStep: C.step, yTick: mmss, hatchGaps: false, maxTicks: 8, raceLabels: true,
+                grain: 'day', labels: C.labels, dates: C.labels, yReverse: true, yBeginAtZero: false, yMin: C.min, yMax: C.max, yTick: mmss, hatchGaps: false, maxTicks: 12,
                 markers: (RACES.length || PAIN.length) ? { races: RACES, pain: PAIN } : null,
                 yTitle: 'Tempo per km (omhoog = sneller)', yShort: 'tempo', series: series
             });

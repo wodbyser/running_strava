@@ -71,11 +71,7 @@
         <p class="legend"><span>Lijnen: voorspeld tempo per afstand</span><span>Stippen: gelopen wedstrijden (klik om te openen)</span><span>Lijn onderbroken: te weinig ankers in die week</span></p>
 
         <h3 class="mt-2">Hoe goed klopte dit bij jouw wedstrijden?</h3>
-        <p class="lead" th:text="${p.accuracyLines[0]}">-</p>
-        <details class="more" th:if="${p.accuracyLines.size() > 1}">
-            <summary>Meer uitleg</summary>
-            <p class="note-xs" th:each="l, st : ${p.accuracyLines}" th:if="${!st.first}" th:text="${l}">-</p>
-        </details>
+        <p class="lead" th:each="l : ${p.accuracyLines}" th:text="${l}">-</p>
         <details class="more" th:if="${!p.accuracyRows.isEmpty()}">
             <summary>Toon je wedstrijden als tabel</summary>
             <div class="table-wrap"><table>
