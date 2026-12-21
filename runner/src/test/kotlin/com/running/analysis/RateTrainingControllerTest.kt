@@ -137,6 +137,36 @@ class RateTrainingControllerTest @Autowired constructor(
     }
 
     @Test
+    fun `interval sessions show the interval type filter on the comparable runs`() {
+        fun longInterval(repMetres: Double, reps: Int): List<Lap> {
+            var i = 0
+            val laps = mutableListOf(lap(++i, 2000.0, 345, 135), lap(++i, 2000.0, 345, 140))
+            repeat(reps) {
+                laps += lap(++i, repMetres, if (repMetres == 1000.0) 230 else 180, 172)
+                laps += jog(++i)
+            }
+            laps += lap(++i, 1000.0, 355, 150)
+            laps += lap(++i, 1000.0, 355, 150)
+            return laps
+        }
+
+        val laps706 = longInterval(1000.0, 5).mapIndexed { i, l -> l.copy(id = 706_000L + i) }
+        val laps707 = longInterval(800.0, 7).mapIndexed { i, l -> l.copy(id = 707_000L + i) }
+        val fiveK = seededRun(706, laps706)
+        seededRun(707, laps707)
+
+        val html = mvc.perform(get("/performance/run/$fiveK")).andExpect(status().isOk).andReturn().response.contentAsString
+
+        assertTrue(html.contains("id=\"cmp-interval\""))
+        assertTrue(html.contains("Soort interval"))
+        assertTrue(html.contains("data-interval=\"1000 m\""))
+        assertTrue(html.contains("data-interval=\"800 m\""))
+        assertTrue(html.contains("1000 m (1)"))
+        assertTrue(html.contains("800 m (1)"))
+        assertFalse(html.contains("\${"))
+    }
+
+    @Test
     fun `one training has one header with Overzicht, Analyse and Beoordeling`() {
         val id = seededRun(705)
 

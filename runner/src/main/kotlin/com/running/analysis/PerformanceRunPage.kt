@@ -6,6 +6,7 @@ import com.running.strava.analysis.performance.ComparableRuns
 import com.running.strava.analysis.performance.Criterion
 import com.running.strava.analysis.performance.RunProfile
 import com.running.strava.analysis.terrain.Terrain
+import com.running.strava.domain.SessionType
 
 /** One measurement of a run with what it means and how it compares to your own recent runs. */
 data class Metric(
@@ -19,6 +20,7 @@ data class Metric(
 
 data class CriterionHead(val short: String, val long: String)
 data class CriterionCell(val symbol: String, val css: String, val title: String)
+data class CmpFilterOption(val value: String, val label: String, val count: Int)
 
 data class CmpRow(
     val id: Long,
@@ -28,6 +30,8 @@ data class CmpRow(
     val distanceMeters: Double,
     val sport: String,
     val name: String,
+    /** Interval-type key for the list filter, e.g. "1000 m", "3:00", "tempo:5000" or "mixed". */
+    val intervalType: String?,
     val km: String,
     val pace: String,
     val gap: String,
@@ -54,6 +58,8 @@ data class RunPage(
     val cmpSort: CmpSort,
     /** Sport options present in the comparable list, for the same filter as the compare-runs picker. */
     val cmpSports: List<CriterionHead>,
+    /** Interval types present in the comparable list; empty outside interval and tempo sessions. */
+    val cmpIntervalTypes: List<CmpFilterOption>,
     val cmpFrom: String,
     val cmpTill: String,
     val cmpMessage: String?,
@@ -185,8 +191,12 @@ object RunPageBuilder {
         val hidden = Criterion.entries.filter { it !in shown }.map { it.text }
         val matches = c.matches
         val rows = buildList {
-            report.reference?.takeIf { matches.isNotEmpty() }?.let { add(row(it, null, shown, a.name, true, sportOf(it.activityId))) }
-            matches.forEach { m -> add(row(m.run, m, shown, report.names[m.run.activityId] ?: "", false, sportOf(m.run.activityId))) }
+            report.reference?.takeIf { matches.isNotEmpty() }?.let {
+                add(row(it, null, shown, a.name, true, sportOf(it.activityId), report.intervalTypes[it.activityId]))
+            }
+            matches.forEach { m ->
+                add(row(m.run, m, shown, report.names[m.run.activityId] ?: "", false, sportOf(m.run.activityId), report.intervalTypes[m.run.activityId]))
+            }
         }
         val ordered = when (sort) {
             CmpSort.SIMILARITY -> rows
@@ -205,20 +215,41 @@ object RunPageBuilder {
             }
             sports.putIfAbsent(s.sport, label)
         }
+        val intervalTypes = linkedMapOf<String, CmpFilterOption>()
+        if (a.sessionType == SessionType.INTERVAL || a.sessionType == SessionType.TEMPO) {
+            rows.forEach { r ->
+                val key = r.intervalType ?: return@forEach
+                val existing = intervalTypes[key]
+                intervalTypes[key] = if (existing == null) CmpFilterOption(key, intervalTypeLabel(key), 1)
+                else existing.copy(count = existing.count + 1)
+            }
+        }
         val dates = rows.map { it.iso }.sorted()
         return RunPage(
             PerfDates.dayLong(a.date), facts, metrics, shares, report.zoneNote,
             a.intervals?.signature, reps, shown.map { SHORT.getValue(it) }, ordered, sort,
-            sports.map { (v, label) -> CriterionHead(v, label) }, dates.firstOrNull() ?: "", dates.lastOrNull() ?: "",
+            sports.map { (v, label) -> CriterionHead(v, label) },
+            if (intervalTypes.size > 1) intervalTypes.values.toList() else emptyList(),
+            dates.firstOrNull() ?: "", dates.lastOrNull() ?: "",
             c.message?.replaceFirstChar { it.uppercase() }, hidden,
         )
     }
 
+    /** Dutch label for an interval-type key (rep size, tempo block size or mixed). */
+    private fun intervalTypeLabel(key: String): String = when {
+        key == "mixed" -> "Gemengd"
+        key.startsWith("tempo:") -> {
+            val metres = key.removePrefix("tempo:").toIntOrNull()
+            if (metres == null) "Tempoblok" else "Tempoblok " + Format.decimal(metres / 1000.0, 1, unit = "km", trim = true)
+        }
+        else -> key
+    }
+
     private fun abs1(ratio: Double) = kotlin.math.abs(ratio - 1) * 100
 
-    private fun row(p: RunProfile, m: ComparableRuns.Match?, shown: List<Criterion>, name: String, self: Boolean, sport: String) = CmpRow(
+    private fun row(p: RunProfile, m: ComparableRuns.Match?, shown: List<Criterion>, name: String, self: Boolean, sport: String, intervalType: String?) = CmpRow(
         id = p.activityId, date = PerfDates.day(p.date), iso = p.date.toString(),
-        distanceMeters = p.distanceMeters, sport = sport, name = name, km = Format.km(p.distanceMeters), pace = Format.pace(p.speed),
+        distanceMeters = p.distanceMeters, sport = sport, name = name, intervalType = intervalType, km = Format.km(p.distanceMeters), pace = Format.pace(p.speed),
         gap = p.gapSpeed?.let { Format.pace(it) } ?: PerformanceText.NO_MEASUREMENT, hr = Format.hr(p.avgHr), ef = PerformanceText.efMetres(p.efWindow),
         drift = p.driftPct?.let { Format.percent(it, 1, signed = true) } ?: PerformanceText.NO_MEASUREMENT,
         cells = shown.map { k ->

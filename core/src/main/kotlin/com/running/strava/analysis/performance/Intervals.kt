@@ -264,6 +264,10 @@ object IntervalPerformance {
     fun signature(reps: List<Rep>): String? =
         signatureFrom(reps.map { it.distanceMeters }, reps.map { it.seconds.toDouble() })
 
+    /** The size of the reps without their count: "5 x 1000 m" -> "1000 m", "6 x 3:00" -> "3:00"; null for a mixed structure. */
+    fun typeOf(signature: String?): String? =
+        signature?.substringAfter(" x ", "")?.takeIf { it.isNotBlank() }
+
     /** Signature from the comparable rep laps, so an incomplete or warm-up rep of another size is ignored. */
     fun signatureOf(laps: List<Lap>): String? =
         signatureFrom(laps.map { it.distance.toDouble() }, laps.map { it.movingTime.toDouble() })

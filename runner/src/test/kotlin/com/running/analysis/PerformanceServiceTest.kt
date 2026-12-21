@@ -13,6 +13,7 @@ import com.running.strava.analysis.performance.Direction
 import com.running.strava.analysis.performance.FitnessView
 import com.running.strava.analysis.performance.Stratum
 import com.running.strava.domain.ActivityStream
+import com.running.strava.domain.Lap
 import com.running.strava.spi.ActivityRepository
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
@@ -221,6 +222,69 @@ class PerformanceServiceTest {
         assertTrue(byDate.cmpSports.isNotEmpty())
         assertEquals(byDate.cmpRows.map { it.iso }.minOrNull(), byDate.cmpFrom)
         assertEquals(byDate.cmpRows.map { it.iso }.maxOrNull(), byDate.cmpTill)
+    }
+
+    @Test
+    fun `interval and tempo pages offer a filter on the detected interval or block type`() {
+        val start = ZonedDateTime.parse("2026-10-20T10:00:00Z")
+        fun lap(index: Int, meters: Double, pace: Int, hr: Int, at: ZonedDateTime) = Lap(
+            id = index.toLong(), name = "Lap $index", elapsedTime = Math.round(meters / 1000.0 * pace).toInt(),
+            movingTime = Math.round(meters / 1000.0 * pace).toInt(), startDate = at.plusMinutes(index.toLong() * 5),
+            startIndex = 0, endIndex = 0, distance = meters.toFloat(), averageSpeed = (1000.0 / pace).toFloat(), maxSpeed = 0f,
+            averageHeartrate = hr.toFloat(), maxHeartrate = (hr + 8).toFloat(), averageCadence = 84f,
+            lapIndex = index, split = index + 1,
+        )
+
+        fun intervalLaps(repMetres: Double, reps: Int, at: ZonedDateTime): List<Lap> {
+            var i = 0
+            val laps = mutableListOf(lap(++i, 1000.0, 345, 135, at), lap(++i, 1000.0, 345, 140, at))
+            repeat(reps) {
+                laps += lap(++i, repMetres, if (repMetres == 1000.0) 230 else 180, 172, at)
+                laps += lap(++i, 200.0, 450, 150, at)
+            }
+            laps += lap(++i, 1000.0, 355, 150, at)
+            return laps
+        }
+
+        fun tempoLaps(blocks: Int, at: ZonedDateTime): List<Lap> {
+            var i = 0
+            val laps = mutableListOf(lap(++i, 1000.0, 345, 135, at), lap(++i, 1000.0, 345, 140, at))
+            repeat(blocks) { laps += lap(++i, 1000.0, 270, 165 + it * 2, at) }
+            laps += lap(++i, 1000.0, 350, 150, at)
+            return laps
+        }
+
+        fun seeded(id: Long, at: ZonedDateTime, laps: List<Lap>) = Fixtures.run(
+            id, at, laps.sumOf { it.distance.toDouble() }, laps.sumOf { it.movingTime }, hr = 160.0, maxHr = 190.0,
+        )
+
+        // Interval: 5 x 1000 m, 6 x 1000 m (same type) and 8 x 800 m (other type), all comparable in distance.
+        val i1 = intervalLaps(1000.0, 5, start.plusDays(1))
+        val i2 = intervalLaps(1000.0, 6, start.plusDays(3))
+        val i3 = intervalLaps(800.0, 8, start.plusDays(5))
+        val intervalRuns = listOf(seeded(201, start.plusDays(1), i1), seeded(202, start.plusDays(3), i2), seeded(203, start.plusDays(5), i3))
+        val si = PerformanceService(
+            FakeActivityRepository(intervalRuns, laps = mapOf(201L to i1, 202L to i2, 203L to i3)), GarminStub(), GarminProperties(), clock,
+        )
+        val intervalPage = RunPageBuilder.build(si.runReport(201)!!)
+        assertEquals(listOf("1000 m", "800 m"), intervalPage.cmpIntervalTypes.map { it.value })
+        assertEquals(listOf(2, 1), intervalPage.cmpIntervalTypes.map { it.count })
+        assertEquals("1000 m", intervalPage.cmpRows.first().intervalType)
+
+        // Tempo: a 4 km and a 5 km tempo block.
+        val t1 = tempoLaps(4, start.plusDays(1))
+        val t2 = tempoLaps(5, start.plusDays(3))
+        val tempoRuns = listOf(seeded(211, start.plusDays(1), t1), seeded(212, start.plusDays(3), t2))
+        val st = PerformanceService(
+            FakeActivityRepository(tempoRuns, laps = mapOf(211L to t1, 212L to t2)), GarminStub(), GarminProperties(), clock,
+        )
+        val tempoPage = RunPageBuilder.build(st.runReport(211)!!)
+        assertEquals(listOf("Tempoblok 4 km", "Tempoblok 5 km"), tempoPage.cmpIntervalTypes.map { it.label })
+        assertEquals(listOf("tempo:4000", "tempo:5000"), tempoPage.cmpIntervalTypes.map { it.value })
+
+        // A steady session has no interval filter.
+        val (steady, _) = service()
+        assertTrue(RunPageBuilder.build(steady.runReport(1)!!).cmpIntervalTypes.isEmpty())
     }
 
     @Test

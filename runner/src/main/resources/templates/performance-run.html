@@ -163,6 +163,13 @@
                     <option th:each="o : ${v.cmpSports}" th:value="${o.value}" th:text="${o.label}">Weg</option>
                 </select>
             </span>
+            <span class="filter-group" th:if="${!v.cmpIntervalTypes.isEmpty()}">
+                <label for="cmp-interval">Soort interval</label>
+                <select id="cmp-interval" data-pick-filter="interval">
+                    <option value="">Alle soorten</option>
+                    <option th:each="o : ${v.cmpIntervalTypes}" th:value="${o.value}" th:text="${o.label} + ' (' + ${o.count} + ')'">1000 m (3)</option>
+                </select>
+            </span>
         </div>
         <div class="pick-status cmp-status">
             <span class="note-xs" data-pick-shown aria-live="polite" th:text="${v.cmpRows.size()} + ' runs'">-</span>
@@ -182,7 +189,7 @@
             </tr></thead>
             <tbody>
             <tr th:each="m : ${v.cmpRows}" th:classappend="${m.self} ? 'row-highlight'"
-                th:attr="data-search=${#strings.toLowerCase(m.name + ' ' + m.date)},data-date=${m.iso},data-km=${m.distanceMeters / 1000},data-sport=${m.sport}">
+                th:attr="data-search=${#strings.toLowerCase(m.name + ' ' + m.date)},data-date=${m.iso},data-km=${m.distanceMeters / 1000},data-sport=${m.sport},data-interval=${m.intervalType ?: ''}">
                 <td class="pick-cell">
                     <label class="pick-check" th:unless="${m.self}" th:title="'Naast deze run leggen: ' + ${m.name}"><input type="checkbox" name="ids" th:value="${m.id}" th:attr="aria-label='Vergelijk met ' + ${m.name} + ' van ' + ${m.date}"></label>
                     <span class="pick-check" th:if="${m.self}" title="Deze run zit altijd in de vergelijking" aria-hidden="true">&#10003;</span>

@@ -223,6 +223,10 @@ class IntervalAndRecoveryTest {
         assertEquals("5 x 1000 m", IntervalPerformance.signature((1..5).map { rep(1000.0, 230) }))
         assertNotEquals(IntervalPerformance.signature((1..5).map { rep(1000.0, 230) }), IntervalPerformance.signature((1..6).map { rep(1000.0, 230) }))
         assertEquals("6 x 3:00", IntervalPerformance.signature((1..6).map { rep(500.0 + it * 100, 180) }))
+        assertEquals("1000 m", IntervalPerformance.typeOf("5 x 1000 m"))
+        assertEquals("1000 m", IntervalPerformance.typeOf("6 x 1000 m"))
+        assertEquals("3:00", IntervalPerformance.typeOf("6 x 3:00"))
+        assertNull(IntervalPerformance.typeOf(null))
     }
 
     // ---- heart rate recovery on a plain stream ----

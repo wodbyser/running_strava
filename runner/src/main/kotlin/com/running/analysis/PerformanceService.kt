@@ -20,8 +20,10 @@ import com.running.strava.analysis.WeeklyVolume
 import com.running.strava.analysis.performance.*
 import com.running.strava.domain.Activity
 import com.running.strava.domain.Lap
+import com.running.strava.domain.PersonalBaseline
 import com.running.strava.domain.SessionClassifier
 import com.running.strava.domain.SessionType
+import com.running.strava.domain.WorkoutStructure
 import com.running.strava.spi.ActivityRepository
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
@@ -72,6 +74,11 @@ data class RunAnalysis(
     val terrainSource: TerrainSource = TerrainSource.NONE,
     val terrainConfidence: TerrainConfidence = TerrainConfidence.NONE,
     val terrainConfirmed: Boolean = false,
+    /**
+     * Type for the interval filter on the run page: rep size ("1000 m", "3:00") or tempo block ("tempo:5000")
+     * with "mixed" for differing sizes; null outside interval and tempo sessions.
+     */
+    val intervalType: String? = null,
 ) {
     val steady: Boolean get() = steadyFailure == null
 
@@ -171,6 +178,8 @@ data class RunReport(
     val typical: TypicalValues? = null,
     /** Strava names of the comparable runs, by activity id. */
     val names: Map<Long, String> = emptyMap(),
+    /** Interval-type keys of the runs on the page (including this one), by activity id. */
+    val intervalTypes: Map<Long, String> = emptyMap(),
 )
 
 /** The analysis of a few chosen runs, for the side-by-side comparison. */
@@ -297,6 +306,12 @@ class PerformanceService(
         val efforts = if (stream != null && !a.isTrainer) {
             CriticalSpeed.DISTANCES.mapNotNull { CriticalSpeed.effort(a.id, date, a.workoutType == 1, stream, it) }
         } else emptyList()
+        val intervals = if (type == SessionType.INTERVAL) IntervalPerformance.analyze(laps, a.workoutType, stream, maxHr, elevationPerKm, a, baseline) else null
+        val intervalType = when (type) {
+            SessionType.INTERVAL -> IntervalPerformance.typeOf(intervals?.signature) ?: "mixed"
+            SessionType.TEMPO -> tempoType(laps, a.workoutType, elevationPerKm, baseline)
+            else -> null
+        }
         return RunAnalysis(
             id = a.id, date = date, name = a.name, distanceMeters = a.distance.toDouble(), movingSeconds = a.movingTime,
             avgHr = a.averageHeartrate?.toDouble(), sessionType = type, isTrainer = a.isTrainer, workoutType = a.workoutType,
@@ -309,7 +324,7 @@ class PerformanceService(
             thirds = if (coverageOk && cleaned!!.validSeconds >= LongRun.MIN_MINUTES * 60) LongRun.thirds(cleaned.samples, cfg.warmupSeconds) else null,
             gap = if (cleaned != null && !a.isTrainer && coverageOk) GradeAdjusted.assess(cleaned.samples, cleaned.hasGrade) else null,
             efforts = efforts,
-            intervals = if (type == SessionType.INTERVAL) IntervalPerformance.analyze(laps, a.workoutType, stream, maxHr, elevationPerKm, a, baseline) else null,
+            intervals = intervals,
             tempC = temp, elevationPerKm = elev, terrain = TerrainClass.of(elev),
             watts = a.averageWatts?.toDouble(), measuredPower = PowerEfficiency.hasMeasuredPower(a),
             startLat = a.startLatlng?.getOrNull(0), startLon = a.startLatlng?.getOrNull(1),
@@ -319,7 +334,18 @@ class PerformanceService(
             terrainSource = classification.source,
             terrainConfidence = classification.confidence,
             terrainConfirmed = classification.confirmed,
+            intervalType = intervalType,
         )
+    }
+
+    /** Tempo block size ("tempo:5000") when all blocks have the same size, else "mixed"; null without tempo blocks. */
+    private fun tempoType(laps: List<Lap>, workoutType: Int?, elevationPerKm: Double, baseline: PersonalBaseline?): String? {
+        val blocks = WorkoutStructure.analyze(laps, workoutType, elevationPerKm, baseline)?.tempoBlocks.orEmpty()
+        if (blocks.isEmpty()) return null
+        val sizes = blocks.map { Math.round(it.distance / 50.0) * 50.0 }
+        val first = sizes.first()
+        val same = first > 0 && sizes.all { kotlin.math.abs(it - first) <= first * WorkoutStructure.SAME_SIZE_TOLERANCE }
+        return if (same) "tempo:${first.toInt()}" else "mixed"
     }
 
     private fun zoneSet(pref: String?, choice: MaxHrChoice?): Pair<HrZoneSet?, String> {
@@ -561,12 +587,14 @@ class PerformanceService(
         val (set, note) = zoneSet(zonePref, maxHrChoice)
         val analysis = analyze(target, laps[id].orEmpty(), maxHr)
         val zoneSeconds = if (set != null && analysis.histogram != null) ZoneDistribution.seconds(analysis.histogram, set) else null
-        val profiles = (runs.filter { it.id != id } + target).distinctBy { it.id }.map { a -> profile(a, analyze(a, laps[a.id].orEmpty(), maxHr), set, ComparableRuns.eligible(a)) }
+        val analysed = (runs.filter { it.id != id } + target).distinctBy { it.id }.map { a -> a to analyze(a, laps[a.id].orEmpty(), maxHr) }
+        val profiles = analysed.map { (a, r) -> profile(a, r, set, ComparableRuns.eligible(a)) }
         val ref = profiles.first { it.activityId == id }
         val comparable = ComparableRuns.find(ref, profiles)
         val wanted = comparable.matches.map { it.run.activityId }.toSet()
         val names = runs.filter { it.id in wanted }.associate { it.id to it.name }
-        return RunReport(analysis, set, zoneSeconds, comparable, note, ref, typical(runs, laps, maxHr, set, analysis, typicalDays), names)
+        val types = analysed.mapNotNull { (a, r) -> r.intervalType?.let { a.id to it } }.toMap()
+        return RunReport(analysis, set, zoneSeconds, comparable, note, ref, typical(runs, laps, maxHr, set, analysis, typicalDays), names, types)
     }
 
     private fun typical(runs: List<Activity>, laps: Map<Long, List<Lap>>, maxHr: Int?, set: HrZoneSet?, target: RunAnalysis, days: Int): TypicalValues {

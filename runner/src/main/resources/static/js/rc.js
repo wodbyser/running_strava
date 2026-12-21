@@ -397,7 +397,7 @@
             form.querySelectorAll('[data-pick-clear]').forEach(function (c) {
                 c.addEventListener('click', function () { boxes.forEach(function (b) { b.checked = false; }); sync(); });
             });
-            // Filters: search text, date range, kind of session and kind of run. A ticked run always stays visible,
+            // Filters: search text, date range, kind of session, kind of run and interval type. A ticked run always stays visible,
             // so a choice is never lost or hidden by a filter.
             var search = form.querySelector('[data-pick-search]');
             var filters = Array.prototype.slice.call(form.querySelectorAll('[data-pick-filter]'));
@@ -412,9 +412,9 @@
             function applyFilters() {
                 if (!rows.length) return;
                 var q = search ? search.value.trim().toLowerCase() : '';
-                var from = value('from'), till = value('till'), kind = value('kind'), sport = value('sport');
+                var from = value('from'), till = value('till'), kind = value('kind'), sport = value('sport'), interval = value('interval');
                 var minKm = parseFloat(value('minKm')), maxKm = parseFloat(value('maxKm'));
-                var active = !!(q || from || till || kind || sport || value('minKm') || value('maxKm')), shown = 0, matching = 0;
+                var active = !!(q || from || till || kind || sport || interval || value('minKm') || value('maxKm')), shown = 0, matching = 0;
                 rows.forEach(function (li) {
                     var d = li.getAttribute('data-date') || '';
                     var km = parseFloat(li.getAttribute('data-km'));
@@ -422,6 +422,7 @@
                         && (!from || d >= from) && (!till || d <= till)
                         && (!kind || li.getAttribute('data-kind') === kind)
                         && (!sport || li.getAttribute('data-sport') === sport)
+                        && (!interval || li.getAttribute('data-interval') === interval)
                         && (isNaN(minKm) || (!isNaN(km) && km >= minKm))
                         && (isNaN(maxKm) || (!isNaN(km) && km <= maxKm));
                     if (hit) matching++;
