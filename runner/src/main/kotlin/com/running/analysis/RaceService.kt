@@ -310,7 +310,7 @@ class RaceService(
         val focus = goalViews.firstOrNull { it.goal.id == focusGoal?.id }
 
         val plan = focus?.let { f ->
-            val target = f.goal.targetSeconds?.toDouble() ?: f.forecast?.prediction?.rawSeconds
+            val target = f.goal.targetSeconds?.toDouble() ?: f.forecast?.prediction?.seconds
             if (target == null) null else PlanView(
                 target, if (f.goal.targetSeconds != null) "je doeltijd" else "het midden van je voorspelling", f.goal.distanceMeters,
                 PacePlan.even(target, f.goal.distanceMeters), PacePlan.calmStart(target, f.goal.distanceMeters, cfg.calmStartPct),

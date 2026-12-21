@@ -38,6 +38,15 @@ object RaceFmt {
     fun pace(secondsPerKm: Double?) = Format.paceFromSeconds(secondsPerKm, false)
     fun km(m: Double) = d1(m / 1000) + " km"
 
+    /** The measured distance of a race, with up to two decimals, so 4,55 km is not shown as 4,6 km. */
+    fun kmMeasured(m: Double) = Format.decimal(m / 1000, 2, trim = true) + " km"
+
+    /** What a finished race really was: measured distance and time, without calling it the announced distance. */
+    fun measured(r: RaceRun) = "${kmMeasured(r.distanceMeters)} in ${time(r.movingSeconds.toDouble())}"
+
+    /** True when the measured course is clearly shorter or longer than the announced distance (more than 2 %). */
+    fun differsFromAnnounced(measuredMeters: Double, announcedMeters: Double) = abs(measuredMeters - announcedMeters) / announcedMeters > 0.02
+
     fun distanceLabel(m: Double): String = when {
         abs(m - 5000.0) < 1 -> "5 km"
         abs(m - 10000.0) < 1 -> "10 km"
@@ -156,6 +165,15 @@ data class WeekCheckView(val title: String, val lines: List<String>, val compone
 
 object RacePageBuilder {
 
+    /** One readiness part; the "recent" part says which efforts count, so it is not confused with "Recentste wedstrijd". */
+    fun partView(it: RPart): PartView =
+        if (it.key == "recent") {
+            PartView(
+                "Laatste vergelijkbare inspanning", it.stance.text, RaceFmt.stanceCss(it.stance),
+                it.detail + " (een wedstrijd, snelste stuk of harde run van 0,4 tot 2,5 keer deze afstand)",
+            )
+        } else PartView(it.title, it.stance.text, RaceFmt.stanceCss(it.stance), it.detail)
+
     private fun tile(f: DistanceForecast, goal: GoalRow?, today: LocalDate): ForecastTileView {
         val p = f.prediction
         val label = RaceFmt.distanceLabel(f.distanceMeters)
@@ -173,7 +191,7 @@ object RacePageBuilder {
         val goalPace = goal?.target?.let { RaceFmt.pace(it.toDouble() / km) }
         val lastRace = f.lastRaceDate?.let { d ->
             val days = ChronoUnit.DAYS.between(d, today).toInt()
-            "Recentste wedstrijd: ${PerfDates.day(d)} (" + when (days) {
+            "Laatst gemarkeerde wedstrijd in je gegevens: ${PerfDates.day(d)} (" + when (days) {
                 0 -> "vandaag"
                 1 -> "1 dag geleden"
                 else -> "$days dagen geleden"
@@ -196,7 +214,7 @@ object RacePageBuilder {
     private data class GoalRow(val id: Long, val target: Int?)
 
     private fun goalStatus(g: GoalView): String = when {
-        g.past -> g.matchedRace?.let { "Gelopen: ${RaceFmt.time(it.movingSeconds.toDouble())}" } ?: "Voorbij, geen wedstrijd gevonden op deze datum"
+        g.past -> g.matchedRace?.let { "Gemeten: ${RaceFmt.measured(it)}" } ?: "Voorbij, geen wedstrijd gevonden op deze datum"
         g.feasibility != null -> g.feasibility.band.text
         g.goal.targetSeconds == null -> "Geen doeltijd ingevuld"
         else -> "Nog geen voorspelling om mee te vergelijken"
@@ -223,10 +241,12 @@ object RacePageBuilder {
         val acc = o.accuracy
         val accuracyLines = ArrayList<String>()
         if (acc.enough) {
-            accuracyLines += "Op ${acc.n} eigen wedstrijden was de voorspelling gemiddeld ${RaceFmt.pct(acc.medianErrorPct)} af (mediaan; plus = je liep trager dan voorspeld), van ${RaceFmt.pct(acc.minErrorPct)} tot ${RaceFmt.pct(acc.maxErrorPct)}."
+            accuracyLines += RaceText.recomputedHeadline(acc)
+            accuracyLines += "Het verschil per wedstrijd loopt van ${RaceFmt.pct(acc.minErrorPct)} tot ${RaceFmt.pct(acc.maxErrorPct)} (plus = je liep trager dan voorspeld)."
             accuracyLines += "De bandbreedte komt per afstand uit je eigen fouten bij wedstrijden van ongeveer die afstand. Zijn die er te weinig, dan wordt hij verbreed voor het verschil in afstand. Onder elke tijd staat op hoeveel eerdere wedstrijden en ankers hij steunt."
         } else {
-            accuracyLines += "Nog te weinig wedstrijden om te meten hoe goed deze voorspelling voor jou klopt (n = ${acc.n}, minstens ${acc.needed} nodig). De bandbreedte is alleen de spreiding van je ankers."
+            accuracyLines += RaceText.recomputedHeadline(acc)
+            accuracyLines += "De bandbreedte is alleen de spreiding van je ankers."
         }
         if (acc.nCompared > 0 && acc.mainMaePct != null && acc.baselineMaePct != null) {
             accuracyLines += "Naast elkaar gelegd op ${acc.nCompared} wedstrijden: de gewone methode zat gemiddeld ${RaceFmt.d1(acc.mainMaePct)} % ernaast, " +
@@ -256,7 +276,7 @@ object RacePageBuilder {
         val pacingLines = (if (ps.enough) listOf("In ${ps.slowerSecondHalf} van je ${ps.n} wedstrijden liep je de tweede helft trager (mediaan ${RaceFmt.pct(ps.medianSplitPct)}; plus = tweede helft trager).")
         else listOf("Te weinig wedstrijden met detailmetingen om te zien hoe je ze indeelde (n = ${ps.n}, minstens ${ps.needed} nodig).")) + TerrainRaceText.lines(o.pacing)
 
-        val fitness = BlockView("Fitheid op lange termijn", o.fitness.level.text, RaceFmt.levelCss(o.fitness.level), o.fitness.parts.map { PartView(it.title, it.stance.text, RaceFmt.stanceCss(it.stance), it.detail) })
+        val fitness = BlockView("Fitheid op lange termijn", o.fitness.level.text, RaceFmt.levelCss(o.fitness.level), o.fitness.parts.map { partView(it) })
         val recovery = o.recovery?.let { r ->
             BlockView("Herstel op korte termijn (wedstrijdtempo)", r.level.text, RaceFmt.levelCss(r.level), r.parts.map { PartView(it.title, it.stance.text, if (it.stance == com.running.load.Stance.AGAINST) "tone-bad" else if (it.stance == com.running.load.Stance.FOR) "tone-good" else "tone-none", it.detail) })
         }
@@ -319,7 +339,7 @@ object RacePageBuilder {
     private fun outcomeRow(it: RaceOutcome): OutcomeRowView {
         val e = it.errorPct
         return OutcomeRowView(
-            it.race.id, PerfDates.day(it.race.date), it.race.name, RaceFmt.km(it.race.distanceMeters),
+            it.race.id, PerfDates.day(it.race.date), it.race.name, RaceFmt.kmMeasured(it.race.distanceMeters),
             it.predictedSeconds?.let { p -> RaceFmt.time(RacePredictorRound.round(p)) } ?: PerformanceText.NO_MEASUREMENT, RaceFmt.time(it.actualSeconds),
             e?.let { v -> RaceFmt.pct(v) } ?: PerformanceText.NO_MEASUREMENT, if (e == null) "" else if (e < 0) "tone-good" else "tone-uncertain",
             if (it.trail) "trail, geen vergelijking met een wegvoorspelling" else if (it.predictedSeconds == null) "geen voorspelling vóór deze wedstrijd" else null,
@@ -470,13 +490,13 @@ object HistoryPageBuilder {
             val close = predicted.count { abs(it.errorPct!!) <= 3.0 }
             if (predicted.isNotEmpty()) lines += "Bij ${predicted.size} van die wedstrijden bestond er een voorspelling van vóór de wedstrijd; $close ervan zat binnen 3 % van je gelopen tijd."
             else lines += "Voor geen enkele wedstrijd bestond er een voorspelling van vóór de wedstrijd (te weinig ankers daarvoor)."
-            if (acc.enough) lines += "Mediane afwijking ${RaceFmt.pct(acc.medianErrorPct)} (plus = trager dan voorspeld)."
+            if (acc.enough) lines += RaceText.recomputedHeadline(acc)
             lines += patternLine(r)
         }
 
         val races = r.postRaces.map { p ->
             HistoryRaceView(
-                p.race.id, PerfDates.day(p.race.date), p.race.name, RaceFmt.km(p.race.distanceMeters),
+                p.race.id, PerfDates.day(p.race.date), p.race.name, RaceFmt.kmMeasured(p.race.distanceMeters),
                 p.predictedSeconds?.let { RaceFmt.time(RacePredictorRound.round(it)) } ?: PerformanceText.NO_MEASUREMENT, RaceFmt.time(p.actualSeconds),
                 RaceFmt.pct(p.diffPct), p.diffSecondsPerKm?.let { Format.decimal(it, 1, signed = true, unit = "s per km") } ?: PerformanceText.NO_MEASUREMENT,
                 p.diffPct?.let { if (it < 0) "tone-good" else "tone-uncertain" } ?: "tone-none", p.note,
@@ -528,7 +548,7 @@ object HistoryPageBuilder {
         )
         val loggedRows = r.logged.sortedByDescending { it.race.startEpochSeconds }.map { o ->
             LoggedRowView(
-                o.race.id, PerfDates.day(o.race.date), o.race.name, RaceFmt.km(o.race.distanceMeters),
+                o.race.id, PerfDates.day(o.race.date), o.race.name, RaceFmt.kmMeasured(o.race.distanceMeters),
                 PerfDates.day(o.entry.date) + if (o.daysBefore == 1L) " (de dag ervoor)" else " (${o.daysBefore} dagen ervoor)",
                 RaceFmt.time(RacePredictorRound.round(o.predictedSeconds)), RaceFmt.time(o.actualSeconds), RaceFmt.pct(o.errorPct),
                 if (o.errorPct < 0) "tone-good" else "tone-uncertain",

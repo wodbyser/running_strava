@@ -18,6 +18,23 @@ object RaceText {
     const val CALM_NOTE = "De rustige start is een keuze van de app: onderzoek ondersteunt een gelijkmatig tempo of een iets rustigere start bij loopwedstrijden. De 2 % is geen bewezen waarde."
     const val CANDIDATE_NOTE = "Ruwe zoekregel op de naam, een hoge gemiddelde hartslag of een snel tempo. Jij beslist of het een wedstrijd was. Markeer ze op Strava als wedstrijd; markeringen op activiteiten ouder dan 30 dagen komen pas binnen na 'Markeringen opnieuw ophalen'."
 
+    /**
+     * The one main error figure: how much faster or slower the own races were than predicted. It is recalculated afterwards
+     * with today's rules; the figure frozen before each race is shown apart as "Vooraf vastgelegd".
+     */
+    fun recomputedHeadline(acc: com.running.race.AccuracySummary): String {
+        val median = acc.medianErrorPct
+        if (!acc.enough || median == null) {
+            return "Nog te weinig wedstrijden om te meten hoe goed de voorspelling voor jou klopt (n = ${acc.n}, minstens ${acc.needed} nodig)."
+        }
+        val how = when {
+            kotlin.math.abs(median) < 0.05 -> "ongeveer even snel als voorspeld"
+            median < 0 -> "${RaceFmt.d1(kotlin.math.abs(median))} % sneller dan voorspeld"
+            else -> "${RaceFmt.d1(median)} % trager dan voorspeld"
+        }
+        return "Meestal liep je $how (mediaan van ${acc.n} wedstrijden, achteraf herberekend met de regels van vandaag)."
+    }
+
     /** One sentence about the predictions frozen before each race (race-v3). */
     fun loggedLine(s: com.running.race.LoggedSummary): String {
         val first = s.firstLogDate

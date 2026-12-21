@@ -156,6 +156,30 @@
                 ctx.restore();
             });
 
+            // Optional race names next to the flags; a label that would overlap the previous one is left out.
+            if (spec.raceLabels) {
+                var lastRight = -Infinity;
+                ctx.save();
+                ctx.font = '600 11px system-ui, sans-serif';
+                ctx.fillStyle = RC.css('--ink', '#15202b');
+                ctx.textBaseline = 'top';
+                var sorted = (spec.raceMarks || []).slice().sort(function (a, b) { return a.position - b.position; });
+                sorted.forEach(function (m, mi) {
+                    var px = x.getPixelForValue(m.position);
+                    var nextPx = mi + 1 < sorted.length ? x.getPixelForValue(sorted[mi + 1].position) : Infinity;
+                    if (px < area.left - 2 || px > area.right + 2) return;
+                    var text = String(m.label || '').replace(/:\s*\d.*$/, '');
+                    var w = ctx.measureText(text).width;
+                    var left = px + 12;
+                    if (left + w > area.right) { left = px - 6 - w; ctx.textAlign = 'left'; }
+                    if (left < lastRight + 6 || left < area.left || left + w > nextPx - 4) return;
+                    ctx.textAlign = 'left';
+                    ctx.fillText(text, left, area.top + 1);
+                    lastRight = left + w;
+                });
+                ctx.restore();
+            }
+
             // Pain logs: a dot at the foot of the axis, darker with more pain.
             (spec.painMarks || []).forEach(function (m) {
                 var px = x.getPixelForValue(m.position);
