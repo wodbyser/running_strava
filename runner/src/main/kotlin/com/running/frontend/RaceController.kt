@@ -78,7 +78,8 @@ class RaceController(
         val explicit = RaceWindowSettings.from(params)
         val period = PeriodChoice.normalize(params["period"]?.takeIf { it.isNotBlank() } ?: DEFAULT_PERIOD)
         val w = raceWindows(params, explicit)
-        val o = service.overview(w)
+        val goalId = params["goal"]?.trim()?.toLongOrNull()
+        val o = try { service.overview(w, goalId) } catch (e: Exception) { return loadError(model, "Voorspelling en pacing", "race", "/race", e) }
         val page: RacePage = RacePageBuilder.build(o)
         model.addAttribute("stravaUsed", caps.stravaUsed())
         model.addAttribute("title", "Wedstrijd")
@@ -94,19 +95,21 @@ class RaceController(
         model.addAttribute("glossary", RaceGlossary.forPage("/race"))
         model.addAttribute("today", o.today.toString())
         model.addAttribute("todayText", PerfDates.dayLong(o.today))
-        windowModel(model, w, "/race")
+        val raceGoalKeep = o.focus?.goal?.id?.let { mapOf("goal" to it.toString()) }.orEmpty()
+        windowModel(model, w, "/race", raceGoalKeep)
         val typed = RaceWindowSettings.changed(explicit).filterKeys { it != "chart" || !params["chart"].isNullOrBlank() }.mapValues { it.value.toString() }
-        val keep = typed + listOfNotNull(
+        val keep = typed + raceGoalKeep + listOfNotNull(
             params["period"]?.takeIf { it.isNotBlank() }?.let { "period" to period },
             params["from"]?.takeIf { it.isNotBlank() }?.let { "from" to it },
             params["till"]?.takeIf { it.isNotBlank() }?.let { "till" to it },
         )
         model.addAttribute("keep", keep)
-        model.addAttribute("periodKeep", typed)
+        model.addAttribute("periodKeep", typed + raceGoalKeep)
         model.addAttribute("windowsChanged", typed.isNotEmpty())
         model.addAttribute("periodValue", period)
         model.addAttribute("periodFrom", params["from"]?.takeIf { it.isNotBlank() })
         model.addAttribute("periodTill", params["till"]?.takeIf { it.isNotBlank() })
+        model.addAttribute("pickAction", "/race")
         model.addAttribute("painMarkers", markers.pain())
         model.addAttribute("prepPage", url("/race/prep", w))
         model.addAttribute("otherPage", url("/race/history", w))
@@ -126,7 +129,7 @@ class RaceController(
         val period = PeriodChoice.normalize(params["period"]?.takeIf { it.isNotBlank() } ?: DEFAULT_PERIOD)
         val w = prepWindows(params, explicit)
         val goalId = params["goal"]?.trim()?.toLongOrNull()
-        val o = service.overview(w, goalId)
+        val o = try { service.overview(w, goalId) } catch (e: Exception) { return loadError(model, "Voorbereiding", "prep", "/race/prep", e) }
         val page: PrepPage = PrepPageBuilder.build(o)
         model.addAttribute("stravaUsed", caps.stravaUsed())
         model.addAttribute("title", "Voorbereiding")
@@ -147,6 +150,7 @@ class RaceController(
             params["till"]?.takeIf { it.isNotBlank() }?.let { "till" to it },
         ))
         model.addAttribute("periodKeep", typed + goalKeep)
+        model.addAttribute("pickAction", "/race/prep")
         model.addAttribute("windowsChanged", typed.isNotEmpty())
         model.addAttribute("periodValue", period)
         model.addAttribute("periodFrom", params["from"]?.takeIf { it.isNotBlank() })
@@ -163,7 +167,7 @@ class RaceController(
     @GetMapping("/race/history")
     fun history(model: Model, @RequestParam params: Map<String, String>): String {
         val w = RaceWindowSettings.from(params)
-        val r = service.history(w)
+        val r = try { service.history(w) } catch (e: Exception) { return loadError(model, "Terugblik op wedstrijden", "history", "/race/history", e) }
         val page: HistoryPage = HistoryPageBuilder.build(r)
         model.addAttribute("title", "Terugblik op wedstrijden")
         model.addAttribute("intro", RaceText.INTRO_HISTORY)
@@ -178,6 +182,16 @@ class RaceController(
         model.addAttribute("otherPage", url("/race", w))
         model.addAttribute("version", r.algorithmVersion)
         return "race-history"
+    }
+
+    /** A designed error state: the page keeps its head and tabs, says what failed and offers a retry. Nothing internal is shown. */
+    private fun loadError(model: Model, title: String, tab: String, path: String, e: Exception): String {
+        log.warn("Race page {} could not be built: {}", path, e.javaClass.simpleName)
+        model.addAttribute("title", title)
+        model.addAttribute("tab", tab)
+        model.addAttribute("retryUrl", path)
+        model.addAttribute("safety", RaceText.SAFETY)
+        return "race-error"
     }
 
     @GetMapping("/race/data")
@@ -327,6 +341,7 @@ class RaceController(
     }
 
     companion object {
+        private val log = org.slf4j.LoggerFactory.getLogger(RaceController::class.java)
         const val MAX_GOALS = 20
         const val DEFAULT_PERIOD = "1y"
         val VERSION = RaceAlgorithm.VERSION

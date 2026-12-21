@@ -218,6 +218,30 @@ class RaceServiceTest {
     }
 
     @Test
+    fun `without a finish time the pace plan uses the rounded prediction and the hero offers one action to set it`() {
+        val goals = MemoryGoals().also { it.save(10000.0, today.plusDays(30), null, "Doel") }
+        val o = service(races, goals).overview()
+        val prediction = o.focus!!.forecast!!.prediction!!
+        assertEquals(prediction.seconds, o.plan!!.targetSeconds, 1e-9)
+        assertEquals(prediction.seconds, o.plan.even.last().cumulativeSeconds, 1e-6)
+        val big = PrepPageBuilder.build(o).hero.big
+        assertNotNull(big)
+        assertTrue(big!!.needsTarget)
+        assertEquals(RaceFmt.time(prediction.seconds), big.value)
+        assertEquals(big.value, RacePageBuilder.build(o).hero.big!!.value)
+        assertFalse(PrepPageBuilder.build(o).hero.lines.any { it.startsWith("Geen doeltijd ingevuld") })
+    }
+
+    @Test
+    fun `with a finish time the hero shows the goal next to the prediction and no extra action`() {
+        val goals = MemoryGoals().also { it.save(10000.0, today.plusDays(30), 2400, "Doel") }
+        val big = PrepPageBuilder.build(service(races, goals).overview()).hero.big
+        assertNotNull(big)
+        assertFalse(big!!.needsTarget)
+        assertTrue(big.side.any { it.first == "Je doel" })
+    }
+
+    @Test
     fun `the preparation page follows the chosen goal, including one that is not the nearest`() {
         val goals = MemoryGoals()
         goals.save(5000.0, today.plusDays(40), 1150, "Doel A")
