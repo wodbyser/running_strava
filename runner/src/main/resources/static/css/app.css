@@ -1798,6 +1798,33 @@ tr:has(.pick-check input:checked) { background: var(--accent-soft); }
 details.more.fold-rows { margin-top: var(--sp-1); }
 details.more.fold-rows[open] > summary { margin-bottom: var(--sp-2); }
 
+/* Rep voor rep: per replengte het snelste tempo per rep, met de matrix eronder gevouwen. */
+.rep-group + .rep-group { margin-top: var(--sp-4); padding-top: var(--sp-4); border-top: 1px solid var(--line); }
+.rep-group-head { display: flex; align-items: baseline; gap: var(--sp-2); margin: 0 0 var(--sp-2); font-size: var(--fs-md); }
+.rep-verdicts { list-style: none; display: flex; flex-direction: column; gap: 2px; margin: 0 0 var(--sp-4); }
+.rep-verdict {
+    display: grid; grid-template-columns: 4.5rem auto minmax(4.5rem, auto) minmax(0, 1fr);
+    gap: var(--sp-1) var(--sp-3); align-items: center; min-height: 36px; padding: var(--sp-1) var(--sp-3);
+    background: var(--surface-2); border-left: 3px solid var(--line-strong);
+    border-radius: 0 var(--radius-xs) var(--radius-xs) 0; font-size: var(--fs-sm);
+}
+.rep-verdict.tone-good { border-left-color: var(--ok); }
+.rep-verdict.tone-none { border-left-style: dashed; }
+.rep-label { font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+.rep-who { display: inline-flex; align-items: center; gap: 4px; }
+.rep-who .run-letter { width: 22px; height: 22px; border-radius: 6px; font-size: 0.78rem; }
+.rep-winner-none { color: var(--muted); }
+.rep-value { font: 600 var(--fs-md)/1.2 var(--font-display); color: var(--ok); white-space: nowrap; }
+.rep-verdict:not(.tone-good) .rep-value { color: var(--ink); }
+.rep-note { font-size: var(--fs-xs); color: var(--muted); min-width: 0; }
+.rep-table-title { margin: var(--sp-4) 0 var(--sp-1); font-weight: 600; font-size: var(--fs-sm); color: var(--ink); }
+.rep-table-title .unit { font-weight: 400; color: var(--muted); font-size: var(--fs-xs); }
+.rep-group details.more { margin-top: var(--sp-3); }
+@media (max-width: 640px) {
+    .rep-verdict { grid-template-columns: 4rem auto minmax(0, 1fr); }
+    .rep-note { grid-column: 2 / -1; }
+}
+
 /* One row per run instead of one column: ranked, with the run name sticky while the numbers scroll on a phone. */
 .run-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
 /* Headers may wrap over two lines: that keeps all columns inside the card instead of a sideways scroll. */

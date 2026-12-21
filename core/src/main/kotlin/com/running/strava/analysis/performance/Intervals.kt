@@ -166,6 +166,8 @@ object IntervalPerformance {
         val recoverySeconds: Int?,
         val hrr: HeartRateRecovery.Measurement?,
         val hrrNote: String?,
+        /** True when the rep belongs to the main (same-size) group used for the signature and statistics. */
+        val comparable: Boolean = true,
     )
 
     data class Session(
@@ -218,6 +220,7 @@ object IntervalPerformance {
             hilly = elevationPerKm != null && elevationPerKm > LapClassifier.HILLY_ELEVATION_PER_KM,
         )
 
+        val usedLaps = analysis.reps.map { it.lap }
         val time = stream?.time
         val reps = efforts.mapIndexed { i, e ->
             val lap = e.lap
@@ -236,6 +239,7 @@ object IntervalPerformance {
                 cadenceSpm = Cadence.toSpm(lap.averageCadence, "Run"),
                 recoverySeconds = recoverySecondsPerRep[i],
                 hrr = hrr, hrrNote = note,
+                comparable = usedLaps.any { it === lap },
             )
         }
         val stats = analysis.comparable

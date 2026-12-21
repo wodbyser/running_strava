@@ -3,6 +3,8 @@ package com.running.analysis
 import com.running.analysis.RunComparisonService.Comparison
 import com.running.analysis.RunComparisonService.Entry
 import com.running.strava.analysis.Format
+import com.running.strava.analysis.performance.IntervalPerformance
+import com.running.strava.analysis.performance.RepComparison
 import com.running.strava.analysis.performance.TerrainComparison
 import com.running.strava.analysis.TrainingAssessment.RatingLevel
 import com.running.strava.analysis.performance.RunComparison
@@ -115,6 +117,37 @@ data class CmpZoneRow(val run: CmpRun, val shares: List<ZoneShare>?, val note: S
     val aria: String get() = run.letter + ": " + shares.orEmpty().filter { it.pct > 0 }.joinToString(", ") { "zone ${it.zone} ${it.pct.roundToInt()} %" }
 }
 
+/** One line of the rep-by-rep summary: which run was fastest on that rep and by how much. */
+data class CmpRepVerdict(
+    val label: String,
+    val runs: List<CmpRun>,
+    val value: String,
+    val note: String,
+    val tone: Tone,
+)
+
+/** One rep cell in the rep matrix; [best] marks the fastest run(s) within the 1 % noise of the rep. */
+data class CmpRepCell(val value: String, val best: Boolean)
+
+/** Detailed layout: one row per rep, [cells] aligned with the group's runs. Null = the run has no rep there. */
+data class CmpRepLine(val label: String, val cells: List<CmpRepCell?>)
+
+/** Compact layout: one row per run, [cells] aligned with rep 1 to [CmpRepGroup.repCount]. */
+data class CmpRepRunLine(val run: CmpRun, val cells: List<CmpRepCell?>)
+
+data class CmpRepGroup(
+    val index: Int,
+    val type: String,
+    val runs: List<CmpRun>,
+    val repCount: Int,
+    val verdicts: List<CmpRepVerdict>,
+    val paceLines: List<CmpRepLine>,
+    val hrLines: List<CmpRepLine>,
+    val paceRuns: List<CmpRepRunLine>,
+    val hrRuns: List<CmpRepRunLine>,
+    val hasHr: Boolean,
+)
+
 data class CmpTableRow(val label: String, val tip: String?, val values: List<String>, val best: List<Boolean>, val groupStart: Boolean = false)
 
 /** Compact mode: one row per run instead of one column, so twenty runs stay readable without sideways scrolling. */
@@ -135,6 +168,9 @@ data class RunComparisonView(
     val hasCurves: Boolean,
     val hasHrCurves: Boolean,
     val hasReps: Boolean,
+    val repGroups: List<CmpRepGroup>,
+    val repSkipNote: String?,
+    val repEmptyNote: String?,
     val blockText: String,
     val chart: Map<String, Any?>,
     val table: List<CmpTableRow>,
@@ -197,14 +233,58 @@ object RunComparisonPage {
         }.orEmpty()
 
         val curves = c.entries.filter { it.curve.size >= 2 }
-        val repRuns = c.entries.filter { it.analysis.intervals?.reps.orEmpty().size >= 2 }
+        val repInputs = c.entries.mapNotNull { e ->
+            val s = e.analysis.intervals ?: return@mapNotNull null
+            RepComparison.Run(
+                id = e.analysis.id,
+                type = IntervalPerformance.typeOf(s.signature),
+                reps = s.reps.filter { it.comparable }.mapIndexed { i, rep ->
+                    RepComparison.Rep(
+                        number = i + 1,
+                        distanceMeters = rep.distanceMeters,
+                        seconds = rep.seconds,
+                        speed = rep.speed,
+                        paceSecondsPerKm = if (rep.speed > 0) 1000 / rep.speed else 0.0,
+                        avgHr = rep.avgHr,
+                    )
+                },
+            )
+        }
+        val repResult = RepComparison.compare(repInputs)
+        val repInputById = repInputs.associateBy { it.id }
+        val runById = runs.associateBy { it.id }
+        val repGroups = repResult.groups.mapIndexed { i, group ->
+            repGroup(i, group, repInputById, runById)
+        }
+        val keptRepRuns = repResult.groups.flatMap { it.runs }.toSet()
+        val skippedReps = c.entries.filter { it.analysis.intervals != null && it.analysis.id !in keptRepRuns }
+        val repSkipNote = if (skippedReps.isEmpty()) null else {
+            "Niet rep voor rep vergeleken: ${letters(skippedReps.map { it.analysis.id }, byId)} " +
+                "(andere of gemengde replengte, of minder dan 2 reps)."
+        }
+        val repEmptyNote = if (repGroups.isEmpty() && repInputs.isNotEmpty()) {
+            "Geen twee runs met dezelfde replengte om rep voor rep te vergelijken. Kies intervallen met dezelfde repafstand of duur."
+        } else null
         val chart = mapOf(
             "runs" to c.entries.mapIndexed { i, e ->
                 mapOf(
                     "letter" to LETTERS[i], "color" to COLORS[i], "name" to e.activity.name, "date" to runs[i].date, "id" to e.analysis.id,
                     "curve" to e.curve.map { p -> listOf(p.km, p.paceSecondsPerKm?.let { (it * 10).roundToInt() / 10.0 }, p.hr?.let { (it * 10).roundToInt() / 10.0 }) },
-                    "reps" to e.analysis.intervals?.reps.orEmpty().map { rep -> listOf(rep.number, if (rep.speed > 0) (10000 / rep.speed).roundToInt() / 10.0 else null, rep.avgHr) },
-                    "signature" to e.analysis.intervals?.signature,
+                )
+            },
+            "repGroups" to repResult.groups.mapIndexed { i, group ->
+                mapOf(
+                    "index" to i,
+                    "runs" to group.runs.mapNotNull { id ->
+                        val run = runById[id] ?: return@mapNotNull null
+                        val input = repInputById[id] ?: return@mapNotNull null
+                        mapOf(
+                            "letter" to run.letter, "color" to run.color, "date" to run.date, "name" to run.name,
+                            "reps" to input.reps.map { rep ->
+                                listOf(rep.number, (rep.paceSecondsPerKm * 10).roundToInt() / 10.0, rep.avgHr)
+                            },
+                        )
+                    },
                 )
             },
         )
@@ -219,7 +299,10 @@ object RunComparisonPage {
             zoneLegend = zoneLegend,
             hasCurves = curves.size >= RunComparison.MIN_RUNS,
             hasHrCurves = curves.count { e -> e.curve.any { it.hr != null } } >= RunComparison.MIN_RUNS,
-            hasReps = repRuns.size >= RunComparison.MIN_RUNS,
+            hasReps = repGroups.isNotEmpty(),
+            repGroups = repGroups,
+            repSkipNote = repSkipNote,
+            repEmptyNote = repEmptyNote,
             blockText = Format.decimal(c.blockMeters.toDouble(), 0, unit = "m"),
             chart = chart,
             table = table,
@@ -227,6 +310,115 @@ object RunComparisonPage {
             dense = dense,
             runTable = if (dense) runTable(c, runs, rankById) else null,
         )
+    }
+
+    private fun repGroup(
+        index: Int,
+        group: RepComparison.Group,
+        inputById: Map<Long, RepComparison.Run>,
+        runById: Map<Long, CmpRun>,
+    ): CmpRepGroup {
+        val runs = group.runs.mapNotNull { runById[it] }
+        val bestFlags = group.rows.associate { row -> row.number to row.winners }
+        val paceLines = group.rows.map { row ->
+            CmpRepLine(
+                "Rep ${row.number}",
+                group.runs.map { id ->
+                    row.cells[id]?.let { rep -> CmpRepCell(Format.pace(rep.speed), id in row.winners) }
+                },
+            )
+        }
+        val hasHr = group.rows.any { row -> row.cells.values.any { it.avgHr != null } }
+        val hrLines = group.rows.map { row ->
+            CmpRepLine(
+                "Rep ${row.number}",
+                group.runs.map { id ->
+                    row.cells[id]?.avgHr?.let { hr -> CmpRepCell(Format.hr(hr), false) }
+                },
+            )
+        }
+        val paceRuns = runs.map { run ->
+            val reps = inputById[run.id]?.reps.orEmpty().associateBy { it.number }
+            CmpRepRunLine(
+                run,
+                (1..group.repCount).map { n ->
+                    reps[n]?.let { rep -> CmpRepCell(Format.pace(rep.speed), run.id in bestFlags[n].orEmpty()) }
+                },
+            )
+        }
+        val hrRuns = runs.map { run ->
+            val reps = inputById[run.id]?.reps.orEmpty().associateBy { it.number }
+            CmpRepRunLine(
+                run,
+                (1..group.repCount).map { n ->
+                    reps[n]?.avgHr?.let { hr -> CmpRepCell(Format.hr(hr), false) }
+                },
+            )
+        }
+        return CmpRepGroup(
+            index = index,
+            type = group.type,
+            runs = runs,
+            repCount = group.repCount,
+            verdicts = group.rows.map { row -> repVerdict(row, runById) },
+            paceLines = paceLines,
+            hrLines = hrLines,
+            paceRuns = paceRuns,
+            hrRuns = hrRuns,
+            hasHr = hasHr,
+        )
+    }
+
+    private fun repVerdict(row: RepComparison.Row, runById: Map<Long, CmpRun>): CmpRepVerdict {
+        val label = "Rep ${row.number}"
+        val winners = row.winners.mapNotNull { runById[it] }.sortedBy { it.index }
+        return when (row.status) {
+            RepComparison.Status.NO_DIFFERENCE -> CmpRepVerdict(
+                label, emptyList(), "Geen verschil", "alle runs liggen binnen de meetruis (1 %)", Tone.NEUTRAL,
+            )
+            RepComparison.Status.WINNER, RepComparison.Status.SHARED -> {
+                val best = row.bestSpeed!!
+                val next = row.cells.filterKeys { it !in row.winners }.entries.maxByOrNull { it.value.speed }
+                val margin = next?.let { e ->
+                    val text = paceMargin(best, e.value.speed)
+                    val letter = runById[e.key]?.letter
+                    if (letter == null) "" else {
+                        "$text dan $letter"
+                    }
+                }
+                val note = when {
+                    row.status == RepComparison.Status.SHARED ->
+                        "gedeeld: verschil binnen de meetruis (1 %)" + (margin?.takeIf { it.isNotEmpty() }?.let { "; daarna $it" } ?: "")
+                    margin.isNullOrEmpty() -> "snelste tempo"
+                    else -> margin
+                }
+                CmpRepVerdict(label, winners, Format.pace(best), note, Tone.GOOD)
+            }
+            RepComparison.Status.TOO_FEW -> {
+                val single = row.cells.entries.singleOrNull()
+                if (single != null) {
+                    CmpRepVerdict(
+                        label,
+                        listOfNotNull(runById[single.key]),
+                        Format.pace(single.value.speed),
+                        "alleen deze run had deze rep",
+                        Tone.NEUTRAL,
+                    )
+                } else {
+                    CmpRepVerdict(label, emptyList(), "-", "te weinig runs met deze rep", Tone.NONE)
+                }
+            }
+        }
+    }
+
+    /** Faster speed against a slower one, e.g. "4 s/km sneller". */
+    private fun paceMargin(fasterSpeed: Double, slowerSpeed: Double): String {
+        val seconds = (1000 / slowerSpeed - 1000 / fasterSpeed).roundToInt()
+        return when {
+            seconds <= 0 -> "even snel"
+            seconds < 60 -> "$seconds s/km sneller"
+            else -> Format.paceFromSeconds(seconds.toDouble(), unit = false) + " /km sneller"
+        }
     }
 
     private fun Comparison.zoneSeconds(id: Long) = entries.firstOrNull { it.analysis.id == id }?.zoneSeconds

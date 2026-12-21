@@ -1,5 +1,6 @@
 package com.running.analysis
 
+import com.running.strava.domain.Lap
 import com.running.strava.spi.ActivityRepository
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -70,5 +71,51 @@ class CompareManyRunsTest @Autowired constructor(
         assertFalse(html.contains("run-table"), "no transposed table for a small choice")
         assertTrue(html.contains("Hoe vaak bij de besten"), "the pip tally stays")
         assertTrue(html.contains("Toon als tabel"), "the detailed table stays folded away")
+    }
+
+    private fun lap(runId: Long, index: Int, meters: Double, pace: Int, hr: Int, start: ZonedDateTime) = Lap(
+        id = runId * 100 + index, name = "Lap $index", elapsedTime = Math.round(meters / 1000.0 * pace).toInt(),
+        movingTime = Math.round(meters / 1000.0 * pace).toInt(), startDate = start.plusMinutes(index.toLong() * 5),
+        startIndex = 0, endIndex = 0, distance = meters.toFloat(), averageSpeed = (1000.0 / pace).toFloat(), maxSpeed = 0f,
+        averageHeartrate = hr.toFloat(), maxHeartrate = (hr + 8).toFloat(), averageCadence = 84f,
+        lapIndex = index, split = index + 1,
+    )
+
+    /** 2 km warm-up, [reps] x 800 m at [pace] with a 200 m jog, 1 km cool-down. */
+    private fun seedIntervalRun(id: Long, start: ZonedDateTime, reps: Int, pace: Int) {
+        var i = 0
+        val laps = listOf(lap(id, ++i, 1000.0, 345, 135, start), lap(id, ++i, 1000.0, 345, 140, start)) +
+            (1..reps).flatMap { listOf(lap(id, ++i, 800.0, pace, 172, start), lap(id, ++i, 200.0, 450, 150, start)) } +
+            listOf(lap(id, ++i, 1000.0, 355, 150, start))
+        activityRepository.save(
+            Fixtures.run(id, start, laps.sumOf { it.distance.toDouble() }, laps.sumOf { it.movingTime }, hr = 160.0, maxHr = 192.0),
+        )
+        activityRepository.saveLaps(id, laps)
+    }
+
+    @Test
+    fun `interval runs with the same rep size are compared rep by rep`() {
+        seedIntervalRun(501, at(1), reps = 5, pace = 225)
+        seedIntervalRun(502, at(8), reps = 4, pace = 240)
+
+        val html = mvc.perform(get("/compare-runs?ids=501,502")).andExpect(status().isOk).andReturn().response.contentAsString
+
+        assertFalse(html.contains("\${"), "no unresolved placeholders")
+        assertTrue(html.contains("Rep voor rep"), "the rep-by-rep block")
+        assertTrue(html.contains("id=\"cRepPace-0\""), "pace chart per rep")
+        assertTrue(html.contains("Rep 5"), "the fifth rep exists for the run that did five")
+        assertTrue(html.contains("alleen deze run had deze rep"), "a rep only one run did has no winner")
+        assertTrue(html.contains("Toon rep voor rep als tabel"), "table folded away")
+    }
+
+    @Test
+    fun `runs without a shared rep size get a clear note instead of a rep comparison`() {
+        seedIntervalRun(511, at(15), reps = 5, pace = 225)
+        activityRepository.save(Fixtures.run(512, at(16), 10000.0, 3300, 150.0, maxHr = 190.0))
+
+        val html = mvc.perform(get("/compare-runs?ids=511,512")).andExpect(status().isOk).andReturn().response.contentAsString
+
+        assertFalse(html.contains("id=\"cRepPace-0\""), "no rep chart")
+        assertFalse(html.contains("\${"), "no unresolved placeholders")
     }
 }

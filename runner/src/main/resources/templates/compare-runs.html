@@ -104,7 +104,7 @@
         <nav class="toc" aria-label="Spring naar">
             <a href="#conclusie">Conclusie</a>
             <a href="#onderdelen">Per onderdeel</a>
-            <a href="#verloop" th:if="${v.hasCurves || v.hasReps}">Verloop</a>
+            <a href="#verloop" th:if="${v.hasCurves || v.hasReps || v.repEmptyNote != null}">Verloop</a>
             <a href="#zones" th:if="${!v.zoneRows.isEmpty()}">Hartslagzones</a>
             <a href="#cijfers">Cijfers</a>
             <a href="#begrippen">Begrippen</a>
@@ -238,7 +238,7 @@
         </section>
 
         <!--/* ============================== curves ============================== */-->
-        <section class="card perf-section" id="verloop" th:if="${v.hasCurves || v.hasReps}" aria-labelledby="h-curves">
+        <section class="card perf-section" id="verloop" th:if="${v.hasCurves || v.hasReps || v.repEmptyNote != null}" aria-labelledby="h-curves">
             <div class="card-head">
                 <h2 id="h-curves">Verloop</h2>
                 <th:block th:replace="~{fragments :: badge('badge-calc', 'berekend', 'Rechtstreeks uit je detailmetingen, per blok gemiddeld.')}"/>
@@ -256,19 +256,132 @@
                 </figure>
             </div>
             <th:block th:if="${v.hasReps}">
-                <h3 class="sub-head">Rep per rep</h3>
-                <p class="lead">Tempo en gemiddelde hartslag van elke herkende rep. Een vlakke lijn = gelijkmatig gelopen; een dalende tempolijn = je zakte weg.</p>
-                <div class="chart-grid">
-                    <figure class="mini-chart">
-                        <figcaption>Tempo per rep <span class="unit">min/km</span></figcaption>
-                        <div class="chart-box chart-box--sm"><canvas id="cRepPace" role="img" aria-label="Tempo per rep, per run"></canvas></div>
-                    </figure>
-                    <figure class="mini-chart">
-                        <figcaption>Hartslag per rep <span class="unit">bpm</span></figcaption>
-                        <div class="chart-box chart-box--sm"><canvas id="cRepHr" role="img" aria-label="Gemiddelde hartslag per rep, per run"></canvas></div>
-                    </figure>
+                <h3 class="sub-head">Rep voor rep</h3>
+                <p class="lead">Zelfde replengte, rep voor rep naast elkaar<span th:if="${v.repGroups.size() == 1}" th:text="' (' + ${v.repGroups[0].type} + ')'"></span>. Alleen de reps van dezelfde lengte tellen mee; een run met minder reps doet bij de latere reps niet mee. Groen = snelste tempo binnen de meetruis (1 %).</p>
+                <div class="rep-group" th:each="group : ${v.repGroups}">
+                    <h4 class="rep-group-head" th:if="${v.repGroups.size() > 1}">
+                        <span th:text="${group.type}">1000 m</span>
+                        <span class="note-xs" th:text="${group.runs.size()} + ' runs, tot ' + ${group.repCount} + ' reps'">11 runs, tot 6 reps</span>
+                    </h4>
+                    <ul class="rep-verdicts">
+                        <li class="rep-verdict" th:each="r : ${group.verdicts}" th:classappend="'tone-' + ${r.tone.css}">
+                            <span class="rep-label" th:text="${r.label}">Rep 1</span>
+                            <span class="rep-who">
+                                <span class="run-letter" th:each="run : ${r.runs}" th:classappend="'run-' + ${run.index}" th:title="${run.name} + ', ' + ${run.date}" th:text="${run.letter}">A</span>
+                                <span class="rep-winner-none" th:if="${r.runs.isEmpty()}" th:text="${r.value}">-</span>
+                            </span>
+                            <strong class="rep-value" th:if="${!r.runs.isEmpty()}" th:text="${r.value}">3:43 /km</strong>
+                            <span class="rep-note" th:text="${r.note}">-</span>
+                        </li>
+                    </ul>
+                    <div class="chart-grid">
+                        <figure class="mini-chart">
+                            <figcaption>Tempo per rep <span class="unit">min/km, sneller = hoger</span></figcaption>
+                            <div class="chart-box chart-box--sm"><canvas th:id="'cRepPace-' + ${group.index}" role="img" th:attr="aria-label='Tempo per rep voor replengte ' + ${group.type}"></canvas></div>
+                        </figure>
+                        <figure class="mini-chart" th:if="${group.hasHr}">
+                            <figcaption>Hartslag per rep <span class="unit">bpm</span></figcaption>
+                            <div class="chart-box chart-box--sm"><canvas th:id="'cRepHr-' + ${group.index}" role="img" th:attr="aria-label='Gemiddelde hartslag per rep voor replengte ' + ${group.type}"></canvas></div>
+                        </figure>
+                    </div>
+                    <details class="more">
+                        <summary>Toon rep voor rep als tabel</summary>
+                        <th:block th:if="${!v.dense}">
+                            <div class="rep-table-title">Tempo per rep <span class="unit">min/km</span></div>
+                            <div class="table-wrap">
+                                <table class="cmp-runs-table">
+                                    <thead>
+                                    <tr>
+                                        <th scope="col"><span class="sr-only">Rep</span></th>
+                                        <th scope="col" class="num" th:each="run : ${group.runs}" th:classappend="'run-' + ${run.index}">
+                                            <span class="th-run"><span class="run-letter" th:text="${run.letter}">A</span><span class="th-run-name" th:text="${run.name}">-</span></span>
+                                        </th>
+                                    </tr>
+                                    </thead>
+                                    <tbody>
+                                    <tr th:each="line : ${group.paceLines}">
+                                        <th scope="row" th:text="${line.label}">Rep 1</th>
+                                        <td class="num" th:each="cell : ${line.cells}" th:classappend="${cell != null and cell.best} ? 'cell-best'" th:text="${cell == null ? '-' : cell.value}">3:50</td>
+                                    </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <th:block th:if="${group.hasHr}">
+                                <div class="rep-table-title">Hartslag per rep <span class="unit">bpm</span></div>
+                                <div class="table-wrap">
+                                    <table class="cmp-runs-table">
+                                        <thead>
+                                        <tr>
+                                            <th scope="col"><span class="sr-only">Rep</span></th>
+                                            <th scope="col" class="num" th:each="run : ${group.runs}" th:classappend="'run-' + ${run.index}">
+                                                <span class="th-run"><span class="run-letter" th:text="${run.letter}">A</span><span class="th-run-name" th:text="${run.name}">-</span></span>
+                                            </th>
+                                        </tr>
+                                        </thead>
+                                        <tbody>
+                                        <tr th:each="line : ${group.hrLines}">
+                                            <th scope="row" th:text="${line.label}">Rep 1</th>
+                                            <td class="num" th:each="cell : ${line.cells}" th:text="${cell == null ? '-' : cell.value}">175 bpm</td>
+                                        </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </th:block>
+                        </th:block>
+                        <th:block th:if="${v.dense}">
+                            <div class="rep-table-title">Tempo per rep <span class="unit">min/km</span></div>
+                            <div class="table-wrap">
+                                <table class="run-table">
+                                    <thead>
+                                    <tr>
+                                        <th scope="col">Run</th>
+                                        <th scope="col" class="num" th:each="n : ${#numbers.sequence(1, group.repCount)}" th:text="'Rep ' + ${n}">Rep 1</th>
+                                    </tr>
+                                    </thead>
+                                    <tbody>
+                                    <tr th:each="line : ${group.paceRuns}" th:classappend="'run-' + ${line.run.index}">
+                                        <th scope="row">
+                                            <span class="run-cell">
+                                                <span class="run-letter" th:text="${line.run.letter}">A</span>
+                                                <span class="run-cell-who"><span class="run-cell-name" th:text="${line.run.name}">-</span></span>
+                                            </span>
+                                        </th>
+                                        <td class="num" th:each="cell : ${line.cells}" th:classappend="${cell != null and cell.best} ? 'cell-best'" th:text="${cell == null ? '-' : cell.value}">3:50</td>
+                                    </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <th:block th:if="${group.hasHr}">
+                                <div class="rep-table-title">Hartslag per rep <span class="unit">bpm</span></div>
+                                <div class="table-wrap">
+                                    <table class="run-table">
+                                        <thead>
+                                        <tr>
+                                            <th scope="col">Run</th>
+                                            <th scope="col" class="num" th:each="n : ${#numbers.sequence(1, group.repCount)}" th:text="'Rep ' + ${n}">Rep 1</th>
+                                        </tr>
+                                        </thead>
+                                        <tbody>
+                                        <tr th:each="line : ${group.hrRuns}" th:classappend="'run-' + ${line.run.index}">
+                                            <th scope="row">
+                                                <span class="run-cell">
+                                                    <span class="run-letter" th:text="${line.run.letter}">A</span>
+                                                    <span class="run-cell-who"><span class="run-cell-name" th:text="${line.run.name}">-</span></span>
+                                                </span>
+                                            </th>
+                                            <td class="num" th:each="cell : ${line.cells}" th:text="${cell == null ? '-' : cell.value}">175 bpm</td>
+                                        </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </th:block>
+                        </th:block>
+                        <p class="note-xs mt-2">Tempo in min/km, lager is sneller. Groen = snelste binnen de meetruis (1 %). - = deze run had geen rep op die plek.</p>
+                    </details>
                 </div>
+                <p class="note-xs mt-2" th:if="${v.repSkipNote != null}" th:text="${v.repSkipNote}">-</p>
             </th:block>
+            <p class="note" th:if="${v.repEmptyNote != null}" th:text="${v.repEmptyNote}">-</p>
         </section>
 
         <!--/* ============================== zones ============================== */-->
@@ -402,7 +515,8 @@ document.addEventListener('DOMContentLoaded', function () {
                     if (!el || !ds.length) return;
                     /* Twenty runs with a date in the legend would be seven rows on a phone and eat the plot. From nine
                        runs the legend shows the letters only; the tooltip still names the date. */
-                    var labels = many
+                    var manyLegend = ds.length > 8;
+                    var labels = manyLegend
                         ? { boxWidth: 10, padding: 6, generateLabels: function (chart) {
                             return chart.data.datasets.map(function (d, i) {
                                 return {
@@ -442,26 +556,31 @@ document.addEventListener('DOMContentLoaded', function () {
                     title: function (items) { return items.length ? 'Na ' + RC.num(items[0].parsed.x, 2) + ' km' : ''; },
                     label: function (c) { return c.dataset.label.split(' · ')[0] + ': ' + Math.round(c.parsed.y) + ' bpm'; }
                 });
-                var repOpts = { pointRadius: many ? 2 : (narrow ? 3 : 4), pointHoverRadius: 6, tension: 0 };
+                var repOpts = { pointRadius: narrow ? 3 : 4, pointHoverRadius: 6, tension: 0 };
                 var repAxis = { type: 'linear', min: 1, ticks: { stepSize: 1, precision: 0, callback: function (v) { return 'rep ' + v; } }, title: RC.axisTitle('Rep', 'rep') };
-                var repSets = function (idx) {
-                    return sets('reps', idx, repOpts).map(function (d) {
-                        var run = C.runs.filter(function (r) { return d.label.indexOf(r.letter + ' · ') === 0; })[0];
-                        if (run && run.signature) d.label += ' · ' + run.signature;
-                        return d;
+                function repSets(group, idx) {
+                    return group.runs.map(function (r) {
+                        var pts = r.reps.filter(function (p) { return p[idx] != null; }).map(function (p) { return { x: p[0], y: p[idx] }; });
+                        if (!pts.length) return null;
+                        return Object.assign({
+                            label: r.letter + ' · ' + r.date, data: pts, borderColor: r.color, backgroundColor: r.color,
+                            borderWidth: group.runs.length > 8 ? 1.4 : 2
+                        }, repOpts);
+                    }).filter(Boolean);
+                }
+                (C.repGroups || []).forEach(function (g, gi) {
+                    lineChart('cRepPace-' + gi, repSets(g, 1), {
+                        x: repAxis,
+                        y: { reverse: true, grace: '5%', title: RC.axisTitle('Tempo (min/km)', 'min/km'), ticks: { callback: function (v) { return mmss(v); } } },
+                        title: function (items) { return items.length ? 'Rep ' + items[0].parsed.x : ''; },
+                        label: function (c) { return c.dataset.label.split(' · ')[0] + ': ' + mmss(c.parsed.y) + ' /km'; }
                     });
-                };
-                lineChart('cRepPace', repSets(1), {
-                    x: repAxis,
-                    y: { reverse: true, grace: '5%', title: RC.axisTitle('Tempo (min/km)', 'min/km'), ticks: { callback: function (v) { return mmss(v); } } },
-                    title: function (items) { return items.length ? 'Rep ' + items[0].parsed.x : ''; },
-                    label: function (c) { return c.dataset.label.split(' · ')[0] + ': ' + mmss(c.parsed.y) + ' /km'; }
-                });
-                lineChart('cRepHr', repSets(2), {
-                    x: repAxis,
-                    y: { grace: '5%', title: RC.axisTitle('Hartslag (bpm)', 'bpm') },
-                    title: function (items) { return items.length ? 'Rep ' + items[0].parsed.x : ''; },
-                    label: function (c) { return c.dataset.label.split(' · ')[0] + ': ' + Math.round(c.parsed.y) + ' bpm'; }
+                    lineChart('cRepHr-' + gi, repSets(g, 2), {
+                        x: repAxis,
+                        y: { grace: '5%', title: RC.axisTitle('Hartslag (bpm)', 'bpm') },
+                        title: function (items) { return items.length ? 'Rep ' + items[0].parsed.x : ''; },
+                        label: function (c) { return c.dataset.label.split(' · ')[0] + ': ' + Math.round(c.parsed.y) + ' bpm'; }
+                    });
                 });
             })();
 
