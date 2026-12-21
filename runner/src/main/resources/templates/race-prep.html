@@ -1,29 +1,25 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
-    <link rel="stylesheet" th:href="@{/css/race.css}" href="/css/race.css">
-    <div class="race-page">
-    <!--/* One period for the evolution chart (improvement plan 3.3) sits in the page head: how many days it shows. It applies as soon as it changes. */-->
+    <!--/* One period for the evolution chart (improvement plan 3.3) sits in the page head: how many days it shows. */-->
     <div th:replace="~{fragments :: pageHead('Voorbereiding', ${intro}, 'race', ~{::headActions})}">
         <th:block th:fragment="headActions">
             <form method="get" action="/race/prep" class="filter-row" aria-label="Periode van de grafiek" th:if="${p.hasGoal}">
                 <th:block th:each="e : ${periodKeep}"><input type="hidden" th:name="${e.key}" th:value="${e.value}"></th:block>
                 <th:block th:replace="~{fragments :: rangeFilter(${periodValue}, ${periodFrom}, ${periodTill}, true)}"/>
-                <noscript><button type="submit" class="btn btn-secondary btn-sm">Toepassen</button></noscript>
+                <button type="submit" class="btn btn-secondary btn-sm">Toepassen</button>
             </form>
         </th:block>
     </div>
 
     <th:block th:replace="~{fragments :: tabs('wedstrijd', 'prep')}"/>
 
-    <nav class="toc race-toc" aria-label="Op deze pagina">
-        <span class="toc-label" aria-hidden="true">Op deze pagina</span>
-        <a href="#conclusie">Samenvatting</a>
-        <a href="#evolutie" th:if="${p.hasGoal}">Evolutie</a>
-        <a href="#cijfers" th:if="${p.hasGoal}">Vorm en herstel</a>
-        <a href="#wedstrijdweek" th:if="${p.hasGoal}">Wedstrijdweek</a>
-        <a href="#wedstrijden" th:if="${p.hasGoal}">Eerdere wedstrijden</a>
-        <a href="#data">Gegevens</a>
+    <nav class="toc" aria-label="Onderdelen van deze pagina">
+        <a href="#conclusie">Conclusie</a>
+        <a href="#evolutie">Evolutie</a>
+        <a href="#cijfers">Wat je cijfers zeggen</a>
+        <a href="#wedstrijden">Eerdere wedstrijden</a>
+        <a href="#data">Welke gegevens tellen mee?</a>
         <a href="#grenzen">Wat de app niet weet</a>
         <a href="#begrippen">Begrippen</a>
     </nav>
@@ -31,44 +27,48 @@
     <p class="disclaimer" th:text="${safety}">Geen medische beoordeling.</p>
     <p class="note mb-2" th:if="${windowsChanged}">Je bekijkt aangepaste periodes. <a th:href="${resetUrl}">Alle periodes terug naar standaard</a></p>
 
-    <!--/* 1. The hero: prediction, range and goal */-->
-    <th:block th:replace="~{race-fragments :: raceHero(${p.hero}, ${goalCard}, ${pickAction})}"/>
+    <!--/* 1. Conclusion (the one shared card, improvement plan 3.4) */-->
+    <div id="conclusie">
+        <div th:replace="~{fragments :: conclusion(${p.hero.css}, 'est', 'app-schatting',
+        'Schatting van de app uit je eigen eerdere inspanningen, geen belofte.',
+        ${p.hero.headline}, ${p.hero.sub}, ${p.hero.facts}, ${p.hero.lines}, null, null, null, null, null, null)}"/>
+    </div>
+
+    <!--/* 2. Goal race: the one card, shared with Wedstrijd */-->
     <th:block th:replace="~{fragments :: goalCard(${goalCard}, '/race/prep')}"/>
 
-    <!--/* 2. Evolution towards the goal: the conclusion in one sentence, then the chart, then the explanation folded away */-->
+    <!--/* 3. Evolution towards the goal */-->
     <section class="card perf-section" id="evolutie" aria-labelledby="h-evolutie" th:if="${p.hasGoal}">
         <div class="card-head">
-            <h2 id="h-evolutie">Evolutie naar je doel</h2>
+            <h2 id="h-evolutie">Evolutie naar je doel <th:block th:replace="~{fragments :: badge('badge-est', 'app-schatting', 'De lijn is een schatting uit je ankers; de stippen zijn wat de app op die dag vastlegde.')}"/></h2>
         </div>
+        <p class="lead">Wordt je voorspelling voor deze afstand echt sneller? De lijn rekent elke week opnieuw met alleen de gegevens van dat moment. De stippen zijn de voorspellingen die de app dagelijks vastlegde. Omhoog is sneller<span th:if="${p.goalHasTarget}">; de streepjeslijn is je doeltempo</span>.</p>
+        <details class="calc-settings">
+            <summary>Instellingen voor deze berekening</summary>
+            <th:block th:replace="~{fragments :: windowForm(${ {'progress'} }, 'evolutie')}"/>
+        </details>
         <th:block th:if="${p.evolution != null}">
-            <p class="race-conclusion"><strong th:text="${p.evolution.headline}">Je voorspelling werd sneller</strong><span th:if="${p.evolution.changeText != null}" th:text="' ' + ${p.evolution.changeText}"></span></p>
+            <div class="callout mt-2">
+                <div class="card-head"><h3 th:text="${p.evolution.headline}">Je voorspelling werd sneller</h3></div>
+                <p class="hero-sub" th:if="${p.evolution.changeText != null}" th:text="${p.evolution.changeText}">Van 43:10 naar 42:30</p>
+                <p th:each="l : ${p.evolution.lines}" th:text="${l}">-</p>
+            </div>
             <div class="chart-box chart-box--tall mt-2" th:if="${p.evolution.hasChart}">
                 <canvas id="cEvolution" role="img" aria-label="Voorspeld tempo voor de doelafstand door de tijd, met je doel als horizontale lijn en de dagelijks vastgelegde voorspellingen als stippen"></canvas>
             </div>
-            <p class="legend" th:if="${p.evolution.hasChart}"><span>Lijn: wekelijkse voorspelling</span><span>Stippen: dagelijks vastgelegd</span><span th:if="${p.goalHasTarget}">Streepjeslijn: je doeltempo</span><span>Vlaggetje: een wedstrijd</span><span>Omhoog is sneller</span></p>
-            <details class="explain mt-2">
-                <summary>Meer uitleg</summary>
-                <div>
-                    <p th:each="l : ${p.evolution.lines}" th:text="${l}">-</p>
-                    <p class="note-xs" th:if="${p.evolution.sourceText != null}" th:text="${p.evolution.sourceText}">-</p>
-                    <p class="note-xs" th:if="${p.evolution.goalSetText != null}" th:text="${p.evolution.goalSetText}">-</p>
-                    <p>De lijn rekent elke week opnieuw met alleen de gegevens van dat moment. De stippen zijn de voorspellingen die de app dagelijks vastlegde.</p>
-                    <details class="calc-settings">
-                        <summary>Instellingen voor deze berekening</summary>
-                        <th:block th:replace="~{fragments :: windowForm(${ {'progress'} }, 'evolutie')}"/>
-                    </details>
-                </div>
-            </details>
+            <p class="legend" th:if="${p.evolution.hasChart}"><span>Lijn: wekelijkse voorspelling</span><span>Stippen: dagelijks vastgelegd</span><span th:if="${p.goalHasTarget}">Streepjeslijn: je doeltempo</span><span>Vlaggetje: een wedstrijd</span></p>
+            <p class="note-xs mt-2" th:if="${p.evolution.sourceText != null}" th:text="${p.evolution.sourceText}">-</p>
+            <p class="note-xs" th:if="${p.evolution.goalSetText != null}" th:text="${p.evolution.goalSetText}">-</p>
         </th:block>
         <p class="note mt-2" th:if="${p.evolution == null}">Kies of voeg eerst een doel toe om de evolutie te zien.</p>
     </section>
 
-    <!--/* 3. Form and recovery */-->
+    <!--/* 4. What the numbers say */-->
     <section class="card perf-section" id="cijfers" aria-labelledby="h-cijfers" th:if="${p.hasGoal}">
         <div class="card-head">
-            <h2 id="h-cijfers">Vorm en herstel <th:block th:replace="~{fragments :: badge('badge-calc', 'berekend', 'Samengevat uit je voorspelling, je training, je belasting en je herstel.')}"/></h2>
+            <h2 id="h-cijfers">Wat je cijfers zeggen <th:block th:replace="~{fragments :: badge('badge-est', 'app-schatting', 'Samengevat uit je voorspelling, je training, je belasting en je herstel.')}"/></h2>
         </div>
-        <p class="lead">Wat pleit ervoor en wat ertegen dat je goed voorbereid bent? Er is geen score en geen 'klaar of niet klaar'.</p>
+        <p class="lead">Dezelfde gegevens die de rest van de app gebruikt, naast elkaar gezet voor deze wedstrijd. Er is geen score en geen 'klaar of niet klaar'.</p>
         <div class="stat-grid">
             <div class="stat stat-text" th:each="t : ${p.tiles}" th:classappend="${t.css + (t.empty ? ' stat-empty' : '')}">
                 <span class="label" th:text="${t.label}">Voorspelling nu</span>
@@ -91,65 +91,28 @@
             </div>
         </div>
         <p class="note" th:if="${p.recovery == null}">Het herstelblok vraagt Garmin-herstelgegevens en een hartslagreferentie. Die ontbreken nu.</p>
-        <details class="explain mt-2">
-            <summary>Meer uitleg</summary>
-            <div>
-                <p th:text="${p.recoveryNote}">-</p>
-                <details class="calc-settings">
-                    <summary>Instellingen voor deze berekening</summary>
-                    <th:block th:replace="~{fragments :: windowForm(${ {'trend','specific'} }, 'cijfers')}"/>
-                </details>
-            </div>
-        </details>
-    </section>
-
-    <!--/* 4. Race week (moved here from Voorspelling: it answers "lig ik op koers?") */-->
-    <section class="card perf-section" id="wedstrijdweek" aria-labelledby="h-week" th:if="${p.hasGoal}">
-        <div class="card-head"><h2 id="h-week">Wedstrijdweek <th:block th:replace="~{fragments :: badge('badge-est', 'app-schatting', 'Herstelwaarden tegenover je eigen norm. Geen advies.')}"/></h2></div>
-        <p class="note" th:if="${p.weekCheck == null && p.weekHidden != null}" th:text="${p.weekHidden}">-</p>
-        <p class="note" th:if="${p.weekCheck == null && p.weekHidden == null}">De wedstrijdweek verschijnt in de week voor je wedstrijd (standaard 7 dagen ervoor).</p>
-        <th:block th:if="${p.weekCheck != null}">
-            <p class="lead">Elke herstelwaarde tegenover je eigen norm, met de belasting van de laatste dagen. Kleur zegt hoe ver je van je eigen norm zit, niet of het goed of slecht is.</p>
-            <p th:each="l : ${p.weekCheck.lines}" th:text="${l}">-</p>
-            <ul class="type-parts mt-2">
-                <li th:each="c : ${p.weekCheck.components}" th:classappend="${c.css}"><span class="part-mark" th:text="${c.stance}">-</span><span><strong th:text="${c.title}">-</strong>: <span th:text="${c.detail}">-</span></span></li>
-            </ul>
-            <div class="chart-box chart-box--sm mt-2"><canvas id="cWeek" role="img" aria-label="Aantal herstelwaarden buiten je norm per dag van de wedstrijdweek"></canvas></div>
-            <p class="note-xs">Een staaf van 0 betekent: alle herstelwaarden die dag binnen je norm.</p>
-            <details class="explain mt-2">
-                <summary>Meer uitleg</summary>
-                <div>
-                    <ul class="plain"><li th:each="d : ${p.weekCheck.days}"><strong th:text="${d.date}">-</strong>: <span th:text="${d.text}">-</span></li></ul>
-                    <details class="calc-settings">
-                        <summary>Instellingen voor deze berekening</summary>
-                        <th:block th:replace="~{fragments :: windowForm(${ {'weekcheck'} }, 'wedstrijdweek')}"/>
-                    </details>
-                </div>
-            </details>
-        </th:block>
+        <p class="note-xs mt-2" th:text="${p.recoveryNote}">-</p>
     </section>
 
     <!--/* 5. Earlier races at about this distance */-->
     <section class="card perf-section" id="wedstrijden" aria-labelledby="h-wedstrijden" th:if="${p.hasGoal}">
         <div class="card-head"><h2 id="h-wedstrijden">Eerdere wedstrijden op deze afstand</h2></div>
-        <p class="race-conclusion" th:text="${p.accuracyLines[0]}">-</p>
         <p class="lead" th:text="${p.raceLead}">-</p>
         <details class="more" th:if="${!p.raceRows.isEmpty()}">
             <summary th:text="'Toon de wedstrijden (' + ${p.raceRows.size()} + ')'">Toon de wedstrijden</summary>
-            <div class="table-wrap table-stack"><table>
+            <div class="table-wrap"><table>
                 <thead><tr><th>Datum</th><th>Wedstrijd</th><th class="num">Afstand</th><th class="num">Voorspeld</th><th class="num">Gelopen</th><th class="num">Verschil</th></tr></thead>
                 <tbody>
                 <tr th:each="r : ${p.raceRows}">
-                    <td class="nowrap stack-meta" th:text="${r.date}">-</td>
-                    <td class="stack-title"><a th:href="'/activity/' + ${r.id}" th:text="${r.name}">-</a><div class="note-xs" th:if="${r.note != null}" th:text="${r.note}">-</div></td>
-                    <td class="num" data-label="Afstand" th:text="${r.distance}">-</td>
-                    <td class="num" data-label="Voorspeld" th:text="${r.predicted}">-</td>
-                    <td class="num" data-label="Gelopen" th:text="${r.actual}">-</td>
-                    <td class="num" data-label="Verschil"><span class="pill" th:classappend="${r.css}" th:text="${r.error}">-</span></td>
+                    <td class="nowrap" th:text="${r.date}">-</td>
+                    <td><a th:href="'/activity/' + ${r.id}" th:text="${r.name}">-</a><div class="note-xs" th:if="${r.note != null}" th:text="${r.note}">-</div></td>
+                    <td class="num" th:text="${r.distance}">-</td>
+                    <td class="num" th:text="${r.predicted}">-</td>
+                    <td class="num" th:text="${r.actual}">-</td>
+                    <td class="num"><span class="pill" th:classappend="${r.css}" th:text="${r.error}">-</span></td>
                 </tr>
                 </tbody>
             </table></div>
-            <p class="note-xs">Sneller of trager dan voorspeld staat bij elk verschil. Min betekent: je liep sneller dan voorspeld.</p>
         </details>
         <p class="note mt-2">Ook bij je andere afstanden vind je de volledige vergelijking in <a th:href="${historyPage}">Terugblik op wedstrijden</a>.</p>
     </section>
@@ -164,7 +127,7 @@
     <!--/* 6. Honesty: the one shared "Wat de app niet weet" block (improvement plan 3.4) */-->
     <div th:replace="~{fragments :: limits(${p.honesty}, ~{::accuracyNotes})}">
         <th:block th:fragment="accuracyNotes">
-            <p th:each="l, st : ${p.accuracyLines}" th:if="${!st.first}" th:text="${l}">-</p>
+            <p th:each="l : ${p.accuracyLines}" th:text="${l}">-</p>
             <details class="explain">
                 <summary>Hoe de evolutie berekend wordt</summary>
                 <div>
@@ -186,15 +149,6 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!window.Chart) return;
             var RACES = /*[[${raceMarkers}]]*/ [];
             var PAIN = /*[[${painMarkers}]]*/ [];
-            function drawWeek(C) {
-                var days = C && C.week && C.week.length ? C.week.map(function (d) { return d.date; }) : null;
-                if (!days || !document.getElementById('cWeek')) return;
-                RC.timeChart('cWeek', {
-                    grain: 'day', labels: days, dates: days, legend: false, yMax: 4, yStep: 1, markers: PAIN.length ? { pain: PAIN } : null, hatchGaps: false,
-                    yTitle: 'Waarden buiten je norm (van 4)', yShort: 'van 4', unit: 'van 4', digits: 0,
-                    series: [{ label: 'Herstelwaarden buiten je norm', values: C.week.map(function (d) { return d.withData ? d.deviating : null; }), color: '#8aa6a0', bar: true }]
-                });
-            }
             function draw(C) {
             C = C || {};
             if (!C.labels || !C.labels.length) return;
@@ -210,14 +164,13 @@ document.addEventListener('DOMContentLoaded', function () {
                 series.push({ label: 'Je doeltempo', values: C.labels.map(function () { return C.goal; }), color: 'orange', width: 2, radius: 0, dash: [6, 4], format: pace });
             }
             RC.timeChart(canvas, {
-                grain: 'day', labels: C.labels, dates: C.labels, yReverse: true, yBeginAtZero: false, yMin: C.min, yMax: C.max, yStep: C.step, yTick: mmss, hatchGaps: false, maxTicks: 8, raceLabels: true, xLastTick: true,
+                grain: 'day', labels: C.labels, dates: C.labels, yReverse: true, yBeginAtZero: false, yMin: C.min, yMax: C.max, yStep: C.step, yTick: mmss, hatchGaps: false, maxTicks: 8, raceLabels: true,
                 markers: (RACES.length || PAIN.length) ? { races: RACES, pain: PAIN } : null,
                 yTitle: 'Tempo per km (omhoog = sneller)', yShort: 'tempo', series: series
             });
             }
             var C = /*[[${p.charts}]]*/ {};
             draw(C);
-            drawWeek(C);
             if (window.RC && RC.bindPeriod) {
                 RC.bindPeriod({
                     form: 'form.filter-row[action="/race/prep"]',
@@ -230,7 +183,5 @@ document.addEventListener('DOMContentLoaded', function () {
 
 });
 </script>
-    <script th:replace="~{race-fragments :: goalDialogScript}"></script>
-    </div>
 </th:block>
 </html>

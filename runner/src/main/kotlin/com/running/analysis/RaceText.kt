@@ -3,11 +3,12 @@ package com.running.analysis
 import com.running.race.RaceWindows
 
 object RaceText {
-    const val INTRO = "Wat kan ik lopen en hoe? Je voorspelde tijden per afstand met bandbreedte, en een tempo en schema voor je doelwedstrijd. " +
-        "Alles komt uit je eigen wedstrijden en trainingen. Klik op een ? voor uitleg bij een begrip."
-    const val INTRO_HISTORY = "Wat leer ik uit mijn vorige wedstrijden? Wat voorspelde de app, wat liep je echt en welke gegevens liggen ernaast? " +
-        "Conclusies komen pas vanaf een minimum aantal wedstrijden."
-    const val PREP_INTRO = "Lig ik op koers? Volg één doelwedstrijd van vandaag tot de start: je voorspelling, je doel, je vorm en je herstel."
+    const val INTRO = "Welke tijd kan ik nu lopen, is mijn doel realistisch en hoe loop ik het best? Alles komt uit je eigen wedstrijden en trainingen, met altijd " +
+        "de ankers en een bandbreedte erbij. Klik op een ? voor uitleg bij een begrip."
+    const val INTRO_HISTORY = "Wat gebeurde er bij je vorige wedstrijden? Wat voorspelde de app, wat liep je echt, en welke gegevens liggen ernaast? " +
+        "Dit zijn er maar enkele, dus de pagina somt ze op en trekt pas conclusies vanaf een minimum aantal wedstrijden."
+    const val PREP_INTRO = "Volg één doelwedstrijd van vandaag tot de start. Je ziet je huidige voorspelling, je doel en of de voorspelling echt " +
+        "sneller wordt, naast je eerdere wedstrijden, je training, je belasting en je herstel."
     const val PREP_PROMISE = "De app geeft geen trainingsschema en belooft geen prestatieverbetering. Ze laat zien wat je gegevens op dit moment " +
         "zeggen en wat er in je eigen geschiedenis gebeurde; wat je daarmee doet, beslis je zelf."
     val SAFETY = RecoveryText.SAFETY
