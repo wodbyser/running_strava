@@ -684,7 +684,7 @@
                     },
                     title: spec.xTitle ? RC.axisTitle(spec.xTitle, spec.xShort) : undefined,
                     // Optional: the last date of the series always gets a label, so the axis visibly reaches today.
-                    afterUpdate: spec.xLastTick ? function (scale) {
+                    afterBuildTicks: spec.xLastTick ? function (scale) {
                         var ticks = scale.ticks;
                         if (!ticks || !ticks.length) return;
                         var last = ticks[ticks.length - 1].value;
@@ -692,7 +692,7 @@
                         if (last === end) return;
                         var step = ticks.length > 1 ? ticks[1].value - ticks[0].value : 0;
                         if (step && end - last < step * 0.6) ticks.pop();
-                        ticks.push({ value: end, label: xTick(spec, end, ticks.length) });
+                        ticks.push({ value: end });
                     } : undefined
                 },
                 y: {
@@ -754,7 +754,6 @@
                         if (evt.native && evt.native.target) evt.native.target.style.cursor = els && els.length ? 'pointer' : 'default';
                     },
                     scales: scales,
-                    layout: spec.xLastTick ? { padding: { right: 22 } } : undefined,
                     plugins: {
                         legend: {
                             display: spec.legend !== false && datasets.length > 1,

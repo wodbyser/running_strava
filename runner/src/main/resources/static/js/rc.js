@@ -460,7 +460,6 @@
         // Wide tables usually sit folded away in a <details>, so watch the wrapper instead of the window:
         // a ResizeObserver also fires the moment a folded table gets a size.
         document.querySelectorAll('.table-wrap').forEach(function (wrap) {
-            if (wrap.classList.contains('table-stack')) return;
             var hint = document.createElement('p');
             hint.className = 'scroll-hint';
             hint.textContent = 'Veeg opzij om alle kolommen te zien.';
