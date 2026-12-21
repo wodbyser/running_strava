@@ -31,8 +31,10 @@ class RaceControllerTest @Autowired constructor(private val mvc: MockMvc) {
         assertTrue(html.contains("Geen medische beoordeling."))
         assertTrue(html.contains(RaceAlgorithm.VERSION))
         assertTrue(html.contains("Nog geen voorspelling mogelijk"))
-        val order = listOf("id=\"doel\"", "id=\"tijden\"", "id=\"schema\"", "id=\"vorm\"", "id=\"wedstrijdweek\"", "id=\"kandidaten\"", "id=\"begrippen\"").map { html.indexOf(it) }
+        val order = listOf("id=\"doel\"", "id=\"tijden\"", "id=\"schema\"", "id=\"kandidaten\"", "id=\"begrippen\"").map { html.indexOf(it) }
         assertTrue(order.all { it > 0 } && order == order.sorted(), order.toString())
+        assertTrue(html.contains("Doelwedstrijd toevoegen"), "one action to add a goal")
+        assertFalse(html.contains("id=\"vorm\""), "the race form lives on Voorbereiding only")
         assertTrue(html.contains("Markeringen opnieuw ophalen"))
         listOf("klaar voor", "haalbaar", "veilig").forEach { assertFalse(html.contains(it), it) }
     }

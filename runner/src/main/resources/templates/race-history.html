@@ -1,11 +1,14 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout}">
 <th:block th:fragment="content">
+    <link rel="stylesheet" th:href="@{/css/race.css}" href="/css/race.css">
+    <div class="race-page">
     <div th:replace="~{fragments :: pageHead('Terugblik', ${intro}, 'race', null)}"/>
 
     <th:block th:replace="~{fragments :: tabs('wedstrijd', 'history')}"/>
 
-    <nav class="toc" aria-label="Onderdelen van deze pagina">
+    <nav class="toc race-toc" aria-label="Op deze pagina">
+        <span class="toc-label" aria-hidden="true">Op deze pagina</span>
         <a href="#voorspeld">Voorspeld tegen gelopen</a>
         <a href="#vastgelegd">Vooraf vastgelegd</a>
         <a href="#taper">Taper</a>
@@ -24,14 +27,14 @@
         <div class="card-head">
             <h2 id="h-voorspeld">Voorspeld tegen gelopen <span class="badge badge-est">app-schatting</span></h2>
         </div>
-        <p class="lead">Voor elke wedstrijd de voorspelling zoals de app die de dag ervoor zou hebben gegeven (alleen ankers van vóór de wedstrijd). Een stip onder de lijn is sneller gelopen dan voorspeld.</p>
+        <p class="lead">Voor elke wedstrijd de voorspelling zoals de app die de dag ervoor zou hebben gegeven (alleen ankers van vóór de wedstrijd). Een stip boven de lijn is sneller gelopen dan voorspeld.</p>
         <details class="calc-settings">
             <summary>Instellingen voor deze berekening</summary>
             <th:block th:replace="~{fragments :: windowForm(${ {'anchor'} }, 'voorspeld')}"/>
         </details>
         <p class="note mt-2" th:if="${!p.hasRaces}">Nog geen wedstrijden gemarkeerd op Strava.</p>
         <div class="chart-box mt-2" th:if="${p.hasRaces}"><canvas id="cPred" role="img" aria-label="Voorspeld tempo tegen gelopen tempo per wedstrijd"></canvas></div>
-        <p class="legend" th:if="${p.hasRaces}"><span>Groen: sneller dan voorspeld</span><span>Oranje: trager dan voorspeld</span><span>Lijn: voorspeld is gelopen</span></p>
+        <p class="legend" th:if="${p.hasRaces}"><span>Groene cirkel: sneller dan voorspeld</span><span>Oranje driehoek: trager dan voorspeld</span><span>Streepjeslijn: voorspeld is gelopen</span><span>Omhoog is sneller</span></p>
 
         <div class="cmp-list mt-2">
             <details class="race-row" th:each="r : ${p.races}">
@@ -59,21 +62,21 @@
         </div>
         <p class="lead">Hierboven is herberekend met de regels en gegevens van vandaag. Hier staat wat de app écht zei vóór de wedstrijd: elke dag wordt je voorspelling vastgelegd en daarna nooit meer aangepast. Telt de laatste voorspelling van de twee weken ervoor, omgerekend naar de gemeten afstand.</p>
         <p class="mt-2" th:text="${p.loggedLine}">-</p>
-        <div class="table-wrap mt-2" th:if="${!p.loggedRows.isEmpty()}"><table>
+        <div class="table-wrap table-stack mt-2" th:if="${!p.loggedRows.isEmpty()}"><table>
             <thead><tr><th>Datum</th><th>Wedstrijd</th><th class="num">Afstand</th><th>Vastgelegd op</th><th class="num">Voorspeld</th><th class="num">Gelopen</th><th class="num">Verschil</th><th>Bandbreedte</th></tr></thead>
             <tbody>
             <tr th:each="r : ${p.loggedRows}">
-                <td class="nowrap" th:text="${r.date}">-</td>
-                <td><a th:href="'/activity/' + ${r.id}" th:text="${r.name}">-</a></td>
-                <td class="num" th:text="${r.distance}">-</td>
-                <td class="nowrap"><span th:text="${r.loggedOn}">-</span> <span class="note-xs" th:text="${r.version}">race-v3</span></td>
-                <td class="num" th:text="${r.predicted}">-</td><td class="num" th:text="${r.actual}">-</td>
-                <td class="num"><span class="pill" th:classappend="${r.css}" th:text="${r.error}">-</span></td>
-                <td th:text="${r.range}">-</td>
+                <td class="nowrap stack-meta" th:text="${r.date}">-</td>
+                <td class="stack-title"><a th:href="'/activity/' + ${r.id}" th:text="${r.name}">-</a></td>
+                <td class="num" data-label="Afstand" th:text="${r.distance}">-</td>
+                <td class="nowrap" data-label="Vastgelegd op"><span th:text="${r.loggedOn}">-</span> <span class="note-xs" th:text="${r.version}">race-v3</span></td>
+                <td class="num" data-label="Voorspeld" th:text="${r.predicted}">-</td><td class="num" data-label="Gelopen" th:text="${r.actual}">-</td>
+                <td class="num" data-label="Verschil"><span class="pill" th:classappend="${r.css}" th:text="${r.error}">-</span></td>
+                <td data-label="Bandbreedte" th:text="${r.range}">-</td>
             </tr>
             </tbody>
         </table></div>
-        <p class="note-xs" th:if="${!p.loggedRows.isEmpty()}">Plus = trager dan voorspeld.</p>
+        <p class="note-xs" th:if="${!p.loggedRows.isEmpty()}">Min = sneller dan voorspeld, plus = trager.</p>
         <p class="note-xs">Een wedstrijd zonder vastgelegde voorspelling voor een afstand binnen 10 % ervan staat hier niet.</p>
     </section>
 
@@ -87,17 +90,21 @@
             <th:block th:replace="~{fragments :: windowForm(${ {'taper7','taper14'} }, 'taper')}"/>
         </details>
         <div class="chart-box chart-box--sm mt-2" th:if="${!p.taperRows.isEmpty()}"><canvas id="cTaper" role="img" aria-label="Belasting in de week voor de wedstrijd tegen het verschil met de voorspelling"></canvas></div>
-        <p class="legend" th:if="${!p.taperRows.isEmpty()}"><span>Horizontaal: belasting van de laatste dagen (% van je gewone week)</span><span>Verticaal: gelopen tegenover voorspeld (plus = trager)</span></p>
-        <p class="mt-2" th:text="${p.taperText}">-</p>
+        <p class="legend" th:if="${!p.taperRows.isEmpty()}"><span>Horizontaal: belasting van de laatste dagen (% van je gewone week)</span><span>Verticaal: gelopen tegenover voorspeld, omhoog is sneller dan voorspeld</span></p>
+        <p class="race-conclusion mt-2" th:text="${p.taperText}">-</p>
+        <details class="explain" th:if="${!p.taperDetail.isEmpty()}">
+            <summary>Meer uitleg</summary>
+            <div><p th:each="l : ${p.taperDetail}" th:text="${l}">-</p></div>
+        </details>
         <details class="more" th:if="${!p.taperRows.isEmpty()}">
             <summary>Toon als tabel</summary>
-            <div class="table-wrap"><table>
+            <div class="table-wrap table-stack"><table>
                 <thead><tr><th>Datum</th><th>Wedstrijd</th><th class="num">Korte periode</th><th class="num">Lange periode</th><th class="num">Resultaat</th></tr></thead>
                 <tbody>
                 <tr th:each="t : ${p.taperRows}">
-                    <td class="nowrap" th:text="${t.date}">-</td>
-                    <td><a th:href="'/activity/' + ${t.id}" th:text="${t.name}">-</a></td>
-                    <td class="num" th:text="${t.taper7}">-</td><td class="num" th:text="${t.taper14}">-</td><td class="num" th:text="${t.result}">-</td>
+                    <td class="nowrap stack-meta" th:text="${t.date}">-</td>
+                    <td class="stack-title"><a th:href="'/activity/' + ${t.id}" th:text="${t.name}">-</a></td>
+                    <td class="num" data-label="Korte periode" th:text="${t.taper7}">-</td><td class="num" data-label="Lange periode" th:text="${t.taper14}">-</td><td class="num" data-label="Resultaat" th:text="${t.result}">-</td>
                 </tr>
                 </tbody>
             </table></div>
@@ -125,14 +132,14 @@
         <p class="mt-2" th:text="${p.prepText}">-</p>
         <details class="more" th:if="${!p.prepRows.isEmpty()}">
             <summary>Toon als tabel</summary>
-            <div class="table-wrap"><table>
+            <div class="table-wrap table-stack"><table>
                 <thead><tr><th>Datum</th><th>Wedstrijd</th><th class="num">Km per week</th><th class="num">Belasting per week</th><th class="num">Lange duurlopen</th><th class="num">Harde sessies</th><th class="num">Langste run (km)</th><th class="num">Taper</th><th class="num">Resultaat</th></tr></thead>
                 <tbody>
                 <tr th:each="t : ${p.prepRows}">
-                    <td class="nowrap" th:text="${t.date}">-</td>
-                    <td><a th:href="'/activity/' + ${t.id}" th:text="${t.name}">-</a></td>
-                    <td class="num" th:text="${t.km}">-</td><td class="num" th:text="${t.load}">-</td><td class="num" th:text="${t.longRuns}">-</td>
-                    <td class="num" th:text="${t.hard}">-</td><td class="num" th:text="${t.longest}">-</td><td class="num" th:text="${t.taper}">-</td><td class="num" th:text="${t.result}">-</td>
+                    <td class="nowrap stack-meta" th:text="${t.date}">-</td>
+                    <td class="stack-title"><a th:href="'/activity/' + ${t.id}" th:text="${t.name}">-</a></td>
+                    <td class="num" data-label="Km per week" th:text="${t.km}">-</td><td class="num" data-label="Belasting" th:text="${t.load}">-</td><td class="num" data-label="Lange duurlopen" th:text="${t.longRuns}">-</td>
+                    <td class="num" data-label="Harde sessies" th:text="${t.hard}">-</td><td class="num" data-label="Langste run" th:text="${t.longest}">-</td><td class="num" data-label="Taper" th:text="${t.taper}">-</td><td class="num" data-label="Resultaat" th:text="${t.result}">-</td>
                 </tr>
                 </tbody>
             </table></div>
@@ -158,11 +165,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 var lo = Math.floor(Math.min.apply(null, all) / 10) * 10 - 10, hi = Math.ceil(Math.max.apply(null, all) / 10) * 10 + 10;
                 new Chart(c1, { type: 'scatter', data: { datasets: [
                     { type: 'line', label: 'Voorspeld is gelopen', data: [{ x: lo, y: lo }, { x: hi, y: hi }], borderColor: '#8aa6a0', borderDash: [5, 4], borderWidth: 1, pointRadius: 0 },
-                    { label: 'Wedstrijden', data: C.points, pointRadius: 7, pointHoverRadius: 9, backgroundColor: C.points.map(function (p) { return p.fast ? FAST : SLOW; }) }] },
+                    { label: 'Wedstrijden', data: C.points, pointRadius: 7, pointHoverRadius: 9, pointStyle: C.points.map(function (p) { return p.fast ? 'circle' : 'triangle'; }), backgroundColor: C.points.map(function (p) { return p.fast ? FAST : SLOW; }) }] },
                     options: { maintainAspectRatio: false,
                         onClick: function (e, els) { if (els.length && els[0].datasetIndex === 1) window.location = '/activity/' + C.points[els[0].index].id; },
                         scales: { x: { min: lo, max: hi, title: RC.axisTitle('Voorspeld tempo per km', 'voorspeld'), ticks: { callback: function (v) { return mmss(v); } } },
-                            y: { min: lo, max: hi, title: RC.axisTitle('Gelopen tempo per km', 'gelopen'), ticks: { callback: function (v) { return mmss(v); } } } },
+                            y: { reverse: true, min: lo, max: hi, title: RC.axisTitle('Gelopen tempo per km (omhoog = sneller)', 'gelopen'), ticks: { callback: function (v) { return mmss(v); } } } },
                         plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { if (c.datasetIndex === 0) return null; var p = C.points[c.dataIndex]; return [tip(p), 'voorspeld ' + mmss(p.x) + ', gelopen ' + mmss(p.y) + ' per km']; } } } } } });
             }
 
@@ -171,7 +178,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 new Chart(c2, { type: 'scatter', data: { datasets: [{ label: 'Wedstrijden', data: C.taper, pointRadius: 7, pointHoverRadius: 9, backgroundColor: '#2f6db0' }] },
                     options: { maintainAspectRatio: false,
                         onClick: function (e, els) { if (els.length) window.location = '/activity/' + C.taper[els[0].index].id; },
-                        scales: { x: { title: RC.axisTitle('Belasting laatste dagen (% van je gewone week)', 'belasting') }, y: { title: RC.axisTitle('Gelopen tegenover voorspeld (%)', 'verschil') } },
+                        scales: { x: { title: RC.axisTitle('Belasting laatste dagen (% van je gewone week)', 'belasting'), ticks: { maxTicksLimit: 6 } }, y: { reverse: true, title: RC.axisTitle('Verschil met voorspelling (%)', 'verschil') } },
                         plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { var p = C.taper[c.dataIndex]; return [tip(p), 'taper ' + Math.round(p.x) + ' %, resultaat ' + RC.numFixed(p.y, 1) + ' %']; } } } } } });
             }
 
@@ -192,5 +199,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
 });
 </script>
+    </div>
 </th:block>
 </html>

@@ -3,12 +3,11 @@ package com.running.analysis
 import com.running.race.RaceWindows
 
 object RaceText {
-    const val INTRO = "Welke tijd kan ik nu lopen, is mijn doel realistisch en hoe loop ik het best? Alles komt uit je eigen wedstrijden en trainingen, met altijd " +
-        "de ankers en een bandbreedte erbij. Klik op een ? voor uitleg bij een begrip."
-    const val INTRO_HISTORY = "Wat gebeurde er bij je vorige wedstrijden? Wat voorspelde de app, wat liep je echt, en welke gegevens liggen ernaast? " +
-        "Dit zijn er maar enkele, dus de pagina somt ze op en trekt pas conclusies vanaf een minimum aantal wedstrijden."
-    const val PREP_INTRO = "Volg één doelwedstrijd van vandaag tot de start. Je ziet je huidige voorspelling, je doel en of de voorspelling echt " +
-        "sneller wordt, naast je eerdere wedstrijden, je training, je belasting en je herstel."
+    const val INTRO = "Wat kan ik lopen en hoe? Je voorspelde tijden per afstand met bandbreedte, en een tempo en schema voor je doelwedstrijd. " +
+        "Alles komt uit je eigen wedstrijden en trainingen. Klik op een ? voor uitleg bij een begrip."
+    const val INTRO_HISTORY = "Wat leer ik uit mijn vorige wedstrijden? Wat voorspelde de app, wat liep je echt en welke gegevens liggen ernaast? " +
+        "Conclusies komen pas vanaf een minimum aantal wedstrijden."
+    const val PREP_INTRO = "Lig ik op koers? Volg één doelwedstrijd van vandaag tot de start: je voorspelling, je doel, je vorm en je herstel."
     const val PREP_PROMISE = "De app geeft geen trainingsschema en belooft geen prestatieverbetering. Ze laat zien wat je gegevens op dit moment " +
         "zeggen en wat er in je eigen geschiedenis gebeurde; wat je daarmee doet, beslis je zelf."
     val SAFETY = RecoveryText.SAFETY
@@ -17,6 +16,23 @@ object RaceText {
     const val COURSE_NOTE = "Parcours en wind zitten niet in dit plan."
     const val CALM_NOTE = "De rustige start is een keuze van de app: onderzoek ondersteunt een gelijkmatig tempo of een iets rustigere start bij loopwedstrijden. De 2 % is geen bewezen waarde."
     const val CANDIDATE_NOTE = "Ruwe zoekregel op de naam, een hoge gemiddelde hartslag of een snel tempo. Jij beslist of het een wedstrijd was. Markeer ze op Strava als wedstrijd; markeringen op activiteiten ouder dan 30 dagen komen pas binnen na 'Markeringen opnieuw ophalen'."
+
+    /**
+     * The one main error figure: how much faster or slower the own races were than predicted. It is recalculated afterwards
+     * with today's rules; the figure frozen before each race is shown apart as "Vooraf vastgelegd".
+     */
+    fun recomputedHeadline(acc: com.running.race.AccuracySummary): String {
+        val median = acc.medianErrorPct
+        if (!acc.enough || median == null) {
+            return "Nog te weinig wedstrijden om te meten hoe goed de voorspelling voor jou klopt (n = ${acc.n}, minstens ${acc.needed} nodig)."
+        }
+        val how = when {
+            kotlin.math.abs(median) < 0.05 -> "ongeveer even snel als voorspeld"
+            median < 0 -> "${RaceFmt.d1(kotlin.math.abs(median))} % sneller dan voorspeld"
+            else -> "${RaceFmt.d1(median)} % trager dan voorspeld"
+        }
+        return "Meestal liep je $how (mediaan van ${acc.n} wedstrijden, achteraf herberekend met de regels van vandaag)."
+    }
 
     /** One sentence about the predictions frozen before each race (race-v3). */
     fun loggedLine(s: com.running.race.LoggedSummary): String {

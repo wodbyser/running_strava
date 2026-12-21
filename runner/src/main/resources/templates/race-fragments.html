@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--/* The one hero of Voorbereiding and Voorspelling: the prediction as the biggest number, the range and the goal next to
+       it, one compact goal-race picker and one button for adding or changing a goal (it opens the goal dialog).
+       hero = PrepHeroView or RaceHeroView, card = RaceGoalCard, pickAction = page the picker returns to. */-->
+<section th:fragment="raceHero(hero, card, pickAction)" class="card hero race-hero" th:classappend="${hero.css}" id="conclusie" aria-labelledby="h-conclusion">
+    <div class="race-hero-top">
+        <h2 id="h-conclusion" class="hero-label" th:text="${hero.headline}">Wedstrijd</h2>
+        <th:block th:replace="~{fragments :: badge('badge-est', 'app-schatting', 'Schatting van de app uit je eigen eerdere inspanningen, geen belofte.')}"/>
+    </div>
+
+    <div class="race-hero-actions" id="doel">
+        <form th:if="${pickAction != null and card.rows.size() > 1}" method="get" th:action="${pickAction}" class="goal-pick" aria-label="Doelwedstrijd kiezen">
+            <label for="goal-pick">Doelwedstrijd</label>
+            <select id="goal-pick" name="goal" data-autosubmit>
+                <option th:each="s : ${card.selection}" th:value="${s.first}" th:selected="${card.selectedId != null and s.first == card.selectedId}" th:text="${s.second}">Kerstloop</option>
+            </select>
+            <noscript><button type="submit" class="btn btn-secondary btn-sm">Kies</button></noscript>
+        </form>
+        <button type="button" class="btn btn-secondary btn-sm" data-goal-dialog
+                th:text="${card.empty} ? 'Doelwedstrijd toevoegen' : 'Doel toevoegen of wijzigen'">Doel toevoegen of wijzigen</button>
+    </div>
+
+    <div class="race-big" th:if="${hero.big != null}">
+        <div class="race-big-main">
+            <span class="race-big-label" th:text="${hero.big.label}">Voorspelling nu</span>
+            <span class="race-big-value" th:text="${hero.big.value}">3:06:00</span>
+            <span class="race-big-sub" th:if="${hero.big.sub != null}" th:text="${hero.big.sub}">4:24 per km</span>
+        </div>
+        <dl class="race-big-side">
+            <div th:each="s : ${hero.big.side}">
+                <dt th:text="${s.first}">Bandbreedte</dt>
+                <dd th:text="${s.second}">2:40:00 tot 3:09:00</dd>
+            </div>
+            <div th:if="${hero.big.needsTarget}">
+                <dt>Je doel</dt>
+                <dd>
+                    <span>nog geen doeltijd</span>
+                    <button type="button" class="btn btn-primary btn-sm" data-goal-dialog th:attr="data-goal-edit=${hero.big.goalId}">Doeltijd instellen</button>
+                </dd>
+            </div>
+        </dl>
+    </div>
+    <p class="race-note race-note--warning" th:if="${hero.big != null and hero.big.warning != null}" th:text="${hero.big.warning}" role="note">-</p>
+    <p class="race-note" th:if="${hero.big != null and hero.big.note != null}" th:text="${hero.big.note}">-</p>
+
+    <p class="hero-sub" th:if="${hero.sub != null and !hero.sub.isEmpty()}" th:text="${hero.sub}">-</p>
+    <div class="hero-conclusion" th:if="${hero.lines != null and !#lists.isEmpty(hero.lines)}">
+        <h3>Conclusie</h3>
+        <p th:each="line : ${hero.lines}" th:text="${line}">-</p>
+    </div>
+</section>
+
+<!--/* Opens the goal dialog: from the hero button, from "Doeltijd instellen" (which opens the change form of that goal and puts
+       the focus in its finish-time field) and after a refused form (a flash error), so typed values are not lost. */-->
+<script th:fragment="goalDialogScript">
+(function () {
+    var d = document.getElementById('goal-dialog');
+    if (!d) return;
+    function open(editId) {
+        if (!d.open) { if (d.showModal) d.showModal(); else d.setAttribute('open', ''); }
+        if (editId) {
+            var det = document.getElementById('goal-edit-' + editId);
+            if (det) { det.open = true; var t = document.getElementById('e-target-' + editId); if (t) t.focus(); }
+        }
+    }
+    document.querySelectorAll('[data-goal-dialog]').forEach(function (b) {
+        b.addEventListener('click', function () { open(b.getAttribute('data-goal-edit')); });
+    });
+    var close = d.querySelector('[data-dialog-close]');
+    if (close) close.addEventListener('click', function () { d.close ? d.close() : d.removeAttribute('open'); });
+    d.addEventListener('click', function (e) { if (e.target === d && d.close) d.close(); });
+    if (location.hash === '#doel' && document.querySelector('.flash-error')) open();
+})();
+</script>
+
+</body>
+</html>

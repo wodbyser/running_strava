@@ -9,7 +9,10 @@ import com.running.race.RaceGoal
 import com.running.strava.analysis.Format
 import java.time.LocalDate
 import java.util.Locale
+import java.time.temporal.ChronoUnit
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
 data class PrepGoalView(
@@ -33,7 +36,7 @@ data class PrepGoalView(
 
 data class PrepTileView(val label: String, val value: String, val sub: String, val css: String, val empty: Boolean)
 
-data class PrepHeroView(val css: String, val headline: String, val sub: String, val facts: List<Pair<String, String>>, val lines: List<String>)
+data class PrepHeroView(val css: String, val headline: String, val sub: String, val facts: List<Pair<String, String>>, val lines: List<String>, val big: HeroBig? = null)
 
 data class PrepEvolutionView(
     val headline: String,
@@ -62,6 +65,9 @@ data class PrepPage(
     val honesty: List<String>,
     val charts: Map<String, Any?>,
     val coverage: List<String>,
+    val goalHasTarget: Boolean = false,
+    val weekCheck: WeekCheckView? = null,
+    val weekHidden: String? = null,
 )
 
 /**
@@ -79,19 +85,18 @@ object PrepPageBuilder {
         val focus = o.focus
         val goal = focus?.goal
         val goals = o.goals.map { row(it, focus?.goal?.id) }
-        val evolutionView = if (goal == null || o.evolution == null) null else evolutionOf(o.evolution, o)
-        val forecast = focus?.forecast ?: goal?.let { g -> o.forecasts.firstOrNull { it.distanceMeters == g.distanceMeters } }
+        val evolutionView = if (goal == null || o.evolution == null) null else evolutionOf(o.evolution, o, goal.targetSeconds != null)
         val raceRows = if (goal == null) emptyList() else comparableRaces(o, goal)
         return PrepPage(
-            hero(o, evolutionView),
+            hero(o),
             goal != null,
             goals,
             focus?.goal?.id,
             goals.map { it.id to it.title },
             evolutionView,
-            if (goal == null) emptyList() else tiles(o, goal, forecast),
+            if (goal == null) emptyList() else tiles(o, goal),
             RaceFmt.levelCss(o.fitness.level),
-            o.fitness.parts.map { PartView(it.title, it.stance.text, RaceFmt.stanceCss(it.stance), it.detail) },
+            o.fitness.parts.map { RacePageBuilder.partView(it) },
             recoveryBlock(o),
             "Herstel en fitheid staan los van elkaar: het eerste verandert in dagen, het tweede in weken. ${RaceText.SAFETY}",
             raceRows,
@@ -100,7 +105,16 @@ object PrepPageBuilder {
             honesty(),
             charts(o, goal),
             coverage(o),
+            goal?.targetSeconds != null,
+            o.raceWeek?.let { RacePageBuilder.weekCheck(it) },
+            weekHidden(o),
         )
+    }
+
+    private fun weekHidden(o: RaceOverview): String? {
+        val focus = o.focus ?: return null
+        if (o.raceWeek != null || focus.past) return null
+        return if (focus.daysToGo > o.windows.weekCheckDays) "Verschijnt in de week voor je wedstrijd (nog ${RaceFmt.days(focus.daysToGo - o.windows.weekCheckDays)} tot het begin ervan)." else null
     }
 
     private fun recoveryBlock(o: RaceOverview): BlockView? = o.recovery?.let { r ->
@@ -128,7 +142,7 @@ object PrepPageBuilder {
             else -> "nog ${RaceFmt.days(g.daysToGo)}"
         }
         val status = when {
-            g.past -> g.matchedRace?.let { "Gelopen: ${RaceFmt.time(it.movingSeconds.toDouble())}" } ?: "Voorbij, geen wedstrijd gevonden op deze datum"
+            g.past -> g.matchedRace?.let { "Gemeten: ${RaceFmt.measured(it)}" } ?: "Voorbij, geen wedstrijd gevonden op deze datum"
             g.feasibility != null -> g.feasibility.band.text
             event.targetSeconds == null -> "Geen doeltijd ingevuld"
             else -> "Nog geen voorspelling om mee te vergelijken"
@@ -164,13 +178,13 @@ object PrepPageBuilder {
 
     private fun customKm(m: Double): String = "%.2f".format(Locale.ROOT, m / 1000).trimEnd('0').trimEnd('.')
 
-    private fun hero(o: RaceOverview, evolution: PrepEvolutionView?): PrepHeroView {
+    private fun hero(o: RaceOverview): PrepHeroView {
         val focus = o.focus
         if (focus == null) {
             return PrepHeroView(
                 "tone-neutral",
                 "Nog geen doelwedstrijd",
-                "Kies hieronder een wedstrijd om te volgen. De app zet dan je voorspelling, je doel, je training, je belasting en je herstel naast elkaar.",
+                "Voeg een wedstrijd toe om te volgen. De app zet dan je voorspelling, je doel, je training, je belasting en je herstel naast elkaar.",
                 emptyList(), emptyList(),
             )
         }
@@ -181,35 +195,26 @@ object PrepPageBuilder {
             focus.daysToGo == 0L -> "$title, vandaag"
             else -> "$title, nog ${RaceFmt.days(focus.daysToGo)}"
         }
-        val forecast = focus.forecast ?: o.forecasts.firstOrNull { it.distanceMeters == goal.distanceMeters }
-        val prediction = forecast?.prediction
+        val big = RacePageBuilder.heroBig(o)
         val sub = when {
-            focus.past -> focus.matchedRace?.let { race ->
-                "Gelopen in ${RaceFmt.time(race.movingSeconds.toDouble())} (${RaceFmt.pace(race.movingSeconds.toDouble() / (race.distanceMeters / 1000))} per km)."
-            } ?: "Deze wedstrijd is voorbij; er staat geen gemarkeerde wedstrijd op die datum in je gegevens."
-            prediction == null -> "Voor deze afstand zijn er nog te weinig ankers voor een voorspelling. Je doel en je training staan er wel."
-            else -> "Je huidige voorspelling is ${RaceFmt.time(prediction.seconds)}" +
-                (if (forecast.rangeLowSeconds != null && forecast.rangeHighSeconds != null) " (bandbreedte ${RaceFmt.time(forecast.rangeLowSeconds)} tot ${RaceFmt.time(forecast.rangeHighSeconds)})" else "") + "."
+            big != null -> ""
+            focus.past -> "Deze wedstrijd is voorbij; er staat geen gemarkeerde wedstrijd op die datum in je gegevens."
+            else -> "Voor deze afstand zijn er nog te weinig ankers voor een voorspelling. Je doel en je training staan er wel."
         }
-        val facts = ArrayList<Pair<String, String>>()
-        facts += "Afstand" to RaceFmt.distanceLabel(goal.distanceMeters)
-        facts += "Datum" to PerfDates.dayLong(goal.date)
-        facts += "Doel" to (goal.targetSeconds?.let { RaceFmt.time(it.toDouble()) } ?: "geen doeltijd")
-        goal.targetPaceSecondsPerKm?.let { facts += "Doeltempo" to "${RaceFmt.pace(it)} per km" }
-        prediction?.let { facts += "Voorspelling" to RaceFmt.time(it.seconds) }
 
         val lines = ArrayList<String>()
         if (focus.past) {
             focus.matchedRace?.let { race ->
+                if (RaceFmt.differsFromAnnounced(race.distanceMeters, goal.distanceMeters)) {
+                    lines += "Aangekondigd was ${RaceFmt.distanceLabel(goal.distanceMeters)}; het gemeten parcours was ${if (race.distanceMeters < goal.distanceMeters) "korter" else "langer"}, " +
+                        "dus dit is geen officiële uitslag over ${RaceFmt.distanceLabel(goal.distanceMeters)}."
+                }
                 val predicted = o.outcomes.firstOrNull { it.race.id == race.id }?.predictedSeconds
-                lines += if (predicted == null) "Voor deze wedstrijd bestond er geen voorspelling van vóór de dag."
-                else "Voorspeld vóór de wedstrijd: ${RaceFmt.time(RacePredictorRound.round(predicted))}, gelopen: " +
-                    "${RaceFmt.time(race.movingSeconds.toDouble())} (${RaceFmt.pct((race.movingSeconds - predicted) / predicted * 100)})."
+                if (predicted == null) lines += "Voor deze wedstrijd bestond er geen voorspelling van vóór de dag."
             }
         } else {
-            lines += RacePageBuilder.feasibilityLines(focus.feasibility, goal.targetSeconds)
+            lines += RacePageBuilder.feasibilityLines(focus.feasibility, goal.targetSeconds, includeMissingTarget = big == null)
         }
-        evolution?.let { view -> (view.changeText ?: view.lines.firstOrNull())?.let { lines += it } }
         return PrepHeroView(
             when {
                 focus.past -> "tone-neutral"
@@ -217,52 +222,21 @@ object PrepPageBuilder {
                 focus.feasibility.band == GoalBand.INSIDE -> "tone-neutral"
                 else -> "tone-uncertain"
             },
-            head, sub, facts, lines,
+            head, sub, emptyList(), lines, big,
         )
     }
 
-    private fun tiles(o: RaceOverview, goal: RaceGoal, forecast: DistanceForecast?): List<PrepTileView> {
-        val prediction = forecast?.prediction
+    private fun tiles(o: RaceOverview, goal: RaceGoal): List<PrepTileView> {
         val tiles = ArrayList<PrepTileView>()
-        tiles += if (prediction == null) {
-            PrepTileView("Voorspelling nu", PerformanceText.NO_MEASUREMENT, "Te weinig ankers voor een voorspelling", "tone-none", true)
-        } else {
-            PrepTileView(
-                "Voorspelling nu", RaceFmt.time(prediction.seconds),
-                if (forecast.rangeLowSeconds != null && forecast.rangeHighSeconds != null) {
-                    "Bandbreedte ${RaceFmt.time(forecast.rangeLowSeconds)} tot ${RaceFmt.time(forecast.rangeHighSeconds)}"
-                } else {
-                    "Zonder bandbreedte: te weinig ankers voor een spreiding"
-                },
-                "tone-none", false,
-            )
-        }
-        val targetSeconds = goal.targetSeconds
-        tiles += if (targetSeconds == null) {
-            PrepTileView("Je doel", NO_GOAL, "Vul een doeltijd in om je doel tegenover de voorspelling te zien", "tone-none", true)
-        } else {
-            PrepTileView("Je doel", RaceFmt.time(targetSeconds.toDouble()), "${RaceFmt.pace(goal.targetPaceSecondsPerKm)} per km", "tone-none", false)
-        }
         val feas = o.focus?.takeIf { it.goal.id == goal.id }?.feasibility
-        tiles += if (feas == null) {
-            PrepTileView("Doel tegenover voorspelling", NO_GOAL, "Vul een doeltijd in en zorg voor een voorspelling", "tone-none", true)
-        } else {
-            PrepTileView(
+        if (feas != null) {
+            tiles += PrepTileView(
                 "Doel tegenover voorspelling",
                 if (feas.needPct < 0) "${RaceFmt.d1(abs(feas.needPct))} % sneller nodig" else "${RaceFmt.d1(abs(feas.needPct))} % ruimte",
                 feas.band.text + (feas.gapPct?.let { " (${RaceFmt.pct(it)} tegenover de rand)" } ?: ""),
                 if (feas.band == GoalBand.INSIDE) "tone-good" else "tone-uncertain", false,
             )
         }
-        tiles += PrepTileView(
-            "Tot de start",
-            when {
-                o.focus?.past == true -> "voorbij"
-                o.focus?.daysToGo == 0L -> "vandaag"
-                else -> RaceFmt.days(o.focus?.daysToGo ?: 0)
-            },
-            PerfDates.dayLong(goal.date), "tone-none", false,
-        )
         tiles += if (o.loadPct == null) {
             PrepTileView("Belasting laatste 7 dagen", PerformanceText.NO_MEASUREMENT, "Te weinig dagen met hartslag om te vergelijken", "tone-none", true)
         } else {
@@ -284,7 +258,7 @@ object PrepPageBuilder {
         return tiles
     }
 
-    private fun evolutionOf(e: GoalEvolution, o: RaceOverview): PrepEvolutionView {
+    private fun evolutionOf(e: GoalEvolution, o: RaceOverview, hasTarget: Boolean): PrepEvolutionView {
         val label = RaceFmt.distanceLabel(e.distanceMeters)
         val frozenCount = e.frozen.size
         val weeklyCount = e.weekly.size
@@ -308,8 +282,14 @@ object PrepPageBuilder {
                 }
                 val from = pointDate(e, e.firstDate!!)
                 val till = pointDate(e, e.lastDate!!)
-                "Van ${RaceFmt.time(e.firstSeconds!!)} ($from) naar ${RaceFmt.time(e.lastSeconds!!)} ($till): " +
-                    "${RaceFmt.d1(abs(e.changePct ?: 0.0))} % $direction in ${weeksText(e.weeks ?: 0.0)}."
+                val firstShown = RacePredictorRound.round(e.firstSeconds!!)
+                val lastShown = RacePredictorRound.round(e.lastSeconds!!)
+                if (e.verdict == EvolutionVerdict.STABLE && firstShown == lastShown) {
+                    "Gelijk gebleven op ${RaceFmt.time(lastShown)} sinds $from (${weeksText(e.weeks ?: 0.0)})."
+                } else {
+                    "Van ${RaceFmt.time(firstShown)} ($from) naar ${RaceFmt.time(lastShown)} ($till): " +
+                        "${RaceFmt.d1(abs(e.changePct ?: 0.0))} % $direction in ${weeksText(e.weeks ?: 0.0)}."
+                }
             }
             else -> null
         }
@@ -351,7 +331,7 @@ object PrepPageBuilder {
             lines += "De stippen zijn de voorspellingen die de app al elke dag vastlegde; die reeks is nog te kort om de richting te bepalen."
         }
         if (e.hasLine || e.hasFrozen) {
-            lines += "In de grafiek is omhoog sneller. De horizontale lijn is je doeltempo."
+            lines += if (hasTarget) "In de grafiek is omhoog sneller. De streepjeslijn is je doeltempo." else "In de grafiek is omhoog sneller."
         }
         return PrepEvolutionView(headline, lines, changeText, sourceText, goalSetText, e.hasLine || e.hasFrozen)
     }
@@ -372,9 +352,9 @@ object PrepPageBuilder {
             .map { outcome ->
                 val error = outcome.errorPct
                 OutcomeRowView(
-                    outcome.race.id, PerfDates.day(outcome.race.date), outcome.race.name, RaceFmt.km(outcome.race.distanceMeters),
+                    outcome.race.id, PerfDates.day(outcome.race.date), outcome.race.name, RaceFmt.kmMeasured(outcome.race.distanceMeters),
                     outcome.predictedSeconds?.let { p -> RaceFmt.time(RacePredictorRound.round(p)) } ?: PerformanceText.NO_MEASUREMENT, RaceFmt.time(outcome.actualSeconds),
-                    error?.let { v -> RaceFmt.pct(v) } ?: PerformanceText.NO_MEASUREMENT, if (error == null) "" else if (error < 0) "tone-good" else "tone-uncertain",
+                    RaceFmt.diff(error), if (error == null) "" else if (error < 0) "tone-good" else "tone-uncertain",
                     if (outcome.predictedSeconds == null) "geen voorspelling vóór deze wedstrijd" else null,
                 )
             }
@@ -389,11 +369,7 @@ object PrepPageBuilder {
     private fun accuracyLines(o: RaceOverview): List<String> {
         val acc = o.accuracy
         val out = ArrayList<String>()
-        out += if (acc.enough) {
-            "Op ${acc.n} eigen wedstrijden zat de voorspelling gemiddeld ${RaceFmt.pct(acc.medianErrorPct)} af (mediaan; plus = je liep trager dan voorspeld)."
-        } else {
-            "Nog te weinig wedstrijden om te meten hoe goed de voorspelling voor jou klopt (n = ${acc.n}, minstens ${acc.needed} nodig)."
-        }
+        out += RaceText.recomputedHeadline(acc)
         out += RaceText.loggedLine(o.loggedSummary)
         return out
     }
@@ -406,9 +382,14 @@ object PrepPageBuilder {
     )
 
     private fun charts(o: RaceOverview, goal: RaceGoal?): Map<String, Any?> {
-        val evo = o.evolution ?: return emptyMap()
-        if (goal == null) return emptyMap()
-        val dates = (evo.weekly.map { it.date } + evo.frozen.map { it.date }).distinct().sorted()
+        val week = o.raceWeek?.days?.map { mapOf("date" to it.date.toString(), "withData" to it.withData, "deviating" to it.deviating) }.orEmpty()
+        val evo = o.evolution ?: return mapOf("week" to week)
+        if (goal == null) return mapOf("week" to week)
+        val points = (evo.weekly.map { it.date } + evo.frozen.map { it.date }).distinct().sorted()
+        if (points.isEmpty()) return mapOf("week" to week)
+        val first = points.first()
+        val days = ChronoUnit.DAYS.between(first, points.last()).toInt() + 1
+        val dates = (0 until days).map { first.plusDays(it.toLong()) }
         val index = dates.withIndex().associate { it.value to it.index }
         val perKm = evo.distanceMeters / 1000
         val line = arrayOfNulls<Double>(dates.size)
@@ -417,16 +398,25 @@ object PrepPageBuilder {
         evo.frozen.forEach { point -> index[point.date]?.let { dots[it] = point.seconds / perKm } }
         val goalPace = goal.targetPaceSecondsPerKm
         val all = line.filterNotNull() + dots.filterNotNull() + listOfNotNull(goalPace)
+        val step = paceStep((all.maxOrNull() ?: 0.0) - (all.minOrNull() ?: 0.0))
+        val min = floor(((all.minOrNull() ?: 0.0) - step / 2) / step) * step
+        val max = ceil(((all.maxOrNull() ?: 0.0) + step / 2) / step) * step
         return mapOf(
             "labels" to dates.map { it.toString() },
             "predicted" to line.toList(),
             "frozen" to dots.toList(),
             "goal" to goalPace,
-            "min" to ((all.minOrNull() ?: 0.0) - 15.0),
-            "max" to ((all.maxOrNull() ?: 0.0) + 15.0),
+            "min" to min,
+            "max" to max,
+            "step" to step,
             "distance" to RaceFmt.distanceLabel(evo.distanceMeters),
+            "week" to week,
         )
     }
+
+    /** A round tick step (seconds per km) that gives about four to seven ticks. */
+    private fun paceStep(range: Double): Double =
+        listOf(2.0, 5.0, 10.0, 15.0, 30.0, 60.0).firstOrNull { range / it <= 6 } ?: 120.0
 
     private fun coverage(o: RaceOverview): List<String> = listOf(
         "${o.runCount} runs bekeken, waarvan ${o.raceCount} gemarkeerd als wedstrijd op Strava.",

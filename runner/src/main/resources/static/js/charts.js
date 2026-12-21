@@ -156,6 +156,31 @@
                 ctx.restore();
             });
 
+            // Optional race names next to the flags; a label that would overlap the previous one is left out.
+            if (spec.raceLabels) {
+                var lastRight = -Infinity;
+                ctx.save();
+                ctx.font = '600 11px system-ui, sans-serif';
+                ctx.fillStyle = RC.css('--ink', '#15202b');
+                ctx.textBaseline = 'top';
+                var sorted = (spec.raceMarks || []).slice().sort(function (a, b) { return a.position - b.position; });
+                sorted.forEach(function (m, mi) {
+                    var px = x.getPixelForValue(m.position);
+                    var nextPx = mi + 1 < sorted.length ? x.getPixelForValue(sorted[mi + 1].position) : Infinity;
+                    if (px < area.left - 2 || px > area.right + 2) return;
+                    var text = String(m.label || '').replace(/:\s*\d.*$/, '');
+                    var w = ctx.measureText(text).width;
+                    var left = px + 12;
+                    if (left + w > area.right) { left = px - 6 - w; ctx.textAlign = 'left'; }
+                    if (left < lastRight + 6 || left < area.left || left + w > nextPx - 4) return;
+                    ctx.textAlign = 'left';
+                    ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.strokeStyle = RC.css('--surface', '#ffffff'); ctx.strokeText(text, left, area.top + 1);
+                    ctx.fillText(text, left, area.top + 1);
+                    lastRight = left + w;
+                });
+                ctx.restore();
+            }
+
             // Pain logs: a dot at the foot of the axis, darker with more pain.
             (spec.painMarks || []).forEach(function (m) {
                 var px = x.getPixelForValue(m.position);
@@ -409,8 +434,10 @@
     }
 
     function xTick(spec, value, index) {
-        var iso = spec.dates[index];
-        if (!iso) return spec.labels[index];
+        // On a category axis the tick value is the position in the labels; the tick index is only its place among the ticks.
+        var at = typeof value === 'number' && spec.dates[value] ? value : index;
+        var iso = spec.dates[at];
+        if (!iso) return spec.labels[at];
         if (spec.grain === 'month') return RC.monthYear(String(iso).slice(0, 7) + '-01');
         return RC.shortDate(iso);
     }
@@ -655,7 +682,18 @@
                         autoSkip: true, maxTicksLimit: narrow ? 6 : (spec.maxTicks || 12), maxRotation: 0,
                         callback: function (v, i2) { return xTick(spec, v, i2); }
                     },
-                    title: spec.xTitle ? RC.axisTitle(spec.xTitle, spec.xShort) : undefined
+                    title: spec.xTitle ? RC.axisTitle(spec.xTitle, spec.xShort) : undefined,
+                    // Optional: the last date of the series always gets a label, so the axis visibly reaches today.
+                    afterUpdate: spec.xLastTick ? function (scale) {
+                        var ticks = scale.ticks;
+                        if (!ticks || !ticks.length) return;
+                        var last = ticks[ticks.length - 1].value;
+                        var end = (spec.labels || []).length - 1;
+                        if (last === end) return;
+                        var step = ticks.length > 1 ? ticks[1].value - ticks[0].value : 0;
+                        if (step && end - last < step * 0.6) ticks.pop();
+                        ticks.push({ value: end, label: xTick(spec, end, ticks.length) });
+                    } : undefined
                 },
                 y: {
                     stacked: !!spec.stacked,
@@ -716,6 +754,7 @@
                         if (evt.native && evt.native.target) evt.native.target.style.cursor = els && els.length ? 'pointer' : 'default';
                     },
                     scales: scales,
+                    layout: spec.xLastTick ? { padding: { right: 22 } } : undefined,
                     plugins: {
                         legend: {
                             display: spec.legend !== false && datasets.length > 1,

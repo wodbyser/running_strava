@@ -51,7 +51,7 @@ object RaceGoalCardBuilder {
             else -> "nog ${RaceFmt.days(g.daysToGo)}"
         }
         val status = when {
-            g.past -> g.matchedRace?.let { "Gelopen: ${RaceFmt.time(it.movingSeconds.toDouble())}" }
+            g.past -> g.matchedRace?.let { "Gemeten: ${RaceFmt.measured(it)}" }
                 ?: "Voorbij, geen wedstrijd gevonden op deze datum"
             g.feasibility != null -> g.feasibility.band.text
             event.targetSeconds == null -> "Geen doeltijd ingevuld"

@@ -1,0 +1,119 @@
+/* Race pages (Voorbereiding, Voorspelling en pacing, Terugblik). Everything is scoped to .race-page or to the elements
+   only these pages use, so no other page changes. Tokens come from app.css, light and dark. */
+
+.race-page {
+    /* One scale for the pages: spacing in steps of 0.5 rem, three text sizes below the card title. */
+    --race-gap: var(--sp-4);
+    --race-text-sm: 0.9375rem;
+    --race-text-xs: 0.875rem;
+}
+
+/* Small text: 14 px at least, in the darker grey (>= 4.5:1 in light and dark). */
+.race-page .note-xs,
+.race-page .legend,
+.race-page .stat .stat-sub,
+.race-page .field-hint,
+.race-page .disclaimer,
+.race-page .no-measure { font-size: var(--race-text-xs); color: var(--ink-2); }
+.race-page .note { color: var(--ink-2); font-size: var(--race-text-sm); }
+.race-page .pill { font-size: var(--race-text-xs); padding: 0.15rem 0.6rem; }
+.race-page .stat .label { font-size: var(--race-text-xs); }
+.race-page .stat-empty .value { color: var(--ink-2); }
+.race-page .tabs a, .race-page .toc a { color: var(--ink-2); }
+.race-page .tabs a.is-active, .race-page .tabs a[aria-current="page"] { color: var(--ink); }
+
+/* Fewer frames in frames: rows inside a card are lists with a thin edge, not boxes. */
+.race-page .inset { background: none; padding: 0; }
+.race-page .type-list { gap: var(--sp-4); }
+.race-page .type-row { border: 0; border-left: 4px solid var(--tone-line, var(--line-strong)); border-radius: 0; background: none; padding: var(--sp-1) 0 var(--sp-1) var(--sp-4); }
+.race-page .callout { background: none; }
+.race-page .card + .card { margin-top: var(--race-gap); }
+.race-page details.explain, .race-page details.more { margin-top: var(--sp-3); }
+.race-page details > summary { min-height: 44px; display: flex; align-items: center; }
+.race-page details.race-row > summary { display: grid; grid-template-columns: 6.5em minmax(0, 1fr) auto auto; }
+@media (max-width: 640px) { .race-page details.race-row > summary { grid-template-columns: minmax(0, 1fr); align-items: start; } .race-page details.race-row > summary .pill { justify-self: start; } }
+
+/* Subpage tabs are an underlined row; the jump list on the page is a row of small chips with its own label. */
+.race-toc { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; position: static; border-bottom: 0; margin: 0 0 var(--sp-4); padding: 0; overflow: visible; -webkit-mask-image: none; mask-image: none; background: none; }
+.race-toc .toc-label { font-size: var(--race-text-xs, 0.875rem); font-weight: 600; color: var(--ink-2); margin-right: var(--sp-1); }
+.race-toc a { font-size: var(--race-text-xs, 0.875rem); min-height: 36px; padding: 0 0.85rem; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--ink-2); font-weight: 500; }
+.race-toc a::after { display: none; }
+.race-toc a:hover { border-color: var(--accent); color: var(--ink); }
+.race-toc a:focus-visible { outline: none; box-shadow: var(--focus); }
+@media (max-width: 640px) {
+    .race-toc { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+    .race-toc .toc-label { flex: none; }
+    .race-toc a { flex: none; }
+}
+
+/* ---------- Hero ---------- */
+.race-hero-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2) var(--sp-4); margin-bottom: var(--sp-3); }
+.race-hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); margin-bottom: var(--sp-4); }
+.goal-pick { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.goal-pick label { font-size: var(--race-text-xs); font-weight: 600; color: var(--ink-2); }
+.goal-pick select { min-height: 40px; max-width: 100%; }
+.race-big { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-4) var(--sp-6); align-items: end; margin: var(--sp-2) 0 var(--sp-3); }
+.race-big-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.race-big-label { font-size: var(--race-text-sm); font-weight: 600; color: var(--ink-2); }
+.race-big-value { font-family: var(--font-display); font-weight: 700; font-size: clamp(3rem, 2.2rem + 4vw, 5rem); line-height: 1; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; color: var(--ink); }
+.race-big-sub { font-size: var(--race-text-sm); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.race-big-side { display: grid; gap: var(--sp-3) var(--sp-5); grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); margin: 0; }
+.race-big-side dt { font-size: var(--race-text-xs); font-weight: 600; color: var(--ink-2); }
+.race-big-side dd { margin: 0; font-family: var(--font-display); font-size: var(--fs-lg); font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); align-items: center; }
+.race-big-side dd span { min-width: 0; }
+.race-big-side dd .btn { font-family: var(--font-body); }
+@media (max-width: 760px) {
+    .race-big { grid-template-columns: 1fr; }
+}
+.race-note { margin: var(--sp-2) 0 0; max-width: 75ch; font-size: var(--race-text-sm); color: var(--ink-2); }
+.race-note--warning { padding: var(--sp-2) var(--sp-3); border-left: 3px solid var(--est-line); color: var(--ink); }
+.race-note--warning::before { content: "Let op: "; font-weight: 700; }
+.stat-note { color: var(--ink-2); }
+.race-conclusion { font-size: var(--fs-md); color: var(--ink); max-width: 75ch; margin: 0; }
+.race-conclusion strong { font-weight: 700; }
+
+/* ---------- Goal dialog ---------- */
+dialog.goal-dialog { margin: auto; width: min(860px, calc(100vw - 1.5rem)); max-height: calc(100vh - 1.5rem); padding: 0; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface); color: var(--ink); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35); }
+dialog.goal-dialog::backdrop { background: rgba(10, 18, 24, 0.6); }
+.goal-dialog-body { padding: var(--sp-5); overflow-y: auto; max-height: calc(100vh - 1.5rem); }
+.goal-dialog .inline-form { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: flex-end; }
+.goal-dialog .table-wrap { margin: 0; }
+@media (max-width: 640px) { .goal-dialog-body { padding: var(--sp-4); } }
+
+/* ---------- Pace plan ---------- */
+.plan-keys { display: flex; flex-wrap: wrap; gap: var(--sp-3) var(--sp-6); margin: var(--sp-3) 0 0; }
+.plan-key { display: flex; flex-direction: column; gap: 2px; }
+.plan-key-label { font-size: var(--race-text-sm); font-weight: 600; color: var(--ink-2); }
+.plan-key-value { font-family: var(--font-display); font-size: var(--fs-2xl); font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.race-switch { display: inline-flex; }
+.race-switch button { min-height: 40px; padding: 0 var(--sp-4); border: 0; background: transparent; color: var(--ink-2); font: 600 var(--race-text-sm) var(--font-body); cursor: pointer; border-radius: var(--radius-sm); }
+.race-switch button:hover { color: var(--ink); background: var(--hover-tint); }
+.race-switch button[aria-pressed="true"] { background: var(--accent-soft); color: var(--ink); box-shadow: inset 0 0 0 1px var(--accent-line); }
+.race-switch button:focus-visible { outline: none; box-shadow: var(--focus); }
+
+/* ---------- Tables ---------- */
+.race-page table { font-variant-numeric: tabular-nums; }
+.race-page th.num, .race-page td.num { text-align: right; white-space: nowrap; }
+.race-page table caption { text-align: left; }
+@media (max-width: 640px) {
+    .race-page .table-stack tbody tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .race-page .table-stack td.stack-meta { grid-column: 1 / -1; color: var(--ink-2); }
+    .race-page .table-stack td[data-label]::before { font-size: var(--race-text-xs); color: var(--ink-2); }
+    .race-page .table-stack td.num { align-items: flex-start; }
+    .race-page .table-stack { margin: 0; }
+}
+
+/* ---------- Error / empty states ---------- */
+.race-state { text-align: left; }
+.race-state p { max-width: 60ch; color: var(--ink-2); }
+.race-state .actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-3); }
+
+/* ---------- Prediction tiles ---------- */
+.race-page .stat .tile-more { order: 3; margin-top: var(--sp-1); }
+.race-page .stat .tile-more > summary { min-height: 36px; font-size: var(--race-text-xs); color: var(--accent); font-weight: 600; cursor: pointer; }
+.race-page .stat .tile-more .stat-sub { display: block; margin-top: var(--sp-1); }
+.race-page [data-variant-table] table { max-width: 36rem; }
+
+@media (max-width: 640px) {
+    .race-page .stat-grid { grid-template-columns: 1fr; }
+}
