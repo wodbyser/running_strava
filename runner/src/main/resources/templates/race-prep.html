@@ -41,11 +41,11 @@
             <h2 id="h-evolutie">Evolutie naar je doel</h2>
         </div>
         <th:block th:if="${p.evolution != null}">
-            <p class="race-conclusion"><strong th:text="${p.evolution.headline}">Je voorspelling werd sneller</strong><span th:if="${p.evolution.changeText != null}" th:text="' ' + ${p.evolution.changeText}"></span></p>
+            <p class="race-conclusion"><strong th:text="${p.evolution.headline} + (${p.evolution.changeText != null} ? '.' : '')">Je voorspelling werd sneller</strong><span th:if="${p.evolution.changeText != null}" th:text="' ' + ${p.evolution.changeText}"></span></p>
             <div class="chart-box chart-box--tall mt-2" th:if="${p.evolution.hasChart}">
                 <canvas id="cEvolution" role="img" aria-label="Voorspeld tempo voor de doelafstand door de tijd, met je doel als horizontale lijn en de dagelijks vastgelegde voorspellingen als stippen"></canvas>
             </div>
-            <p class="legend" th:if="${p.evolution.hasChart}"><span>Lijn: wekelijkse voorspelling</span><span>Stippen: dagelijks vastgelegd</span><span th:if="${p.goalHasTarget}">Streepjeslijn: je doeltempo</span><span>Vlaggetje: een wedstrijd</span><span>Omhoog is sneller</span></p>
+            <p class="legend" th:if="${p.evolution.hasChart}"><span>Vlaggetje: een wedstrijd</span><span>Omhoog is sneller</span></p>
             <details class="explain mt-2">
                 <summary>Meer uitleg</summary>
                 <div>

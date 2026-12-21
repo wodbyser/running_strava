@@ -30,6 +30,8 @@
 .race-page .card + .card { margin-top: var(--race-gap); }
 .race-page details.explain, .race-page details.more { margin-top: var(--sp-3); }
 .race-page details > summary { min-height: 44px; display: flex; align-items: center; }
+.race-page details.race-row > summary { display: grid; grid-template-columns: 6.5em minmax(0, 1fr) auto auto; }
+@media (max-width: 640px) { .race-page details.race-row > summary { grid-template-columns: minmax(0, 1fr); align-items: start; } .race-page details.race-row > summary .pill { justify-self: start; } }
 
 /* Subpage tabs are an underlined row; the jump list on the page is a row of small chips with its own label. */
 .race-toc { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; position: static; border-bottom: 0; margin: 0 0 var(--sp-4); padding: 0; overflow: visible; -webkit-mask-image: none; mask-image: none; background: none; }

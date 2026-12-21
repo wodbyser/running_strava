@@ -75,7 +75,7 @@
         <p class="lead">Elke maandag opnieuw berekend, met alleen wat er toen al bekend was. Omhoog is sneller. De stippen zijn je gelopen wedstrijden, op hun eigen gemiddelde tempo.</p>
         <p class="note" th:if="${!p.charts['hasWeekly']}">Nog geen voorspellingen om te tonen: daarvoor zijn er te weinig ankers in de gekozen periode.</p>
         <div class="chart-box chart-box--tall" th:if="${p.charts['hasWeekly']}"><canvas id="cWeekly" role="img" aria-label="Voorspeld tempo per week voor 5 km, 10 km, halve marathon en marathon met je wedstrijden als stippen"></canvas></div>
-        <p class="legend" th:if="${p.charts['hasWeekly']}"><span>Lijnen: voorspeld tempo per afstand</span><span>Stippen: gelopen wedstrijden (klik om te openen)</span><span>Lijn onderbroken: te weinig ankers in die week</span></p>
+        <p class="legend" th:if="${p.charts['hasWeekly']}"><span>Stippen: gelopen wedstrijden (klik om te openen)</span><span>Lijn onderbroken: te weinig ankers in die week</span></p>
 
         <h3 class="mt-2">Hoe goed klopte dit bij jouw wedstrijden?</h3>
         <p class="lead" th:text="${p.accuracyLines[0]}">-</p>
@@ -137,7 +137,7 @@
                 </div>
             </div>
             <div class="chart-box mt-2"><canvas id="cPlan" role="img" aria-label="Tempo per stuk voor het gelijkmatige plan en het plan met rustige start; omhoog is sneller"></canvas></div>
-            <p class="legend"><span>Doorgetrokken lijn: gelijkmatig</span><span>Streepjeslijn met driehoekjes: rustige start</span><span>Omhoog is sneller</span></p>
+            <p class="legend"><span>Omhoog is sneller</span></p>
 
             <div class="seg race-switch mt-2" role="group" aria-label="Welk schema toon je in de tabel?">
                 <button type="button" data-variant="even" aria-pressed="true">Gelijkmatig</button>
