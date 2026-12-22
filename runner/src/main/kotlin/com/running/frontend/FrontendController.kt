@@ -155,17 +155,17 @@ class FrontendController(
 
         if (allRuns.isEmpty()) return "dashboard"
 
-        // One snapshot for the day, the week and the status tiles: the dashboard never runs the load analysis twice.
-        val snapshot = loadService.snapshot()
-        val advice = dailyRecommendationService.advice(snapshot)
+        // One performance report, one snapshot and one basis for the day, the week and the status tiles.
+        val performance = performanceService.report()
+        val snapshot = loadService.snapshot(perf = performance)
+        val basis = dailyRecommendationService.basis(snapshot, performance)
+        val advice = dailyRecommendationService.advice(basis)
         val todayPage = DailyAdvicePageBuilder.build(advice)
         // The week strip has its own arrows: they move the strip, not the whole page (improvement plan 3.1).
         val requestedWeek = week?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-        val week = weeklyPlanningService.plan(snapshot, requestedWeek, 7, WeeklyMode.OPTIMIZE_PLAN, null)
+        val week = weeklyPlanningService.plan(snapshot, basis, requestedWeek, 7, WeeklyMode.OPTIMIZE_PLAN, null)
         val weekLink = "/week?week=${week.startDate}&days=7&mode=${WeeklyMode.OPTIMIZE_PLAN.name}"
         val thisMonday = today.with(java.time.DayOfWeek.MONDAY)
-
-        val performance = performanceService.report()
         val monthly = if (runs.isEmpty()) emptyList() else periodComparisonService.buildMonthlyTrend(runs)
 
         // The last run judge by the same training analysis as its page. Shallow: the card needs only the verdict.

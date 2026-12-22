@@ -53,6 +53,7 @@ class GarminRepositoryImpl(
     private val activityRepo: GarminActivityJpaRepository,
     private val zonesRepo: GarminHrZonesJpaRepository,
     private val rawRepo: GarminRawPayloadJpaRepository,
+    private val dataRevision: com.running.analysis.DataRevision? = null,
 ) : GarminRepository {
 
     private fun prov(source: GarminSource, key: String, syncedAt: Instant) = GarminProvenance(
@@ -74,6 +75,7 @@ class GarminRepositoryImpl(
             GarminHrvEntity(it.calendarDate, it.weeklyAvg, it.lastNightAvg, it.lastNight5MinHigh, it.baselineLowUpper, it.baselineBalancedLow,
                 it.baselineBalancedUpper, it.baselineMarkerValue, it.status, it.feedbackPhrase, prov(it.source, it.calendarDate.toString(), syncedAt))
         })
+        if (records.isNotEmpty()) dataRevision?.bump()
         return records.size
     }
 
@@ -85,6 +87,7 @@ class GarminRepositoryImpl(
                 it.avgHeartRate, it.overallScore, it.overallQualifier, it.garminSleepNeedBaseline, it.garminSleepNeedActual,
                 prov(it.source, it.calendarDate.toString(), syncedAt))
         })
+        if (records.isNotEmpty()) dataRevision?.bump()
         return records.size
     }
 
@@ -93,6 +96,7 @@ class GarminRepositoryImpl(
         restingHrRepo.saveAll(records.map {
             GarminRestingHrEntity(it.calendarDate, it.restingHr, it.minHr, it.maxHr, prov(it.source, it.calendarDate.toString(), syncedAt))
         })
+        if (records.isNotEmpty()) dataRevision?.bump()
         return records.size
     }
 
@@ -101,6 +105,7 @@ class GarminRepositoryImpl(
         bodyBatteryRepo.saveAll(records.map {
             GarminBodyBatteryEntity(it.calendarDate, it.minValue, it.maxValue, it.charged, it.drained, it.latestValue, prov(it.source, it.calendarDate.toString(), syncedAt))
         })
+        if (records.isNotEmpty()) dataRevision?.bump()
         return records.size
     }
 
@@ -114,6 +119,7 @@ class GarminRepositoryImpl(
                 GarminBodyBatterySampleEntity(it.timestampGmtMs, day.calendarDate, it.level, provenance())
             })
         }
+        if (records.isNotEmpty()) dataRevision?.bump()
         return records.sumOf { it.samples.size }
     }
 
@@ -123,6 +129,7 @@ class GarminRepositoryImpl(
             GarminStressEntity(it.calendarDate, it.avgLevel, it.maxLevel, it.restDurationMs, it.lowDurationMs, it.mediumDurationMs, it.highDurationMs,
                 it.activityDurationMs, it.uncategorizedDurationMs, it.totalDurationMs, prov(it.source, it.calendarDate.toString(), syncedAt))
         })
+        if (records.isNotEmpty()) dataRevision?.bump()
         return records.size
     }
 
@@ -131,6 +138,7 @@ class GarminRepositoryImpl(
         stepsRepo.saveAll(records.map {
             GarminStepsEntity(it.calendarDate, it.steps, it.distanceMeters, it.stepGoal, prov(it.source, it.calendarDate.toString(), syncedAt))
         })
+        if (records.isNotEmpty()) dataRevision?.bump()
         return records.size
     }
 
@@ -142,6 +150,7 @@ class GarminRepositoryImpl(
                 it.anaerobicTrainingEffect, it.activityTrainingLoad, it.trainingEffectLabel, it.manufacturer, it.isManual, it.startLatitude,
                 it.startLongitude, prov(it.source, it.activityId.toString(), syncedAt))
         })
+        if (records.isNotEmpty()) dataRevision?.bump()
         return records.size
     }
 
@@ -151,6 +160,7 @@ class GarminRepositoryImpl(
             GarminHrZonesEntity(it.sport, it.trainingMethod, it.restingHr, it.lactateThresholdHr, it.zone1Floor, it.zone2Floor, it.zone3Floor,
                 it.zone4Floor, it.zone5Floor, it.maxHr, prov(it.source, it.sport, syncedAt))
         })
+        if (records.isNotEmpty()) dataRevision?.bump()
         return records.size
     }
 

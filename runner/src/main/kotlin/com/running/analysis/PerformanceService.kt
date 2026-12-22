@@ -201,7 +201,12 @@ class PerformanceService(
     private val overrides: PhysiologyOverrides? = null,
     private val terrain: TerrainSettings? = null,
     private val terrainService: TerrainService? = null,
+    private val dataRevision: DataRevision? = null,
 ) {
+    init {
+        dataRevision?.register { tenant -> evict(tenant) }
+    }
+
     private val log = LoggerFactory.getLogger(javaClass)
 
     /** Terrain-aware analysis is permitted (setting on). Never true without the settings component. */
@@ -209,9 +214,13 @@ class PerformanceService(
 
     private val cache = ConcurrentHashMap<TenantKey<Triple<Long, Int?, String>>, RunAnalysis>()
 
-    /** Forgets everything cached for one tenant (reset, delete). */
-    fun evict(tenant: String) {
+    private data class ReportKey(val today: LocalDate, val zonePref: String?, val windows: PerformanceWindows, val revision: Long)
+    private val reportCache = ConcurrentHashMap<TenantKey<ReportKey>, PerformanceReport>()
+
+    /** Forgets everything cached for one tenant (reset, delete, data change). */
+    fun evict(tenant: String?) {
         cache.keys.removeIf { it.tenant == tenant }
+        reportCache.keys.removeIf { it.tenant == tenant }
     }
     private val config: PerformanceConfig get() = properties.performance.toConfig()
 
@@ -264,7 +273,14 @@ class PerformanceService(
     private fun analyze(a: Activity, laps: List<Lap>, maxHr: Int?): RunAnalysis {
         val classification = classify(a)
         val classificationKey = "${classification.terrain.name}:${classification.technicality.name}:${classification.source.name}:${classification.confirmed}"
-        val key = TenantKey.of(Triple(a.id, maxHr, PerformanceAlgorithm.VERSION + config.hashCode() + terrainSignature(a.id) + classificationKey))
+        val key = TenantKey.of(
+            Triple(
+                a.id,
+                maxHr,
+                PerformanceAlgorithm.VERSION + config.hashCode() + terrainSignature(a.id) + classificationKey +
+                    "|rev=${dataRevision?.current() ?: 0L}",
+            ),
+        )
         cache[key]?.let { return it }
         val result = compute(a, laps, maxHr, classification)
         if (result.hasStream) cache[key] = result
@@ -371,10 +387,17 @@ class PerformanceService(
     }
 
     fun report(zonePref: String? = null, w: PerformanceWindows = PerformanceWindows.DEFAULT): PerformanceReport {
+        val today = today()
+        val revision = dataRevision ?: return computeReport(zonePref, w, today)
+        val key = TenantKey.of(ReportKey(today, zonePref, w, revision.current()))
+        reportCache[key]?.let { return it }
+        return computeReport(zonePref, w, today).also { reportCache[key] = it }
+    }
+
+    private fun computeReport(zonePref: String?, w: PerformanceWindows, today: LocalDate): PerformanceReport {
         val started = System.nanoTime()
         val cfg = config
         val terrainOn = terrainAware()
-        val today = today()
         val runs = eligibleRuns().sortedBy { it.startDate }
         val laps = activityRepository.findLapsForActivities(runs.map { it.id })
         val maxHrChoice = HrZones.resolveMaxHr(runs, garminRepository.findHeartRateZones(), ZonedDateTime.now(clock), overrides?.maxHr())

@@ -25,7 +25,12 @@ import kotlin.math.abs
 @Service
 class BestEffortService(
     private val activityRepository: ActivityRepository,
+    private val dataRevision: DataRevision? = null,
 ) {
+    init {
+        dataRevision?.register { tenant -> evict(tenant) }
+    }
+
     enum class Source { STREAM, STRAVA }
 
     data class Effort(
@@ -59,7 +64,7 @@ class BestEffortService(
     /** One activity's own stream results: the best-effort times and whether a usable stream exists at all. */
     private data class Own(val efforts: Map<Double, Double>, val usable: Boolean)
 
-    private val streamCache = ConcurrentHashMap<TenantKey<Long>, Own>()
+    private val streamCache = ConcurrentHashMap<TenantKey<Pair<Long, Long>>, Own>()
 
     /**
      * Own best-effort times (seconds) per standard distance, from streams; empty map if no usable streams.
@@ -69,7 +74,7 @@ class BestEffortService(
     fun streamEfforts(activityId: Long): Map<Double, Double> = own(activityId).efforts
 
     private fun own(activityId: Long): Own {
-        val key = TenantKey.of(activityId)
+        val key = TenantKey.of(activityId to (dataRevision?.current() ?: 0L))
         streamCache[key]?.let { return it }
         val s = activityRepository.findStreams(activityId)
         val time = s?.time
@@ -138,8 +143,8 @@ class BestEffortService(
         )
     }
 
-    /** Forgets everything cached for one tenant (reset, delete). */
-    fun evict(tenant: String) {
+    /** Forgets everything cached for one tenant (reset, delete, data change). */
+    fun evict(tenant: String?) {
         streamCache.keys.removeIf { it.tenant == tenant }
     }
 }

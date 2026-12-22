@@ -19,7 +19,12 @@ import java.util.concurrent.ConcurrentHashMap
 class ElevationAssessments(
     private val activityRepository: ActivityRepository,
     private val terrain: TerrainSettings,
+    private val dataRevision: DataRevision? = null,
 ) {
+    init {
+        dataRevision?.register { tenant -> evict(tenant) }
+    }
+
     data class Entry(val assessment: ElevationAssessment, val gapDistanceFactor: Double?)
 
     private val cache = ConcurrentHashMap<TenantKey<Triple<Long, Pair<Boolean, String>, String>>, Entry>()
@@ -29,7 +34,7 @@ class ElevationAssessments(
         val classification = TerrainClassifier.resolve(activity)
         // The classification is part of the key, so a manual terrain change invalidates the elevation decision.
         val ground = "${classification.terrain.name}:${classification.technicality.name}"
-        val key = TenantKey.of(Triple(activity.id, ignored to ground, ElevationGate.VERSION))
+        val key = TenantKey.of(Triple(activity.id, ignored to ground, "${ElevationGate.VERSION}|${dataRevision?.current() ?: 0L}"))
         cache[key]?.let { return it }
         val stream = activityRepository.findStreams(activity.id)
         val factor = stream?.let { CleanRun.clean(it, activity.movingTime.toDouble()) }
@@ -42,8 +47,8 @@ class ElevationAssessments(
         return entry
     }
 
-    /** Forgets everything cached for one tenant (reset, delete). */
-    fun evict(tenant: String) {
+    /** Forgets everything cached for one tenant (reset, delete, data change). */
+    fun evict(tenant: String?) {
         cache.keys.removeIf { it.tenant == tenant }
     }
 }

@@ -36,11 +36,14 @@ class DailyRecommendationService(
 
     fun advice(snapshot: LoadSnapshot): DailyAdvice = DailyAdvisor.recommend(input(snapshot))
 
+    /** The advice from a basis that was already assembled, so the dashboard calls [basis] only once. */
+    fun advice(basis: DailyBasis): DailyAdvice = DailyAdvisor.recommend(basis.input)
+
     /** The measured input of today, exactly as the daily advice builds it. The weekly planner starts from this. */
     fun input(snapshot: LoadSnapshot): CoachInput = basis(snapshot).input
 
     /** Input, measured runs and the own plan around today: the weekly planner needs all three, without redoing them. */
-    fun basis(snapshot: LoadSnapshot): DailyBasis {
+    fun basis(snapshot: LoadSnapshot, performance: PerformanceReport? = null): DailyBasis {
         val today = snapshot.today
         val overview = snapshot.overview
         // Without a heart-rate reference the load analysis has no sessions at all, but the runs still exist. Then the
@@ -56,7 +59,7 @@ class DailyRecommendationService(
             .filter { it.kind == PlannedKind.RACE }
         val planToday = weekPlan.firstOrNull { it.date == today }
         val readiness = overview.readiness
-        val race = raceService.advice()
+        val race = raceService.advice(performance)
         val recentPain = painService.recent(today, PainSignal.WINDOW_DAYS)
         val pain = PainSignal.of(recentPain, today)
 

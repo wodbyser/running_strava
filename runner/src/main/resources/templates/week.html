@@ -156,7 +156,10 @@
                                             <option th:each="k : ${kinds}" th:value="${k.name}" th:text="${k.label}"
                                                     th:selected="${d.dateIso == v.scenarioDateIso && k.name == whatIfKind}">Interval</option>
                                         </select>
-                                        <input class="input-sm" type="text" inputmode="decimal" name="km" placeholder="km">
+                                        <label class="whatif-km-field" th:for="'whatif-km-' + ${d.dateIso}">
+                                            <span class="field-label">Afstand (km)</span>
+                                            <input class="input-sm" type="text" inputmode="decimal" name="km" th:id="'whatif-km-' + ${d.dateIso}" placeholder="km">
+                                        </label>
                                         <button class="btn btn-secondary btn-sm" type="submit">Bekijk</button>
                                     </div>
                                 </form>

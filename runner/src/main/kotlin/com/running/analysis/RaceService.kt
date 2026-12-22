@@ -178,18 +178,27 @@ class RaceService(
     private val overrides: PhysiologyOverrides? = null,
     private val terrain: TerrainSettings? = null,
     private val terrainService: TerrainService? = null,
+    private val dataRevision: DataRevision? = null,
 ) {
+    init {
+        dataRevision?.register { tenant -> evict(tenant) }
+    }
+
     private val log = LoggerFactory.getLogger(javaClass)
     private fun terrainBlocked(a: Activity): Boolean {
         val c = terrainService?.classify(a) ?: TerrainClassifier.resolve(a)
         return TerrainGap.blocksGap(c)
     }
     private val config: RaceConfig get() = properties.race.toConfig()
-    private val halvesCache = ConcurrentHashMap<TenantKey<Long>, Halves>()
+    private val halvesCache = ConcurrentHashMap<TenantKey<Pair<Long, Long>>, Halves>()
 
-    /** Forgets everything cached for one tenant (reset, delete). */
-    fun evict(tenant: String) {
+    private data class OverviewKey(val today: LocalDate, val windows: RaceWindows, val focusGoalId: Long?, val revision: Long)
+    private val overviewCache = ConcurrentHashMap<TenantKey<OverviewKey>, RaceOverview>()
+
+    /** Forgets everything cached for one tenant (reset, delete, data change). */
+    fun evict(tenant: String?) {
         halvesCache.keys.removeIf { it.tenant == tenant }
+        overviewCache.keys.removeIf { it.tenant == tenant }
     }
 
     fun today(): LocalDate = LocalDate.now(clock.withZone(ZONE))
@@ -202,8 +211,10 @@ class RaceService(
     )
 
     /** Only found results are cached: a stream that is not downloaded yet may arrive later. */
-    private fun halves(a: Activity): Halves? = halvesCache[TenantKey.of(a.id)]
-        ?: activityRepository.findStreams(a.id)?.let { Pacing.halves(it.time, it.distance) }?.also { halvesCache[TenantKey.of(a.id)] = it }
+    private fun halves(a: Activity): Halves? {
+        val key = TenantKey.of(a.id to (dataRevision?.current() ?: 0L))
+        return halvesCache[key] ?: activityRepository.findStreams(a.id)?.let { Pacing.halves(it.time, it.distance) }?.also { halvesCache[key] = it }
+    }
 
     /**
      * Pacing of completed races. With terrain-aware analysis on, each race also gets an equal-effort reading from its own
@@ -252,10 +263,10 @@ class RaceService(
      * The light version of the race analysis for the daily recommendation: the next goal and the condition verdict, and
      * nothing that needs the full forecast. Uses the same [RaceReadiness.condition] rule as the race page.
      */
-    fun advice(): RaceAdvice {
+    fun advice(performance: PerformanceReport? = null): RaceAdvice {
         val today = today()
         val goal = goalRepository.findAll().filter { !it.date.isBefore(today) }.minByOrNull { it.date }
-        val fit = performanceService.report().fitness
+        val fit = (performance ?: performanceService.report()).fitness
         return RaceAdvice(
             goal,
             goal?.let { ChronoUnit.DAYS.between(today, it.date) },
@@ -266,12 +277,19 @@ class RaceService(
     // ------------------------------------------------------------------ overview
 
     fun overview(w: RaceWindows = RaceWindows.DEFAULT, focusGoalId: Long? = null): RaceOverview {
+        val revision = dataRevision ?: return computeOverview(w, focusGoalId)
+        val key = TenantKey.of(OverviewKey(today(), w, focusGoalId, revision.current()))
+        overviewCache[key]?.let { return it }
+        return computeOverview(w, focusGoalId).also { overviewCache[key] = it }
+    }
+
+    private fun computeOverview(w: RaceWindows, focusGoalId: Long?): RaceOverview {
         val started = System.nanoTime()
         val b = base()
         val cfg = config
         val today = b.today
         val perf = performanceService.report()
-        val snapshot = loadService.snapshot()
+        val snapshot = loadService.snapshot(perf = perf)
         val goals = goalRepository.findAll()
 
         val outcomes = Accuracy.outcomes(b.runs, w.anchorDays, b.maxHr, cfg)

@@ -22,7 +22,10 @@ import java.util.concurrent.ConcurrentHashMap
  * typed. A short cache keeps a page that asks several times from hitting the database each time; a write clears it.
  */
 @Component
-class PhysiologyOverrides(private val repository: PhysiologyRepository) {
+class PhysiologyOverrides(
+    private val repository: PhysiologyRepository,
+    private val dataRevision: DataRevision? = null,
+) {
     private data class Entry(val at: Long, val values: Map<PhysiologyParameter, ManualValue>, val zoneMethod: ZoneMethod?)
 
     private val cache = ConcurrentHashMap<TenantKey<Unit>, Entry>()
@@ -71,17 +74,20 @@ class PhysiologyOverrides(private val repository: PhysiologyRepository) {
         require(Physiology.isValid(parameter, value)) { "value outside the accepted range for $parameter" }
         val saved = repository.save(parameter, value, at)
         evict()
+        dataRevision?.bump()
         return saved
     }
 
     fun reset(parameter: PhysiologyParameter) {
         repository.delete(parameter)
         evict()
+        dataRevision?.bump()
     }
 
     fun saveZoneMethod(method: ZoneMethod?) {
         repository.saveZoneMethod(method)
         evict()
+        dataRevision?.bump()
     }
 
     /** Forgets the cached reads of the current tenant. */

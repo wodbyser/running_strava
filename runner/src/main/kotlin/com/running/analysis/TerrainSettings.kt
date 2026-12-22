@@ -19,7 +19,10 @@ import java.util.concurrent.ConcurrentHashMap
  * and bumps [revision] through [cacheSignature], which is part of every derived-result cache key.
  */
 @Component
-class TerrainSettings(private val repository: AppSettingJpaRepository) {
+class TerrainSettings(
+    private val repository: AppSettingJpaRepository,
+    private val dataRevision: DataRevision? = null,
+) {
     private data class Entry(val at: Long, val enabled: Boolean, val ignored: Set<Long>)
 
     private val cache = ConcurrentHashMap<TenantKey<Unit>, Entry>()
@@ -58,6 +61,7 @@ class TerrainSettings(private val repository: AppSettingJpaRepository) {
             listOf(ENABLED_KEY, UNVALIDATED_ACK_KEY).forEach { if (repository.existsById(it)) repository.deleteById(it) }
         }
         cache.remove(TenantKey.of(Unit))
+        dataRevision?.bump()
     }
 
     fun ignored(activityId: Long): Boolean = runCatching { activityId in read().ignored }.getOrDefault(false)
@@ -69,6 +73,7 @@ class TerrainSettings(private val repository: AppSettingJpaRepository) {
         if (ignore) repository.save(AppSettingEntity(key, "true", Instant.now()))
         else if (repository.existsById(key)) repository.deleteById(key)
         cache.remove(TenantKey.of(Unit))
+        dataRevision?.bump()
     }
 
     /** Part of every cache key of a derived result: a flag or override change makes older entries unreachable. */

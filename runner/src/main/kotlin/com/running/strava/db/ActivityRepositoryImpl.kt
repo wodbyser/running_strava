@@ -52,12 +52,14 @@ class ActivityRepositoryImpl(
     private val lapJpaRepository: LapJpaRepository,
     private val syncStatusJpaRepository: SyncStatusJpaRepository,
     private val mapper: ObjectMapper,
+    private val dataRevision: com.running.analysis.DataRevision? = null,
 ) : ActivityRepository {
 
     override fun save(activity: Activity) {
         val existing = activityJpaRepository.findById(activity.id).orElse(null)
         activityJpaRepository.save(toEntity(activity, existing))
         activity.laps?.let { saveLaps(activity.id, it) }
+        dataRevision?.bump()
     }
 
     override fun saveAll(activities: List<Activity>) {
@@ -66,6 +68,7 @@ class ActivityRepositoryImpl(
         val existing = activityJpaRepository.findAllById(activities.map { it.id }).associateBy { it.id }
         activityJpaRepository.saveAll(activities.map { toEntity(it, existing[it.id]) })
         activities.forEach { activity -> activity.laps?.let { saveLaps(activity.id, it) } }
+        if (activities.isNotEmpty()) dataRevision?.bump()
     }
 
     override fun updateTerrain(
@@ -83,6 +86,7 @@ class ActivityRepositoryImpl(
         entity.terrainConfidence = confidence
         entity.terrainConfirmed = confirmed
         activityJpaRepository.save(entity)
+        dataRevision?.bump()
         return true
     }
 
@@ -99,11 +103,13 @@ class ActivityRepositoryImpl(
             gradeSmooth = toJson(streams.gradeSmooth),
             temp = toJson(streams.temp),
         ))
+        dataRevision?.bump()
     }
 
     override fun saveLaps(activityId: Long, laps: List<Lap>) {
         lapJpaRepository.deleteByActivityId(activityId)
         lapJpaRepository.saveAll(laps.map { toLapEntity(activityId, it) })
+        dataRevision?.bump()
     }
 
     override fun findLaps(activityId: Long): List<Lap> {
@@ -124,7 +130,10 @@ class ActivityRepositoryImpl(
 
     override fun findIdsMissingDetail(): Set<Long> = activityJpaRepository.findIdsMissingDetail().toSet()
 
-    override fun markDetailFetched(activityId: Long, at: ZonedDateTime) = activityJpaRepository.markDetailFetched(activityId, at)
+    override fun markDetailFetched(activityId: Long, at: ZonedDateTime) {
+        activityJpaRepository.markDetailFetched(activityId, at)
+        dataRevision?.bump()
+    }
 
     override fun findStreams(activityId: Long): ActivityStream? {
         return streamJpaRepository.findById(activityId)

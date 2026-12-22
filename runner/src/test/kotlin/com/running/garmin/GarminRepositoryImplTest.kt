@@ -13,13 +13,14 @@ import java.time.Instant
 import java.time.LocalDate
 
 @DataJpaTest(properties = ["spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.H2Dialect"])
-@Import(GarminRepositoryImpl::class, GarminSyncStatusRepositoryImpl::class, JacksonAutoConfiguration::class)
+@Import(GarminRepositoryImpl::class, GarminSyncStatusRepositoryImpl::class, JacksonAutoConfiguration::class, com.running.analysis.DataRevision::class)
 class GarminRepositoryImplTest @Autowired constructor(
     private val repo: GarminRepositoryImpl,
     private val statusRepo: GarminSyncStatusRepositoryImpl,
     private val hrvJpa: GarminHrvJpaRepository,
     private val rawJpa: GarminRawPayloadJpaRepository,
     private val em: EntityManager,
+    private val revision: com.running.analysis.DataRevision,
 ) {
     private val d = LocalDate.parse("2026-10-18")
     private val t1 = Instant.parse("2026-10-25T10:00:00Z")
@@ -94,6 +95,15 @@ class GarminRepositoryImplTest @Autowired constructor(
         repo.replaceBodyBatterySeries(listOf(day(20, 21)), t2)
         em.flush(); em.clear()
         assertEquals(2L, (em.createNativeQuery("select count(*) from garmin_body_battery_sample").singleResult as Number).toLong())
+    }
+
+    @Test
+    fun `a Garmin write bumps the data revision so derived caches are invalidated`() {
+        val before = revision.current()
+        repo.upsertHrv(listOf(hrv(74)), t1)
+        assertEquals(before + 1, revision.current())
+        repo.upsertHeartRateZones(listOf(GarminHeartRateZones("RUNNING", "LT", 52, 182, 120, 151, 164, 171, 186, 196, src())), t1)
+        assertEquals(before + 2, revision.current())
     }
 
     @Test

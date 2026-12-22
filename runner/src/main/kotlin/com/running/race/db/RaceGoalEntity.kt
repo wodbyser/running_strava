@@ -29,11 +29,15 @@ class RaceGoalEntity(
 interface RaceGoalJpaRepository : JpaRepository<RaceGoalEntity, Long>
 
 @Repository
-class RaceGoalRepositoryImpl(private val jpa: RaceGoalJpaRepository) : RaceGoalRepository {
+class RaceGoalRepositoryImpl(
+    private val jpa: RaceGoalJpaRepository,
+    private val dataRevision: com.running.analysis.DataRevision? = null,
+) : RaceGoalRepository {
     override fun findAll(): List<RaceGoal> = jpa.findAll().map { it.toGoal() }.sortedBy { it.date }
 
     override fun save(distanceMeters: Double, date: LocalDate, targetSeconds: Int?, name: String?): RaceGoal =
         jpa.save(RaceGoalEntity(null, distanceMeters, date, targetSeconds, name?.trim()?.takeIf { it.isNotEmpty() }?.take(120), Instant.now())).toGoal()
+            .also { dataRevision?.bump() }
 
     override fun update(id: Long, distanceMeters: Double, date: LocalDate, targetSeconds: Int?, name: String?): RaceGoal? {
         val row = jpa.findById(id).orElse(null) ?: return null
@@ -41,11 +45,14 @@ class RaceGoalRepositoryImpl(private val jpa: RaceGoalJpaRepository) : RaceGoalR
         row.raceDate = date
         row.targetSeconds = targetSeconds
         row.name = name?.trim()?.takeIf { it.isNotEmpty() }?.take(120)
-        return jpa.save(row).toGoal()
+        return jpa.save(row).toGoal().also { dataRevision?.bump() }
     }
 
     override fun delete(id: Long) {
-        if (jpa.existsById(id)) jpa.deleteById(id)
+        if (jpa.existsById(id)) {
+            jpa.deleteById(id)
+            dataRevision?.bump()
+        }
     }
 
     private fun RaceGoalEntity.toGoal() =

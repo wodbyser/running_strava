@@ -1250,7 +1250,7 @@ body.ai-open { overflow: hidden; }
 .help > summary {
     list-style: none; display: inline-flex; align-items: center; justify-content: center;
     width: 19px; height: 19px; border-radius: 50%; border: 1px solid var(--line-strong); background: var(--surface);
-    color: var(--muted); font: 700 11px/1 var(--font-body); cursor: pointer; text-transform: none; letter-spacing: 0;
+    color: var(--muted); font: 700 var(--fs-2xs)/1 var(--font-body); cursor: pointer; text-transform: none; letter-spacing: 0;
     flex: none; position: relative; transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
 }
 /* Invisible 45x45 hit area: the visible dot stays small, the tap target does not. */
@@ -2327,6 +2327,8 @@ form.is-dirty .plan-dirty { display: inline-flex; }
 .wk-detail-form .filter-row { align-items: flex-end; gap: var(--sp-2); }
 .wk-detail-form .filter-row select { flex: 1 1 10rem; min-width: 0; }
 .wk-detail-form .filter-row .input-sm { flex: 0 1 6rem; }
+.wk-detail-form .whatif-km-field { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 5px; }
+.wk-detail-form .whatif-km-field .input-sm { flex: none; width: 6rem; }
 .wk-detail-form .filter-row .btn { flex: none; }
 .wk-detail-form label.note-xs { display: block; }
 .wk-action-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-2); }
@@ -2745,7 +2747,10 @@ html.theme-switching *::after {
     .custom-dates .filter-group, .filter-group > .inline > input, .filter-group > .inline > .date-field { flex: 1 1 0; min-width: 0; }
     .filter-group select, .custom-dates input, .custom-dates .date-field { width: 100%; }
     .date-field input[type="text"] { width: 100%; padding-right: 3.2em; }
-    .date-field .date-pick { width: 44px; }
+    .date-field .date-pick { top: 0; bottom: 0; width: 44px; min-height: 44px; }
+    .profile-panel a { display: flex; align-items: center; min-height: 44px; }
+    .theme-choice button { min-height: 44px; }
+    details.calc-settings > summary { min-height: 44px; }
     .filter-group input[type="number"] { width: auto; }
     .card-head .filter-row { width: 100%; margin-left: 0; }
     :root { --chart-h-sm: 200px; --chart-h-md: 300px; --chart-h-lg: 360px; }
@@ -3009,7 +3014,7 @@ html[data-theme="dark"] .dash-status .tile:hover { box-shadow: 0 2px 8px rgba(0,
     .dash-week-kpis { gap: var(--sp-2) var(--sp-4); }
     .dash-days { gap: 2px; }
     .dash-day { padding: var(--sp-2) 1px; }
-    .dash-day-today { font-size: 0.625rem; letter-spacing: -0.01em; }
+    .dash-day-today { letter-spacing: -0.01em; }
     .dash-week-nav a { width: 44px; height: 44px; }
     .dash-week-foot { flex-direction: column; align-items: stretch; gap: var(--sp-2); margin-top: var(--sp-3); }
     .dash-week-foot .btn { width: 100%; margin-left: 0; }

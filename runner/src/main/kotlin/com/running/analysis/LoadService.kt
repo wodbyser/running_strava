@@ -186,7 +186,12 @@ class LoadService(
     private val properties: GarminProperties,
     private val clock: Clock,
     private val overrides: PhysiologyOverrides? = null,
+    private val dataRevision: DataRevision? = null,
 ) {
+    init {
+        dataRevision?.register { tenant -> evict(tenant) }
+    }
+
     private val log = LoggerFactory.getLogger(javaClass)
     private val config: LoadConfig get() = properties.load.toConfig()
 
@@ -202,14 +207,22 @@ class LoadService(
 
     private val cache = ConcurrentHashMap<TenantKey<Triple<Long, String, String>>, Heavy>()
 
-    /** Forgets everything cached for one tenant (reset, delete). */
-    fun evict(tenant: String) {
+    private data class BaseKey(val today: LocalDate, val revision: Long)
+    private val baseCache = ConcurrentHashMap<TenantKey<BaseKey>, Base>()
+
+    /** Forgets everything cached for one tenant (reset, delete, data change). */
+    fun evict(tenant: String?) {
         cache.keys.removeIf { it.tenant == tenant }
+        baseCache.keys.removeIf { it.tenant == tenant }
     }
 
     fun today(): LocalDate = LocalDate.now(clock.withZone(ZONE))
 
-    /** Everything both pages share. Not cached as a whole: Garmin rows and windows change between requests. */
+    /**
+     * Everything both pages share, cached per tenant, day and data revision. Windows are applied in [overview] and
+     * [response] after this, and every write that changes activities, streams, laps, Garmin rows, overrides or terrain
+     * bumps the revision, so an edit is never served from the old base.
+     */
     private class Base(
         val today: LocalDate,
         val cfg: LoadConfig,
@@ -250,7 +263,13 @@ class LoadService(
     }
 
     private fun heavy(a: Activity, ref: HrReference, set: HrZoneSet?, cfg: LoadConfig): Heavy {
-        val key = TenantKey.of(Triple(a.id, "${ref.maxHr}/${ref.restHr}/${set?.floors}", LoadAlgorithm.VERSION + cfg.trimpB + cfg.minHrCoverage))
+        val key = TenantKey.of(
+            Triple(
+                a.id,
+                "${ref.maxHr}/${ref.restHr}/${set?.floors}",
+                LoadAlgorithm.VERSION + cfg.trimpB + cfg.minHrCoverage + "|rev=${dataRevision?.current() ?: 0L}",
+            ),
+        )
         cache[key]?.let { return it }
         val stream = activityRepository.findStreams(a.id)
         val trimp = Trimp.compute(stream, a.averageHeartrate?.toDouble(), a.movingTime, ref, cfg)
@@ -286,10 +305,13 @@ class LoadService(
         return type.toSessionClass(long)
     }
 
-    private fun base(): Base {
+    private fun base(perf: PerformanceReport? = null): Base {
+        val today = today()
+        val revision = dataRevision
+        val key = revision?.let { TenantKey.of(BaseKey(today, it.current())) }
+        if (key != null) baseCache[key]?.let { return it }
         val started = System.nanoTime()
         val cfg = config
-        val today = today()
         val all = activityRepository.findAll().filter { !it.isFlagged && !it.isManual }
         val runs = all.filter { it.isRun() }.sortedBy { it.startDate }
         val used = (if (cfg.includeOtherSports) all else runs).sortedBy { it.startDate }
@@ -340,7 +362,7 @@ class LoadService(
 
         val series = garmin.series
         val sleepDays = garmin.sleepDays
-        val perf = performancePoints(sessions)
+        val (perfPoints, longRunEf, perfStratum) = performancePoints(sessions, perf)
 
         val pairs = matches.mapNotNull { m ->
             val app = sessions.firstOrNull { it.id == m.stravaActivityId }?.takeIf { it.trimpSource != TrimpSource.NONE }?.trimp
@@ -372,9 +394,11 @@ class LoadService(
         log.info(
             "Load base {}: sessions={} streamLoad={} averageLoad={} withoutHr={} days={} weeks={} perfPoints={} cache={} ms={}",
             LoadAlgorithm.VERSION, sessions.size, coverage.fromStream, coverage.fromAverage, coverage.withoutHr, days.size, weeks.size,
-            perf.first.size, cache.size, (System.nanoTime() - started) / 1_000_000,
+            perfPoints.size, cache.size, (System.nanoTime() - started) / 1_000_000,
         )
-        return Base(today, cfg, ref, sessions, days, weeks, firstKnown, series, sleepDays, perf.first, perf.second, perf.third, coverage, otherActivityDays)
+        val result = Base(today, cfg, ref, sessions, days, weeks, firstKnown, series, sleepDays, perfPoints, longRunEf, perfStratum, coverage, otherActivityDays)
+        if (key != null) baseCache[key] = result
+        return result
     }
 
     private data class GarminData(val series: RecoverySeries, val sleepDays: List<GarminSleepDay>, val observedDays: Set<LocalDate>)
@@ -418,8 +442,8 @@ class LoadService(
     }
 
     /** Efficiency of the steady runs as % of the own median, in the zone group with most steady runs. Reuses the Phase 3 per-run cache. */
-    private fun performancePoints(sessions: List<LoadSession>): Triple<List<PerfPoint>, Map<Long, Double>, String?> {
-        val report = performanceService.report()
+    private fun performancePoints(sessions: List<LoadSession>, prepared: PerformanceReport? = null): Triple<List<PerfPoint>, Map<Long, Double>, String?> {
+        val report = prepared ?: performanceService.report()
         val names = sessions.associate { it.id to it.name }
         val byStratum = report.efPoints.groupBy { it.stratum }
         val best: Stratum = byStratum.maxByOrNull { it.value.size }?.key ?: return Triple(emptyList(), emptyMap(), null)
@@ -685,8 +709,8 @@ class LoadService(
         }
     }
 
-    fun snapshot(w: LoadWindows = LoadWindows.DEFAULT): LoadSnapshot {
-        val b = base()
+    fun snapshot(w: LoadWindows = LoadWindows.DEFAULT, perf: PerformanceReport? = null): LoadSnapshot {
+        val b = base(perf)
         return LoadSnapshot(
             b.today, b.sessions, b.days, b.series, overview(b, w),
             HardSessions.ids(b.sessions.filter { !it.date.isAfter(b.today) }, b.cfg),

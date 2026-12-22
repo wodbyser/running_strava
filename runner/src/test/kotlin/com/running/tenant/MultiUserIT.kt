@@ -21,6 +21,8 @@ object TestPostgres {
         "app.security.remember-me-key=remember-test-key",
         "garmin.load.warm-up=false",
         "garmin.race.warm-up=false",
+        // The mocked Garmin backfill in ModeIsolationIT does not need the production rate-limit pause (IMP-06).
+        "garmin.backfill.pause=0s",
     ],
 )
 @AutoConfigureMockMvc
