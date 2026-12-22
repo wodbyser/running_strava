@@ -66,10 +66,10 @@ Waargenomen op echte data voor `/week?week=2026-12-07` (week 7–13 december met
 - Omdat dezelfde `live`-filter ook op de huidige week werkt, worden de afgeronde rustdagen van maandag–woensdag
   (14–16 december) niet meegeteld: de huidige week toont “1 rustdag” terwijl de gekozen week vier rustdagen bevat.
   Als de bedoeling is om alleen “vanaf vandaag” te tonen, moet dat expliciet op de pagina staan; nu spreken de
-  titel “Deze week”, de statistieken en `docs/weekly_recommendation.md` §9.2/§9.4 elkaar tegen.
+  titel “Deze week”, de statistieken en `docs/archive/weekly_recommendation.md` §9.2/§9.4 elkaar tegen.
 - Geen test dekt `stats` voor een afgelopen week: `WeeklyPlanningServiceTest.kt:143` controleert alleen de
   dagkaart (`source`, `done`, `kind`), niet de totalen. De eerdere validatie in
-  `docs/weekly_recommendation.md` §0.6/§0.7 (“aantal trainingsdagen per week klopt exact”) geldt daardoor niet
+  `docs/archive/weekly_recommendation.md` §0.6/§0.7 (“aantal trainingsdagen per week klopt exact”) geldt daardoor niet
   meer voor een afgelopen week die live via de vorige/volgende-weeknavigatie wordt bekeken.
 
 **Actie:** totale weekstatistieken voor afgelopen dagen laten tellen wat gedaan/gepland was (of expliciet

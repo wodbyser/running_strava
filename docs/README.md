@@ -16,11 +16,12 @@ Start here when you need documentation. Only the files listed under **Active** a
 | [`multi-user-status.md`](multi-user-status.md) | Multi-user: state, flag, pre-launch checklist | Tenant, security, admin, launch work |
 | [`multi-user-design.md`](multi-user-design.md) | Multi-user design, phases, owner-safety rules, review corrections | Before changing `SecurityConfig`, datasource/JPA, schedulers |
 | [`multi-user-capabilities.md`](multi-user-capabilities.md) | Which page needs which data source (`STRAVA`/`GARMIN`/`BOTH`) | Capability matrix work |
-| [`weekly_recommendation.md`](weekly_recommendation.md) | Weekly planner: audit, phase status, deviations, validation | Week forecast / `/week` work |
 
 Open work lives in `improvement-plan.md`; do not add a second "ideas" or "TODO" file. The 17 December 2026 audit is
 frozen in [`archive/improvement-plan2.md`](archive/improvement-plan2.md), together with the completed plan history in
-[`archive/improvement-plan.md`](archive/improvement-plan.md).
+[`archive/improvement-plan.md`](archive/improvement-plan.md). Completed feature documents are frozen too: the weekly
+planner specification and validation in [`archive/weekly_recommendation.md`](archive/weekly_recommendation.md), and
+the terrain-aware/GAP requirements in [`archive/GAP_improvements.md`](archive/GAP_improvements.md).
 
 ## Modules
 

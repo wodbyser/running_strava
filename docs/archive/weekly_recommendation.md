@@ -1,5 +1,9 @@
 # Feature: Weekly Planner & Training Forecast
 
+> **Archived 2026-12-22.** Historical record: the feature is done (phases 1–6) and `/week` is live. Current deliberate
+> limitations are in [`improvement-plan.md`](../improvement-plan.md). Read this file only for the functional
+> specification, design rationale and validation history.
+
 **Status:** Done (Fase 1–6; de wekelijkse planner bewaart nog geen weeksnapshots — sinds 18 december 2026 bewaart de app wel dagelijkse snapshots van het dagadvies in `/history`, zonder backfill van eerdere dagen)  
 **Priority:** High  
 **Scope:** Core + Runner + Frontend  

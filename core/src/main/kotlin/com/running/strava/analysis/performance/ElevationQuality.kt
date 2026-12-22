@@ -51,7 +51,7 @@ data class ElevationAssessment(
 }
 
 /**
- * Shared elevation reliability gate (docs/GAP_improvements.md). Deterministic checks on the recorded altitude,
+ * Shared elevation reliability gate (docs/archive/GAP_improvements.md). Deterministic checks on the recorded altitude,
  * grade, time and distance streams. No source metadata is invented and a barometer or a large ascent is never
  * taken as proof of accuracy. Thresholds are conservative proposals calibrated against the historical streams
  * (see docs/improvement-plan.md §1.6).

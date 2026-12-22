@@ -18,6 +18,8 @@ works today. Each file starts with a banner saying where the current version liv
 | `deploy-agent-prompt.md` | One-time Windows install prompt (install is done) | `deploy/DEPLOY.md`, `deploy/START-STOP.md` |
 | `improvement-plan.md` | Completed improvement plan, all statuses and the original review text (now implemented or deliberate limitation) | [`improvement-plan.md`](../improvement-plan.md) |
 | `improvement-plan2.md` | Read-only audit of 17 December 2026: findings, code/test/browser/data evidence and priorities (follow-up statuses in the addendum) | [`improvement-plan.md`](../improvement-plan.md) |
+| `GAP_improvements.md` | Requirements and acceptance criteria for GAP-EF comparisons and terrain-aware race pacing (built behind the default-off switch) | Code; deliberate limitation in [`improvement-plan.md`](../improvement-plan.md) |
+| `weekly_recommendation.md` | Weekly planner specification, phase status, audits and validation (feature done) | Code; deliberate limitations in [`improvement-plan.md`](../improvement-plan.md) |
 
 ## Files that are still useful as reference
 
@@ -28,6 +30,7 @@ These hold information that is not repeated elsewhere. Read them only for the sp
   decisions shaped it. Code comments point here.
 - `garmin-data-provenance.md`: how a Garmin activity is matched to a Strava activity.
 - `MULTI_USER_PROGRESS.md`: the per-phase session log and the owner decisions behind the multi-user build.
+- `weekly_recommendation.md`: why the weekly planner is structured as it is, plus its design rationale and validation history.
 
 ## Rule for agents
 

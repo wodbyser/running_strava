@@ -1,5 +1,10 @@
 # Shared safety requirements for terrain-aware improvements
 
+> **Archived 2026-12-22.** Historical record: the elevation gate, settings switch and terrain-aware implementations are
+> built behind the default-off switch. Validation against an independent elevation source is a deliberate limitation in
+> [`improvement-plan.md`](../improvement-plan.md). Read this file only for the original requirements and acceptance
+> criteria.
+
 > **Implementation priority:** Implement and test the shared reliability gate and settings control before enabling either improvement. The two improvements below remain required, but must not bypass these safeguards. Inspect the existing code and persistence model first; reuse existing elevation checks and GAP calculations rather than duplicating them.
 >
 > **Status 18 december 2026 (audit [`improvement-plan2.md`](archive/improvement-plan2.md) §2.1):** the gate and settings control are built, the default documented here and in `archive/improvement-plan.md` is OFF, and GAP-EF is still unvalidated against an independent elevation source. Turning the switch on now requires an explicit acknowledgement that GAP-EF is unvalidated; it is stored per gate version (`terrain_aware_performance_unvalidated_ack` = `elevation-v2`). A legacy `terrain_aware_performance = true` row without that acknowledgement is ignored and shown as off (it stays in the table until the user switches or confirms in the UI). Current pages fall back to ordinary EF, and no race receives a terrain-aware reading. Keep the switch off unless the user explicitly accepts the unvalidated method; validation against an independent source is still required before making it default.
