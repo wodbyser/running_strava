@@ -135,6 +135,12 @@ object TrainingAssessment {
         val maxHr: Double?,
     )
 
+    /**
+     * One actual lap effort in running order for plan matching. [extra] marks a moderate float/tempo lap that the
+     * classifier did not call a REP: it can still be a planned repetition when the plan alternates pace bands.
+     */
+    data class PlanCandidate(val rep: Rep, val extra: Boolean = false)
+
     /** The two halves of a block, with pace/HR/EF. */
     data class Halves(
         val firstPace: Double?,
@@ -189,6 +195,8 @@ object TrainingAssessment {
         val warmupMeters: Double,
         val cooldownMeters: Double,
         val reps: List<Rep>,
+        /** Reps plus moderate laps in lap order, used only to match an explicit alternating plan. */
+        val planCandidates: List<PlanCandidate> = emptyList(),
         val reason: IntervalAnalysis.Reason?,
     )
 
@@ -374,7 +382,7 @@ object TrainingAssessment {
         if (contextRuns.isEmpty()) caveats += Caveat.NO_HISTORY
 
         val interval = if (sessionType == SessionType.INTERVAL) {
-            interval(laps, activity, elevationPerKm, structure, maxHrEstimate, caveats)
+            interval(laps, activity, elevationPerKm, structure, maxHrEstimate, caveats, baseline)
         } else {
             null
         }
@@ -451,6 +459,7 @@ object TrainingAssessment {
         structure: WorkoutStructure.Structure?,
         maxHrEstimate: Int?,
         caveats: MutableList<Caveat>,
+        baseline: PersonalBaseline?,
     ): Interval? {
         val sets = structure?.sets.orEmpty()
         val primary = sets.maxByOrNull { it.reps.laps.size } ?: return null
@@ -493,6 +502,25 @@ object TrainingAssessment {
         val recoveryRatio = recoveryPace?.takeIf { mean > 0 }?.let { it / mean }
         val recoveryTone = if (recoveryCount == 0) RatingTone.UNKNOWN else IntervalAnalysis.recoveryTone(recoveryRatio)
 
+        fun repOf(lap: Lap, number: Int) = Rep(
+            number = number,
+            distanceMeters = lap.distance.toDouble(),
+            seconds = lap.movingTime,
+            paceSecondsPerKm = 1000.0 / lap.speedMs(),
+            avgHr = lap.averageHeartrate?.toDouble(),
+            maxHr = lap.maxHeartrate?.toDouble(),
+        )
+        // The classifier calls a moderate lap between fast reps a FLOAT (and the first such lap before the first rep
+        // can become TEMPO). When the plan explicitly alternates pace bands those laps can be planned repetitions too.
+        val kinds = LapClassifier.classify(laps, activity.workoutType, elevationPerKm, baseline)
+        val candidates = buildList {
+            repLaps.forEach { add(it to false) }
+            primary.floats.laps.forEach { add(it to true) }
+            laps.forEachIndexed { i, lap -> if (kinds.getOrNull(i) == LapKind.TEMPO) add(lap to true) }
+        }.distinctBy { it.first.lapIndex }
+            .sortedBy { it.first.lapIndex }
+            .mapIndexed { i, (lap, extra) -> PlanCandidate(repOf(lap, i + 1), extra) }
+
         return Interval(
             repCount = analysis.repCount,
             comparableRepCount = used.size,
@@ -528,16 +556,8 @@ object TrainingAssessment {
             fadeExplainedByRecovery = analysis.fadeExplainedByRecovery,
             warmupMeters = structure?.warmup?.distance ?: 0.0,
             cooldownMeters = structure?.cooldown?.distance ?: 0.0,
-            reps = repLaps.mapIndexed { i, lap ->
-                Rep(
-                    number = i + 1,
-                    distanceMeters = lap.distance.toDouble(),
-                    seconds = lap.movingTime,
-                    paceSecondsPerKm = 1000.0 / lap.speedMs(),
-                    avgHr = lap.averageHeartrate?.toDouble(),
-                    maxHr = lap.maxHeartrate?.toDouble(),
-                )
-            },
+            reps = repLaps.mapIndexed { i, lap -> repOf(lap, i + 1) },
+            planCandidates = candidates,
             reason = analysis.reason,
         )
     }
@@ -805,7 +825,18 @@ object TrainingAssessment {
         )
     }
 
-    /** The planned repetitions next to the ones the lap analysis found. Null when the owner planned no structure. */
+    /** A moderate lap belongs to a planned pace band when it sits in it (with the attention margin for small misses). */
+    private fun bandFits(paceSecondsPerKm: Double, fast: Double?, slow: Double?): Boolean {
+        val bounds = listOfNotNull(fast, slow)
+        if (bounds.isEmpty()) return false
+        val low = bounds.min() - PLAN_PACE_ATTENTION_SECONDS
+        val high = bounds.max() + PLAN_PACE_ATTENTION_SECONDS
+        return paceSecondsPerKm in low..high
+    }
+
+    /**
+     * The planned repetitions next to the reps the lap analysis found. Null when the owner planned no structure.
+     */
     private fun repComparison(
         plan: PlannedSession,
         sessionType: SessionType,
@@ -814,19 +845,45 @@ object TrainingAssessment {
     ): RepComparison? {
         val planned = plan.plannedReps
         if (planned.isEmpty()) return null
-        val actual = if (sessionType == SessionType.INTERVAL) interval?.reps.orEmpty() else emptyList()
+        val recognized = if (sessionType == SessionType.INTERVAL) interval?.reps.orEmpty() else emptyList()
+        val candidates = if (sessionType == SessionType.INTERVAL) {
+            interval?.planCandidates?.ifEmpty { recognized.map { PlanCandidate(it) } }.orEmpty()
+        } else {
+            emptyList()
+        }
+        // Moderate float/tempo laps may only stand in for planned repetitions when the plan itself has more than one
+        // pace band (an alternating or multi-step session). A single-band plan keeps pairing only real reps, so a
+        // classic fast/float session is not counted as twice as many reps.
+        val plannedBands = planned
+            .mapNotNull { p -> if (p.paceFast != null || p.paceSlow != null) p.paceFast to p.paceSlow else null }
+            .distinct()
+        val allowExtra = plannedBands.size >= 2
+        val usedExtras = mutableListOf<Rep>()
 
         // Pair in running order: each planned rep takes the next actual rep of about the same length, so one skipped
-        // or extra rep does not shift every pair after it.
+        // or extra rep does not shift every pair after it. A moderate extra lap only fills a row whose pace band it
+        // actually matches, so it cannot steal a fast planned row.
         var next = 0
         val rows = planned.map { p ->
             var pick: Rep? = null
+            var pickExtra = false
             var i = next
-            while (i < actual.size) {
-                val a = actual[i]
-                if (abs(a.distanceMeters - p.meters) <= p.meters * REP_MATCH_PCT / 100) { pick = a; next = i + 1; break }
+            while (i < candidates.size) {
+                val candidate = candidates[i]
+                val a = candidate.rep
+                if (abs(a.distanceMeters - p.meters) <= p.meters * REP_MATCH_PCT / 100) {
+                    val extraOk = !candidate.extra ||
+                        (allowExtra && bandFits(a.paceSecondsPerKm, p.paceFast, p.paceSlow))
+                    if (extraOk) {
+                        pick = a
+                        pickExtra = candidate.extra
+                        next = i + 1
+                        break
+                    }
+                }
                 i++
             }
+            if (pickExtra && pick != null) usedExtras += pick
             val pace = pick?.paceSecondsPerKm
             val fast = p.paceFast
             val slow = p.paceSlow
@@ -843,12 +900,13 @@ object TrainingAssessment {
             RepRow(p.number, p.meters, pick?.distanceMeters, fast, slow, pace, delta, delta?.let { it == 0.0 })
         }
         val actualReps = when (sessionType) {
-            SessionType.INTERVAL -> interval?.repCount
+            SessionType.INTERVAL -> interval?.repCount?.plus(usedExtras.size)
             SessionType.TEMPO -> tempo?.blockCount
             else -> null
         }
         val actualTotal = when (sessionType) {
-            SessionType.INTERVAL -> actual.sumOf { it.distanceMeters }.takeIf { it > 0 }
+            SessionType.INTERVAL -> (recognized.sumOf { it.distanceMeters } + usedExtras.sumOf { it.distanceMeters })
+                .takeIf { it > 0 }
             SessionType.TEMPO -> tempo?.meters?.takeIf { it > 0 }
             else -> null
         }

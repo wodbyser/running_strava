@@ -255,6 +255,69 @@ class TrainingAnalysisExtraTest {
     }
 
     @Test
+    fun `alternating moderate and fast 1 km steps match all six planned repetitions`() {
+        // Real session of 23 Dec 2026: 1 km warm-up, 3x (1 km moderate + 1 km fast), walk break, 1 km cool-down.
+        val run = GoldenLaps.laps(
+            GoldenLaps.L(1000.0, 339, 134), GoldenLaps.L(1000.0, 274, 158),
+            GoldenLaps.L(1000.0, 232, 183), GoldenLaps.L(1000.0, 273, 179),
+            GoldenLaps.L(1000.0, 237, 191), GoldenLaps.L(1000.0, 281, 186),
+            GoldenLaps.L(1000.0, 243, 180), GoldenLaps.L(152.54, 90, 145),
+            GoldenLaps.L(1000.0, 371, 141), GoldenLaps.L(21.24, 6, 153),
+        )
+        val plan = PlannedSession(
+            1, date, PlannedKind.INTERVAL, 8.0, "Aan- uit k's",
+            form = PlannedForm.INTERVAL_MIXED,
+            steps = listOf(
+                PlannedStep(1, 1000.0, 265.0, 285.0),
+                PlannedStep(1, 1000.0, 225.0, 245.0),
+            ),
+            blockRepeat = 3,
+        )
+        val r = assessed(run, plan)
+        // The lap classifier itself is unchanged: the three fast laps are the reps, the moderate ones are floats/tempo.
+        assertEquals(SessionType.INTERVAL, r.sessionType)
+        assertEquals(3, r.interval!!.repCount)
+
+        val p = r.plan!!
+        val reps = p.reps!!
+        assertEquals(6, reps.plannedReps)
+        assertEquals(6, reps.actualReps)
+        assertEquals(true, reps.repCountMatches)
+        assertEquals(6, reps.rows.size)
+        assertEquals(6, reps.rows.count { it.actualMeters != null })
+        reps.rows.forEach { assertEquals(1000.0, it.actualMeters!!, 0.01) }
+        assertEquals(6, reps.compared)
+        assertEquals(6, reps.withinBand)
+        assertEquals(0.0, reps.totalDeltaPct!!, 0.01)
+        assertEquals(PlanPaceVerdict.ON_PLAN, p.paceVerdict)
+        // Planned order is moderate, fast, moderate, fast, moderate, fast: every row got its own lap in order.
+        assertTrue(reps.rows[0].actualPaceSecondsPerKm!! in 265.0..285.0)
+        assertTrue(reps.rows[1].actualPaceSecondsPerKm!! in 225.0..245.0)
+        assertTrue(reps.rows[2].actualPaceSecondsPerKm!! in 265.0..285.0)
+        assertTrue(reps.rows[3].actualPaceSecondsPerKm!! in 225.0..245.0)
+        assertTrue(reps.rows[4].actualPaceSecondsPerKm!! in 265.0..285.0)
+        assertTrue(reps.rows[5].actualPaceSecondsPerKm!! in 225.0..245.0)
+    }
+
+    @Test
+    fun `a single-band fast plan still ignores moderate float laps`() {
+        val plan = PlannedSession(
+            1, date, PlannedKind.INTERVAL, null, "8 x 400",
+            form = PlannedForm.INTERVAL_SHORT,
+            steps = listOf(PlannedStep(8, 400.0, 225.0, 235.0, 60)),
+        )
+        val p = assessed(GoldenLaps.floatsShortWarmup, plan, hr = null).plan!!
+        val reps = p.reps!!
+        assertEquals(8, reps.plannedReps)
+        assertEquals(8, reps.actualReps)
+        assertEquals(8, reps.rows.size)
+        assertEquals(8, reps.rows.count { it.actualMeters != null })
+        assertEquals(8, reps.withinBand)
+        assertTrue(reps.rows.all { it.actualPaceSecondsPerKm!! <= 235.0 }, "floats must not be paired as reps")
+        assertEquals(PlanPaceVerdict.ON_PLAN, p.paceVerdict)
+    }
+
+    @Test
     fun `the steps survive being stored as text`() {
         val steps = listOf(PlannedStep(6, 400.0, 230.0, 235.0, 90), PlannedStep(1, 1200.0, null, null, null))
         assertEquals("6,400,230,235,90;1,1200,,,", PlannedSteps.encode(steps))
