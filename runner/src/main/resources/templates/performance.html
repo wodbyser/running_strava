@@ -812,13 +812,8 @@ document.addEventListener('DOMContentLoaded', function () {
             var C = /*[[${p.charts}]]*/ {};
             var EVO = /*[[${evo}]]*/ {};
             draw(C, EVO);
-            if (window.RC.bindPeriod) {
-                RC.bindPeriod({
-                    form: 'form.filter-row[action="/performance"]',
-                    dataUrl: '/performance/data',
-                    apply: function (json) { draw(json.charts || {}, json.evo || {}); }
-                });
-            }
+            // The period above this page changes every section (conclusion, cards, tables and charts), not only the
+            // charts. A full GET keeps all of them in sync; redrawing only the charts left the rest stale.
         })();
 
 });
