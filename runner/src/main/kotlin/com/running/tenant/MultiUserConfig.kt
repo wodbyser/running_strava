@@ -5,6 +5,7 @@ import com.running.analysis.LoadService
 import com.running.analysis.ElevationAssessments
 import com.running.analysis.PerformanceService
 import com.running.analysis.RaceService
+import com.running.analysis.RecoveryService
 import com.running.config.AppSecurityProperties
 import com.running.garmin.adapter.GarminTokenProvider
 import com.running.settings.db.AppSettingJpaRepository
@@ -162,6 +163,7 @@ class MultiUserConfig {
         elevation: ElevationAssessments,
         load: LoadService,
         race: RaceService,
+        recovery: RecoveryService,
     ) = TenantEviction { id ->
         (dataSource as? TenantRoutingDataSource)?.closeTenant(id)
         modes.evict(id)
@@ -171,6 +173,7 @@ class MultiUserConfig {
         elevation.evict(id)
         load.evict(id)
         race.evict(id)
+        recovery.evict(id)
     }
 
     @Bean

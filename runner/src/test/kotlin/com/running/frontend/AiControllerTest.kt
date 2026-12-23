@@ -7,6 +7,7 @@ import com.running.ai.AiFailure
 import com.running.ai.AiModelCatalog
 import com.running.ai.AiModelOption
 import org.hamcrest.Matchers.containsString
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -185,6 +186,13 @@ class AiControllerTest @Autowired constructor(private val mvc: MockMvc) {
         assertTrue(html.contains("/ai/download"))
         assertTrue(html.contains("id=\"askAiBtn\""))
         assertTrue(html.contains("id=\"aiAnswer\""))
+        listOf("aiAnswer", "aiStatus", "aiElapsed", "aiError", "aiPageAnswer", "aiPageStatus", "aiPageElapsed", "aiPageError").forEach { id ->
+            assertEquals(1, html.split("id=\"$id\"").size - 1, "id=$id should occur exactly once")
+        }
+        assertTrue(html.contains("document.getElementById('aiPageAnswer')"))
+        assertTrue(html.contains("document.getElementById('aiPageStatus')"))
+        assertTrue(html.contains("document.getElementById('aiPageElapsed')"))
+        assertTrue(html.contains("document.getElementById('aiPageError')"))
         assertTrue(html.contains("AI-antwoord"))
         assertTrue(html.contains("id=\"aiModelSelect\""))
         assertTrue(html.contains("Test model (free)"))

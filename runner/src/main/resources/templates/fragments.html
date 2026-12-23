@@ -140,9 +140,9 @@
 <form th:fragment="windowForm(keys, anchor)" method="get" th:action="${formAction ?: '/performance'} + '#' + ${anchor}" class="window-form">
     <th:block th:each="e : ${keep}"><input type="hidden" th:unless="${keys.contains(e.key)}" th:name="${e.key}" th:value="${e.value}"></th:block>
     <span class="filter-group" th:each="k : ${keys}">
-        <label th:for="'w-' + ${k}" th:text="${spec.get(k).label}">Periode</label>
+        <label th:for="'w-' + ${anchor} + '-' + ${k}" th:text="${spec.get(k).label}">Periode</label>
         <span class="inline">
-            <input type="number" th:id="'w-' + ${k}" th:name="${k}" th:value="${wv.get(k)}" th:min="${spec.get(k).min}" th:max="${spec.get(k).max}" required>
+            <input type="number" th:id="'w-' + ${anchor} + '-' + ${k}" th:name="${k}" th:value="${wv.get(k)}" th:min="${spec.get(k).min}" th:max="${spec.get(k).max}" required>
             <span class="unit" th:text="${spec.get(k).unit}">dagen</span>
             <span class="field-hint" th:text="${wv.get(k) == spec.get(k).default} ? '(standaard)' : '(standaard ' + ${spec.get(k).default} + ')'">(standaard)</span>
         </span>

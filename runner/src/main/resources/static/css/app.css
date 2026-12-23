@@ -2774,6 +2774,8 @@ html.theme-switching *::after {
     /* Remaining small controls: full 44px targets on touch. */
     .back-link, details.explain > summary, details.race-row > summary, .help-panel a, .check, .ext-links a, .flash-close { min-height: 44px; }
     .flash-close { min-width: 44px; }
+    .pager select, details.picker > summary { min-height: 44px; }
+    .block-form-foot .btn-primary, .compare-dock .btn-primary { min-height: 44px; }
     /* Inline links in running text are an exception to the 44px rule; give them a little more room than the text box. */
     .note-xs a, a.note-xs, .page-meta a { display: inline-flex; align-items: center; min-height: 36px; }
     /* Secondary facts (short values only) read better in two columns than in one long stack. */
@@ -3007,7 +3009,7 @@ html[data-theme="dark"] .dash-status .tile:hover { box-shadow: 0 2px 8px rgba(0,
     .dash-tools .filter-row { flex: 1 1 100%; }
     .dash-tools .filter-group { flex: 1 1 100%; }
     .dash-tools select { width: 100%; }
-    .dash-updated { white-space: normal; padding-bottom: 0; font-size: var(--fs-xs); }
+    .dash-updated { min-height: 44px; align-items: center; white-space: normal; padding-bottom: 0; font-size: var(--fs-xs); }
     .dash-hero .actions .btn { padding-left: var(--sp-3); padding-right: var(--sp-3); }
     .dash-week-head { margin-bottom: var(--sp-2); }
     .dash-week-summary { margin-bottom: var(--sp-3); }

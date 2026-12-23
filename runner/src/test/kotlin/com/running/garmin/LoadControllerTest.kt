@@ -77,6 +77,17 @@ class LoadControllerTest @Autowired constructor(private val mvc: MockMvc) {
     }
 
     @Test
+    fun `window forms have unique ids and each band input has its own label`() {
+        val html = mvc.perform(get("/load")).andExpect(status().isOk).andReturn().response.contentAsString
+        val ids = Regex("\\bid=\"([^\"]+)\"").findAll(html).map { it.groupValues[1] }.toList()
+        assertEquals(ids.size, ids.toSet().size, "duplicate ids: " + ids.groupBy { it }.filter { it.value.size > 1 }.keys)
+        listOf("weken", "componenten").forEach { anchor ->
+            assertTrue(html.contains("for=\"w-$anchor-band\""), "label for w-$anchor-band")
+            assertTrue(html.contains("id=\"w-$anchor-band\""), "input id w-$anchor-band")
+        }
+    }
+
+    @Test
     fun `the navigation and the recovery page link to the load page`() {
         val nav = mvc.perform(get("/load")).andReturn().response.contentAsString
         assertTrue(nav.contains("href=\"/load\"") && nav.contains(">Analyse<"))

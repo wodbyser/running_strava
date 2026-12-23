@@ -5,7 +5,9 @@ import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
 import com.running.config.GarminProperties
+import com.running.garmin.domain.GarminBodyBatterySample
 import com.running.garmin.domain.GarminHeartRateZones
+import com.running.garmin.domain.GarminHrvDay
 import com.running.garmin.domain.GarminSource
 import com.running.garmin.spi.GarminRepository
 import com.running.race.RaceAlgorithm
@@ -34,7 +36,14 @@ class RaceServiceTest {
     private val src = GarminSource("test", null, "test")
 
     private class GarminStub : GarminRepository by mock(GarminRepository::class.java) {
+        var bodyBatterySampleReads = 0
+            private set
         override fun findHeartRateZones() = listOf(GarminHeartRateZones("RUNNING", "LT", 50, 170, 120, 140, 155, 170, 183, 190, GarminSource("test", null, "test")))
+        override fun findHrv(from: LocalDate, to: LocalDate): List<GarminHrvDay> = emptyList()
+        override fun findBodyBatterySamples(fromMs: Long, toMs: Long): List<GarminBodyBatterySample> {
+            bodyBatterySampleReads++
+            return emptyList()
+        }
     }
 
     private class MemoryGoals : RaceGoalRepository {
@@ -72,14 +81,23 @@ class RaceServiceTest {
         return m
     }
 
-    private fun service(activities: List<Activity>, goals: MemoryGoals = MemoryGoals(), streams: Map<Long, ActivityStream> = emptyMap(), log: MemoryLog = MemoryLog()): RaceService {
+    private fun service(
+        activities: List<Activity>,
+        goals: MemoryGoals = MemoryGoals(),
+        streams: Map<Long, ActivityStream> = emptyMap(),
+        log: MemoryLog = MemoryLog(),
+        revision: DataRevision? = null,
+        garmin: GarminStub = GarminStub(),
+    ): RaceService {
         val repo = FakeActivityRepository(activities, streams = streams)
-        val garmin = GarminStub()
         val props = GarminProperties()
-        val perf = PerformanceService(repo, garmin, props, clock)
-        val recovery = RecoveryService(garmin, tokens(), props, clock)
-        val load = LoadService(repo, garmin, perf, recovery, props, clock)
-        return RaceService(repo, garmin, BestEffortService(repo), perf, load, recovery, goals, log, props, clock)
+        val perf = PerformanceService(repo, garmin, props, clock, dataRevision = revision)
+        val recovery = RecoveryService(garmin, tokens(), props, clock, revision)
+        val load = LoadService(repo, garmin, perf, recovery, props, clock, dataRevision = revision)
+        return RaceService(
+            repo, garmin, BestEffortService(repo, revision), perf, load, recovery, goals, log, props, clock,
+            dataRevision = revision,
+        )
     }
 
     private val races = listOf(
@@ -164,6 +182,20 @@ class RaceServiceTest {
         val after = service(races + race(8, 3, 5000.0, 1100)).history().outcomes
         before.forEach { b -> assertEquals(b.predictedSeconds, after.single { it.race.id == b.race.id }.predictedSeconds) }
         assertEquals(5, after.size)
+    }
+
+    @Test
+    fun `a warm history request reuses the cached per-day recovery reports`() {
+        val revision = DataRevision()
+        val garmin = GarminStub()
+        val s = service(races + easy(50, 61), revision = revision, garmin = garmin)
+        val first = s.history()
+        val readsAfterFirst = garmin.bodyBatterySampleReads
+        assertTrue(readsAfterFirst > 0, "the first request computes the recovery reports")
+
+        val second = s.history()
+        assertEquals(readsAfterFirst, garmin.bodyBatterySampleReads, "the second request reuses the cached recovery reports")
+        assertEquals(first.outcomes.map { it.predictedSeconds }, second.outcomes.map { it.predictedSeconds })
     }
 
     @Test

@@ -69,13 +69,13 @@
             <button id="copyAnswerBtn" type="button" class="btn btn-secondary btn-sm" hidden>Kopieer antwoord</button>
             <span id="copyAnswerStatus" class="sr-only" role="status"></span>
         </div>
-        <div id="aiStatus" class="ai-status" role="status" aria-live="polite" hidden>
+        <div id="aiPageStatus" class="ai-status" role="status" aria-live="polite" hidden>
             <span class="spinner spinner-sm" aria-hidden="true"></span>
             <span>Bezig met antwoorden…</span>
-            <span id="aiElapsed" class="note-xs">0 s</span>
+            <span id="aiPageElapsed" class="note-xs">0 s</span>
         </div>
-        <p id="aiError" class="ai-error" role="alert" hidden></p>
-        <div id="aiAnswer" class="ai-answer" hidden></div>
+        <p id="aiPageError" class="ai-error" role="alert" hidden></p>
+        <div id="aiPageAnswer" class="ai-answer" hidden></div>
         <p class="callout mt-2" th:if="${aiEnabled and includesRecovery == true}">
             Als je de prompt verstuurt, gaan ook je Garmin-gezondheidsgegevens (HRV, rusthartslag, slaap,
             Body Battery, stress) naar <span th:text="${aiProvider}">de AI-dienst</span>. De app bewaart de prompt
@@ -112,10 +112,10 @@ document.addEventListener('DOMContentLoaded', function () {
             const askBtn = document.getElementById('askAiBtn');
             const copyAnswerBtn = document.getElementById('copyAnswerBtn');
             const copyAnswerStatus = document.getElementById('copyAnswerStatus');
-            const answer = document.getElementById('aiAnswer');
-            const status = document.getElementById('aiStatus');
-            const elapsed = document.getElementById('aiElapsed');
-            const error = document.getElementById('aiError');
+            const answer = document.getElementById('aiPageAnswer');
+            const status = document.getElementById('aiPageStatus');
+            const elapsed = document.getElementById('aiPageElapsed');
+            const error = document.getElementById('aiPageError');
             const modelSelect = document.getElementById('aiModelSelect');
             let running = false;
             let timer = null;
