@@ -1,5 +1,11 @@
 # Running Coach — verified improvement audit
 
+> **Archived 2026-12-23.** Frozen read-only audit of 22 December 2026. All six verified improvements (IMP-01 to
+> IMP-06) are implemented; the implementation report is
+> [`verified-improvement-implementation.md`](verified-improvement-implementation.md). Read this file only for the
+> findings, evidence and acceptance criteria behind that pass. Current open work lives only in
+> [`docs/improvement-plan.md`](../improvement-plan.md).
+
 Date: 2026-12-22. Scope: read-only audit of the application as it exists in this repository and on a restored copy of the
 production data (PostgreSQL 17, 631 activities, 2024-05-01 to 2026-12-22). No application source code was changed.
 The owner's running stack was not touched.

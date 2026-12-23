@@ -20,6 +20,9 @@ works today. Each file starts with a banner saying where the current version liv
 | `improvement-plan2.md` | Read-only audit of 17 December 2026: findings, code/test/browser/data evidence and priorities (follow-up statuses in the addendum) | [`improvement-plan.md`](../improvement-plan.md) |
 | `GAP_improvements.md` | Requirements and acceptance criteria for GAP-EF comparisons and terrain-aware race pacing (built behind the default-off switch) | Code; deliberate limitation in [`improvement-plan.md`](../improvement-plan.md) |
 | `weekly_recommendation.md` | Weekly planner specification, phase status, audits and validation (feature done) | Code; deliberate limitations in [`improvement-plan.md`](../improvement-plan.md) |
+| `verified-improvement-audit.md` | Read-only audit of 22 December 2026: six verified improvements IMP-01 to IMP-06 with evidence and acceptance criteria (all implemented) | Code; [`verified-improvement-implementation.md`](verified-improvement-implementation.md) |
+| `verified-improvement-implementation.md` | Implementation report for IMP-01 to IMP-06: changes, tests, measurements and browser checks (done, archived 2026-12-23) | Code; this file is history |
+| `multi-user-design.md` | Multi-user design, phases, owner-safety rules and review corrections (built and complete, flag off) | [`multi-user-status.md`](../multi-user-status.md), [`multi-user-capabilities.md`](../multi-user-capabilities.md) |
 
 ## Files that are still useful as reference
 
@@ -30,7 +33,11 @@ These hold information that is not repeated elsewhere. Read them only for the sp
   decisions shaped it. Code comments point here.
 - `garmin-data-provenance.md`: how a Garmin activity is matched to a Strava activity.
 - `MULTI_USER_PROGRESS.md`: the per-phase session log and the owner decisions behind the multi-user build.
+- `multi-user-design.md`: why the tenant isolation, source modes and security rules are shaped this way before
+  changing `SecurityConfig`, datasource/JPA selection or schedulers.
 - `weekly_recommendation.md`: why the weekly planner is structured as it is, plus its design rationale and validation history.
+- `verified-improvement-audit.md` and `verified-improvement-implementation.md`: the evidence behind `DataRevision`,
+  cache invalidation, revision-keyed aggregate caches and the measured before/after timings.
 
 ## Rule for agents
 

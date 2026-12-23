@@ -16,7 +16,8 @@ starts the pre-launch test.
   rename. OWNER is always refused. The app never drops a database.
 - Nightly backup of all databases: `bash deploy/backup.sh`, installed by `deploy/install-systemd.sh`.
 
-Design, owner-safety rules and the "do not reintroduce" review corrections: [`multi-user-design.md`](multi-user-design.md).
+Design, owner-safety rules and the "do not reintroduce" review corrections:
+[`archive/multi-user-design.md`](archive/multi-user-design.md) (frozen reference; flag off).
 Which page needs which source: [`multi-user-capabilities.md`](multi-user-capabilities.md).
 
 ## Owner decisions

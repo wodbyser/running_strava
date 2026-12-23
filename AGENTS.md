@@ -134,7 +134,7 @@ Back-up of all databases: `bash deploy/backup.sh` (nightly via the systemd unit 
 several tenants inside one web request must do it on a fresh thread: the open-in-view EntityManager of the request thread
 keeps the first tenant's connection (see `AdminUsers`).
 
-- Design, phases and owner-safety rules: `docs/multi-user-design.md`
+- Design, phases and owner-safety rules: `docs/archive/multi-user-design.md` (built; frozen reference, read before changing `SecurityConfig`, datasource/JPA or schedulers)
 - Current state and the pre-launch checklist: `docs/multi-user-status.md`
 - Which page needs which source: `docs/multi-user-capabilities.md`
 - Read the design before changing anything in `SecurityConfig`, the datasource/JPA setup (`ddl-auto`, any

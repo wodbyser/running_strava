@@ -11,11 +11,30 @@ Act as a world-class multidisciplinary team consisting of:
 - Principal UI/UX designer specialising in premium fitness applications
 - Product manager focused on high-quality commercial software
 
-Your task is to conduct an extremely thorough audit of my entire Running Coach application and identify **every genuine opportunity to make the application better.**
+Your task is to conduct an extremely thorough audit of my entire Running Coach application and identify the **best genuine opportunities to make the application better.**
 
 This is not a generic code review. I want you to look for improvements that would make a meaningful difference to the application's accuracy, intelligence, reliability, usability, performance, visual quality and overall product experience.
 
 The objective is to make this a genuinely excellent, professional running intelligence platform.
+
+**Goal: find the few best, highest-value improvements.** A short list of well-proven, high-impact improvements is
+better than a long list of small or speculative ones. Prefer improvements that fix a real error or misleading output,
+remove a meaningful performance/UX weak spot, or make the training intelligence visibly better.
+
+## Read the current rules first
+
+Before inspecting code, read:
+
+- `AGENTS.md` (architecture, build/run, endpoints, database, UI rules, multi-user safety rules).
+- `docs/README.md` (index of active documents and the archive).
+- `docs/improvement-plan.md` (open work and **deliberate limitations** — do not re-propose those as new work unless the
+  owner explicitly asks; a deliberate limitation is not a bug).
+- `docs/ui-guidelines.md` (binding UI/layout/wording rules).
+- Archived audits and implementation reports relevant to the area you inspect, so you do not rediscover work that is
+  already implemented.
+
+Verify claims against the current code, tests, database schema and rendered pages. Do not rely on old reports as proof
+that something is still broken.
 
 ---
 
@@ -319,19 +338,16 @@ Every screen should have a clear purpose.
 
 ## 5.3 Individual page audits
 
-Inspect every page, including:
+Inspect every page, including the real current routes:
 
-- Today / Dashboard.
-- Planning.
-- Calendar.
-- Training plans.
-- Training sessions.
-- Activity details.
-- Performance analysis.
-- Patterns.
-- Deviations.
-- Race predictions.
-- Settings and profile.
+- Dashboard (`/`), including the daily advice.
+- Today (`/today`), advice history (`/history`) and Weekly forecast (`/week`).
+- Training plan (`/plan`), blocks (`/blocks`), activities (`/activities`) and activity detail (`/activity/{id}`).
+- Recovery (`/recovery`), Performance (`/performance`) and Training load (`/load`, `/load/response`).
+- Patterns (`/patterns`), Deviations (`/deviations`), Pain journal (`/pain`) and Physiology/zones (`/physiology`).
+- Race prediction (`/race`), Race preparation (`/race/prep`) and Race history (`/race/history`).
+- AI prompt/answer (`/ai`) and multi-user admin (`/admin/users`, when the flag is on).
+- Login, setup, unavailable and error states.
 
 Do not overlook less frequently used pages.
 
@@ -412,6 +428,21 @@ Do not use fabricated examples as evidence of improved accuracy.
 
 If an improvement cannot be tested, clearly state the limitation and do not claim that its benefits have been proven.
 
+## 6.1 Verification bar for the final list
+
+Before an item may appear in the final report:
+
+- State the exact current code or rendered behaviour that causes the problem.
+- Provide concrete evidence: a reproduction, measurement, failing behaviour, wrong number, missing state, or a browser
+  observation at a named viewport/theme.
+- Explain what a minimal, safe implementation would look like and which existing tests or pages it affects.
+- Name the tests/checks that would prove the fix.
+- If an item is only an idea or depends on unverifiable assumptions, keep it out of the verified list (or mention it
+  under "Excluded / not verified").
+
+Prefer 3–8 strong items over many small cosmetic notes. Merge related findings into one improvement when they share
+the same root cause.
+
 # 7. Prioritisation
 
 Rank verified improvements using:
@@ -444,13 +475,14 @@ Small but demonstrable improvements with a positive overall benefit.
 
 Do not inflate priorities.
 
+Include a compact ranking table with Impact, Effort, Risk and a one-line reason. Put the strongest, lowest-risk,
+highest-value items first.
+
 # 8. Required output: Markdown document
 
-All verified improvements MUST be documented in:
-
-`docs/verified-improvement-audit.md`
-
-Create the directory if necessary.
+Write the report to a **new, dated file** so archived audits are never overwritten:
+`docs/improvement-audit-YYYY-MM-DD.md` (or the path the user explicitly specifies). If the user asks for a specific
+file, use that path.
 
 This file is the definitive deliverable.
 
@@ -462,8 +494,8 @@ Use this structure:
 
 - Overall application assessment.
 - Most important discoveries.
-- Number of verified improvements.
-- Distribution by priority.
+- Number of verified improvements and distribution by priority.
+- A ranked "best improvements" table (ID, title, priority, effort, risk, expected benefit).
 - Most significant opportunities.
 
 ## 2. Verified improvements
@@ -547,6 +579,11 @@ Identify the improvements that would have the greatest overall impact on the app
 13. Never compromise measured data integrity.
 14. Never introduce competing daily training decision authorities.
 15. Do not list the same underlying problem multiple times under different categories.
+16. Do not overwrite or edit archived reports; write a new dated audit file.
+17. Respect deliberate limitations in `docs/improvement-plan.md` and binding rules in `docs/ui-guidelines.md`;
+    do not present them as accidental defects.
+18. Do not re-report an improvement that is already implemented in the current code; verify the code first.
+19. Keep tenant isolation, measured-data provenance and the Daily Advisor's sole decision authority intact.
 
 **Most importantly: do not confuse activity with progress.**
 
@@ -564,7 +601,7 @@ Investigate both technical correctness and actual user experience.
 
 Think critically, challenge existing assumptions and verify your conclusions.
 
-Create `docs/verified-improvement-audit.md` containing every genuine, verified improvement you discover.
+Create the dated report file containing every genuine, verified improvement you discover.
 
 If you find no justified improvements in a particular area, say so.
 

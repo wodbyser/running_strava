@@ -11,18 +11,23 @@ Start here when you need documentation. Only the files listed under **Active** a
 | [`../README.md`](../README.md) | Quick start for humans | Setting up the app |
 | [`ui-guidelines.md`](ui-guidelines.md) | Binding UI/layout/wording rules (owner feedback) | Any template or page change |
 | [`improvement-plan.md`](improvement-plan.md) | **The only current list of open improvements** (no open active items; deliberate limitations listed below) | Deciding what to build next |
+| [`improvement_prompt.md`](improvement_prompt.md) | Reusable prompt for a deep improvement/quality audit (writes a new dated report; archived audits are not overwritten) | Starting a new improvement audit |
 | [`ai-integration.md`](ai-integration.md) | In-app AI answer: provider, free models, limits, privacy | AI prompt/answer work |
 | [`garmin-status.md`](garmin-status.md) | Garmin integration: what is built, versions, what is left | Garmin sync or physiology work |
-| [`verified-improvement-implementation.md`](verified-improvement-implementation.md) | Implementation report for the verified improvements IMP-01 to IMP-06 in [`verified-improvement-audit.md`](verified-improvement-audit.md): changes, tests, measurements, risks | Looking up what that pass changed or measured |
 | [`multi-user-status.md`](multi-user-status.md) | Multi-user: state, flag, pre-launch checklist | Tenant, security, admin, launch work |
-| [`multi-user-design.md`](multi-user-design.md) | Multi-user design, phases, owner-safety rules, review corrections | Before changing `SecurityConfig`, datasource/JPA, schedulers |
 | [`multi-user-capabilities.md`](multi-user-capabilities.md) | Which page needs which data source (`STRAVA`/`GARMIN`/`BOTH`) | Capability matrix work |
 
-Open work lives in `improvement-plan.md`; do not add a second "ideas" or "TODO" file. The 17 December 2026 audit is
-frozen in [`archive/improvement-plan2.md`](archive/improvement-plan2.md), together with the completed plan history in
-[`archive/improvement-plan.md`](archive/improvement-plan.md). Completed feature documents are frozen too: the weekly
-planner specification and validation in [`archive/weekly_recommendation.md`](archive/weekly_recommendation.md), and
-the terrain-aware/GAP requirements in [`archive/GAP_improvements.md`](archive/GAP_improvements.md).
+Open work lives in `improvement-plan.md`; do not add a second "ideas" or "TODO" file. Completed audits, implementation
+reports, prompts and designs are frozen in `archive/`:
+[`archive/improvement-plan2.md`](archive/improvement-plan2.md) (audit 17 December 2026),
+[`archive/improvement-plan.md`](archive/improvement-plan.md) (earlier plan history),
+[`archive/verified-improvement-audit.md`](archive/verified-improvement-audit.md) and
+[`archive/verified-improvement-implementation.md`](archive/verified-improvement-implementation.md) (IMP-01 to IMP-06,
+done 22 December 2026) and [`archive/multi-user-design.md`](archive/multi-user-design.md) (multi-user design, built;
+flag off). A new audit is started with [`improvement_prompt.md`](improvement_prompt.md), which writes a new dated
+report (`docs/improvement-audit-YYYY-MM-DD.md`). Completed feature documents are frozen too: the weekly planner
+specification and validation in [`archive/weekly_recommendation.md`](archive/weekly_recommendation.md), and the
+terrain-aware/GAP requirements in [`archive/GAP_improvements.md`](archive/GAP_improvements.md).
 
 ## Modules
 

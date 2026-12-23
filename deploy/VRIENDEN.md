@@ -74,4 +74,4 @@ Na **Verwijderen** staat de database nog als `running_u_<naam>_old_<datum>`. Maa
 - Updaten: `git pull && bash deploy/start.sh --build`. Eerst een back-up.
 - Garmin-sleutel verlopen? De vriend ziet een melding en past hem aan in `/settings`; zijn data blijft staan.
 - Deel `APP_SIGNUP_CODE` nooit; gebruik de codes voor één gebruik.
-- Meer details: `deploy/LINUX.md` (§ Meerdere gebruikers), `docs/multi-user-design.md`.
+- Meer details: `deploy/LINUX.md` (§ Meerdere gebruikers), `docs/archive/multi-user-design.md`.

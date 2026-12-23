@@ -1,10 +1,15 @@
 # Multi-user design: one app, one database per user
 
+> **Archived 2026-12-23.** The multi-user feature is built and complete (flag off in production). This design is kept
+> as the safety reference for tenant routing, security and datasource changes. Current state and pre-launch
+> checklist: [`../multi-user-status.md`](../multi-user-status.md). Capability matrix:
+> [`../multi-user-capabilities.md`](../multi-user-capabilities.md).
+
 **Status:** built and complete (phases 0-7, all approved); flag off in production. This is the design reference, not a
-work list. Current state and pre-launch checklist: [`multi-user-status.md`](multi-user-status.md).
+work list. Current state and pre-launch checklist: [`../multi-user-status.md`](../multi-user-status.md).
 **Written:** 2026-11-17. **Reviewed and corrected:** 2026-11-17 (second session, see §20 for what changed and why).
 **Audience:** anyone changing tenant routing, security or the datasource setup; the document is self-contained.
-**Build log:** [`archive/MULTI_USER_PROGRESS.md`](archive/MULTI_USER_PROGRESS.md) (frozen).
+**Build log:** [`MULTI_USER_PROGRESS.md`](MULTI_USER_PROGRESS.md) (frozen).
 
 ---
 

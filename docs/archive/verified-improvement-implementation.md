@@ -1,5 +1,9 @@
 # Verified improvements IMP-01 to IMP-06: implementation report
 
+> **Archived 2026-12-23.** Completed implementation report for the verified improvements of 22 December 2026
+> ([`verified-improvement-audit.md`](verified-improvement-audit.md)). Read this file only for what that pass changed,
+> measured and tested. Current open work lives only in [`docs/improvement-plan.md`](../improvement-plan.md).
+
 Date: 22 December 2026
 Specification: [`verified-improvement-audit.md`](verified-improvement-audit.md)
 Baseline: commit `697b56f` (working tree changes are not committed)
