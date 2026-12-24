@@ -1,16 +1,20 @@
 # Verbeterpunten voor Running Coach
 
-> **Source of truth for active improvements.** Bijgewerkt 19 december 2026. Alleen nog open, inhoudelijk zinvolle
+> **Source of truth for active improvements.** Bijgewerkt 24 december 2026. Alleen nog open, inhoudelijk zinvolle
 > verbeteringen staan hier. De volledige afgeronde geschiedenis en het oorspronkelijke reviewmateriaal staan in
 > [`archive/improvement-plan.md`](archive/improvement-plan.md); de read-only audit van 17 december 2026 staat in
-> [`archive/improvement-plan2.md`](archive/improvement-plan2.md). Bewuste beperkingen staan onderaan.
+> [`archive/improvement-plan2.md`](archive/improvement-plan2.md) en de audit van 23 december 2026 (AUD-01 tot AUD-04,
+> afgerond op 23 december 2026) in
+> [`archive/improvement-audit-2026-12-23.md`](archive/improvement-audit-2026-12-23.md). Bewuste beperkingen staan
+> onderaan.
 
 ## 1. Nog open
 
-Geen open actieve verbeterpunten. De laatste, de family-wise Holm-correctie voor de EF-trends op `/performance`
-(audit 17 december 2026 §2.5), is op 19 december 2026 afgerond: de zichtbare EF-trends en de EF-indicator van de
-conditietrend worden samen gecorrigeerd (`EfIndex.correct` via `EvidenceStats.holm`), een klasse die de correctie niet
-doorstaat zakt volgens `Conclusions.afterHolm`, en de pagina benoemt de familie en de correctie.
+Geen open actieve verbeterpunten. De laatste audit (23 december 2026, AUD-01 tot AUD-04) is op 23 december 2026
+afgerond: herstelrapport gecachet per tenant/dag/revisie, aparte ids voor `/ai` en het AI-zijpaneel, unieke ids voor
+de twee `band`-velden op `/load` en 44 px-tikdoelen op de telefoon. De EF-trends op `/performance` zijn op 19 december
+2026 gecorrigeerd (family-wise Holm-correctie, audit 17 december 2026 §2.5): `EfIndex.correct` via
+`EvidenceStats.holm`, en de pagina benoemt de familie en de correctie.
 
 ## 2. Bewuste beperkingen (geen actief werk)
 

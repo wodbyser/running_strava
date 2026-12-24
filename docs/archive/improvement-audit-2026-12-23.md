@@ -1,5 +1,9 @@
 # Running Coach — verified improvement audit (23 December 2026)
 
+> **Archived 2026-12-23.** Frozen read-only audit of 23 December 2026. All four verified improvements (AUD-01 to
+> AUD-04) are implemented (commit `a2f122b`). Read this file only for the findings, evidence and acceptance criteria
+> behind that pass. Current open work lives only in [`docs/improvement-plan.md`](../improvement-plan.md).
+
 **Date:** 2026-12-23
 **Scope:** Read-only audit of the application at commit `0e93faf` against a fresh copy of the production database
 (PostgreSQL 17, 631 activities, data through 2026-12-22) running in an isolated audit instance. No application source

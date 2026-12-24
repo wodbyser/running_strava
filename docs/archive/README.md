@@ -22,6 +22,7 @@ works today. Each file starts with a banner saying where the current version liv
 | `weekly_recommendation.md` | Weekly planner specification, phase status, audits and validation (feature done) | Code; deliberate limitations in [`improvement-plan.md`](../improvement-plan.md) |
 | `verified-improvement-audit.md` | Read-only audit of 22 December 2026: six verified improvements IMP-01 to IMP-06 with evidence and acceptance criteria (all implemented) | Code; [`verified-improvement-implementation.md`](verified-improvement-implementation.md) |
 | `verified-improvement-implementation.md` | Implementation report for IMP-01 to IMP-06: changes, tests, measurements and browser checks (done, archived 2026-12-23) | Code; this file is history |
+| `improvement-audit-2026-12-23.md` | Read-only audit of 23 December 2026: four verified improvements AUD-01 to AUD-04 with evidence and acceptance criteria (all implemented) | Code; this file is history |
 | `multi-user-design.md` | Multi-user design, phases, owner-safety rules and review corrections (built and complete, flag off) | [`multi-user-status.md`](../multi-user-status.md), [`multi-user-capabilities.md`](../multi-user-capabilities.md) |
 
 ## Files that are still useful as reference
@@ -38,6 +39,8 @@ These hold information that is not repeated elsewhere. Read them only for the sp
 - `weekly_recommendation.md`: why the weekly planner is structured as it is, plus its design rationale and validation history.
 - `verified-improvement-audit.md` and `verified-improvement-implementation.md`: the evidence behind `DataRevision`,
   cache invalidation, revision-keyed aggregate caches and the measured before/after timings.
+- `improvement-audit-2026-12-23.md`: the evidence behind the recovery-report cache, the `/ai` panel ids, the `/load`
+  band labels and the phone tap-target fixes.
 
 ## Rule for agents
 

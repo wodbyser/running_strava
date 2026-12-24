@@ -482,7 +482,8 @@ highest-value items first.
 
 Write the report to a **new, dated file** so archived audits are never overwritten:
 `docs/improvement-audit-YYYY-MM-DD.md` (or the path the user explicitly specifies). If the user asks for a specific
-file, use that path.
+file, use that path. Once all its improvements are implemented, the dated report moves to `docs/archive/` with a short
+archived banner.
 
 This file is the definitive deliverable.
 
