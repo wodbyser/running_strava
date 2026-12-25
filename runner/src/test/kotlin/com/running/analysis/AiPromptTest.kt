@@ -88,6 +88,34 @@ class AiPromptTest {
     }
 
     @Test
+    fun `next training prompt steers to performance coaching within the evidence rules`() {
+        val (s, _) = service()
+        val p = s.buildNextTrainingPrompt(NextTrainingParams(distanceKm = 22.0, trainingType = "lange duurloop", goalRace = "Marathon"))
+        assertTrue(p.contains("<coachingsprincipes>"))
+        assertTrue(p.contains("prestatieontwikkeling richting de doelwedstrijd, niet vanuit maximale risicobeperking"))
+        assertTrue(p.contains("verantwoord uitvoerbaar lijkt"))
+        assertTrue(p.contains("optimaal bijdraagt aan de doelstelling"))
+        assertTrue(p.contains("aanpassing noodzakelijk lijkt op basis van concrete aanwijzingen"))
+        assertTrue(p.contains("Adviseer niet standaard een lager tempo, kortere afstand of extra rust"))
+        assertTrue(p.contains("prestatiegerichte hardloopcoach"))
+        // honesty rules stay in place
+        assertTrue(p.contains("<werkwijze>"))
+        assertTrue(p.contains("verzin geen cijfers"))
+    }
+
+    @Test
+    fun `rating prompt uses the same performance coaching principles`() {
+        val (s, _) = service()
+        val p = s.buildActivityRatingPrompt(35)!!
+        assertTrue(p.contains("<coachingsprincipes>"))
+        assertTrue(p.contains("prestatieontwikkeling richting de doelwedstrijd, niet vanuit maximale risicobeperking"))
+        assertTrue(p.contains("niet alsof ze achteraf 'veiliger' of voorzichtiger had gemoeten"))
+        // honesty rules stay in place
+        assertTrue(p.contains("<werkwijze>"))
+        assertTrue(p.contains("verzin geen cijfers"))
+    }
+
+    @Test
     fun `rating prompt lists raw laps with estimated roles`() {
         val (s, _) = service()
         val p = s.buildActivityRatingPrompt(35)!!

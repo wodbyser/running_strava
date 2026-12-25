@@ -177,6 +177,12 @@ The response is `{"title", "prompt", "downloadName", "aiEnabled"}`; an unknown p
 Every prompt ends with one fixed instruction: split the answer into **Gemeten feiten**, **Statistische verbanden**,
 **Mogelijke verklaringen** and **Speculatie**. The panel shows those four headings when the model uses them.
 
+The next-training prompt and the prompt for rating a completed training add a `<coachingsprincipes>` block that steers
+the model to performance development rather than default risk avoidance: judge a demanding session as
+executable/optimal/needing adjustment on the data, do not lower pace or distance without concrete signals, and give a
+clear ambitious advice or verdict with conditions to adjust. It explicitly keeps the honesty rules and does not appear
+in the deterministic Daily Advice or Week prompts, where the app decides and the model may not raise intensity.
+
 The old prompt routes (`/today/prompt`, `/week/prompt`, `/next-training/prompt`, `/rate-training/prompt`,
 `/compare/prompt`, `/compare-runs/prompt`) and their `/download` variants still work for old links and bookmarks, but
 no page links to them any more.

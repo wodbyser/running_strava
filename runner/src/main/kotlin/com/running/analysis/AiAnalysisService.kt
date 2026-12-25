@@ -177,6 +177,33 @@ class AiAnalysisService(
     }
 
     /**
+     * Performance-oriented coaching stance for open-ended advisory prompts (the next training and the rating of a
+     * completed training). The shared guardrails keep the evidence honest; this block stops the model from defaulting
+     * to risk avoidance when the data do not justify it. Not included in the deterministic Daily Advice / Week
+     * prompts: there the app decides and the model may not raise intensity.
+     */
+    private fun coachingPrinciplesBlock(): String = buildString {
+        appendLine("<coachingsprincipes>")
+        appendLine("Extra coachingsprincipes: trainingsoptimalisatie")
+        appendLine("- Geef primair advies vanuit het perspectief van prestatieontwikkeling richting de doelwedstrijd, niet vanuit maximale risicobeperking.")
+        appendLine("- Wees niet automatisch voorzichtig omdat een training lang, zwaar of uitdagend is. Een uitdagende training kan perfect verantwoord zijn binnen een goed opgebouwde trainingsweek.")
+        appendLine("- Maak expliciet onderscheid tussen, en geef voor deze training een duidelijk eindoordeel over:")
+        appendLine("  1. een training die verantwoord uitvoerbaar lijkt;")
+        appendLine("  2. een training die optimaal bijdraagt aan de doelstelling;")
+        appendLine("  3. een training waarbij aanpassing noodzakelijk lijkt op basis van concrete aanwijzingen.")
+        appendLine("- Beoordeel de trainingsbelasting in context: recente weekkilometers, voorafgaande trainingsweken, intensieve sessies, hersteltrainingen en eerdere vergelijkbare trainingen.")
+        appendLine("- Beschouw ontbrekende informatie over slaap, vermoeidheid en klachten niet automatisch als bewijs van onvoldoende herstel. Vermeld welke signalen de gebruiker zelf moet controleren.")
+        appendLine("- Adviseer niet standaard een lager tempo, kortere afstand of extra rust wanneer de meetgegevens daar geen concrete aanleiding toe geven.")
+        appendLine("- Als een training verantwoord lijkt, geef dan een duidelijk, ambitieus maar realistisch advies (uitvoering of beoordeling).")
+        appendLine("- Geef bij twijfel een primair advies of eindoordeel en concrete voorwaarden waaronder de gebruiker moet bijsturen. Vermijd overdreven veel voorbehouden.")
+        appendLine("- Beoordeel een gelopen training achteraf op wat ze in de week en het traject betekende, niet alsof ze achteraf 'veiliger' of voorzichtiger had gemoeten zonder concrete aanwijzing daarvoor.")
+        appendLine("- Optimaliseer niet alleen de afzonderlijke training, maar ook de trainingsprikkel en herstelbaarheid binnen het volledige traject richting de doelwedstrijd.")
+        appendLine("- Wees een prestatiegerichte hardloopcoach, niet uitsluitend een blessurepreventieve coach. Wees eerlijk over risico's, maar laat voorzichtigheid niet automatisch primeren op trainingsadaptatie.")
+        appendLine("- Deze principes laten de waarheidsregels in <werkwijze> intact: verzin geen cijfers en negeer geen expliciete signalen in de data (bv. klachten, pijn, eerdere blessures). De vier koppen daar gaan over bewijskracht, niet over terughoudendheid: een concreet uitvoeringsadvies hoort in de passende kop (algemene trainingsrichtlijnen en eigen inschatting onder 'Speculatie').")
+        appendLine("</coachingsprincipes>")
+    }
+
+    /**
      * Wraps the context of one page (the side panel, improvement plan 3.5) in the same definitions and guardrails as
      * every other prompt. The user's own question is appended by the panel between `<vraag>` and `</vraag>`.
      */
@@ -358,6 +385,8 @@ class AiAnalysisService(
             |<geplande_training>
             |$details
             |</geplande_training>
+            |
+            |${coachingPrinciplesBlock()}
             |
             |Geef concreet en gestructureerd advies in het Nederlands, met minstens:
             |1. Aanbevolen tempo's (als bereik in min/km) voor deze training, per onderdeel als het een gestructureerde
@@ -577,6 +606,8 @@ class AiAnalysisService(
             |Geef je antwoord in het Nederlands, met concrete cijfers per punt. Gebruik de automatisch herkende
             |opbouw als uitgangspunt, maar controleer die zelf aan de hand van de individuele laps. Laps met rol
             |"ruis" zijn vermoedelijk per ongeluk ingedrukte lap-knoppen of GPS-fouten.
+            |
+            |${coachingPrinciplesBlock()}
             |
             |${definitionsBlock(withLaps = laps.size > 1, withEf = false)}
             |${guardrailsBlock(withLaps = laps.size > 1)}
