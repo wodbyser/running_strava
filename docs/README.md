@@ -17,20 +17,11 @@ Start here when you need documentation. Only the files listed under **Active** a
 | [`multi-user-status.md`](multi-user-status.md) | Multi-user: state, flag, pre-launch checklist | Tenant, security, admin, launch work |
 | [`multi-user-capabilities.md`](multi-user-capabilities.md) | Which page needs which data source (`STRAVA`/`GARMIN`/`BOTH`) | Capability matrix work |
 
-Open work lives in `improvement-plan.md`; do not add a second "ideas" or "TODO" file. Completed audits, implementation
-reports, prompts and designs are frozen in `archive/`:
-[`archive/improvement-plan2.md`](archive/improvement-plan2.md) (audit 17 December 2026),
-[`archive/improvement-plan.md`](archive/improvement-plan.md) (earlier plan history),
-[`archive/verified-improvement-audit.md`](archive/verified-improvement-audit.md) and
-[`archive/verified-improvement-implementation.md`](archive/verified-improvement-implementation.md) (IMP-01 to IMP-06,
-done 22 December 2026), [`archive/improvement-audit-2026-12-23.md`](archive/improvement-audit-2026-12-23.md)
-(AUD-01 to AUD-04, done 23 December 2026), [`archive/improvement-audit-2026-12-24.md`](archive/improvement-audit-2026-12-24.md)
-(AUD-05 to AUD-11, done 25 December 2026) and [`archive/multi-user-design.md`](archive/multi-user-design.md)
-(multi-user design, built; flag off). A new audit is started with [`improvement_prompt.md`](improvement_prompt.md),
+Open work lives in `improvement-plan.md`; do not add a second "ideas" or "TODO" file. Completed audits,
+implementation reports, prompts and designs are frozen in [`archive/`](archive/README.md), which lists which archived
+file was replaced by which current document. A new audit is started with [`improvement_prompt.md`](improvement_prompt.md),
 which writes a new dated report (`docs/improvement-audit-YYYY-MM-DD.md`); once implemented, that report moves to
-`archive/`. Completed feature documents are frozen too: the weekly planner
-specification and validation in [`archive/weekly_recommendation.md`](archive/weekly_recommendation.md), and the
-terrain-aware/GAP requirements in [`archive/GAP_improvements.md`](archive/GAP_improvements.md).
+`archive/`.
 
 ## Modules
 

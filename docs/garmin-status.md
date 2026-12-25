@@ -19,13 +19,10 @@ daily physiology. Values are never averaged across sources; the UI shows the sou
 
 ## Not built
 
-These are the "Later" backlog items. Each needs its own design and owner approval before any code:
-
-- #12 illness pattern detection
-- #23 VO2max trend validation (`vO2MaxValue` was absent from all live activities, so UNAVAILABLE)
-- #57 race simulation
-- #60-#63 and #65-#68 injury module
-- #69-#80 advanced analytics
+Later backlog items (#12 illness pattern detection, #23 VO2max trend validation, #57 race simulation,
+#60-#63/#65-#68 injury module, #69-#80 advanced analytics) are frozen in
+[`archive/garmin-feature-backlog.md`](archive/garmin-feature-backlog.md). Each needs its own design and owner approval
+before any code; none is active work.
 
 ## Where the detail is
 

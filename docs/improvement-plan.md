@@ -12,13 +12,8 @@
 
 ## 1. Nog open
 
-Geen open actieve verbeterpunten. De laatste audit (24 december 2026, AUD-05 tot AUD-11) is op 25 december 2026
-afgerond: terreinbevestiging alleen met aangezette, goedgekeurde hellingscorrectie en HIGH-hoogtedata; de AI-guardrail
-kent de pijndagboek-inhoud; de week- en dashboardtotalen gebruiken de reps-afstand; racedoelen weigeren
-buiten-bereik-seconden en te grote getallen; Strava-sync/fetch is per tenant geserialiseerd; de race-uitleg noemt de
-recency-wegingsfactor een tijdconstante; en `/history` plus de trainingsprompt tonen de juiste zonelabels en
-herkomst. De EF-trends op `/performance` zijn op 19 december 2026 gecorrigeerd (family-wise Holm-correctie, audit
-17 december 2026 §2.5): `EfIndex.correct` via `EvidenceStats.holm`, en de pagina benoemt de familie en de correctie.
+Geen open actieve verbeterpunten. De afgeronde audits en implementaties staan in
+[`archive/`](archive/README.md). Bewuste beperkingen staan hieronder.
 
 ## 2. Bewuste beperkingen (geen actief werk)
 
