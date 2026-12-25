@@ -3,6 +3,11 @@ package com.running.analysis
 import com.running.analysis.Fixtures.run
 import com.running.strava.analysis.DateRange
 import com.running.strava.domain.Lap
+import com.running.plan.PlanRepository
+import com.running.plan.PlannedForm
+import com.running.plan.PlannedKind
+import com.running.plan.PlannedSession
+import com.running.plan.PlannedStep
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -23,13 +28,13 @@ class AiPromptTest {
         }
     }
 
-    private fun service(): Pair<AiAnalysisService, List<com.running.strava.domain.Activity>> {
+    private fun service(plans: PlanRepository? = null): Pair<AiAnalysisService, List<com.running.strava.domain.Activity>> {
         // 35 runs so the "last 30" list and the full-history totals differ
         val runs = (1..35).map { run(it.toLong(), now.minusDays(36L - it), 10000.0, 3000, 152.3, maxHr = 180.0) } +
             run(99, now.minusHours(1), 7800.0, 2200, hr = null) +
             run(98, now.minusDays(200), 5000.0, 1500) // outside the 12-week window
         val repo = FakeActivityRepository(runs, laps = mapOf(35L to sixBy800()))
-        return AiAnalysisService(repo, PeriodComparisonService(repo)) to runs
+        return AiAnalysisService(repo, PeriodComparisonService(repo), planRepository = plans) to runs
     }
 
     private fun assertCommonBlocks(p: String) {
@@ -74,6 +79,59 @@ class AiPromptTest {
         assertTrue(p.contains("Er is geen lactaatmeting"))
         assertTrue(p.contains("individueel blessurerisico is niet te bepalen"))
         assertTrue(p.contains("GEEN individuele laps"))
+    }
+
+    private class MemoryPlans(private val rows: List<PlannedSession>) : PlanRepository {
+        override fun findBetween(from: LocalDate, to: LocalDate) =
+            rows.filter { !it.date.isBefore(from) && !it.date.isAfter(to) }.sortedBy { it.date }
+
+        override fun upsert(plan: PlannedSession): PlannedSession = error("not used")
+        override fun delete(date: LocalDate) = Unit
+    }
+
+    @Test
+    fun `next training prompt includes the upcoming plan with dates`() {
+        val plans = MemoryPlans(
+            listOf(
+                PlannedSession(1, LocalDate.parse("2026-12-26"), PlannedKind.LONG, 22.0, "duurloop in marathonplan"),
+                PlannedSession(2, LocalDate.parse("2026-12-28"), PlannedKind.REST, null, null),
+                PlannedSession(
+                    3, LocalDate.parse("2026-12-30"), PlannedKind.INTERVAL, 10.0, null,
+                    form = PlannedForm.INTERVAL_MEDIUM,
+                    steps = listOf(PlannedStep(6, 800.0, 235.0, 245.0, 90)),
+                ),
+                // outside the 21-day window
+                PlannedSession(4, LocalDate.parse("2027-02-01"), PlannedKind.TEMPO, 12.0, null),
+            ),
+        )
+        val (s, _) = service(plans)
+        val p = s.buildNextTrainingPrompt(
+            NextTrainingParams(distanceKm = 22.0, trainingType = "Lange duurloop", trainingDate = "2026-12-26"),
+        )
+        assertTrue(p.contains("<geplande_trainingen>"))
+        assertTrue(p.contains("Periode: zaterdag 26 december 2026 t/m zaterdag 16 januari 2027."))
+        assertTrue(p.contains("- zaterdag 26 december 2026: lange duurloop · 22,0 km · notitie: duurloop in marathonplan"))
+        assertTrue(p.contains("- maandag 28 december 2026: Rustdag"))
+        assertTrue(p.contains("- woensdag 30 december 2026: middellange intervallen · 6 × 800 m aan 3:55–4:05/km, pauze 90 s · 10,0 km"))
+        assertFalse(p.contains("1 februari 2027"))
+        assertTrue(p.contains("Totaal geplande afstand in deze periode: 32,0 km over 2 trainingsdagen"))
+        assertTrue(p.contains("Het plan is gedeeltelijk ingevuld: 3 van de 22 dagen hebben een regel."))
+        assertTrue(p.contains("Dagen zonder regel zijn onbekend (niet ingevuld), geen rustdag en geen training."))
+        assertTrue(p.contains("behandel dagen zonder regel"))
+        assertTrue(p.contains("Betrek daarbij de geplande trainingen"))
+    }
+
+    @Test
+    fun `next training prompt omits the plan block when there are no plan rows`() {
+        val (s, _) = service(MemoryPlans(emptyList()))
+        val p = s.buildNextTrainingPrompt(NextTrainingParams(trainingDate = "2026-12-26"))
+        assertFalse(p.contains("<geplande_trainingen>"))
+        assertFalse(p.contains("planning"))
+        // with a plan, point 3 refers to the block
+        val withPlan = service(
+            MemoryPlans(listOf(PlannedSession(1, LocalDate.parse("2026-12-26"), PlannedKind.LONG, 22.0, null))),
+        ).first.buildNextTrainingPrompt(NextTrainingParams(trainingDate = "2026-12-26"))
+        assertTrue(withPlan.contains("Betrek daarbij de geplande trainingen in <geplande_trainingen>"))
     }
 
     @Test

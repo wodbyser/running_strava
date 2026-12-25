@@ -714,7 +714,7 @@ class FrontendController(
         @RequestParam(name = "notes") notes: String? = null,
     ): String {
         model.addAttribute("title", "Volgende training-prompt")
-        model.addAttribute("promptIntro", "Deze prompt bevat je recente historiek (laatste ${AiAnalysisService.RECENT_COUNT} loopactiviteiten, totalen van de laatste ${AiAnalysisService.SUMMARY_WEEKS} weken) en de parameters die je invulde.")
+        model.addAttribute("promptIntro", "Deze prompt bevat je recente historiek (laatste ${AiAnalysisService.RECENT_COUNT} loopactiviteiten, totalen van de laatste ${AiAnalysisService.SUMMARY_WEEKS} weken), indien ingevuld je eigen planning van de volgende ${AiAnalysisService.PLAN_LOOKAHEAD_DAYS} dagen (uit Plan bewerken) en de parameters die je invulde.")
         model.addAttribute("prompt", aiAnalysisService.buildNextTrainingPrompt(resolveNextTrainingParams(
             distanceKm, trainingType, goalRace, raceDate, goalTime, trainingDate, notes,
         )))

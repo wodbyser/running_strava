@@ -22,6 +22,8 @@ import com.running.strava.domain.Lap
 import com.running.strava.domain.LapClassifier
 import com.running.strava.domain.LapKind
 import com.running.strava.domain.WorkoutStructure
+import com.running.plan.PlanDescription
+import com.running.plan.PlanRepository
 import com.running.strava.spi.ActivityRepository
 import org.springframework.stereotype.Service
 import java.time.LocalDate
@@ -53,12 +55,16 @@ class AiAnalysisService(
     private val runComparisonService: RunComparisonService? = null,
     private val garminRepository: com.running.garmin.spi.GarminRepository? = null,
     private val overrides: PhysiologyOverrides? = null,
+    private val planRepository: PlanRepository? = null,
 ) {
 
     companion object {
         const val NO_DATA = "Geen trainingsdata beschikbaar. Synchroniseer eerst je Strava-activiteiten."
         const val NO_DATA_GARMIN = "Geen trainingsdata beschikbaar. Synchroniseer eerst je Garmin-gegevens."
         const val RECENT_COUNT = 30
+
+        /** How many days of the owner's own plan are included in the next-training prompt, starting at its date. */
+        const val PLAN_LOOKAHEAD_DAYS = 21L
 
         /** Weekly-km and totals window: covers the ~5 weeks of detailed runs plus ~7 weeks before, for build-up context. */
         const val SUMMARY_WEEKS = 12
@@ -377,6 +383,15 @@ class AiAnalysisService(
             params.notes?.takeIf { it.isNotBlank() }?.let { appendLine("Extra context/opmerkingen: $it") }
         }
 
+        val planBlock = upcomingPlanBlock(params)
+        val planInstruction = if (planBlock != null) {
+            "\n   Betrek daarbij de geplande trainingen in <geplande_trainingen> hieronder (datum, type, afstand) en de opbouw\n" +
+                "   van de week; verzin geen trainingen of datums die niet in dat plan staan en behandel dagen zonder regel\n" +
+                "   niet als rustdag."
+        } else {
+            ""
+        }
+
         return """
             |Je bent een ervaren hardloopcoach. Ik moet binnenkort een specifieke training uitvoeren
             |(bv. uit een trainingsschema zoals Runna) en wil weten hoe ik die optimaal aanpak, rekening
@@ -386,7 +401,7 @@ class AiAnalysisService(
             |$details
             |</geplande_training>
             |
-            |${coachingPrinciplesBlock()}
+            |${planBlock?.let { it + "\n" } ?: ""}${coachingPrinciplesBlock()}
             |
             |Geef concreet en gestructureerd advies in het Nederlands, met minstens:
             |1. Aanbevolen tempo's (als bereik in min/km) voor deze training, per onderdeel als het een gestructureerde
@@ -395,7 +410,7 @@ class AiAnalysisService(
             |2. Aanbevolen hartslagbereiken (bpm). De max. hartslag hieronder is een app-schatting, geen test: zeg hoe
             |   betrouwbaar HR-zones daardoor zijn en gebruik bij twijfel liever tempo of gevoel als leidraad.
             |3. Hoe ik deze training moet indelen (bv. negative split, even tempo, blokken) om zowel goed te
-            |   presteren als te herstellen richting de volgende trainingen.
+            |   presteren als te herstellen richting de volgende trainingen.$planInstruction
             |4. Waar ik op moet letten gezien mijn recente trainingsbelasting (weekkilometers, aantal zware sessies).
             |   Vermoeidheid, slaap en klachten zitten niet in de data: vermeld welke signalen ik zelf moet checken.
             |5. Hoe deze training bijdraagt aan mijn doel (doelwedstrijd/doeltijd indien opgegeven) en of dat doel
@@ -619,6 +634,51 @@ class AiAnalysisService(
             |$context
             |</trainingshistoriek>
         """.trimMargin()
+    }
+
+    /**
+     * The owner's own plan for the days around and after the planned training, so the model can place the session in
+     * the week and the build-up (recovery before the next quality session, long-run spacing). Null when no plan
+     * repository is wired or when no plan rows exist in the window: a forgotten plan must not read as rest days.
+     */
+    private fun upcomingPlanBlock(params: NextTrainingParams): String? {
+        val repo = planRepository ?: return null
+        val anchor = params.trainingDate?.trim()?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: LocalDate.now()
+        val to = anchor.plusDays(PLAN_LOOKAHEAD_DAYS)
+        val plans = repo.findBetween(anchor, to)
+        if (plans.isEmpty()) return null
+        return buildString {
+            appendLine("<geplande_trainingen>")
+            appendLine("Planning van de volgende trainingen uit het eigen plan van de gebruiker (door de gebruiker ingevuld in de app; geen meting).")
+            appendLine("Periode: ${PerfDates.dayLong(anchor)} t/m ${PerfDates.dayLong(to)}.")
+            plans.forEach { p ->
+                val parts = if (p.kind.isRest) {
+                    mutableListOf("Rustdag")
+                } else {
+                    mutableListOf(PlanDescription.full(p)).apply {
+                        p.plannedDistanceKm?.let { add(Format.kmValue(it, 1)) }
+                    }
+                }
+                p.note?.takeIf { it.isNotBlank() }?.let { parts.add("notitie: $it") }
+                appendLine("- ${PerfDates.dayLong(p.date)}: ${parts.joinToString(" · ")}")
+            }
+            val withDistance = plans.filter { !it.kind.isRest && it.plannedDistanceKm != null }
+            if (withDistance.isNotEmpty()) {
+                val km = withDistance.sumOf { it.plannedDistanceKm ?: 0.0 }
+                appendLine(
+                    "Totaal geplande afstand in deze periode: ${Format.kmValue(km, 1)} over ${withDistance.size} " +
+                        "trainingsdagen (sessies zonder opgegeven afstand niet meegeteld) [berekend uit je plan]."
+                )
+            }
+            val totalDays = ChronoUnit.DAYS.between(anchor, to).toInt() + 1
+            if (plans.size < totalDays) {
+                appendLine(
+                    "Het plan is gedeeltelijk ingevuld: ${plans.size} van de $totalDays dagen hebben een regel. " +
+                        "Dagen zonder regel zijn onbekend (niet ingevuld), geen rustdag en geen training."
+                )
+            }
+            appendLine("</geplande_trainingen>")
+        }
     }
 
     /** Workout structure (warm-up, sets per rep distance, recovery/floats, cool-down), or null if no intervals. */
