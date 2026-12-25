@@ -8,6 +8,7 @@ Start here when you need documentation. Only the files listed under **Active** a
 | Document | Content | Read when |
 |---|---|---|
 | [`../AGENTS.md`](../AGENTS.md) | Architecture, build/run, endpoints, deployment, rules | Always, first |
+| [`context/README.md`](context/README.md) | Compressed context pack for agents (architecture, calculations, pages/frontend, data/multi-user, change playbooks, generated file index) | Starting any coding/improvement task, right after `AGENTS.md` |
 | [`../README.md`](../README.md) | Quick start for humans | Setting up the app |
 | [`ui-guidelines.md`](ui-guidelines.md) | Binding UI/layout/wording rules (owner feedback) | Any template or page change |
 | [`improvement-plan.md`](improvement-plan.md) | **The only current list of open improvements** (no open active items; deliberate limitations listed below) | Deciding what to build next |

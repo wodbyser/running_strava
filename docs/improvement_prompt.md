@@ -25,7 +25,10 @@ remove a meaningful performance/UX weak spot, or make the training intelligence 
 
 Before inspecting code, read:
 
-- `AGENTS.md` (architecture, build/run, endpoints, database, UI rules, multi-user safety rules).
+- `AGENTS.md` (architecture, build/run, endpoints, database, UI rules, multi-user safety rules; points to the context pack).
+- `docs/context/README.md` and only the context doc(s) matching the area you inspect (`architecture.md`,
+  `calculations.md`, `pages-and-frontend.md`, `data-and-multi-user.md`, `change-playbooks.md`); use
+  `docs/context/file-index.md` or `rg` to locate files instead of reading the whole codebase.
 - `docs/README.md` (index of active documents and the archive).
 - `docs/improvement-plan.md` (open work and **deliberate limitations** — do not re-propose those as new work unless the
   owner explicitly asks; a deliberate limitation is not a bug).

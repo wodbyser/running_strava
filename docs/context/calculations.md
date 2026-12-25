@@ -1,0 +1,237 @@
+# Calculations, rules and thresholds (single sources of truth)
+
+All numbers and verdicts live in `core/` (pure Kotlin, unit-tested). Runner services call them; pages and builders only
+format. When changing a formula or threshold, change the owning `core` object (and its test), bump the
+`VERSION` constant when one exists (stored in snapshots/caches) and update this file. Never copy a threshold into
+`runner/` or a template; add a helper to the owning `core` object instead.
+
+## Version constants
+
+| Constant | Value | Owner file (`core/src/main/kotlin/com/running/...`) | Purpose |
+|---|---|---|---|
+| `LoadAlgorithm.VERSION` | `load-v3` | `load/Load.kt` | TRIMP, hard sessions, rolling/EWMA, effects |
+| `RecoveryAlgorithm.VERSION` | `recovery-v3` | `garmin/recovery/Baseline.kt` | Garmin recovery baselines/bands |
+| `DailyAdvisor.VERSION` | `daily-advisor-v1` | `coach/DailyAdvice.kt` | Stored in every daily snapshot |
+| `RaceAlgorithm.VERSION` | `race-v4` | `race/Race.kt` | Race prediction, anchors, ranges |
+| `TerrainPacing.VERSION` | `terrain-pacing-v1` | `race/TerrainPacing.kt` | Elevation-based pace plan |
+| `PerformanceAlgorithm.VERSION` | `performance-v2` | `strava/analysis/performance/Common.kt` | Per-run performance metrics/comparisons |
+| `ElevationGate`/elevation | `elevation-v2` | `strava/analysis/performance/ElevationQuality.kt` | Elevation quality gate |
+| `OsmTerrain` | `osm-v1` | `strava/analysis/terrain/OsmTerrain.kt` | OSM surface check/cache |
+| `PatternAlgorithm.VERSION` | `patterns-v1` | `patterns/Patterns.kt` | Automatic patterns |
+| `DeviationAlgorithm.VERSION` | `deviation-v1` | `explain/Deviations.kt` | Run deviation detection |
+
+`CentralDefinitionsTest` (`core/src/test/kotlin/com/running/CentralDefinitionsTest.kt`) asserts that pages share the
+same verdict: HRV band (Herstel vs Belasting), evenness, max HR source.
+
+## Daily Advisor (`coach/DailyAdvice.kt`)
+
+`DailyAdvisor.recommend(CoachInput): DailyAdvice` is **the only authority** for today's training decision. AI only
+explains. `WeeklyPlanner` reuses the same helper functions (`gapAfterHard`, `gapAfterLong`, `qualityFits`, `longFits`,
+`nextQuality`) so daily and weekly advice cannot disagree.
+
+`AdviceKind`: `REST`, `RECOVERY`, `EASY`, `LONG`, `TEMPO`, `INTERVAL`, `RACE` (mirrors `PlannedKind`, maps to
+`SessionClass`). Each has a fixed Dutch lead sentence. `isQuality` = tempo/interval/race; `isHard` = quality + long.
+`AdviceAlternative` always offers a lighter option derived from the advice (very easy / easy / rest), with usual
+minutes/km or `null` when unknown (never invented). `AdviceTone` OK/ATTENTION/URGENT/UNKNOWN; `AdviceConfidence`
+NORMAL/CAUTION/INSUFFICIENT; `ReasonTone` KEY/SUPPORT/CAUTION/INFO.
+
+Constants (`DailyAdvisor`): `PAIN_ALERT_SEVERITY=7`, `PAIN_NOTE_SEVERITY=4`, `SLEEP_SHORTFALL_MINUTES=60.0`,
+`MANY_SIGNALS=3`, `SOME_SIGNALS=2`, `RETURN_RECOVERY_DAYS=14`, `SHORT_BREAK_DAYS=7`, `RETURN_BUILDUP_RUNS=3`,
+`RETURN_BUILDUP_RUNS_LONG=4`, `RACE_WEEK_DAYS=7`, `FREE_LONG_DAYS=6`, `MIN_DAYS_AFTER_HARD=2`,
+`MAX_QUALITY_LAST_7=2`, `MIN_DAYS_AFTER_LONG=5`, `MIN_DAYS_QUALITY_AFTER_LONG=2`.
+
+Rules encoded there (verify in source before changing): race/goal/planned race takes priority within the race week;
+pain signal outranks the plan; short break (<7 days) gives easy return runs (3 or 4 after a long break >14 days);
+return build-up before intensity; minimum gap after hard/long (or owner's own `requiredAfter*` from
+`PlanService`/recovery); max 2 quality sessions in last 7 days; no third quality, no quality within 2 days after a
+long run; condition `RStance.AGAINST` blocks quality; sleep shortfall, fatigue signals and readiness levels shift
+toward rest/easy; missing Garmin data degrades to load/plan/pain only (confidence CAUTION/INSUFFICIENT, never
+invented).
+
+`PainSignal` (`coach/PainSignal.kt`): window 14 days, `ALERT_SEVERITY=7`, `NOTE_SEVERITY=4`;
+`PainEntry.worthChecking` = pain at rest/walking, or bone/tendon spot (`SHIN`, `HEEL`, `FOOT`, `ACHILLES`) with
+severity ≥4. Never diagnoses, never declares a run safe.
+
+`DailySnapshot` (`coach/DailySnapshot.kt`): immutable record with provenance per fact
+(`SnapshotProvenance`: measured/calculated/estimated/unknown), versions, planned and done training. Stored by
+`DailySnapshotService` via `DailyAdviceSnapshotRepository`. Model/advice changes that affect stored snapshots should
+consider the version fields.
+
+`Plan` (`plan/Plan.kt`): `PlannedKind` (EASY/LONG/TEMPO/INTERVAL/RECOVERY/RACE/OTHER/REST), `PlannedForm`,
+`PlannedStep` (reps × meters, pace bounds, recovery), `PlannedSession`; `PlanMath` (estimate load from the owner's
+own `EstimateRate` per session class, usual build-up), `PlanDescription` (Dutch text), `PlanTargetPace`,
+`PlanStatus` (NO_PLAN/PLANNED/DONE/DIFFERENT/MISSED/REST_DONE/REST_BROKEN/EXTRA; "other training" is not failure),
+`PlanWeekReport`. `PlanCalendar` (`plan/PlanCalendar.kt`) builds the month view incl. advice.
+
+## Load and response (`load/`)
+
+- `Load.kt` (`LoadAlgorithm.VERSION=load-v3`): `Trimp` internal load with Banister coefficient `trimpB=1.92`
+  (`LoadConfig`), fixed `HrReference(maxHr, restHr)` for the whole history, `TrimpSource`
+  STREAM/AVERAGE/NONE, minimum HR coverage 0.80; `SessionClass` and `SessionType.toSessionClass()`; `HardSession`
+  (hard-percentile 0.90 over 180 days, `minHardShare=0.20` when zone data exists, so a calm long run is not hard).
+  `DailyLoad`, `HardSessions`, `Rolling` (acute 7 / chronic 28), `Ewma`, `OwnBand` (owner's own 26-week band),
+  `Weekly` (week load and ACWR-like ratios), `Progression`. `LoadWindows` defaults: acute 7, chronic 28, chart 180,
+  bandWeeks 26, followUpMornings 3, isolationDays 2, recoveryHorizon 5, deloadPct 70, detrainingDays 14,
+  efSignalDays 14, normDays 28, componentsDays 28. `LoadConfig` minimum counts (`minWeeksBefore=4`,
+  `minIsolated=8`, `minRecoveryEquivalence=15`, `minRestDays=15`, etc.) and model settings (`modelMinDays=180`,
+  `resamples=2000`, `seed=42`).
+- `Signals.kt`: `FatigueSignals` (`SignalKey`, counts tell how many signals are out), `SessionReadiness`
+  (`ReadinessType` EASY/LONG/TEMPO/INTERVAL/RACE; `ReadinessLevel`; `Stance`), `DailyDeviation` (strong HRV/Fatigue
+  flag used by the advisor and pages).
+- `Response.kt`: `ResponseAnalyzer` (morning metrics response after sessions), `RestDays` (HRV/resting HR effect of
+  rest days), `LongRunDuration` (duration effect of long runs), `ResponseStats`, `MorningDeviation`.
+- `Model.kt`: `FitnessFatigue` (Banister/CTL-ATL style fit on TRIMP, configurable min days/points, walk-forward
+  validation, gain ≥10%, stability ≥0.80), `RecoveryForecast` (forecast per day + check).
+- `Effects.kt`: `Deload`, `FatigueAdjusted`/`RelativeEf`, `BlockEffect`, `Frequency`, `Detraining`, `AdaptationLag`.
+- `Components.kt`: four load components (cardiovascular, mechanical, intensity, duration) over 28 days.
+- `Blocks.kt`: `BlockCompare` for `/blocks` (two blocks of N weeks ending at race/yesterday).
+- `MorningAfter.kt`: `MorningAfterAnalysis` (verdict per morning metric).
+- `Statistics.kt`: `LoadStats` (stats helpers, shared testable math).
+
+## Garmin recovery and physiology
+
+- `garmin/recovery/Baseline.kt` (`recovery-v3`): windows `7, 28, 60, 90`, `PRIMARY_WINDOW=28`; baseline is the
+  **median** of the N days before the day, minimum count `ceil(70%)` (`minimumCount`), spread = robust SD
+  `max(1.4826 * MAD, 1.0)` (`SD_FLOOR=1.0`). Bands: `DEVIATING_AT=1.5`, `STRONG_AT=2.5` robust SD.
+  `NormSide`: `BOTH_SIDES`, `HIGHER_ONLY` (resting HR: only higher is a warning), `LOWER_ONLY` (sleep duration and
+  Body Battery at waking: only lower is a warning). `MetricAnalyzer`, `Trend` (recent vs previous baseline),
+  `SustainedDirection`; `GarminHrvNorm` (Garmin's balanced range check), `GarminRangeNorm`.
+- `garmin/recovery/HrvClassifier.kt`: **one HRV classification everywhere** — Garmin's balanced range first
+  (`HrvBasis.GARMIN_RANGE`), else the own median norm (`OWN_NORM`). Sustained: ≥5 of last 7 days on same side, at
+  least `DEVIATING_AT` steps out.
+- `garmin/recovery/Recovery.kt`: readiness components (HRV, resting HR, sleep, Body Battery, ...), formulas in
+  `Analyses.kt` (HRV analysis, resting HR, `SleepAnalysis` debt/regularity/quality/target, Body Battery, stress).
+  `DailyNorms` (`Daily.kt`), `ReadinessHistory` (`History.kt`, base rate for honest interpretation),
+  `PeriodAnalysis` (`Period.kt`).
+- `physiology/Physiology.kt` and `PhysiologyZones.kt`: **precedence manual > measured (Garmin) > estimate** for
+  max HR, resting HR, LTHR and critical speed. Parameter ranges: max HR 120–230 bpm, resting HR 30–120 bpm,
+  LTHR 100–220 bpm, critical speed pace 2:00–15:00/km; resting baseline needs 14 Garmin days. Every page asks
+  `Physiology`/`PhysiologyZones` (`hrSet`, `hr`, `pace`), never picks its own source. `HrZones.resolveMaxHr`
+  (`strava/analysis/Models.kt`): Garmin setting first, else p95 estimate (`MaxHrSource`, spike-proof ≥20 runs).
+  Zone methods (`ZoneMethod`): Garmin zones, app `%max`, Karvonen (`Zones.kt` `HrZoneSet`/`ZoneSource`,
+  `ZoneDistribution`).
+
+## Race (`race/`)
+
+- `Race.kt` (`race-v4`): `RaceConfig` defaults — min own-error races 5, min taper races 6, min group races 4, min
+  pacing races 3, min feasibility weeks 26, calm start 2%, specificity 20 min, longest-run share 0.75, recent anchor
+  days 60, pace tolerance 3%, goal match tolerance 10%, trim 10% each side, recency e-fold 42 days, personal
+  exponent needs walk-forward gain ≥2% with ≥6 model races / ≥5 personal races / span ≥1.8×, exponent profile 365
+  days, pair time constant 120 days, shrink 2 pseudo-pairs toward 1.06, own-error range band ratio 1.5, min band
+  errors 3, widen 1% per distance doubling, log max age 14 days, progress min 5 points / 14 days / 6 weeks,
+  resamples 2000, seed 42. `RaceWindows` (anchor/taper/pacing/chart periods) are adjustable on the page.
+  `Races`, `Anchors`, `Prediction` (single-anchor Riegel predictions, median); `RacePredictor` in
+  `strava/analysis/Models.kt` (Riegel exponent 1.06, ratio 0.4–2.5, min 2 anchors, valid 210 s–230 min).
+- `Model.kt`: `RaceModelFitter` (race-v4) chooses plain/recency weighting and standard/personal exponent by
+  **walk-forward** comparison only; `RaceModel` label/explanation. Never in-sample fitting.
+- `Plan.kt`: `Pacing`, `PacePlan`, `GoalFeasibility`, `GoalBand`, `Specificity`; `Readiness.kt`: `RaceReadiness`,
+  `RaceWeek`; `History.kt`: `Taper`, `PostRaceAnalysis`, `Retrospective`; `Accuracy.kt`: predicted vs actual;
+  `RaceProgress.kt`: goal evolution (frozen points, minimum span); `Candidates.kt` (possible races from Strava);
+  `PredictionLog.kt` (logged predictions vs outcome, max age 14 days).
+- `TerrainPacing.kt` (`terrain-pacing-v1`): pace plan from an elevation profile. Limits: uphill slowdown factor
+  ≤1.35, downhill speedup ≤1.15, grade clamp ±12%, consecutive factor change ≤1.20, smooth half-window 100 m,
+  grid 25 m, min profile coverage 95%, max overshoot 25%. Needs a HIGH-quality elevation assessment (or manual
+  ignore); rejects low/medium/unknown profiles. Splits sum to target for every distance.
+
+## Performance (`strava/analysis/performance/`)
+
+- `Common.kt`: `PerformanceAlgorithm.VERSION=performance-v2`; `PerformanceConfig` defaults (warm-up 10 min,
+  min steady 30 min, speed CV ≤0.10, elevation ≤15 m/km, HR coverage 0.90, min runs trend/drift 5, durability
+  ≥75 min, min interval sessions 3, min HRR 10, min power runs 5 / coverage 0.70, consistency 8 weeks, max temp
+  gap 8 °C, `durabilityLateBaseline=true` for minute 20–30). `Stats`, `DifferenceTrend`.
+- `CleanRun.kt`: cleaning streams for analysis (warm-up removal, pauses, invalid samples); `Series`.
+- `Comparable.kt`: `ComparableRuns` — one comparability filter (`RunProfile`, `Criterion`, `Agreement`,
+  `ExclusionReason`, distance/temp/HR/speed margins) and `Consistency`.
+- `RunComparison.kt`: pairwise run comparison (steady metrics, intervals, intervals overview; `RunCurves`).
+- `EfIndex.kt`: efficiency factor per run and trends/strata; `EfVerdict` in `Models.kt`
+  (`THRESHOLD_PCT=3.0`, min 5 easy runs / 3 interval sessions).
+- `SteadyAndDrift.kt`: `GradeAdjusted` (GAP), `TerrainClass` (flat/rolling/hilly by height profile), `SteadyRun`
+  (steady-window detection + failure reasons), `DriftAnalysis` (decoupling).
+- `Durability.kt`: `DurabilityProfile`, `LongRun`.
+- `Intervals.kt`: `HeartRateRecovery` (60 s drop, last 30 s average since performance-v2), `IntervalPerformance`
+  (rep speed/HR vs comparable).
+- `Power.kt`: `PowerEfficiency` (running power, Strava), `CriticalSpeed` (CS fit).
+- `RepComparison.kt`: rep-to-rep comparison.
+- `Zones.kt`: `HrZoneSet`, `ZoneSource`, `ZoneRun`, `PeriodZones`, `SessionMix`, `ZoneDistribution`.
+- `ElevationQuality.kt` (`elevation-v2`): `ElevationGate` assesses altitude stream quality (HIGH/MEDIUM/LOW/UNKNOWN),
+  reasons and manual ignore; terrain pacing and hilly comparisons depend on it.
+- `TerrainComparison.kt`: terrain-aware metric comparisons.
+- `Behind these`: `IntervalAnalysis.kt` (rep detection), `LapClassifier.kt` (`strava/domain`), `WorkoutStructure.kt`
+  (blocks/steps from laps), `TrainingAssessment.kt` (per-run judgement: thresholds documented inline:
+  pace fade 3/6%, decoupling 5/10%, recovery lap ratio 1.10/1.03, short rep <60 s, halves band 5%, min 3 reps,
+  tempo ≥8 min, steady ≥20 min with 10 min warm-up, very short <15 min, plan match: pace 3 s/1.5%, attention
+  10 s/4%, easy 10 s/3% and 20 s/6%, HR diff 5 bpm, rep match 15%, pace intensity 2%). `RatingTone`
+  GOOD/ATTENTION/BAD/UNKNOWN, no numeric score.
+- `Evenness.kt`: ONE definition of "gelijkmatig": spread `(slowest−fastest)/mean × 100` over segments,
+  `GOOD_PCT=8`, `ATTENTION_PCT=15`, min 3 segments; `tone(...)`. Reps use CV in `IntervalAnalysis`, never called
+  evenness.
+- `Models.kt`: `EfficiencyFactor`, `EfVerdict`, `RacePredictor`, `HrZones`.
+- `Units.kt`: `isRun`, `Format` (Dutch number/date/pace formatting; use it, not ad-hoc formatting), `WorkoutType`,
+  `Cadence` (Strava per-foot ×2 = spm), `ActivityTime`.
+- `TrainingAssessment.kt` + `strava/analysis/Evenness.kt` shared by `/activity` rating and `/compare`.
+
+## Terrain (`strava/analysis/terrain/`)
+
+`Terrain.kt`: `Terrain` ROAD / TRAIL / MIXED / UNKNOWN (never silently ROAD; UNKNOWN is its own cohort);
+`Technicality` NON_TECHNICAL / TECHNICAL kept separate from surface; `TerrainClassifier` (from Strava metadata and
+owner overrides); `TerrainGap`. `OsmTerrain.kt` (`osm-v1`): reliability-gated GPS-route-vs-OSM surface check
+(`OsmSurface` from `surface`/`tracktype`, link radius 25 m, min 8 samples, route/surface coverage ≥0.80, unpaved
+share ≥0.75 trail / ≤0.25 road, HIGH confidence at coverage ≥0.95); missing data yields UNKNOWN, never a guess.
+Settings/override stored via app settings; every surface decision can be corrected on `/terrain`.
+`TerrainService` in runner contains the Strava+OSM assembly; pure classification stays in core.
+
+## Patterns (`patterns/Patterns.kt`, `patterns-v1`)
+
+`PatternDetector.detect(...)`: six patterns with `PatternKey` — `EFFICIENCY` ("Sneller bij dezelfde hartslag"),
+`HR_AT_SPEED`, `INTERVAL_RECOVERY`, `LONG_RUN`, `VOLUME_WITHOUT_GAIN`, `AFTER_REST`. `PatternConfig` defaults:
+window 90 days, min 5 per side, min 3 recovery sessions, min 5 long runs, min 4 rest runs, meaningful EF 3%,
+HR 2 bpm, HRR 1 bpm, long-run EF 2%, volume 10%, rest history 180 days, rest ≥2 full days, comparability limits
+(distance ratio from `ComparableRuns`, temp 5 °C, HR gap 5 bpm, speed gap 3%, HRR drop >0). Uses `Conclusions`
+(Welch/t-test, equivalence, Hedges' g, Holm correction across patterns, `Evidence` classes); `Comparability`
+COMPARABLE/LIMITED/NOT_COMPARABLE/INSUFFICIENT. Insufficient data → no claim.
+
+## Deviations (`explain/Deviations.kt`, `deviation-v1`; `explain/RecoveryLoad.kt`)
+
+`DeviationDetector.explain(...)`: detects runs that deviated from the owner's usual for that kind of session and
+classifies causes as `ExplanationClass` established / possible / cannot determine, with `Factor`
+(load, recovery/sleep/HRV, temperature, elevation, surface, lifecycle, pacing, etc.), `SurfaceClass`,
+`DeviationUnit`. `ExplainConfig` defaults: baseline 180 d, window 90 d, min comparables 5 (interval 3), meaningful
+EF 3%, HR 2 bpm, pace 3%, interval CV 2%, max HR gap 5 bpm, speed gap 3%, temp diff 5 °C, elevation diff 5 m/km,
+usual load excess 15%, hard lookback 2 days, recovery mornings 3, load lookback 3 d, acute load window 36 h vs
+usual 72 h, min load history 10, duration percentile 0.90, min acute load 600 s. `AcuteLoadAssessor` in
+`RecoveryLoad.kt` compares load in the 36 h before a run with the owner's usual 72 h; reports effect
+(`RecoveryLoadEffect`) and baseline. The page (`/deviations`, `/activity/{id}` `/why`) shows causes, possible
+explanations and what the app cannot determine.
+
+## Evidence and statistics (`evidence/Evidence.kt`, `EvidenceText.kt`)
+
+`Evidence` classes: STRONG, INDICATION, NO_DIFFERENCE, BELOW_THRESHOLD, INSUFFICIENT (with `Conclusion` carrying
+direction, effect, p, equivalence, n, means, reason). `Conclusions`: `ALPHA=0.05`, `MIN_EFFECT_G=0.2`,
+`STRONG_MIN_PER_SIDE=5`; classification order in `classify`: significant+relevant+enough obs+effect ≥0.2 → STRONG;
+relevant → INDICATION; equivalence confirms band → NO_DIFFERENCE (affirmative); significant but below practical
+threshold → BELOW_THRESHOLD ("measured but too small"); else NO_DIFFERENCE ("data show no difference", never proof
+of equality). `afterHolm` can only weaken (Holm family-wise correction). `compare(...)` relative and absolute
+variants, `EvidenceStats` (Welch, Hedges' g, TOST equivalence, t-test), `Conclusions.effect...`.
+`EvidenceText` maps classes to Dutch labels/tones. Never invent a statistical claim outside these helpers.
+
+## Pain journal (`pain/Pain.kt`, `pain/PainAnalysis.kt`)
+
+`PainEntry` (severity 0–10, spot, trend, when, note) in `PainRepository` port. `PainAnalysis` summarizes entries
+trends/spot; `PainLoad` ties logs to load/recovery windows (7 days before). `PainSignal` is the only consumer used by
+the Daily Advisor. The journal never diagnoses; `worthChecking` only triggers a caution line.
+
+## Formatting and dates
+
+- Dutch number/date formatting: `Format` (`strava/analysis/Units.kt`) and `PerfDates` (`runner/.../analysis`).
+  Thymeleaf locale is fixed `en` on purpose; do not rely on template locale for decimal separators.
+- Dutch labels for enums live next to the enum (`label`), not in templates. Keep wording aligned with
+  `docs/ui-guidelines.md` (plain Dutch, one name per thing, explain hard terms).
+
+## Where a new rule belongs
+
+1. Put pure logic + thresholds in the owning `core` object with a `data class ...Config`/`Windows` default object.
+2. Add unit tests in `core/src/test/kotlin/com/running/...` (golden values / boundary tests).
+3. Expose through the existing service or a new `AnalysisService`; do not add Spring to `core`.
+4. Cache derived reports per tenant/day/data revision like the other services (`DataRevision`), including any
+   version constant in the cache key when behavior changes.
+5. Update this file and `architecture.md`/`pages-and-frontend.md` if routes or wiring change.

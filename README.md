@@ -2,6 +2,8 @@
 
 Personal running analytics tool. Syncs your Strava activities to a local database and shows everything in a clean dashboard.
 
+Documentation for humans: [`docs/README.md`](docs/README.md). AI agents automatically load `AGENTS.md`; they start with [`docs/context/README.md`](docs/context/README.md) for a compact map of the repo.
+
 ## Quick Start
 
 ### 1. Strava App aanmaken (eenmalig)

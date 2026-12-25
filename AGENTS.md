@@ -1,5 +1,18 @@
 # Running AI Coach - Strava Data Sync & Analysis
 
+## Start here: context pack (for code tasks)
+
+For any task touching code, calculations, pages/UI, data/persistence, tests or technical docs: **before exploring the
+repo, read `docs/context/README.md`**. It is the entry point to the compressed context pack and maps each kind of task
+to the one or two documents to read (`architecture.md`, `calculations.md`, `pages-and-frontend.md`,
+`data-and-multi-user.md`, `change-playbooks.md`) plus the generated `file-index.md` to locate files, routes and tests
+without reading everything. Read **only** the matching document(s); do not load the whole pack.
+
+Skip the pack when it is not useful for the task: deployment/server-operations-only work (use `deploy/*.md`) or
+trivial non-code questions. When a change affects formulas, routes, central definitions or architecture, update the
+matching context doc; after adding, renaming or moving Kotlin files, routes or templates run
+`python3 tools/context/build_context.py` (`--check` verifies the index is current).
+
 ## Architecture
 
 Multi-module Kotlin + Spring Boot 3.4 (Java 23, Kotlin 2.1.20)
