@@ -23,6 +23,7 @@ works today. Each file starts with a banner saying where the current version liv
 | `verified-improvement-audit.md` | Read-only audit of 22 December 2026: six verified improvements IMP-01 to IMP-06 with evidence and acceptance criteria (all implemented) | Code; [`verified-improvement-implementation.md`](verified-improvement-implementation.md) |
 | `verified-improvement-implementation.md` | Implementation report for IMP-01 to IMP-06: changes, tests, measurements and browser checks (done, archived 2026-12-23) | Code; this file is history |
 | `improvement-audit-2026-12-23.md` | Read-only audit of 23 December 2026: four verified improvements AUD-01 to AUD-04 with evidence and acceptance criteria (all implemented) | Code; this file is history |
+| `improvement-audit-2026-12-24.md` | Read-only audit of 24 December 2026: seven verified improvements AUD-05 to AUD-11 with evidence and acceptance criteria (all implemented) | Code; this file is history |
 | `multi-user-design.md` | Multi-user design, phases, owner-safety rules and review corrections (built and complete, flag off) | [`multi-user-status.md`](../multi-user-status.md), [`multi-user-capabilities.md`](../multi-user-capabilities.md) |
 
 ## Files that are still useful as reference
@@ -41,6 +42,9 @@ These hold information that is not repeated elsewhere. Read them only for the sp
   cache invalidation, revision-keyed aggregate caches and the measured before/after timings.
 - `improvement-audit-2026-12-23.md`: the evidence behind the recovery-report cache, the `/ai` panel ids, the `/load`
   band labels and the phone tap-target fixes.
+- `improvement-audit-2026-12-24.md`: the evidence behind the gated terrain confirmation, the pain-aware AI guardrail,
+  the reps-derived weekly distance, race-goal parser bounds, the per-tenant Strava coordinator, the recency wording
+  and the zone provenance fixes.
 
 ## Rule for agents
 

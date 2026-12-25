@@ -16,6 +16,7 @@ import com.running.load.ReadinessLevel
 import com.running.load.ReadinessType
 import com.running.plan.PlannedKind
 import com.running.physiology.PhysiologyParameter
+import com.running.physiology.ZoneMethod
 import com.running.strava.analysis.Format
 import com.running.strava.domain.Activity
 import java.time.LocalDate
@@ -260,7 +261,7 @@ object DailySnapshotPageBuilder {
                 fact("Tempozones", c.physiology.paceZonesAvailable) { yesNo(it) },
                 SnapshotFactView(
                     "Methode zones",
-                    c.physiology.zoneMethod?.let { runCatching { com.running.physiology.ZoneMethod.valueOf(it).name }.getOrDefault(it) }
+                    c.physiology.zoneMethod?.let { ZoneMethod.parse(it)?.label ?: it }
                         ?: "onbekend",
                     badge(if (c.physiology.zoneMethod == null) SnapshotProvenance.UNKNOWN else SnapshotProvenance.CALCULATED),
                     "De gekozen manier om hartslagzones te bepalen",

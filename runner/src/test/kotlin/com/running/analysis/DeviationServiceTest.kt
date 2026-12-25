@@ -9,6 +9,9 @@ import com.running.load.DayLoad
 import com.running.load.DayStatus
 import com.running.load.LoadWindows
 import com.running.load.RecoverySeries
+import com.running.settings.db.AppSettingEntity
+import com.running.settings.db.AppSettingJpaRepository
+import com.running.strava.analysis.performance.GradeAdjusted
 import com.running.strava.domain.ActivityStream
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -17,11 +20,13 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.`when`
 import org.mockito.Mockito.mock
+import java.lang.reflect.Proxy
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
+import java.util.Optional
 
 class DeviationServiceTest {
     private val now = Instant.parse("2026-12-10T10:00:00Z")
@@ -57,6 +62,112 @@ class DeviationServiceTest {
         `when`(snapshot.today).thenReturn(today)
         `when`(load.snapshot(LoadWindows.DEFAULT)).thenReturn(snapshot)
         return DeviationService(perf, load, repo)
+    }
+
+    // ---------------------------------------------------------------- AUD-05 terrain eligibility
+
+    private fun terrainSettings(on: Boolean): TerrainSettings {
+        val rows = linkedMapOf<String, AppSettingEntity>()
+        val repo = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(AppSettingJpaRepository::class.java)) { _, m, args ->
+            when (m.name) {
+                "findAll" -> rows.values.toList()
+                "findById" -> Optional.ofNullable(rows[args[0] as String])
+                "existsById" -> rows.containsKey(args[0] as String)
+                "save" -> (args[0] as AppSettingEntity).also { rows[it.key] = it }
+                "deleteById" -> { rows.remove(args[0] as String); null }
+                else -> error("unexpected ${m.name}")
+            }
+        } as AppSettingJpaRepository
+        return TerrainSettings(repo).also { if (on) it.setEnabled(true, acknowledgeUnvalidated = true) }
+    }
+
+    /** 1 Hz run on a [pct] % constant grade with altitude and grade streams; optional altitude noise for non-HIGH. */
+    private fun terrainStream(speed: Double, pct: Double, hr: Int, noisy: Boolean = false): ActivityStream {
+        val n = 2400
+        val t = (0..n).toList()
+        val dist = t.map { (it * speed).toFloat() }
+        val alt = t.mapIndexed { i, _ ->
+            (100.0 + dist[i] * pct / 100.0 + if (noisy) (if (i % 2 == 0) 5.0 else -5.0) else 0.0).toFloat()
+        }
+        val grade = t.map { pct.toFloat() }
+        return ActivityStream(t, dist, null, alt, t.map { hr + if (it % 2 == 0) -1 else 1 }, null, null, grade, null)
+    }
+
+    /**
+     * Six flat baseline runs at 3 m/s and one hilly target on 1.2 % with the same GAP speed but a lower ordinary EF.
+     * The target's elevation (12 m/km) is below the hilly steady-run threshold, so ordinary EF is still measured.
+     */
+    private fun terrainService(
+        settings: TerrainSettings,
+        noisyBaseline: Boolean = false,
+        noisyTarget: Boolean = false,
+    ): DeviationService {
+        val start = ZonedDateTime.parse("2026-12-10T10:00:00Z")
+        val baselines = (0 until 6).map { i ->
+            Fixtures.run(i + 1L, start.minusDays(10L * (i + 1)), 7200.0, 2400, hr = 145.0, maxHr = 190.0)
+        }
+        val pct = 1.2
+        val targetSpeed = 3.0 / GradeAdjusted.factor(pct)
+        val targetDistance = targetSpeed * 2400.0
+        val target = Fixtures.run(99, start, targetDistance, 2400, hr = 145.0, maxHr = 190.0)
+            .copy(totalElevationGain = (targetDistance * pct / 100.0).toFloat())
+        val runs = baselines + target
+        val streams = baselines.associate { it.id to terrainStream(3.0, 0.0, 145, noisyBaseline) } +
+            mapOf(99L to terrainStream(targetSpeed, pct, 145, noisyTarget))
+        val repo = FakeActivityRepository(runs, streams = streams)
+        val perf = PerformanceService(repo, GarminStub(), GarminProperties(), clock, terrain = settings)
+        val load = mock(LoadService::class.java)
+        val snapshot = mock(LoadSnapshot::class.java)
+        `when`(snapshot.sessions).thenReturn(emptyList())
+        `when`(snapshot.days).thenReturn(emptyList())
+        `when`(snapshot.series).thenReturn(RecoverySeries(emptyMap(), emptyMap(), emptyMap(), emptyMap()))
+        `when`(snapshot.hardIds).thenReturn(emptySet())
+        `when`(snapshot.today).thenReturn(today)
+        `when`(load.snapshot(LoadWindows.DEFAULT)).thenReturn(snapshot)
+        return DeviationService(perf, load, repo, settings)
+    }
+
+    @Test
+    fun `terrain switch off never confirms a terrain cause even when the GAP values would match`() {
+        val settings = terrainSettings(on = false)
+        val e = terrainService(settings).explain(99)!!
+
+        assertEquals(listOf(DeviationKind.EFFICIENCY), e.deviations.map { it.kind })
+        assertTrue(e.confirmed.isEmpty(), "switch off may never confirm a terrain cause")
+        val terrain = e.possible.single { it.factor == Factor.TERRAIN }
+        assertTrue(terrain.text.contains("Zonder goedgekeurde hellingscorrectie"), terrain.text)
+    }
+
+    @Test
+    fun `terrain switch on with HIGH-quality elevation on target and comparables still confirms the terrain cause`() {
+        val settings = terrainSettings(on = true)
+        val e = terrainService(settings).explain(99)!!
+
+        assertEquals(listOf(DeviationKind.EFFICIENCY), e.deviations.map { it.kind })
+        val terrain = e.confirmed.single { it.factor == Factor.TERRAIN }
+        assertTrue(terrain.text.contains("Op hellingsgecorrigeerd tempo was je prestatie wel normaal"), terrain.text)
+        assertTrue(e.possible.none { it.factor == Factor.TERRAIN })
+    }
+
+    @Test
+    fun `terrain switch on with noisy target elevation does not confirm a terrain cause`() {
+        val settings = terrainSettings(on = true)
+        val e = terrainService(settings, noisyTarget = true).explain(99)!!
+
+        assertTrue(e.confirmed.isEmpty(), "non-HIGH elevation on the target may never confirm terrain")
+        val terrain = e.possible.single { it.factor == Factor.TERRAIN }
+        assertTrue(terrain.text.contains("Zonder goedgekeurde hellingscorrectie"), terrain.text)
+    }
+
+    @Test
+    fun `terrain switch on with noisy comparison elevation does not confirm a terrain cause`() {
+        val settings = terrainSettings(on = true)
+        val e = terrainService(settings, noisyBaseline = true).explain(99)!!
+
+        assertTrue(e.confirmed.isEmpty(), "non-HIGH comparison elevation may never confirm terrain")
+        val terrain = e.possible.single { it.factor == Factor.TERRAIN }
+        assertTrue(terrain.text.contains("De hoogtedata van de vergelijkbare trainingen zijn niet goedgekeurd"), terrain.text)
+        assertFalse(terrain.text.contains("verklaart niet alles"), "must not rule terrain out when comparison data are insufficient")
     }
 
     /** A known day with a load, the only fields the deviation context reads. */

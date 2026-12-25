@@ -2,6 +2,8 @@ package com.running.strava.scheduler
 
 import com.running.config.StravaProperties
 import com.running.scheduler.runAfterStartup
+import com.running.strava.adapter.StravaRun
+import com.running.strava.adapter.StravaSyncCoordinator
 import com.running.strava.spi.ActivityRepository
 import com.running.strava.spi.StravaTokenRepository
 import com.running.strava.usecase.sync.SyncStravaData
@@ -28,6 +30,7 @@ class StravaSyncScheduler(
     private val tenantJobs: ObjectProvider<TenantJobRunner>,
     private val modeGuard: ObjectProvider<DataModeGuard>,
     private val backfill: ObjectProvider<TenantBackfill>,
+    private val stravaRuns: StravaSyncCoordinator,
 ) {
 
     private val log = LoggerFactory.getLogger(StravaSyncScheduler::class.java)
@@ -69,7 +72,13 @@ class StravaSyncScheduler(
         }
 
         log.info("Starting scheduled Strava sync...")
-        val result = syncStravaData.execute()
+        val result = when (val run = stravaRuns.run { syncStravaData.execute() }) {
+            StravaRun.Busy -> {
+                log.info("Scheduled Strava sync skipped: another Strava operation is already running for this tenant")
+                return
+            }
+            is StravaRun.Done -> run.result
+        }
         log.info("Scheduled sync complete: {} fetched, {} new, {} streams",
             result.activitiesFetched, result.newActivities, result.streamsFetched)
 

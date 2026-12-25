@@ -10,13 +10,16 @@ import com.running.garmin.domain.GarminHeartRateZones
 import com.running.garmin.domain.GarminHrvDay
 import com.running.garmin.domain.GarminSource
 import com.running.garmin.spi.GarminRepository
+import com.running.race.ModelScore
 import com.running.race.RaceAlgorithm
 import com.running.race.RaceGoal
 import com.running.race.RaceGoalRepository
+import com.running.race.RaceModel
 import com.running.race.LoggedPrediction
 import com.running.race.PredictionLogRepository
 import com.running.race.RaceWindows
 import com.running.race.RangeBasis
+import com.running.strava.analysis.RacePredictor
 import com.running.strava.domain.Activity
 import com.running.strava.domain.ActivityStream
 import org.junit.jupiter.api.Assertions.*
@@ -231,6 +234,30 @@ class RaceServiceTest {
     }
 
     @Test
+    fun `out-of-range time fields and oversized numbers are rejected`() {
+        assertNull(RaceFmt.parseTime("0:60"))
+        assertNull(RaceFmt.parseTime("4:75"))
+        assertNull(RaceFmt.parseTime("1:99:99"))
+        assertNull(RaceFmt.parseTime("1:60:00"))
+        assertNull(RaceFmt.parseTime("99999999999999999999"))
+        assertEquals(43200, RaceFmt.parseTime("12:00:00"))
+        assertNull(RaceFmt.parseTime("12:00:01"))
+    }
+
+    @Test
+    fun `typed paces parse and out-of-range fields or huge numbers are rejected`() {
+        assertEquals(270.0, RaceFmt.parsePaceKm("4:30"))
+        assertEquals(120.0, RaceFmt.parsePaceKm("2:00"))
+        assertEquals(900.0, RaceFmt.parsePaceKm("15:00"))
+        assertNull(RaceFmt.parsePaceKm("4:75"))
+        assertNull(RaceFmt.parsePaceKm("5:60"))
+        assertNull(RaceFmt.parsePaceKm("15:01"))
+        assertNull(RaceFmt.parsePaceKm("1:59"))
+        assertNull(RaceFmt.parsePaceKm("99999999999999999999:30"))
+        assertNull(RaceFmt.parsePaceKm(""))
+    }
+
+    @Test
     fun `no page text has a verdict word`() {
         val goals = MemoryGoals().also { it.save(5000.0, today.plusDays(3), 1150, null) }
         val o = service(races, goals).overview()
@@ -238,6 +265,24 @@ class RaceServiceTest {
         val text = (listOf(page.hero.headline, page.hero.sub) + page.hero.lines + page.fitness.parts.map { it.detail + it.title } + page.planLines +
             (page.weekCheck?.lines.orEmpty())).joinToString(" ").lowercase()
         listOf("haalbaar", "veilig", "klaar voor", "je loopt ").forEach { assertFalse(text.contains(it), it) }
+    }
+
+    @Test
+    fun `the race page calls the recency weight a time constant, not a half-life`() {
+        val o = service(races).overview()
+        val recencyModel = RaceModel(weighting = RacePredictor.Weighting.RECENCY)
+        val recencyChoice = o.modelChoice.copy(
+            model = recencyModel,
+            races = 12,
+            recencyFixed = ModelScore(12, 4.0, 3.0),
+            plainFixed = ModelScore(12, 5.0, 4.0),
+            personalEnough = false,
+        )
+        val page = RacePageBuilder.build(o.copy(modelChoice = recencyChoice, model = recencyModel))
+        val line = page.modelLines.single { it.startsWith("Model: recentere ankers") }
+        assertFalse(line.contains("halfwaardetijd"), line)
+        assertTrue(line.contains("tijdconstante 42 dagen"), line)
+        assertTrue(line.contains("ongeveer 37 %"), line)
     }
 
     @Test

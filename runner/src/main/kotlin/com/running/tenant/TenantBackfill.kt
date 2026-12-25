@@ -2,6 +2,8 @@ package com.running.tenant
 
 import com.running.strava.adapter.BackfillGate
 import com.running.strava.adapter.StravaRateBudget
+import com.running.strava.adapter.StravaRun
+import com.running.strava.adapter.StravaSyncCoordinator
 import com.running.strava.domain.Activity
 import com.running.strava.domain.ActivityStream
 import com.running.strava.domain.RateLimitExceededException
@@ -51,6 +53,7 @@ class TenantBackfill(
     private val settings: SettingsStore,
     private val modes: TenantModes,
     private val executor: Executor,
+    private val stravaRuns: StravaSyncCoordinator,
 ) {
     private val log = LoggerFactory.getLogger(TenantBackfill::class.java)
     private val phases = ConcurrentHashMap<String, BackfillPhase>()
@@ -109,7 +112,15 @@ class TenantBackfill(
                 return
             }
             phases[tenant] = BackfillPhase.RUNNING
-            val ran = gate.runIfFree { phases[tenant] = execute(tenant) }
+            val ran = gate.runIfFree {
+                when (val run = stravaRuns.run { execute(tenant) }) {
+                    is StravaRun.Done -> phases[tenant] = run.result
+                    StravaRun.Busy -> {
+                        log.info("Backfill of tenant '{}' paused: another Strava operation is already running", tenant)
+                        phases[tenant] = BackfillPhase.PAUSED
+                    }
+                }
+            }
             if (!ran) phases[tenant] = BackfillPhase.PAUSED
         } catch (e: Exception) {
             phases[tenant] = BackfillPhase.FAILED

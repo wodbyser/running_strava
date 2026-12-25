@@ -11,6 +11,7 @@ import com.running.garmin.adapter.GarminTokenProvider
 import com.running.settings.db.AppSettingJpaRepository
 import com.running.strava.adapter.BackfillGate
 import com.running.strava.adapter.StravaRateBudget
+import com.running.strava.adapter.StravaSyncCoordinator
 import com.running.strava.spi.ActivityRepository
 import com.running.strava.spi.StravaApiClient
 import com.running.strava.spi.StravaTokenRepository
@@ -141,6 +142,7 @@ class MultiUserConfig {
         activities: ActivityRepository,
         settings: AppSettings,
         modes: TenantModes,
+        stravaRuns: StravaSyncCoordinator,
     ): TenantBackfill {
         val gated = BudgetGatedStravaClient(strava, budget)
         val executor = Executors.newSingleThreadExecutor { r -> Thread(r, "tenant-backfill").apply { isDaemon = true } }
@@ -149,7 +151,7 @@ class MultiUserConfig {
             FetchRemainingDataImpl(gated, tokens, activities),
             BackfillStreamsDataImpl(gated, tokens, activities),
             BackfillLapsDataImpl(gated, tokens, activities),
-            activities, settings, modes, executor,
+            activities, settings, modes, executor, stravaRuns,
         )
     }
 

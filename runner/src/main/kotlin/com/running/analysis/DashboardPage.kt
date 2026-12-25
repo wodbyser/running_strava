@@ -464,7 +464,7 @@ object DashboardPageBuilder {
         val planned = plan.stats.plannedKm
         val missingDistance = plan.dayPlans.any { day ->
             val p = day.plan
-            p != null && !p.kind.isRest && p.distanceKm == null
+            p != null && !p.kind.isRest && p.plannedDistanceKm == null
         }
         // Only sessions that are explicitly in the owner's plan, fall on today or later and have no run yet.
         val remainingSessions = if (planned > 0.0) {
@@ -519,7 +519,7 @@ object DashboardPageBuilder {
     private fun title(day: WeeklyPlanDay): String {
         val parts = mutableListOf(PerfDates.dayLong(day.date))
         val plan = day.plan
-        if (plan != null) parts += "plan: " + planText(plan, " (") + if (plan.distanceKm != null) ")" else ""
+        if (plan != null) parts += "plan: " + planText(plan, " (") + if (plan.plannedDistanceKm != null) ")" else ""
         if (day.done.isNotEmpty()) parts += "gedaan: " + day.done.joinToString(", ") { it.name }
         val kind = day.kind
         if (kind != null) parts += "advies: " + kind.label
@@ -528,7 +528,7 @@ object DashboardPageBuilder {
 
     /** The planned session as one phrase; [kmPrefix] is the separator before the distance. */
     private fun planText(plan: com.running.plan.PlannedSession, kmPrefix: String): String {
-        val km = plan.distanceKm ?: return plan.kind.label
+        val km = plan.plannedDistanceKm ?: return plan.kind.label
         val closed = if (kmPrefix == " (") ")" else ""
         return plan.kind.label + kmPrefix + one(km) + " km$closed"
     }

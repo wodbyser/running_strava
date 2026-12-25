@@ -18,6 +18,8 @@ import com.running.analysis.RaceWindowSettings
 import com.running.race.RaceAlgorithm
 import com.running.race.RaceGoalRepository
 import com.running.race.RaceWindows
+import com.running.strava.adapter.StravaRun
+import com.running.strava.adapter.StravaSyncCoordinator
 import com.running.strava.usecase.sync.SyncStravaData
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
@@ -42,6 +44,7 @@ class RaceController(
     private val syncStravaData: SyncStravaData,
     private val caps: com.running.tenant.web.TenantCapabilities,
     private val markers: ChartMarkers,
+    private val stravaRuns: StravaSyncCoordinator,
 ) {
     data class RaceData(val overview: RaceOverview, val history: RaceHistoryReport, val charts: Map<String, Any?> = emptyMap())
 
@@ -299,15 +302,24 @@ class RaceController(
             ra.addFlashAttribute("flashType", "warning")
             return "redirect:/race#kandidaten"
         }
-        val result = syncStravaData.executeFull()
-        ra.addFlashAttribute(
-            "flashMessage",
-            "Markeringen opnieuw opgehaald: ${result.activitiesFetched} activiteiten bekeken, ${result.updatedActivities} bijgewerkt, ${result.newActivities} nieuw" +
-                (if (result.errors.isNotEmpty()) ", ${result.errors.size} fout(en)" else "") + ".",
-        )
-        ra.addFlashAttribute("flashType", if (result.errors.isEmpty()) "success" else "warning")
-        ra.addFlashAttribute("flashErrors", result.errors.take(20))
-        return "redirect:/race#kandidaten"
+        return when (val run = stravaRuns.run { syncStravaData.executeFull() }) {
+            StravaRun.Busy -> {
+                ra.addFlashAttribute("flashMessage", "Strava is al bezig met een andere actie. Wacht tot die klaar is en probeer het opnieuw.")
+                ra.addFlashAttribute("flashType", "warning")
+                "redirect:/race#kandidaten"
+            }
+            is StravaRun.Done -> {
+                val result = run.result
+                ra.addFlashAttribute(
+                    "flashMessage",
+                    "Markeringen opnieuw opgehaald: ${result.activitiesFetched} activiteiten bekeken, ${result.updatedActivities} bijgewerkt, ${result.newActivities} nieuw" +
+                        (if (result.errors.isNotEmpty()) ", ${result.errors.size} fout(en)" else "") + ".",
+                )
+                ra.addFlashAttribute("flashType", if (result.errors.isEmpty()) "success" else "warning")
+                ra.addFlashAttribute("flashErrors", result.errors.take(20))
+                "redirect:/race#kandidaten"
+            }
+        }
     }
 
     private fun windowModel(model: Model, w: RaceWindows, path: String, extra: Map<String, String> = emptyMap()) {

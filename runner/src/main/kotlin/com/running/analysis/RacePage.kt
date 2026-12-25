@@ -57,31 +57,47 @@ object RaceFmt {
         RStance.UNKNOWN -> "tone-none"
     }
 
-    /** Parses "19:00", "1:39:12" or minutes only ("19") into seconds. Null for anything else. */
+    /**
+     * Parses "19:00", "1:39:12" or minutes only ("19") into seconds. Minutes and seconds after the first field must
+     * be 0..59; anything else, including oversized numbers, is null.
+     */
     fun parseTime(text: String?): Int? {
         val t = text?.trim().orEmpty()
         if (t.isEmpty()) return null
         val parts = t.split(':')
         if (parts.size !in 1..3 || parts.any { it.isEmpty() || !it.all(Char::isDigit) }) return null
-        val n = parts.map { it.toInt() }
-        return when (n.size) {
-            1 -> n[0] * 60
-            2 -> n[0] * 60 + n[1]
-            else -> n[0] * 3600 + n[1] * 60 + n[2]
-        }.takeIf { it in 60..(12 * 3600) }
+        val n = parts.map { it.toLongOrNull() ?: return null }
+        val total = when (n.size) {
+            1 -> {
+                if (n[0] > 720) return null
+                n[0] * 60
+            }
+            2 -> {
+                if (n[0] > 720 || n[1] !in 0..59) return null
+                n[1] + n[0] * 60
+            }
+            else -> {
+                if (n[0] > 12 || n[1] !in 0..59 || n[2] !in 0..59) return null
+                n[2] + n[1] * 60 + n[0] * 3600
+            }
+        }
+        return total.takeIf { it in 60..(12 * 3600) }?.toInt()
     }
 
     /**
-     * Parses a race pace per km ("4:30") into seconds per km. Only minutes and seconds, and only between 2:00 and
-     * 15:00 per km, so a typo cannot become a goal (improvement plan 2.6).
+     * Parses a race pace per km ("4:30") into seconds per km. Only minutes and seconds, seconds 0..59, and only
+     * between 2:00 and 15:00 per km, so a typo cannot become a goal (improvement plan 2.6).
      */
     fun parsePaceKm(text: String?): Double? {
         val t = text?.trim().orEmpty()
         if (t.isEmpty()) return null
         val parts = t.split(':')
         if (parts.size != 2 || parts.any { it.isEmpty() || !it.all(Char::isDigit) }) return null
-        val seconds = parts[0].toInt() * 60 + parts[1].toInt()
-        return if (seconds in 120..900) seconds.toDouble() else null
+        val minutes = parts[0].toLongOrNull() ?: return null
+        val seconds = parts[1].toLongOrNull() ?: return null
+        if (minutes !in 2..15 || seconds !in 0..59) return null
+        val total = minutes * 60 + seconds
+        return if (total in 120..900) total.toDouble() else null
     }
 }
 
@@ -299,7 +315,7 @@ object RacePageBuilder {
         val plain = mc.plainFixed.maePct
         val recency = mc.recencyFixed.maePct
         if (model.weighting == com.running.strava.analysis.RacePredictor.Weighting.RECENCY) {
-            out += "Model: recentere ankers wegen zwaarder (halfwaardetijd ${model.halfLifeDays.roundToInt()} dagen). Op je ${mc.races} eerdere wegwedstrijden zat die methode gemiddeld ${RaceFmt.d1(recency)} % ernaast, de gewone mediaan ${RaceFmt.d1(plain)} %. Daarom telt de leeftijd van een anker mee."
+            out += "Model: recentere ankers wegen zwaarder (tijdconstante ${model.timeConstantDays.roundToInt()} dagen: na die tijd weegt een anker nog ongeveer 37 %). Op je ${mc.races} eerdere wegwedstrijden zat die methode gemiddeld ${RaceFmt.d1(recency)} % ernaast, de gewone mediaan ${RaceFmt.d1(plain)} %. Daarom telt de leeftijd van een anker mee."
         } else {
             out += "Model: de gewone mediaan, zonder extra gewicht voor recentere ankers. Dat zat op je ${mc.races} eerdere wegwedstrijden gemiddeld ${RaceFmt.d1(plain)} % ernaast, met recency ${RaceFmt.d1(recency)} %."
         }

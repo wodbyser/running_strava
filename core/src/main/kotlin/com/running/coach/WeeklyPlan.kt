@@ -573,7 +573,7 @@ object WeeklyPlanner {
             kmHigh = if (km.isEmpty()) null else km.sumOf { it.second },
             longRunDate = running.firstOrNull { it.kind == AdviceKind.LONG }?.date,
             raceDates = days.filter { it.kind == AdviceKind.RACE }.map { it.date },
-            plannedKm = days.sumOf { it.plan?.distanceKm ?: 0.0 },
+            plannedKm = days.sumOf { it.plan?.plannedDistanceKm ?: 0.0 },
             doneKm = days.sumOf { it.doneKm },
             daysWithoutEstimate = without,
         )

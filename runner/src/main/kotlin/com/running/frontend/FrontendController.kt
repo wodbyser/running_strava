@@ -48,6 +48,8 @@ import com.running.strava.analysis.isRun
 import com.running.strava.analysis.speedMs
 import com.running.race.PredictionLogRepository
 import com.running.race.RaceGoalRepository
+import com.running.strava.adapter.StravaRun
+import com.running.strava.adapter.StravaSyncCoordinator
 import com.running.strava.spi.ActivityRepository
 import com.running.strava.spi.StravaTokenRepository
 import com.running.strava.usecase.backfill.BackfillLapsData
@@ -96,11 +98,19 @@ class FrontendController(
     private val caps: com.running.tenant.web.TenantCapabilities,
     private val physiologyOverrides: PhysiologyOverrides,
     private val terrainService: TerrainService,
+    private val stravaRuns: StravaSyncCoordinator,
 ) {
     /** Server-side mode guard for the manual Strava routes (design §9.2): a GARMIN-only account never reaches the Strava use cases. */
     private fun withoutStrava(ra: RedirectAttributes): String? {
         if (caps.stravaUsed()) return null
         ra.addFlashAttribute("flashMessage", "Je account gebruikt geen Strava, dus er is niets opgehaald.")
+        ra.addFlashAttribute("flashType", "warning")
+        return "redirect:/"
+    }
+
+    /** One Strava run at a time per tenant: a second click or tab waits instead of duplicating Strava calls. */
+    private fun stravaBusy(ra: RedirectAttributes): String {
+        ra.addFlashAttribute("flashMessage", "Strava is al bezig met een andere actie. Wacht tot die klaar is en probeer het opnieuw.")
         ra.addFlashAttribute("flashType", "warning")
         return "redirect:/"
     }
@@ -496,66 +506,91 @@ class FrontendController(
     @PostMapping("/sync")
     fun sync(ra: RedirectAttributes): String {
         withoutStrava(ra)?.let { return it }
-        val result = syncStravaData.execute()
-        val type = if (result.errors.isEmpty()) "success" else "warning"
-        ra.addFlashAttribute("flashMessage",
-            FlashText.synced(result.newActivities, result.updatedActivities, result.streamsFetched, result.errors.size))
-        ra.addFlashAttribute("flashType", type)
-        ra.addFlashAttribute("flashErrors", FlashText.friendly(result.errors))
-        return "redirect:/"
+        return when (val run = stravaRuns.run { syncStravaData.execute() }) {
+            StravaRun.Busy -> stravaBusy(ra)
+            is StravaRun.Done -> {
+                val result = run.result
+                val type = if (result.errors.isEmpty()) "success" else "warning"
+                ra.addFlashAttribute("flashMessage",
+                    FlashText.synced(result.newActivities, result.updatedActivities, result.streamsFetched, result.errors.size))
+                ra.addFlashAttribute("flashType", type)
+                ra.addFlashAttribute("flashErrors", FlashText.friendly(result.errors))
+                "redirect:/"
+            }
+        }
     }
 
     @PostMapping("/fetch-all")
     fun fetchAll(ra: RedirectAttributes): String {
         withoutStrava(ra)?.let { return it }
-        val result = fetchAllHistoricalData.execute()
-        val type = if (result.errors.isEmpty()) "success" else "warning"
-        ra.addFlashAttribute("flashMessage", FlashText.fetchedAll(result.activitiesFetched, result.errors.size))
-        ra.addFlashAttribute("flashType", type)
-        ra.addFlashAttribute("flashErrors", FlashText.friendly(result.errors))
-        return "redirect:/"
+        return when (val run = stravaRuns.run { fetchAllHistoricalData.execute() }) {
+            StravaRun.Busy -> stravaBusy(ra)
+            is StravaRun.Done -> {
+                val result = run.result
+                val type = if (result.errors.isEmpty()) "success" else "warning"
+                ra.addFlashAttribute("flashMessage", FlashText.fetchedAll(result.activitiesFetched, result.errors.size))
+                ra.addFlashAttribute("flashType", type)
+                ra.addFlashAttribute("flashErrors", FlashText.friendly(result.errors))
+                "redirect:/"
+            }
+        }
     }
 
     @PostMapping("/fetch-remaining")
     fun fetchRemaining(ra: RedirectAttributes): String {
         withoutStrava(ra)?.let { return it }
-        val result = fetchRemainingData.execute()
-        val type = if (result.errors.isEmpty()) "success" else "warning"
-        ra.addFlashAttribute("flashMessage",
-            FlashText.fetchedRemaining(result.newActivities, result.streamsFetched, result.errors.size))
-        ra.addFlashAttribute("flashType", type)
-        ra.addFlashAttribute("flashErrors", FlashText.friendly(result.errors))
-        return "redirect:/"
+        return when (val run = stravaRuns.run { fetchRemainingData.execute() }) {
+            StravaRun.Busy -> stravaBusy(ra)
+            is StravaRun.Done -> {
+                val result = run.result
+                val type = if (result.errors.isEmpty()) "success" else "warning"
+                ra.addFlashAttribute("flashMessage",
+                    FlashText.fetchedRemaining(result.newActivities, result.streamsFetched, result.errors.size))
+                ra.addFlashAttribute("flashType", type)
+                ra.addFlashAttribute("flashErrors", FlashText.friendly(result.errors))
+                "redirect:/"
+            }
+        }
     }
 
     @PostMapping("/backfill-streams")
     fun backfillStreams(ra: RedirectAttributes): String {
         withoutStrava(ra)?.let { return it }
-        val r = backfillStreamsData.execute()
-        val msg = when {
-            r.missing == 0 && r.errors.isEmpty() -> "Elke training heeft al detailmetingen; er viel niets aan te vullen."
-            r.rateLimited -> "Detailmetingen aangevuld voor ${r.fetched} van ${r.missing} trainingen. Strava gaf even geen " +
-                "data meer (limiet bereikt); klik over 15 minuten opnieuw voor de overige ${r.remaining}."
-            r.remaining == 0 -> "Detailmetingen aangevuld voor alle ${r.fetched} trainingen."
-            else -> "Detailmetingen aangevuld voor ${r.fetched} van ${r.missing} trainingen; ${r.remaining} lukte niet. " +
-                "Bij de volgende poging gaat de app daarmee verder."
+        return when (val run = stravaRuns.run { backfillStreamsData.execute() }) {
+            StravaRun.Busy -> stravaBusy(ra)
+            is StravaRun.Done -> {
+                val r = run.result
+                val msg = when {
+                    r.missing == 0 && r.errors.isEmpty() -> "Elke training heeft al detailmetingen; er viel niets aan te vullen."
+                    r.rateLimited -> "Detailmetingen aangevuld voor ${r.fetched} van ${r.missing} trainingen. Strava gaf even geen " +
+                        "data meer (limiet bereikt); klik over 15 minuten opnieuw voor de overige ${r.remaining}."
+                    r.remaining == 0 -> "Detailmetingen aangevuld voor alle ${r.fetched} trainingen."
+                    else -> "Detailmetingen aangevuld voor ${r.fetched} van ${r.missing} trainingen; ${r.remaining} lukte niet. " +
+                        "Bij de volgende poging gaat de app daarmee verder."
+                }
+                ra.addFlashAttribute("flashMessage", msg)
+                ra.addFlashAttribute("flashType", if (r.remaining == 0 && r.errors.isEmpty()) "success" else "warning")
+                ra.addFlashAttribute("flashErrors", FlashText.friendly(r.errors))
+                "redirect:/"
+            }
         }
-        ra.addFlashAttribute("flashMessage", msg)
-        ra.addFlashAttribute("flashType", if (r.remaining == 0 && r.errors.isEmpty()) "success" else "warning")
-        ra.addFlashAttribute("flashErrors", FlashText.friendly(r.errors))
-        return "redirect:/"
     }
 
     @PostMapping("/backfill-laps")
     fun backfillLaps(ra: RedirectAttributes): String {
         withoutStrava(ra)?.let { return it }
-        val result = backfillLapsData.execute()
-        val type = if (result.errors.isEmpty()) "success" else "warning"
-        ra.addFlashAttribute("flashMessage",
-            FlashText.lapsChecked(result.checked, result.updated, result.skipped, result.errors.size))
-        ra.addFlashAttribute("flashType", type)
-        ra.addFlashAttribute("flashErrors", FlashText.friendly(result.errors))
-        return "redirect:/"
+        return when (val run = stravaRuns.run { backfillLapsData.execute() }) {
+            StravaRun.Busy -> stravaBusy(ra)
+            is StravaRun.Done -> {
+                val result = run.result
+                val type = if (result.errors.isEmpty()) "success" else "warning"
+                ra.addFlashAttribute("flashMessage",
+                    FlashText.lapsChecked(result.checked, result.updated, result.skipped, result.errors.size))
+                ra.addFlashAttribute("flashType", type)
+                ra.addFlashAttribute("flashErrors", FlashText.friendly(result.errors))
+                "redirect:/"
+            }
+        }
     }
 
     @GetMapping("/export")

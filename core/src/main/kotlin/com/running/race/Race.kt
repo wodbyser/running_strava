@@ -28,8 +28,8 @@ data class RaceConfig(
     val goalMatchTolerance: Double = 0.10,
     /** Share of the own errors left out at each side of the range (race-v3). */
     val rangeTrimPct: Double = 10.0,
-    /** Recency weighting (race-v4): an anchor loses this many days of relevance per half-life. */
-    val recencyHalfLifeDays: Double = 42.0,
+    /** Recency weighting (race-v4): e-folding time in days; an anchor's weight is exp(-ageDays / this). */
+    val recencyTimeConstantDays: Double = 42.0,
     /** The weighting and the personal exponent are only used when walk-forward shows them better on at least this many races. */
     val minModelRaces: Int = 6,
     /** A personal exponent needs at least this many road races over a span of [minExponentSpan] times the shortest distance. */
@@ -38,8 +38,8 @@ data class RaceConfig(
     val minExponentSpan: Double = 1.8,
     /** Races older than this do not describe the current endurance profile. */
     val exponentProfileDays: Int = 365,
-    /** Recency half-life of the race pairs used for the personal exponent. */
-    val exponentHalfLifeDays: Double = 120.0,
+    /** E-folding time in days of the race pairs used for the personal exponent. */
+    val exponentTimeConstantDays: Double = 120.0,
     /** Shrink the fitted exponent towards 1.06 with this many pseudo-pairs. */
     val exponentShrinkPairs: Double = 2.0,
     /** The personal exponent must beat the fixed one by at least this share (percent) in walk-forward. */

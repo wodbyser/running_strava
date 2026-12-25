@@ -136,6 +136,12 @@ data class DeviationRun(
     val hasHr: Boolean,
     /** Usable grade stream: without it, terrain can never be confirmed as the explanation. */
     val hasGrade: Boolean,
+    /**
+     * Explicit permission to confirm a terrain cause from this run's GAP values: the owner turned terrain-aware
+     * analysis on (including the unvalidated acknowledgement) and this run's elevation passed the HIGH-quality gate
+     * (not manually ignored, not technical trail). Never inferred from [steadyEfGap] or [gapSpeed] being present.
+     */
+    val terrainConfirmable: Boolean = false,
     /** EF of the steady window, metres per heartbeat (the unit of the Prestaties page). */
     val steadyEf: Double?,
     /** The same EF on grade-adjusted speed, when the grade stream is plausible. */
@@ -461,21 +467,32 @@ object DeviationDetector {
                 val sentence = "Deze training had %s hoogtemeters per km tegenover %s in je vergelijkbare trainingen.".format(
                     NL, m(target.elevationPerKm), m(usual),
                 )
-                val gapEfNormal = hasEf && gapEfNormal(target, efPool, config)
-                val gapPaceNormal = hasPace && gapPaceNormal(target, pacePool, config)
+                val canCheckEf = hasEf && gapEfAvailable(target, efPool)
+                val canCheckPace = hasPace && gapPaceAvailable(target, pacePool)
                 when {
                     !target.hasGrade -> possible += Explanation(
                         ExplanationClass.POSSIBLE, Factor.TERRAIN,
                         "$sentence Zonder bruikbare hellingsdata kan de app niet controleren of het hoogteverschil de afwijking helemaal verklaart.",
                     )
+                    // Confirming a terrain cause is a verdict: it needs the switch and HIGH-quality elevation on
+                    // both the target and the comparison runs, never only the presence of GAP values.
+                    !target.terrainConfirmable -> possible += Explanation(
+                        ExplanationClass.POSSIBLE, Factor.TERRAIN,
+                        "$sentence Zonder goedgekeurde hellingscorrectie kan de app niet controleren of het hoogteverschil de afwijking helemaal verklaart.",
+                    )
                     // The deviation disappears once the hills are corrected: that is a confirmed explanation.
-                    (hasEf && gapEfNormal) || (hasPace && gapPaceNormal) -> confirmed += Explanation(
+                    (canCheckEf && gapEfNormal(target, efPool, config)) ||
+                        (canCheckPace && gapPaceNormal(target, pacePool, config)) -> confirmed += Explanation(
                         ExplanationClass.CONFIRMED, Factor.TERRAIN,
                         "$sentence Op hellingsgecorrigeerd tempo was je prestatie wel normaal: het hoogteverschil verklaart de afwijking.",
                     )
-                    else -> possible += Explanation(
+                    canCheckEf || canCheckPace -> possible += Explanation(
                         ExplanationClass.POSSIBLE, Factor.TERRAIN,
                         "$sentence De afwijking blijft ook op hellingsgecorrigeerd tempo bestaan, dus het terrein verklaart niet alles.",
+                    )
+                    else -> possible += Explanation(
+                        ExplanationClass.POSSIBLE, Factor.TERRAIN,
+                        "$sentence De hoogtedata van de vergelijkbare trainingen zijn niet goedgekeurd, dus de app kan niet controleren of het hoogteverschil de afwijking helemaal verklaart.",
                     )
                 }
             }
@@ -693,19 +710,31 @@ object DeviationDetector {
 
     // ------------------------------------------------------------------ terrain checks
 
-    /** True when the EF deviation disappears once the hills are corrected (and there are enough GAP values). */
+    /** Enough permission- and quality-confirmed GAP-EF values on the target and the comparison runs. */
+    private fun gapEfAvailable(target: DeviationRun, efPool: List<DeviationRun>): Boolean =
+        target.terrainConfirmable && target.steadyEfGap != null &&
+            efPool.count { it.terrainConfirmable && it.steadyEfGap != null } >= 3
+
+    /** Enough permission- and quality-confirmed GAP values on the target and the comparison runs. */
+    private fun gapPaceAvailable(target: DeviationRun, pacePool: List<DeviationRun>): Boolean =
+        target.terrainConfirmable && target.gapSpeed != null &&
+            pacePool.count { it.terrainConfirmable && it.gapSpeed != null } >= 3
+
+    /** True when the EF deviation disappears once the hills are corrected, using only eligible runs. */
     private fun gapEfNormal(target: DeviationRun, efPool: List<DeviationRun>, c: ExplainConfig): Boolean {
         val own = target.steadyEfGap ?: return false
-        val ref = median(efPool.mapNotNull { it.steadyEfGap }) ?: return false
-        if (efPool.count { it.steadyEfGap != null } < 3 || ref <= 0) return false
+        val eligible = efPool.filter { it.terrainConfirmable }
+        val ref = median(eligible.mapNotNull { it.steadyEfGap }) ?: return false
+        if (ref <= 0) return false
         return abs((own - ref) / ref * 100.0) < c.efMeaningfulPct
     }
 
-    /** True when the pace deviation disappears once the hills are corrected. */
+    /** True when the pace deviation disappears once the hills are corrected, with the same eligibility as EF. */
     private fun gapPaceNormal(target: DeviationRun, pacePool: List<DeviationRun>, c: ExplainConfig): Boolean {
         val own = target.gapSpeed ?: return false
-        val ref = median(pacePool.mapNotNull { it.gapSpeed }) ?: return false
-        if (pacePool.count { it.gapSpeed != null } < 3 || ref <= 0) return false
+        val eligible = pacePool.filter { it.terrainConfirmable }
+        val ref = median(eligible.mapNotNull { it.gapSpeed }) ?: return false
+        if (ref <= 0) return false
         return abs((own - ref) / ref * 100.0) < c.paceMeaningfulPct
     }
 

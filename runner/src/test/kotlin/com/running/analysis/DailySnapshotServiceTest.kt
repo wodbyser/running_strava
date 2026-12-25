@@ -425,6 +425,23 @@ class DailySnapshotServiceTest {
     }
 
     @Test
+    fun `history shows the Dutch zone method label and falls back for an unknown stored value`() {
+        val snapshot = minimalSnapshot(SNAP_TODAY).let { s ->
+            s.copy(context = s.context.copy(physiology = s.context.physiology.copy(zoneMethod = "PCT_MAX")))
+        }
+        val page = DailySnapshotPageBuilder.build(listOf(snapshot), null, false) { null }
+        val method = page.selected!!.physiologyFacts.first { it.label == "Methode zones" }
+        assertEquals("% van de max-HR", method.value)
+        assertFalse(method.value.contains("PCT_MAX"))
+
+        val legacy = minimalSnapshot(SNAP_TODAY).let { s ->
+            s.copy(context = s.context.copy(physiology = s.context.physiology.copy(zoneMethod = "LEGACY")))
+        }
+        val legacyPage = DailySnapshotPageBuilder.build(listOf(legacy), null, false) { null }
+        assertEquals("LEGACY", legacyPage.selected!!.physiologyFacts.first { it.label == "Methode zones" }.value)
+    }
+
+    @Test
     fun `page builder handles empty history, invalid dates and a missing requested day`() {
         val empty = DailySnapshotPageBuilder.build(emptyList(), null, false) { null }
         assertTrue(empty.empty)

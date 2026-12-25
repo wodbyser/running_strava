@@ -39,6 +39,7 @@ class DeviationService(
     private val performanceService: PerformanceService,
     private val loadService: LoadService,
     private val activityRepository: ActivityRepository,
+    private val terrain: TerrainSettings? = null,
 ) {
     /** The explanation of one training against the owner's own earlier runs. Null when the run does not exist. */
     fun explain(id: Long): RunExplanation? {
@@ -74,6 +75,9 @@ class DeviationService(
         report(days).runs.filter { it.explained }.map { it.activityId }.toSet()
 
     private fun deviationRun(r: RunAnalysis, activity: Activity?): DeviationRun = DeviationRun(
+        // Only a switched-on, acknowledged terrain setting and a HIGH-quality elevation assessment may confirm a
+        // terrain cause; the ordinary GAP values stay available for the existing pace/EF calculations and displays.
+        terrainConfirmable = terrain?.enabled() == true && r.elevation?.gapCompatible == true,
         activityId = r.id,
         date = r.date,
         name = r.name,

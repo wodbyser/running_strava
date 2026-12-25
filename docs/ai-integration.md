@@ -135,9 +135,10 @@ Together, HuggingFace, Cohere.
 - The app does not log prompts or answers. On a failure it logs only the failure kind and the Java exception class.
 - The API key is server-side only. It never appears in HTML, JSON, JavaScript, logs or error messages.
 - OpenRouter does not log prompts/completions by default (you can check your account's privacy setting).
-- **Recovery prompts contain health data** (HRV, resting heart rate, sleep, Body Battery, stress). Herstel, Pijn and
-  the training page include it; the panel explains that next to the answer button. Sending it is a deliberate click
-  by the user, never automatic.
+- **Recovery prompts contain health data** (HRV, resting heart rate, sleep, Body Battery, stress). Herstel, Klachten
+  (the user's own pain journal) and the training page include it; the panel explains that next to the answer button.
+  Prompts that contain the pain journal say so in their guardrails and that those entries are user-reported, not a
+  medical measurement or diagnosis. Sending it is a deliberate click by the user, never automatic.
 
 ## Timeouts, retries and limits
 

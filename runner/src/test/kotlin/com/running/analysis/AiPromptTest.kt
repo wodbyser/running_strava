@@ -189,4 +189,19 @@ class AiPromptRecoveryGuardrailTest {
         val p = s.buildNextTrainingPrompt(NextTrainingParams())
         assertTrue(p.contains("Deze data bevat GEEN weer, slaap, HRV, rusthartslag"))
     }
+
+    @Test
+    fun `a page prompt with the pain journal never claims that pain data are absent`() {
+        val s = AiAnalysisService(repo, PeriodComparisonService(repo), recoveryService())
+        val withPain = s.wrapPagePrompt("Klachten", "KLACHTEN\nlogboek", withRecovery = true, includesPain = true)
+        assertFalse(withPain.contains("GEEN weer, ziekte, pijn/klachten"))
+        assertTrue(withPain.contains("Pijn/klachten in deze prompt"))
+        assertTrue(withPain.contains("eigen logboek van de gebruiker"))
+        assertTrue(withPain.contains("geen diagnose"))
+        assertTrue(withPain.contains("niet bepaalbaar uit deze data"))
+        assertTrue(withPain.contains("Conclusies over blessure, ziekte of trainingsgereedheid"))
+
+        val withoutPain = s.wrapPagePrompt("Herstel", "HERSTEL", withRecovery = true)
+        assertTrue(withoutPain.contains("Deze data bevat GEEN weer, ziekte, pijn/klachten,"))
+    }
 }

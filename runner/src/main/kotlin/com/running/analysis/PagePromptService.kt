@@ -3,6 +3,7 @@ package com.running.analysis
 import com.running.config.GarminProperties
 import com.running.coach.WeeklyMode
 import com.running.coach.WeeklyPlanner
+import com.running.physiology.ZoneMethod
 import com.running.strava.analysis.ActivityTime
 import com.running.strava.analysis.DateRange
 import com.running.strava.analysis.Format
@@ -244,7 +245,7 @@ class PagePromptService(
                 appendLine(recovery)
             }
             appendLine()
-            appendLine("Zones die de app gebruikt ${AiAnalysisService.TAG_ESTIMATE}:")
+            appendLine("Zones die de app gebruikt:")
             append(zoneBlock())
             appendLine()
             appendLine("Vergelijkbare eerdere trainingen ${AiAnalysisService.TAG_MEASURED} (zelfde afstandsklasse, oud -> nieuw):")
@@ -290,14 +291,16 @@ class PagePromptService(
             if (hr == null) {
                 appendLine("- Hartslagzones: onbekend (geen max. hartslag of Garmin-zones).")
             } else {
-                appendLine("- Hartslagzones (${hr.methodLabel}, bron: ${hr.source}):")
+                // Garmin's own zone settings are not an app estimate; app-built HR zones and pace zones are.
+                val tag = if (hr.method == ZoneMethod.GARMIN) "" else " ${AiAnalysisService.TAG_ESTIMATE}"
+                appendLine("- Hartslagzones$tag (${hr.methodLabel}, bron: ${hr.source}):")
                 hr.rows.forEach { appendLine("  ${it.name}: ${it.range}") }
                 hr.note?.takeIf { it.isNotBlank() }?.let { appendLine("  Let op: $it") }
             }
             if (pace == null) {
                 appendLine("- Tempozones: onbekend (geen bruikbare kritische snelheid).")
             } else {
-                appendLine("- Tempozones (bron: ${pace.source}):")
+                appendLine("- Tempozones ${AiAnalysisService.TAG_ESTIMATE} (bron: ${pace.source}):")
                 pace.rows.forEach { appendLine("  ${it.name}: ${it.range} (${it.pct})") }
                 pace.note?.takeIf { it.isNotBlank() }?.let { appendLine("  Let op: $it") }
             }
@@ -308,7 +311,8 @@ class PagePromptService(
 
     private fun load(params: Map<String, String>): PromptContext {
         val o = loadService.overview(LoadWindowSettings.from(params))
-        val p = LoadPageBuilder.build(o)
+        val pain = painService.recent(o.today, LoadPageBuilder.PAIN_RECENT_DAYS)
+        val p = LoadPageBuilder.build(o, pain)
         val body = buildString {
             appendLine("BELASTING (bron: de belastinganalyse van de app, berekend uit Strava en Garmin)")
             appendLine(p.hero.headline)
@@ -344,7 +348,11 @@ class PagePromptService(
                 p.coverage.forEach { appendLine("- $it") }
             }
         }
-        return PromptContext("Belasting", ai.wrapPagePrompt("Belasting", body, withRecovery = true), "ai-belasting.txt")
+        return PromptContext(
+            "Belasting",
+            ai.wrapPagePrompt("Belasting", body, withRecovery = true, includesPain = p.pain != null),
+            "ai-belasting.txt",
+        )
     }
 
     private fun loadResponse(params: Map<String, String>): PromptContext {
@@ -571,7 +579,11 @@ class PagePromptService(
             appendLine()
             appendLine("De app stelt geen diagnose en voorspelt geen blessure. Pijn of klachten wegen zwaarder dan elke score.")
         }
-        return PromptContext("Klachten", ai.wrapPagePrompt("Klachten", body, withRecovery = true), "ai-pijn-en-klachten.txt")
+        return PromptContext(
+            "Klachten",
+            ai.wrapPagePrompt("Klachten", body, withRecovery = true, includesPain = true),
+            "ai-pijn-en-klachten.txt",
+        )
     }
 
     private fun deviations(params: Map<String, String>): PromptContext {

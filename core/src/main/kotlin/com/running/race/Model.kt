@@ -17,7 +17,7 @@ data class RaceModel(
     val exponent: Double = RacePredictor.RIEGEL_EXPONENT,
     val weighting: RacePredictor.Weighting = RacePredictor.Weighting.PLAIN,
     val personal: Boolean = false,
-    val halfLifeDays: Double = 42.0,
+    val timeConstantDays: Double = 42.0,
 ) {
     val label: String
         get() = when {
@@ -28,7 +28,7 @@ data class RaceModel(
 
     val exponentText: String get() = Format.decimal(exponent, 3)
 
-    val predictor: RacePredictor.Model get() = RacePredictor.Model(exponent, weighting, halfLifeDays)
+    val predictor: RacePredictor.Model get() = RacePredictor.Model(exponent, weighting, timeConstantDays)
 
     companion object {
         val DEFAULT = RaceModel()
@@ -108,7 +108,7 @@ object RaceModelFitter {
                     exponent = if (candidate.personal && fit.enough) fit.exponent else RacePredictor.RIEGEL_EXPONENT,
                     weighting = if (candidate.recency) RacePredictor.Weighting.RECENCY else RacePredictor.Weighting.PLAIN,
                     personal = candidate.personal && fit.enough,
-                    halfLifeDays = cfg.recencyHalfLifeDays,
+                    timeConstantDays = cfg.recencyTimeConstantDays,
                 )
                 val p = Prediction.predict(race.distanceMeters, anchors, model) ?: continue
                 errors.getValue(candidate) += (race.movingSeconds - p.rawSeconds) / p.rawSeconds * 100
@@ -128,7 +128,7 @@ object RaceModelFitter {
                 exponent = if (personal) currentFit.exponent else RacePredictor.RIEGEL_EXPONENT,
                 weighting = if (recency) RacePredictor.Weighting.RECENCY else RacePredictor.Weighting.PLAIN,
                 personal = personal,
-                halfLifeDays = cfg.recencyHalfLifeDays,
+                timeConstantDays = cfg.recencyTimeConstantDays,
             ),
             races = scores.getValue(Candidate.PLAIN_FIXED).n,
             plainFixed = scores.getValue(Candidate.PLAIN_FIXED),
@@ -162,8 +162,8 @@ object RaceModelFitter {
             if (ratio < 1.5) continue
             val slope = ln(long.movingSeconds.toDouble() / short.movingSeconds) / ln(ratio)
             val weight = sqrt(
-                exp(-ChronoUnit.DAYS.between(a.date, asOf).toDouble() / cfg.exponentHalfLifeDays) *
-                    exp(-ChronoUnit.DAYS.between(b.date, asOf).toDouble() / cfg.exponentHalfLifeDays),
+                exp(-ChronoUnit.DAYS.between(a.date, asOf).toDouble() / cfg.exponentTimeConstantDays) *
+                    exp(-ChronoUnit.DAYS.between(b.date, asOf).toDouble() / cfg.exponentTimeConstantDays),
             )
             slopes += slope to weight
             min = minOf(min, short.distanceMeters)

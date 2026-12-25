@@ -1,20 +1,24 @@
 # Verbeterpunten voor Running Coach
 
-> **Source of truth for active improvements.** Bijgewerkt 24 december 2026. Alleen nog open, inhoudelijk zinvolle
+> **Source of truth for active improvements.** Bijgewerkt 25 december 2026. Alleen nog open, inhoudelijk zinvolle
 > verbeteringen staan hier. De volledige afgeronde geschiedenis en het oorspronkelijke reviewmateriaal staan in
 > [`archive/improvement-plan.md`](archive/improvement-plan.md); de read-only audit van 17 december 2026 staat in
-> [`archive/improvement-plan2.md`](archive/improvement-plan2.md) en de audit van 23 december 2026 (AUD-01 tot AUD-04,
+> [`archive/improvement-plan2.md`](archive/improvement-plan2.md), de audit van 23 december 2026 (AUD-01 tot AUD-04,
 > afgerond op 23 december 2026) in
-> [`archive/improvement-audit-2026-12-23.md`](archive/improvement-audit-2026-12-23.md). Bewuste beperkingen staan
+> [`archive/improvement-audit-2026-12-23.md`](archive/improvement-audit-2026-12-23.md) en de audit van 24 december 2026
+> (AUD-05 tot AUD-11, afgerond op 25 december 2026) in
+> [`archive/improvement-audit-2026-12-24.md`](archive/improvement-audit-2026-12-24.md). Bewuste beperkingen staan
 > onderaan.
 
 ## 1. Nog open
 
-Geen open actieve verbeterpunten. De laatste audit (23 december 2026, AUD-01 tot AUD-04) is op 23 december 2026
-afgerond: herstelrapport gecachet per tenant/dag/revisie, aparte ids voor `/ai` en het AI-zijpaneel, unieke ids voor
-de twee `band`-velden op `/load` en 44 px-tikdoelen op de telefoon. De EF-trends op `/performance` zijn op 19 december
-2026 gecorrigeerd (family-wise Holm-correctie, audit 17 december 2026 §2.5): `EfIndex.correct` via
-`EvidenceStats.holm`, en de pagina benoemt de familie en de correctie.
+Geen open actieve verbeterpunten. De laatste audit (24 december 2026, AUD-05 tot AUD-11) is op 25 december 2026
+afgerond: terreinbevestiging alleen met aangezette, goedgekeurde hellingscorrectie en HIGH-hoogtedata; de AI-guardrail
+kent de pijndagboek-inhoud; de week- en dashboardtotalen gebruiken de reps-afstand; racedoelen weigeren
+buiten-bereik-seconden en te grote getallen; Strava-sync/fetch is per tenant geserialiseerd; de race-uitleg noemt de
+recency-wegingsfactor een tijdconstante; en `/history` plus de trainingsprompt tonen de juiste zonelabels en
+herkomst. De EF-trends op `/performance` zijn op 19 december 2026 gecorrigeerd (family-wise Holm-correctie, audit
+17 december 2026 §2.5): `EfIndex.correct` via `EvidenceStats.holm`, en de pagina benoemt de familie en de correctie.
 
 ## 2. Bewuste beperkingen (geen actief werk)
 

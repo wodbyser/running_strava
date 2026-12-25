@@ -4,6 +4,7 @@ import com.running.config.StartupSync
 import com.running.config.StravaProperties
 import com.running.strava.adapter.BackfillGate
 import com.running.strava.adapter.StravaRateBudget
+import com.running.strava.adapter.StravaSyncCoordinator
 import com.running.strava.domain.StravaToken
 import com.running.strava.domain.SyncStatus
 import com.running.strava.scheduler.StravaSyncScheduler
@@ -54,12 +55,13 @@ class StravaSchedulerGuardTest {
         object : FetchRemainingData { override fun execute() = error("not run in this test") },
         object : BackfillStreamsData { override fun execute() = error("not run in this test") },
         object : BackfillLapsData { override fun execute() = error("not run in this test") },
-        FakeActivityRepository(emptyList()), settings, modes, Executor { queued += it },
+        FakeActivityRepository(emptyList()), settings, modes, Executor { queued += it }, StravaSyncCoordinator(),
     )
 
     private fun scheduler(
         startup: StartupSync = StartupSync(enabled = false),
         lastSync: ZonedDateTime? = null,
+        coordinator: StravaSyncCoordinator = StravaSyncCoordinator(),
     ): StravaSyncScheduler {
         val beans = DefaultListableBeanFactory()
         beans.registerSingleton("runner", TenantJobRunner(registry, Duration.ZERO))
@@ -71,7 +73,7 @@ class StravaSchedulerGuardTest {
         return StravaSyncScheduler(
             sync, token, repository, StravaProperties(sync = StravaProperties.Sync(startup = startup)),
             beans.getBeanProvider(TenantJobRunner::class.java), beans.getBeanProvider(DataModeGuard::class.java),
-            beans.getBeanProvider(TenantBackfill::class.java),
+            beans.getBeanProvider(TenantBackfill::class.java), coordinator,
         )
     }
 
@@ -106,5 +108,47 @@ class StravaSchedulerGuardTest {
         scheduler(startup = StartupSync(enabled = false, delay = Duration.ZERO)).syncAtStartup()
         Thread.sleep(300)
         assertTrue(synced.isEmpty())
+    }
+
+    @Test
+    fun `the nightly sync skips a tenant that already has a Strava operation running`() {
+        val coordinator = StravaSyncCoordinator()
+        val held = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val worker = Thread {
+            TenantContext.asTenant("wout") {
+                coordinator.run {
+                    held.countDown()
+                    release.await(5, TimeUnit.SECONDS)
+                }
+            }
+        }.also { it.start() }
+        assertTrue(held.await(5, TimeUnit.SECONDS))
+        scheduler(coordinator = coordinator).syncNewActivities()
+        assertEquals(listOf("both", "fresh"), synced, "the busy owner is skipped without a second call; other tenants still sync")
+        release.countDown()
+        worker.join(5000)
+    }
+
+    @Test
+    fun `the start-up sync skips a tenant that already has a Strava operation running`() {
+        val coordinator = StravaSyncCoordinator()
+        val held = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val worker = Thread {
+            TenantContext.asTenant("wout") {
+                coordinator.run {
+                    held.countDown()
+                    release.await(5, TimeUnit.SECONDS)
+                }
+            }
+        }.also { it.start() }
+        assertTrue(held.await(5, TimeUnit.SECONDS))
+        latch = CountDownLatch(2)
+        scheduler(startup = StartupSync(delay = Duration.ZERO), coordinator = coordinator).syncAtStartup()
+        assertTrue(latch!!.await(5, TimeUnit.SECONDS), "the other tenants did not finish their start-up sync")
+        assertEquals(listOf("both", "fresh"), synced)
+        release.countDown()
+        worker.join(5000)
     }
 }

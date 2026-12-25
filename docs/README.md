@@ -24,7 +24,8 @@ reports, prompts and designs are frozen in `archive/`:
 [`archive/verified-improvement-audit.md`](archive/verified-improvement-audit.md) and
 [`archive/verified-improvement-implementation.md`](archive/verified-improvement-implementation.md) (IMP-01 to IMP-06,
 done 22 December 2026), [`archive/improvement-audit-2026-12-23.md`](archive/improvement-audit-2026-12-23.md)
-(AUD-01 to AUD-04, done 23 December 2026) and [`archive/multi-user-design.md`](archive/multi-user-design.md)
+(AUD-01 to AUD-04, done 23 December 2026), [`archive/improvement-audit-2026-12-24.md`](archive/improvement-audit-2026-12-24.md)
+(AUD-05 to AUD-11, done 25 December 2026) and [`archive/multi-user-design.md`](archive/multi-user-design.md)
 (multi-user design, built; flag off). A new audit is started with [`improvement_prompt.md`](improvement_prompt.md),
 which writes a new dated report (`docs/improvement-audit-YYYY-MM-DD.md`); once implemented, that report moves to
 `archive/`. Completed feature documents are frozen too: the weekly planner

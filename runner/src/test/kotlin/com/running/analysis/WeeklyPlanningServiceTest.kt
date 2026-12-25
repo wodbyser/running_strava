@@ -13,6 +13,8 @@ import com.running.pain.PainRepository
 import com.running.plan.PlanRepository
 import com.running.plan.PlannedKind
 import com.running.plan.PlannedSession
+import com.running.plan.PlannedStep
+import com.running.strava.analysis.DateRange
 import com.running.race.PredictionLogRepository
 import com.running.race.RaceGoalRepository
 import com.running.strava.domain.Activity
@@ -204,6 +206,64 @@ class WeeklyPlanningServiceTest {
             recommend.day(wednesday).advice!!.rule in setOf("plan", "plan_aangepast"),
             "the recommended week ignores a normal plan",
         )
+    }
+
+    @Test
+    fun `a reps-only plan counts its reps distance in the week stats, page, dashboard and prompt`() {
+        val rig = rig()
+        val monday = LocalDate.of(2026, 12, 7)
+        val wednesday = LocalDate.of(2026, 12, 9)
+        rig.plans.rows[wednesday] = PlannedSession(
+            1, wednesday, PlannedKind.INTERVAL, null, null, form = com.running.plan.PlannedForm.INTERVAL_SHORT,
+            steps = listOf(PlannedStep(6, 800.0, 215.0, 235.0, 90)),
+        )
+
+        val week = rig.weekly.plan(monday, 7, WeeklyMode.OPTIMIZE_PLAN, null)
+        assertEquals(4.8, week.stats.plannedKm, 0.001)
+
+        val view = WeeklyPageBuilder.build(week)
+        val stats = view.stats.associateBy { it.label }
+        assertEquals("eigen plan: 4,8 km", stats.getValue("Afstand").sub)
+        assertTrue(view.days.first { it.dateIso == wednesday.toString() }.planLine!!.contains("4,8 km"))
+
+        val dashboard = DashboardPageBuilder.build(
+            DashboardInput(
+                today = today,
+                now = java.time.LocalTime.NOON,
+                periodLabel = "4 weken",
+                periodDescription = "4 weken",
+                range = DateRange.ALL,
+                runs = emptyList(),
+                todayPage = null,
+                advice = null,
+                snapshot = null,
+                week = week,
+                weekOpenUrl = "/week",
+                weekPrevUrl = null,
+                weekNextUrl = null,
+                fitness = null,
+                trendDays = 28,
+                monthly = emptyList(),
+                lastRun = null,
+                lastRunZones = emptyList(),
+                goal = null,
+                predictions = emptyList(),
+                lastSync = null,
+                painRecent = emptyList(),
+                garminTodayMissing = false,
+                syncPossible = true,
+                periodQuery = "?period=4w",
+            ),
+        )
+        val totals = dashboard.week!!.totals
+        assertEquals("4,8 km", totals.planned)
+        assertNull(totals.note)
+        assertNotNull(totals.progressPct)
+        val day = dashboard.week!!.days.first { it.dateIso == wednesday.toString() }
+        assertTrue(day.title.contains("4,8 km"), day.title)
+
+        val prompt = rig.ai.buildWeeklyPlanPrompt(week)
+        assertTrue(prompt.contains("Je eigen plan: 4,8 km"), prompt.lines().first { it.contains("Je eigen plan") })
     }
 
     @Test

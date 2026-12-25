@@ -111,25 +111,52 @@ class AiAnalysisService(
         appendLine("</definities_en_eenheden>")
     }
 
-    /** Instructions that keep the AI within what the data can support. */
-    private fun guardrailsBlock(withLaps: Boolean, withRecovery: Boolean = false, withTemperature: Boolean = false): String = buildString {
+    /**
+     * Instructions that keep the AI within what the data can support. [includesPain] is true only when the prompt
+     * actually contains entries from the user's own pain journal: that journal must not be denied as absent.
+     */
+    private fun guardrailsBlock(
+        withLaps: Boolean,
+        withRecovery: Boolean = false,
+        withTemperature: Boolean = false,
+        includesPain: Boolean = false,
+    ): String = buildString {
         appendLine("<werkwijze>")
         if (withRecovery) {
-            appendLine("- Baseer je enkel op de data hieronder. Deze data bevat GEEN weer, ziekte, pijn/klachten,")
-            appendLine("  gevoel (RPE), voeding, schoenen, lactaat- of VO2max-metingen, tenzij de gebruiker die zelf in de opmerkingen vermeldt.")
-            appendLine("  Hangt een conclusie daarvan af, zeg dan expliciet 'niet bepaalbaar uit deze data' in plaats van te gokken.")
+            if (includesPain) {
+                appendLine("- Baseer je enkel op de data hieronder. Deze data bevat GEEN weer, ziekte, gevoel (RPE), voeding, schoenen,")
+                appendLine("  lactaat- of VO2max-metingen, tenzij de gebruiker die zelf in de opmerkingen vermeldt. Pijn/klachten in deze prompt")
+                appendLine("  komen uit het eigen logboek van de gebruiker (zelf gerapporteerd), zijn geen medische meting en de app stelt geen diagnose.")
+                appendLine("  Hangt een conclusie af van wat ontbreekt of niet in de data staat, zeg dan expliciet 'niet bepaalbaar uit deze data' in plaats van te gokken.")
+            } else {
+                appendLine("- Baseer je enkel op de data hieronder. Deze data bevat GEEN weer, ziekte, pijn/klachten,")
+                appendLine("  gevoel (RPE), voeding, schoenen, lactaat- of VO2max-metingen, tenzij de gebruiker die zelf in de opmerkingen vermeldt.")
+                appendLine("  Hangt een conclusie daarvan af, zeg dan expliciet 'niet bepaalbaar uit deze data' in plaats van te gokken.")
+            }
             appendLine("- Het blok <herstel> bevat Garmin-herstelwaarden (HRV-nachtgemiddelde, rusthartslag, slaap, Body Battery, stress),")
             appendLine("  gelabeld met $TAG_MEASURED, $TAG_COMPUTED of $TAG_ESTIMATE. Slaapfasen, Body Battery, stress en HRV zijn Garmin-schattingen.")
             appendLine("  Conclusies over blessure, ziekte of trainingsgereedheid zijn niet bepaalbaar uit deze data; geef daar geen oordeel over.")
             appendLine("  Rapporteer afwijkingen in beide richtingen zonder te zeggen dat hoger of lager 'beter' is; enige uitzondering: een lagere rusthartslag dan de norm is geen afwijking.")
         } else if (withTemperature) {
-            appendLine("- Baseer je enkel op de data hieronder. Deze data bevat GEEN slaap, HRV, rusthartslag, ziekte, pijn/klachten,")
-            appendLine("  gevoel (RPE), voeding, schoenen, lactaat- of VO2max-metingen, tenzij de gebruiker die zelf in de opmerkingen vermeldt.")
+            if (includesPain) {
+                appendLine("- Baseer je enkel op de data hieronder. Deze data bevat GEEN slaap, HRV, rusthartslag, ziekte, gevoel (RPE),")
+                appendLine("  voeding, schoenen, lactaat- of VO2max-metingen, tenzij de gebruiker die zelf in de opmerkingen vermeldt.")
+                appendLine("  Pijn/klachten in deze prompt komen uit het eigen logboek van de gebruiker (zelf gerapporteerd); de app stelt geen diagnose.")
+            } else {
+                appendLine("- Baseer je enkel op de data hieronder. Deze data bevat GEEN slaap, HRV, rusthartslag, ziekte, pijn/klachten,")
+                appendLine("  gevoel (RPE), voeding, schoenen, lactaat- of VO2max-metingen, tenzij de gebruiker die zelf in de opmerkingen vermeldt.")
+            }
             appendLine("  De temperatuur per training is de enige weersfactor die in de data staat; wind, regen en luchtvochtigheid ontbreken.")
             appendLine("  Hangt een conclusie daarvan af, zeg dan expliciet 'niet bepaalbaar uit deze data' in plaats van te gokken.")
         } else {
-            appendLine("- Baseer je enkel op de data hieronder. Deze data bevat GEEN weer, slaap, HRV, rusthartslag, ziekte, pijn/klachten,")
-            appendLine("  gevoel (RPE), voeding, schoenen, lactaat- of VO2max-metingen, tenzij de gebruiker die zelf in de opmerkingen vermeldt.")
+            if (includesPain) {
+                appendLine("- Baseer je enkel op de data hieronder. Deze data bevat GEEN weer, slaap, HRV, rusthartslag, ziekte, gevoel (RPE),")
+                appendLine("  voeding, schoenen, lactaat- of VO2max-metingen, tenzij de gebruiker die zelf in de opmerkingen vermeldt.")
+                appendLine("  Pijn/klachten in deze prompt komen uit het eigen logboek van de gebruiker (zelf gerapporteerd); de app stelt geen diagnose.")
+            } else {
+                appendLine("- Baseer je enkel op de data hieronder. Deze data bevat GEEN weer, slaap, HRV, rusthartslag, ziekte, pijn/klachten,")
+                appendLine("  gevoel (RPE), voeding, schoenen, lactaat- of VO2max-metingen, tenzij de gebruiker die zelf in de opmerkingen vermeldt.")
+            }
             appendLine("  Hangt een conclusie daarvan af, zeg dan expliciet 'niet bepaalbaar uit deze data' in plaats van te gokken.")
         }
         appendLine("- Zeg het expliciet als er te weinig data is voor een conclusie (bv. weinig sessies, ontbrekende HR) en hoe zeker je bent.")
@@ -160,6 +187,7 @@ class AiAnalysisService(
         withEf: Boolean = false,
         withRecovery: Boolean = false,
         withTemperature: Boolean = false,
+        includesPain: Boolean = false,
     ): String = """
         |Je bent een ervaren hardloopcoach. De gebruiker zit op de pagina "$pageTitle" van de Running Coach-app en stelt
         |een vraag over precies deze pagina. De gegevens van die pagina staan hieronder; de vraag staat onderaan tussen
@@ -172,7 +200,7 @@ class AiAnalysisService(
         |- Dit is geen medische beoordeling.
         |
         |${definitionsBlock(withLaps = withLaps, withEf = withEf)}
-        |${guardrailsBlock(withLaps = withLaps, withRecovery = withRecovery, withTemperature = withTemperature)}
+        |${guardrailsBlock(withLaps = withLaps, withRecovery = withRecovery, withTemperature = withTemperature, includesPain = includesPain)}
         |<paginacontext>
         |$body
         |</paginacontext>

@@ -35,6 +35,7 @@ class DeviationsTest {
         hasStream: Boolean = true,
         hasHr: Boolean = true,
         hasGrade: Boolean = true,
+        terrainConfirmable: Boolean = false,
     ) = DeviationRun(
         activityId = id,
         date = date,
@@ -50,6 +51,7 @@ class DeviationsTest {
         hasStream = hasStream,
         hasHr = hasHr,
         hasGrade = hasGrade,
+        terrainConfirmable = terrainConfirmable,
         steadyEf = ef,
         steadyEfGap = efGap,
         steadyHr = if (hasHr) hr else null,
@@ -71,14 +73,71 @@ class DeviationsTest {
 
     @Test
     fun `a lower efficiency with an unchanged grade-adjusted effort is explained by the terrain`() {
-        val target = run(99, today, ef = 0.0435, efGap = 0.0475, elevation = 20.0, terrain = TerrainClass.HILLY, gap = 2.95)
-        val e = explained(target, baseline() + target)
+        val target = run(
+            99, today, ef = 0.0435, efGap = 0.0475, elevation = 20.0, terrain = TerrainClass.HILLY, gap = 2.95,
+            terrainConfirmable = true,
+        )
+        val eligibleBaseline = (1..5).map { i ->
+            run(i.toLong(), today.minusDays(7L * i), terrainConfirmable = true)
+        }
+        val e = explained(target, eligibleBaseline + target)
 
         assertEquals(listOf(DeviationKind.EFFICIENCY), e.deviations.map { it.kind })
         assertTrue(e.deviating)
         assertTrue(e.confirmed.any { it.factor == Factor.TERRAIN })
         assertTrue(e.confirmed.first { it.factor == Factor.TERRAIN }.text.contains("hellingsgecorrigeerd"))
         assertTrue(e.possible.isEmpty())
+    }
+
+    @Test
+    fun `without permission to confirm terrain, matching GAP values stay a possible explanation`() {
+        val target = run(
+            99, today, ef = 0.0435, efGap = 0.0475, elevation = 20.0, terrain = TerrainClass.HILLY, gap = 2.95,
+            terrainConfirmable = false,
+        )
+        val comparable = (1..5).map { i ->
+            run(i.toLong(), today.minusDays(7L * i), terrainConfirmable = true)
+        }
+        val e = explained(target, comparable + target)
+
+        assertEquals(listOf(DeviationKind.EFFICIENCY), e.deviations.map { it.kind })
+        assertTrue(e.deviating)
+        assertTrue(e.confirmed.isEmpty())
+        val terrain = e.possible.single { it.factor == Factor.TERRAIN }
+        assertTrue(terrain.text.contains("Zonder goedgekeurde hellingscorrectie"), terrain.text)
+        assertFalse(terrain.text.contains("verklaart niet alles"), "must not rule terrain out when quality is insufficient")
+    }
+
+    @Test
+    fun `non-HIGH elevation on the comparison runs also blocks a confirmed terrain cause`() {
+        val target = run(
+            99, today, ef = 0.0435, efGap = 0.0475, elevation = 20.0, terrain = TerrainClass.HILLY, gap = 2.95,
+            terrainConfirmable = true,
+        )
+        val comparable = (1..5).map { i ->
+            run(i.toLong(), today.minusDays(7L * i), terrainConfirmable = false)
+        }
+        val e = explained(target, comparable + target)
+
+        assertTrue(e.deviating)
+        assertTrue(e.confirmed.isEmpty())
+        val terrain = e.possible.single { it.factor == Factor.TERRAIN }
+        assertTrue(terrain.text.contains("De hoogtedata van de vergelijkbare trainingen zijn niet goedgekeurd"), terrain.text)
+        assertFalse(terrain.text.contains("verklaart niet alles"), "must not rule terrain out when comparison data are insufficient")
+    }
+
+    @Test
+    fun `without a usable grade stream the possible terrain explanation and limitation wording stay`() {
+        val target = run(
+            99, today, ef = 0.0435, efGap = 0.0475, elevation = 20.0, terrain = TerrainClass.HILLY, gap = 2.95,
+            hasGrade = false, terrainConfirmable = false,
+        )
+        val e = explained(target, baseline() + target)
+
+        assertTrue(e.deviating)
+        assertTrue(e.confirmed.isEmpty())
+        val terrain = e.possible.single { it.factor == Factor.TERRAIN }
+        assertTrue(terrain.text.contains("Zonder bruikbare hellingsdata kan de app niet controleren"), terrain.text)
     }
 
     @Test

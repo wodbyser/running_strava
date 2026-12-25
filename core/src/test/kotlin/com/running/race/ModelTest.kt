@@ -32,9 +32,20 @@ class ModelTest {
             RacePredictor.Anchor(5000.0, 2400.0, "new", ageDays = 10),
         )
         assertEquals(2450.0, RacePredictor.predict(5000.0, anchors)!!.seconds, 1e-9)
-        val recency = RacePredictor.Model(weighting = RacePredictor.Weighting.RECENCY, halfLifeDays = 42.0)
+        val recency = RacePredictor.Model(weighting = RacePredictor.Weighting.RECENCY, timeConstantDays = 42.0)
         assertEquals(2400.0, RacePredictor.predict(5000.0, anchors, recency)!!.seconds, 1e-9)
         assertEquals(RacePredictor.Weighting.RECENCY, RaceModel(weighting = RacePredictor.Weighting.RECENCY).predictor.weighting)
+    }
+
+    @Test
+    fun `the default recency weighting is an e-folding decay with a 42-day time constant, not a half-life`() {
+        val model = RacePredictor.Model(weighting = RacePredictor.Weighting.RECENCY)
+        assertEquals(42.0, model.timeConstantDays, 1e-9)
+        // Weight at 42 days is exp(-1) = 0.3679; a true half-life of 42 days would give 0.5.
+        assertEquals(0.367879, model.recencyWeight(42), 1e-5)
+        assertTrue(model.recencyWeight(29) > 0.5, "weight at 29 days is just above 0.5")
+        // The public race model uses the same constant as the predictor.
+        assertEquals(model, RaceModel(weighting = RacePredictor.Weighting.RECENCY).predictor)
     }
 
     @Test

@@ -147,14 +147,18 @@ object RacePredictor {
     enum class Weighting { PLAIN, RECENCY }
 
     /**
-     * The prediction model: exponent and weighting. [halfLifeDays] is only used with [Weighting.RECENCY]: an anchor's weight is
-     * exp(-ageDays / halfLifeDays). The default is the Phase A model, so existing callers keep their behaviour.
+     * The prediction model: exponent and weighting. [timeConstantDays] is only used with [Weighting.RECENCY]: an anchor's weight is
+     * exp(-ageDays / timeConstantDays), an exponential decay with this e-folding time (at ageDays = timeConstantDays the weight
+     * is exp(-1) ≈ 36.8 %, not 50 %). The default is the Phase A model, so existing callers keep their behaviour.
      */
     data class Model(
         val exponent: Double = RIEGEL_EXPONENT,
         val weighting: Weighting = Weighting.PLAIN,
-        val halfLifeDays: Double = 42.0,
+        val timeConstantDays: Double = 42.0,
     ) {
+        /** Recency weight of an anchor at [ageDays]: the implemented e-folding decay, exp(-ageDays / timeConstantDays). */
+        fun recencyWeight(ageDays: Int): Double = kotlin.math.exp(-ageDays.toDouble() / timeConstantDays)
+
         companion object {
             val DEFAULT = Model()
         }
@@ -185,7 +189,7 @@ object RacePredictor {
         val predictions = usable.map { riegel(it.seconds, it.distanceMeters, targetMeters, model.exponent) }
         val median = when (model.weighting) {
             Weighting.PLAIN -> median(predictions.sorted())
-            Weighting.RECENCY -> weightedMedian(predictions, usable.map { kotlin.math.exp(-it.ageDays.toDouble() / model.halfLifeDays) })
+            Weighting.RECENCY -> weightedMedian(predictions, usable.map { model.recencyWeight(it.ageDays) })
         }
         return Prediction(
             targetMeters = targetMeters,

@@ -43,6 +43,9 @@ class AppConfig {
     fun backfillGate() = com.running.strava.adapter.BackfillGate()
 
     @Bean
+    fun stravaSyncCoordinator() = com.running.strava.adapter.StravaSyncCoordinator()
+
+    @Bean
     fun restClient(): RestClient = RestClient.create()
 
     @Bean
