@@ -47,6 +47,7 @@
             <span class="filter-group">
                 <label for="goalRace">Doelwedstrijd</label>
                 <select id="goalRace" name="goalRace">
+                    <option th:unless="${#lists.contains({'5 km', '10 km', 'Halve marathon', 'Marathon', 'Geen specifieke doelwedstrijd'}, goalRace)}" th:value="${goalRace}" th:text="${goalRace}" selected></option>
                     <option value="5 km" th:selected="${goalRace == '5 km'}">5 km</option>
                     <option value="10 km" th:selected="${goalRace == '10 km'}">10 km</option>
                     <option value="Halve marathon" th:selected="${goalRace == 'Halve marathon'}">Halve marathon</option>

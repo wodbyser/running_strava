@@ -4,6 +4,10 @@ import com.running.analysis.Fixtures.run
 import com.running.strava.analysis.DateRange
 import com.running.strava.domain.Lap
 import com.running.plan.PlanRepository
+import com.running.race.RaceGoal
+import com.running.race.RaceGoalRepository
+import org.mockito.Mockito.`when`
+import org.mockito.Mockito.mock
 import com.running.plan.PlannedForm
 import com.running.plan.PlannedKind
 import com.running.plan.PlannedSession
@@ -28,13 +32,13 @@ class AiPromptTest {
         }
     }
 
-    private fun service(plans: PlanRepository? = null): Pair<AiAnalysisService, List<com.running.strava.domain.Activity>> {
+    private fun service(plans: PlanRepository? = null, goals: RaceGoalRepository? = null): Pair<AiAnalysisService, List<com.running.strava.domain.Activity>> {
         // 35 runs so the "last 30" list and the full-history totals differ
         val runs = (1..35).map { run(it.toLong(), now.minusDays(36L - it), 10000.0, 3000, 152.3, maxHr = 180.0) } +
             run(99, now.minusHours(1), 7800.0, 2200, hr = null) +
             run(98, now.minusDays(200), 5000.0, 1500) // outside the 12-week window
         val repo = FakeActivityRepository(runs, laps = mapOf(35L to sixBy800()))
-        return AiAnalysisService(repo, PeriodComparisonService(repo), planRepository = plans) to runs
+        return AiAnalysisService(repo, PeriodComparisonService(repo), planRepository = plans, raceGoalRepository = goals) to runs
     }
 
     private fun assertCommonBlocks(p: String) {
@@ -132,6 +136,27 @@ class AiPromptTest {
             MemoryPlans(listOf(PlannedSession(1, LocalDate.parse("2026-12-26"), PlannedKind.LONG, 22.0, null))),
         ).first.buildNextTrainingPrompt(NextTrainingParams(trainingDate = "2026-12-26"))
         assertTrue(withPlan.contains("Betrek daarbij de geplande trainingen in <geplande_trainingen>"))
+    }
+
+    @Test
+    fun `next training prompt takes the next saved race goal unless the user chose one`() {
+        val today = LocalDate.now()
+        val goals = mock(RaceGoalRepository::class.java)
+        `when`(goals.findAll()).thenReturn(
+            listOf(
+                RaceGoal(1, 21097.5, today.minusDays(10), null, "Voorbije halve"),
+                RaceGoal(2, 42195.0, today.plusDays(80), 10800, "Sofico Marathon Gent"),
+                RaceGoal(3, 10000.0, today.plusDays(200), null, "Later"),
+            ),
+        )
+        val (s, _) = service(goals = goals)
+        val p = s.buildNextTrainingPrompt(NextTrainingParams())
+        assertTrue(p.contains("Doelwedstrijd: Marathon"))
+        assertTrue(p.contains("Naam wedstrijd: Sofico Marathon Gent"))
+        assertTrue(p.contains("Doeltijd: 3:00:00"))
+        val chosen = s.buildNextTrainingPrompt(NextTrainingParams(goalRace = "5 km"))
+        assertTrue(chosen.contains("Doelwedstrijd: 5 km"))
+        assertFalse(chosen.contains("Sofico"))
     }
 
     @Test

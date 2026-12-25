@@ -689,9 +689,10 @@ class FrontendController(
         model.addAttribute("title", "Volgende training")
         model.addAttribute("distanceKm", distanceKm ?: "")
         model.addAttribute("trainingType", trainingType ?: "")
-        model.addAttribute("goalRace", goalRace ?: "Halve marathon")
-        model.addAttribute("raceDate", raceDate ?: "")
-        model.addAttribute("goalTime", goalTime ?: "")
+        val goal = aiAnalysisService.withNextGoal(NextTrainingParams(goalRace = goalRace, raceDate = raceDate, goalTime = goalTime))
+        model.addAttribute("goalRace", goal.goalRace ?: "Geen specifieke doelwedstrijd")
+        model.addAttribute("raceDate", goal.raceDate ?: "")
+        model.addAttribute("goalTime", goal.goalTime ?: "")
         model.addAttribute("trainingDate", trainingDate ?: date ?: "")
         model.addAttribute("notes", notes ?: "")
         // The same card as on Belasting: what pleads for and against each kind of session today.

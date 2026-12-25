@@ -183,6 +183,9 @@ executable/optimal/needing adjustment on the data, do not lower pace or distance
 clear ambitious advice or verdict with conditions to adjust. It explicitly keeps the honesty rules and does not appear
 in the deterministic Daily Advice or Week prompts, where the app decides and the model may not raise intensity.
 
+The goal race of the next-training form and prompt defaults to the first upcoming saved race goal (distance, date,
+target time and name); a choice made in the form wins.
+
 The next-training prompt also includes `<geplande_trainingen>` when the user's own plan has rows between the training
 date and the following 21 days: kind, distance, structure, pace, note and rest days, with dates. When only part of the
 period has plan rows it says how many days have a row and that days without a row are unknown (not filled in), not a

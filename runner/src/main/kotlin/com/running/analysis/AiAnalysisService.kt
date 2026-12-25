@@ -24,6 +24,8 @@ import com.running.strava.domain.LapKind
 import com.running.strava.domain.WorkoutStructure
 import com.running.plan.PlanDescription
 import com.running.plan.PlanRepository
+import com.running.race.RaceGoal
+import com.running.race.RaceGoalRepository
 import com.running.strava.spi.ActivityRepository
 import org.springframework.stereotype.Service
 import java.time.LocalDate
@@ -56,6 +58,7 @@ class AiAnalysisService(
     private val garminRepository: com.running.garmin.spi.GarminRepository? = null,
     private val overrides: PhysiologyOverrides? = null,
     private val planRepository: PlanRepository? = null,
+    private val raceGoalRepository: RaceGoalRepository? = null,
 ) {
 
     companion object {
@@ -368,7 +371,32 @@ class AiAnalysisService(
         """.trimMargin()
     }
 
-    fun buildNextTrainingPrompt(params: NextTrainingParams): String {
+    /**
+     * Fills the goal race from the owner's next saved race goal when the user chose none. An explicit choice,
+     * including "Geen specifieke doelwedstrijd", is never overwritten.
+     */
+    fun withNextGoal(params: NextTrainingParams): NextTrainingParams {
+        if (!params.goalRace.isNullOrBlank()) return params
+        val goal = upcomingGoals().firstOrNull() ?: return params
+        return params.copy(
+            goalRace = goalRaceLabel(goal),
+            raceDate = params.raceDate?.takeIf { it.isNotBlank() } ?: goal.date.toString(),
+            goalTime = params.goalTime?.takeIf { it.isNotBlank() } ?: goal.targetSeconds?.let { Format.duration(it.toDouble()) },
+        )
+    }
+
+    private fun upcomingGoals(): List<RaceGoal> {
+        val today = LocalDate.now()
+        return raceGoalRepository?.findAll().orEmpty().filter { !it.date.isBefore(today) }.sortedBy { it.date }
+    }
+
+    private fun goalRaceLabel(goal: RaceGoal): String = listOf(
+        5000.0 to "5 km", 10000.0 to "10 km", 21097.5 to "Halve marathon", 42195.0 to "Marathon",
+    ).firstOrNull { (meters, _) -> kotlin.math.abs(goal.distanceMeters - meters) < 100 }?.second
+        ?: Format.km(goal.distanceMeters.toFloat())
+
+    fun buildNextTrainingPrompt(input: NextTrainingParams): String {
+        val params = withNextGoal(input)
         val context = buildTrainingContext()
         if (context == NO_DATA || context == NO_DATA_GARMIN) return context
 
@@ -377,6 +405,9 @@ class AiAnalysisService(
             appendLine("Geplande training: ${params.distanceKm?.let { Format.kmValue(it, 1) } ?: "afstand niet opgegeven"}")
             params.trainingType?.takeIf { it.isNotBlank() }?.let { appendLine("Type training (uit schema): $it") }
             params.goalRace?.takeIf { it.isNotBlank() }?.let { appendLine("Doelwedstrijd: $it") }
+            upcomingGoals()
+                .firstOrNull { it.date.toString() == params.raceDate && goalRaceLabel(it) == params.goalRace }
+                ?.name?.takeIf { it.isNotBlank() }?.let { appendLine("Naam wedstrijd: $it") }
             params.raceDate?.takeIf { it.isNotBlank() }?.let { appendLine("Datum doelwedstrijd: ${Format.date(it)}") }
             params.goalTime?.takeIf { it.isNotBlank() }?.let { appendLine("Doeltijd: $it") }
             params.trainingDate?.takeIf { it.isNotBlank() }?.let { appendLine("Datum van deze training: ${Format.date(it)}") }
