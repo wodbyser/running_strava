@@ -172,6 +172,9 @@ own `EstimateRate` per session class, usual build-up), `PlanDescription` (Dutch 
 - `Models.kt`: `EfficiencyFactor`, `EfVerdict`, `RacePredictor`, `HrZones`.
 - `Units.kt`: `isRun`, `Format` (Dutch number/date/pace formatting; use it, not ad-hoc formatting), `WorkoutType`,
   `Cadence` (Strava per-foot ×2 = spm), `ActivityTime`.
+- Activity page: "Snelste kilometer" is `BestEffortFinder.fastest(time, distance, 1000.0)` (rolling exact 1 km,
+  elapsed time so pauses count, GPS-jump and plausible-speed filter); unavailable when there is no reliable stream or
+  the activity is shorter than 1 km. Strava `max_speed` is shown only as "GPS-pieksnelheid (indicatief)".
 - `TrainingAssessment.kt` + `strava/analysis/Evenness.kt` shared by `/activity` rating and `/compare`.
 
 ## Terrain (`strava/analysis/terrain/`)

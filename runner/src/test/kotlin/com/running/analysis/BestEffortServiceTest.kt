@@ -76,4 +76,22 @@ class BestEffortServiceTest {
         assertEquals(0, r.runsWithStreams)
         assertTrue(r.records.all { it.activityId == null })
     }
+
+    @Test
+    fun `fastest kilometer comes from the stream and is null when unavailable`() {
+        `when`(repo.findStreams(5L)).thenReturn(stream(240))
+        assertEquals(240.0, asOwner { service.fastestKilometer(5L) }!!, 1.0) // 1 km at 4:00/km
+
+        `when`(repo.findStreams(6L)).thenReturn(null)
+        assertNull(asOwner { service.fastestKilometer(6L) })
+
+        // 900 m stream: shorter than 1 km
+        val short = ActivityStream(
+            (0..900 step 10).map { it },
+            (0..900 step 10).map { it.toFloat() },
+            null, null, null, null, null, null, null,
+        )
+        `when`(repo.findStreams(7L)).thenReturn(short)
+        assertNull(asOwner { service.fastestKilometer(7L) })
+    }
 }

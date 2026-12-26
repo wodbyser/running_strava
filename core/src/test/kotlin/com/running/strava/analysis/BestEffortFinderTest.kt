@@ -65,6 +65,26 @@ class BestEffortFinderTest {
     }
 
     @Test
+    fun `a pause inside the fastest kilometer counts (elapsed time)`() {
+        // 500 m @ 4 m/s, 60 s standing still, 500 m @ 4 m/s -> 1 km in 125 + 60 + 125 = 310 s
+        val (t, d) = streams(125 to 4.0, 60 to 0.0, 125 to 4.0)
+        assertEquals(310.0, BestEffortFinder.fastest(t, d, 1000.0)!!.seconds, 0.5)
+    }
+
+    @Test
+    fun `a run shorter than 1 km has no 1 km effort`() {
+        val (t, d) = streams(225 to 4.0) // 900 m
+        assertNull(BestEffortFinder.fastest(t, d, 1000.0))
+    }
+
+    @Test
+    fun `a gps jump inside the only 1 km window gives no effort`() {
+        // 500 m @ 4 m/s, 1 s teleport of 800 m, 500 m @ 4 m/s: every 1 km window contains the jump
+        val (t, d) = streams(125 to 4.0, 1 to 800.0, 125 to 4.0)
+        assertNull(BestEffortFinder.fastest(t, d, 1000.0))
+    }
+
+    @Test
     fun `missing streams give no effort`() {
         assertNull(BestEffortFinder.fastest(null, listOf(0f, 10f), 1000.0))
         assertNull(BestEffortFinder.fastest(listOf(0), listOf(0f), 1000.0))

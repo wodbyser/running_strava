@@ -29,7 +29,7 @@ Main pages (templates are `runner/src/main/resources/templates/`, controllers in
 | `/today` | `frontend/TodayController.today` | `DailyRecommendationService`, `DailyAdvicePageBuilder` | `today.html` | Full advice; `/today/prompt`, `/today/prompt/download` |
 | `/history` | `frontend/HistoryController.history` | `DailySnapshotService`, `DailySnapshotPageBuilder` | `history.html` | `?date=YYYY-MM-DD`; immutable snapshots |
 | `/activities` | `frontend/FrontendController.activities` | `ActivityRepository`, filter helpers | `activities.html` | Old `/rate-training` redirects here; picker starts compare-runs |
-| `/activity/{id}` | `FrontendController.activityDetail` | `TrainingRatingService`, `ActivityRepository` | `activity.html` | `/activity/{id}/export`; run explanation via `/performance/run/{id}/why` → `why-run.html` fragment |
+| `/activity/{id}` | `FrontendController.activityDetail` | `TrainingRatingService`, `BestEffortService`, `ActivityRepository` | `activity.html` | `/activity/{id}/export`; fastest 1 km from the GPS stream (`BestEffortFinder`), Strava `max_speed` as indicative GPS peak; run explanation via `/performance/run/{id}/why` → `why-run.html` fragment |
 | `/rate-training/{activityId}` | `FrontendController.rateTrainingAssessment` | `TrainingRatingService` | `rate-training-detail.html` | Old detail route; `/rate-training` redirects |
 | `/pbs` | `FrontendController.pbs` | `BestEffortService` | `pbs.html` | Best efforts computed on demand |
 | `/plan` | `frontend/PlanController.plan` | `PlanService`, `PlanPageBuilder` | `plan.html` | `POST /plan/save` |

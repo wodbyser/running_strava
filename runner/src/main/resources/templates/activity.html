@@ -6,11 +6,12 @@
     <section class="card" aria-label="Kerncijfers">
         <h2 id="h-details" class="sr-only">Details</h2>
         <div class="fact-groups" role="group" aria-labelledby="h-details">
-            <div class="fact-group" th:if="${a.elapsed != '-' or a.maxSpeed != '-'}">
+            <div class="fact-group" th:if="${a.elapsed != '-' or a.fastestKm != '-' or a.maxSpeed != '-'}">
                 <h3 class="fact-group-title">Prestatie</h3>
                 <dl class="facts">
                     <div th:if="${a.elapsed != '-'}"><dt>Totale tijd (incl. stilstand)</dt><dd th:text="${a.elapsed}">-</dd></div>
-                    <div th:if="${a.maxSpeed != '-'}"><dt>Snelste moment (max. snelheid)</dt><dd th:text="${a.maxSpeed}">-</dd></div>
+                    <div th:if="${a.fastestKm != '-'}"><dt>Snelste kilometer</dt><dd th:text="${a.fastestKm}">-</dd></div>
+                    <div th:if="${a.maxSpeed != '-'}"><dt>GPS-pieksnelheid (indicatief)</dt><dd th:text="${a.maxSpeed}">-</dd></div>
                 </dl>
             </div>
             <div class="fact-group" th:if="${a.maxHr != '-'}">

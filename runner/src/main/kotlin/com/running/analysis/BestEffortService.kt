@@ -73,6 +73,12 @@ class BestEffortService(
      */
     fun streamEfforts(activityId: Long): Map<Double, Double> = own(activityId).efforts
 
+    /**
+     * Fastest rolling 1 km (seconds, elapsed time) from the stored distance/time stream, or null when there is no
+     * usable stream, the activity is shorter than 1 km, or no 1 km window survives the GPS-jump/plausibility filter.
+     */
+    fun fastestKilometer(activityId: Long): Double? = own(activityId).efforts[1000.0]
+
     private fun own(activityId: Long): Own {
         val key = TenantKey.of(activityId to (dataRevision?.current() ?: 0L))
         streamCache[key]?.let { return it }

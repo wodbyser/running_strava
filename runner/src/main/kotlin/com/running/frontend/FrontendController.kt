@@ -362,7 +362,11 @@ class FrontendController(
         detail["cadence"] = Cadence.formatSpm(a.averageCadence, a.type)
         detail["isRun"] = a.isRun()
         detail["elevation"] = if (a.source == "GARMIN") "-" else Format.decimal(a.totalElevationGain.toDouble(), 0, unit = "m")
-        // max_speed is m/s: fastest instantaneous pace (Strava, GPS-sensitive)
+        // Fastest rolling 1 km from the GPS distance/time stream (elapsed time, GPS-jump filter); unavailable when
+        // there is no reliable stream or the activity is shorter than 1 km.
+        val fastestKm = bestEffortService.fastestKilometer(a.id)
+        detail["fastestKm"] = fastestKm?.let { Format.paceFromSeconds(it) } ?: "Niet beschikbaar"
+        // max_speed is m/s: fastest instantaneous pace (Strava, GPS-sensitive), kept as indicative secondary info.
         detail["maxSpeed"] = Format.pace(a.maxSpeed.toDouble())
         detail["avgWatts"] = a.averageWatts?.let { Format.decimal(it.toDouble(), 0, unit = "W") } ?: "-"
         detail["maxWatts"] = a.maxWatts?.let { Format.decimal(it.toDouble(), 0, unit = "W") } ?: "-"
