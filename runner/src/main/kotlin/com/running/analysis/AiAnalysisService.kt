@@ -142,8 +142,8 @@ class AiAnalysisService(
                 appendLine("  gevoel (RPE), voeding, schoenen, lactaat- of VO2max-metingen, tenzij de gebruiker die zelf in de opmerkingen vermeldt.")
                 appendLine("  Hangt een conclusie daarvan af, zeg dan expliciet 'niet bepaalbaar uit deze data' in plaats van te gokken.")
             }
-            appendLine("- Het blok <herstel> bevat Garmin-herstelwaarden (HRV-nachtgemiddelde, rusthartslag, slaap, Body Battery, stress),")
-            appendLine("  gelabeld met $TAG_MEASURED, $TAG_COMPUTED of $TAG_ESTIMATE. Slaapfasen, Body Battery, stress en HRV zijn Garmin-schattingen.")
+            appendLine("- De blokken <herstel> en <slaap> bevatten Garmin-herstelwaarden (HRV-nachtgemiddelde, rusthartslag, slaap, Body Battery, stress)")
+            appendLine("  en de slaapfasenanalyse, gelabeld met $TAG_MEASURED, $TAG_COMPUTED of $TAG_ESTIMATE. Slaapfasen, Body Battery, stress en HRV zijn Garmin-schattingen.")
             appendLine("  Conclusies over blessure, ziekte of trainingsgereedheid zijn niet bepaalbaar uit deze data; geef daar geen oordeel over.")
             appendLine("  Rapporteer afwijkingen in beide richtingen zonder te zeggen dat hoger of lager 'beter' is; enige uitzondering: een lagere rusthartslag dan de norm is geen afwijking.")
         } else if (withTemperature) {

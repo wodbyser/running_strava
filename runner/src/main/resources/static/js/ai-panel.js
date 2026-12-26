@@ -31,6 +31,7 @@
     var closeButton = document.getElementById('aiPanelClose');
 
     var currentKey = null;
+    var lastSuggested = null;
     var loading = false;
     var loadToken = 0;
     var asking = false;
@@ -64,6 +65,11 @@
             });
         });
         params.delete('page');
+        // A context button (e.g. the sleep-phase analysis) can suggest a ready-made question.
+        // It only replaces an empty field or an earlier suggestion, never a question the user typed.
+        var suggested = trigger.getAttribute('data-ai-question') || '';
+        if (question && (question.value.trim() === '' || question.value === lastSuggested)) question.value = suggested;
+        lastSuggested = suggested;
 
         var key = page + '?' + params.toString();
         var loaded = promptText && promptText.value;

@@ -103,6 +103,14 @@ own `EstimateRate` per session class, usual build-up), `PlanDescription` (Dutch 
 - `garmin/recovery/HrvClassifier.kt`: **one HRV classification everywhere** — Garmin's balanced range first
   (`HrvBasis.GARMIN_RANGE`), else the own median norm (`OWN_NORM`). Sustained: ≥5 of last 7 days on same side, at
   least `DEVIATING_AT` steps out.
+- `garmin/recovery/SleepPhaseAnalysis.kt`: local transparent sleep-night analysis for the button in the sleep card
+  (`/recovery`, day view). Components and weights: duration 30 %, deep 20 %, REM 20 %, light 10 %, awake in bed 10 %,
+  regularity 10 %. Duration: 10 from the owner's sleep target, -1/15 min below. Deep/REM: 10 from the indicative lower
+  bound (15 % / 20 %), -1 per percentage point below; light: 10 in 45–55 %, -0.5 per point outside; awake: 10 up to
+  5 %, -0.8 per point above; regularity: 10 at an average start/end SD ≤30 min, -0.2 per minute above. Own-norm
+  correction: ≥1.5 robust SD on the unfavourable side of the 28-day median costs 0.5 point, ≥2.5 SD costs 1 point.
+  Missing components are dropped and weights redistributed; hidden stages (>10 % unmeasurable) are not scored. The
+  score is indicative, not clinically validated (Garmin estimates).
 - `garmin/recovery/Recovery.kt`: readiness components (HRV, resting HR, sleep, Body Battery, ...), formulas in
   `Analyses.kt` (HRV analysis, resting HR, `SleepAnalysis` debt/regularity/quality/target, Body Battery, stress).
   `DailyNorms` (`Daily.kt`), `ReadinessHistory` (`History.kt`, base rate for honest interpretation),

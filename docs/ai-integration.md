@@ -11,7 +11,7 @@ writes the same text. Beantwoorden is the extra, styled as a secondary action.
 
 The panel loads the prompt only when it opens (`GET /ai/prompt?page=…`), so no page gets slower. The context follows
 the page: a training brings that training, the load and recovery around its date, the zones and comparable earlier
-trainings; Belasting brings the load; Herstel the Garmin recovery; Prestaties the trend analysis; Patronen the six
+trainings; Belasting brings the load; Herstel the Garmin recovery; the sleep-phase button in the Slaap card has its own focused prompt (`page=sleep`); Prestaties the trend analysis; Patronen the six
 patterns; Wedstrijd the forecasts, goals and pacing plan; and Pain and Afwijkingen their own journal. `/ai` stays the
 prompt for the whole history and lives in the profile menu as **AI-analyse**.
 

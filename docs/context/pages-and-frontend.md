@@ -36,7 +36,7 @@ Main pages (templates are `runner/src/main/resources/templates/`, controllers in
 | `/calendar` | `frontend/CalendarController.month` | `CalendarService` | `calendar.html` | month calendar with advice; `?month=&day=` |
 | `/week` | `frontend/WeeklyController.week` | `WeeklyPlanningService`, `DailyRecommendationService`, `WeeklyPlanner` | `week.html` | query `week`, `days` (7/14), `mode=OPTIMIZE_PLAN\|RECOMMEND`, what-if; `GET /week/data` JSON, `GET /week/prompt`; `POST /week/plan`, `/week/what-if`, `/week/unavailable` |
 | `/load` | `frontend/LoadController.overview` | `LoadService`, `LoadPageBuilder` | `load.html` | response tab `/load/response` (`load-response.html`); `GET /load/data` JSON for chart fetch |
-| `/recovery` | `frontend/RecoveryController.recovery` | `RecoveryService`, `RecoveryPageBuilder` | `recovery.html` | `GET /recovery/data` JSON; `POST /recovery/garmin-update` |
+| `/recovery` | `frontend/RecoveryController.recovery` | `RecoveryService`, `RecoveryPageBuilder` | `recovery.html` | `GET /recovery/data` JSON; `POST /recovery/garmin-update`; sleep card has local `Analyseer slaapfasen` details panel with `Vraag AI` (`page=sleep`) |
 | `/performance` | `frontend/PerformanceController.overview` | `PerformanceService`, `PerformancePageBuilder` | `performance.html` | `GET /performance/data` JSON; run detail `/performance/run/{id}` → `performance-run.html`; `/performance/run/{id}/why` → `why-run.html`/fragment; `POST /performance/run/{id}/elevation-ignore` |
 | `/compare` | `FrontendController.compare` | `PeriodComparisonService` | `compare.html` | period comparison; `/compare/prompt`, `/compare/prompt/download` |
 | `/compare-runs` | `frontend/RunComparisonController.compareRuns` | `RunComparisonService` | `compare-runs.html` | `?ids=` list; prompt routes |
@@ -108,8 +108,8 @@ Other HTTP infrastructure: `ChartMarkers` (shared chart JSON markers: race/pain/
 ## AI prompt / "Vraag AI" panel
 
 - `PromptPage` (`runner/.../analysis/PromptContext.kt`) lists pages with a prompt (TODAY, WEEK, PLAN, NEXT_TRAINING,
-  COMPARE_RUNS, COMPARE_PERIODS, BLOCKS, ACTIVITY, LOAD, LOAD_RESPONSE, RECOVERY, PERFORMANCE, PATTERNS, RACE, PAIN,
-  DEVIATIONS) and their query-string keys.
+  COMPARE_RUNS, COMPARE_PERIODS, BLOCKS, ACTIVITY, LOAD, LOAD_RESPONSE, RECOVERY, SLEEP, PERFORMANCE, PATTERNS, RACE,
+  PAIN, DEVIATIONS) and their query-string keys.
 - `PagePromptService.build(page, params)` builds a `PromptContext(title, text, downloadName)` for one page using the
   page's own data and the existing `AiAnalysisService` builders; read-only, only called when the panel opens.
 - `pageHead(..., promptPage, ...)` renders the "Vraag AI" button with `data-ai-page`; `ai-panel.js` calls

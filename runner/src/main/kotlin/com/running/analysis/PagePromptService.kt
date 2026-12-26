@@ -60,6 +60,7 @@ class PagePromptService(
         PromptPage.RACE -> race(params)
         PromptPage.PAIN -> pain(params)
         PromptPage.DEVIATIONS -> deviations(params)
+        PromptPage.SLEEP -> sleep(params)
     }
 
     // ---------------------------------------------------------------- existing prompt routes
@@ -397,6 +398,17 @@ class PagePromptService(
             appendLine("Vraag aan de AI: leg uit wat deze waarden wel en niet zeggen, en wat de gebruiker zelf kan checken. Geen medische beoordeling.")
         }
         return PromptContext("Herstel", ai.wrapPagePrompt("Herstel", body, withRecovery = true), "ai-herstel-${report.date}.txt")
+    }
+
+    /** The button inside the sleep-phase analysis: a focused prompt on that night's sleep phases and the app's score. */
+    private fun sleep(params: Map<String, String>): PromptContext {
+        val day = date(params["date"]) ?: recoveryService.defaultDate().first
+        val report = recoveryService.report(day, RecoveryWindowSettings.from(params))
+        val body = buildString {
+            appendLine("SLAAPFASEN (bron: Garmin-slaapgegevens en de lokale slaapfasenanalyse van de app; slaapfasen zijn Garmin-schattingen)")
+            appendLine(RecoveryText.sleepPromptBlock(report, garminProperties.recovery.sleepTargetMinutes))
+        }
+        return PromptContext("Slaapfasen", ai.wrapPagePrompt("Slaapfasen", body, withRecovery = true), "ai-slaap-${report.date}.txt")
     }
 
     private fun performance(params: Map<String, String>): PromptContext {

@@ -235,6 +235,13 @@ object RecoveryGlossary {
             "Hoeveel je de laatste 7 nachten samen korter sliep dan je doel. Een lange nacht maakt een korte nacht niet goed; die som staat apart als " +
                 "netto saldo (alle nachten samen tegenover je doel).", PAGE,
         ),
+        Term(
+            "slaapfasen", "Slaapfasen en slaapcycli",
+            "Een slaapcyclus duurt ongeveer 90 tot 110 minuten; een nacht heeft meestal 4 tot 6 cycli. Diepe slaap zit vooral in de eerste helft van de nacht, " +
+                "REM vooral later. Garmin schat de fasen en levert de totalen per nacht, geen losse cycli. Gebruikelijk bij volwassenen: diep 15–20 %, licht 45–55 %, " +
+                "REM 20–25 %, wakker in bed 5 % of minder. De analyse in de slaapkaart geeft een indicatieve score op basis van deze ranges en je eigen 28-daagse norm; " +
+                "geen medische maat.", PAGE,
+        ),
     )
 
     val terms: Map<String, Term> = list.associateBy { it.key }

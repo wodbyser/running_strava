@@ -15,6 +15,9 @@ import com.running.garmin.recovery.ReadinessKind
 import com.running.garmin.recovery.RecoveryReport
 import com.running.garmin.recovery.RecoveryWindows
 import com.running.garmin.recovery.RestingHrSource
+import com.running.garmin.recovery.SleepPhaseAnalysis
+import com.running.garmin.recovery.SleepPhaseItem
+import com.running.garmin.recovery.SleepPhaseKind
 import com.running.garmin.recovery.SustainedDirection
 import com.running.strava.analysis.Format
 import java.time.LocalDate
@@ -30,6 +33,26 @@ data class NightBar(val label: String, val heightPct: Int, val text: String, val
 
 /** Position (0-100) of the day minimum, maximum and wake level on a 0-100 Body Battery scale. */
 data class BatteryRange(val min: Int, val max: Int, val wake: Int?)
+
+/** One row of the sleep-phase analysis inside the sleep card. */
+data class SleepAnalysisRow(
+    val label: String,
+    val value: String,
+    val reference: String,
+    val points: String,
+)
+
+/** Local, transparent sleep-night analysis: weighted score, per-component rows and the general ranges used. */
+data class SleepAnalysisView(
+    val score: String,
+    val qualifier: String,
+    val qualifierTone: Tone,
+    val observations: List<String>,
+    val rows: List<SleepAnalysisRow>,
+    val missingNote: String?,
+    val generalNote: String,
+    val method: List<String>,
+)
 
 data class MetricCard(
     val id: String,
@@ -47,6 +70,7 @@ data class MetricCard(
     val nights: List<NightBar> = emptyList(),
     val nightsTarget: Int? = null,
     val battery: BatteryRange? = null,
+    val sleepAnalysis: SleepAnalysisView? = null,
 )
 
 /**
@@ -242,6 +266,7 @@ object RecoveryViewBuilder {
                 else -> "Slaapfasen zijn een schatting van Garmin. Alleen een kortere slaap dan je eigen norm telt als afwijkend; langer is geen signaal."
             },
             stages = stages,
+            sleepAnalysis = sleepAnalysis(r, sleepTargetMinutes),
         )
 
         val d = r.sleepDebt
@@ -304,6 +329,142 @@ object RecoveryViewBuilder {
 
         val (headers, rows) = dayTable(r.daily, w.tableDays)
         return RecoveryView(cards, headers, rows, charts(r.daily.last(w.chartDays), sleepTargetMinutes, highlightLast = true))
+    }
+
+    // ---------------------------------------------------------------- sleep-phase analysis
+
+    internal fun sleepPhaseLabel(kind: SleepPhaseKind) = RecoveryText.sleepPhaseLabel(kind)
+
+    private fun ownNormText(item: SleepPhaseItem, fmt: (Double) -> String): String {
+        val own = item.ownMedian
+        return if (own != null) "eigen norm ${fmt(own)} (n=${item.ownN})"
+        else "eigen norm nog niet beschikbaar (${item.ownN} van ${item.ownNeeded} nachten)"
+    }
+
+    private fun sleepItemValue(item: SleepPhaseItem): String = when (item.kind) {
+        SleepPhaseKind.DURATION -> item.value?.let { hm(it) } ?: PerformanceText.NO_MEASUREMENT
+        SleepPhaseKind.DEEP, SleepPhaseKind.LIGHT, SleepPhaseKind.REM, SleepPhaseKind.AWAKE ->
+            item.value?.let { pct(it) } ?: PerformanceText.NO_MEASUREMENT
+        SleepPhaseKind.REGULARITY ->
+            if (item.startSdMinutes != null && item.endSdMinutes != null)
+                "±${Format.decimal(item.startSdMinutes, 0)} / ±${Format.decimal(item.endSdMinutes, 0)} min"
+            else "te weinig nachten"
+    }
+
+    private fun adultRangeHours(): String =
+        "${Format.decimal(SleepPhaseAnalysis.ADULT_SLEEP_MIN_MINUTES / 60, 0)}–${Format.decimal(SleepPhaseAnalysis.ADULT_SLEEP_MAX_MINUTES / 60, 0)} u"
+
+    private fun sleepItemReference(item: SleepPhaseItem, targetMinutes: Int): String = when (item.kind) {
+        SleepPhaseKind.DURATION ->
+            "doel ${hm(targetMinutes.toDouble())} · algemeen ${adultRangeHours()} · ${ownNormText(item, ::hm)}"
+        SleepPhaseKind.DEEP ->
+            "indicatief ${SleepPhaseAnalysis.DEEP_TYPICAL_LOW.toInt()}–${SleepPhaseAnalysis.DEEP_TYPICAL_HIGH.toInt()} % · ${ownNormText(item) { pct(it) }}"
+        SleepPhaseKind.LIGHT ->
+            "gebruikelijk ${SleepPhaseAnalysis.LIGHT_TYPICAL_LOW.toInt()}–${SleepPhaseAnalysis.LIGHT_TYPICAL_HIGH.toInt()} % · ${ownNormText(item) { pct(it) }}"
+        SleepPhaseKind.REM ->
+            "gebruikelijk ${SleepPhaseAnalysis.REM_TYPICAL_LOW.toInt()}–${SleepPhaseAnalysis.REM_TYPICAL_HIGH.toInt()} % · ${ownNormText(item) { pct(it) }}"
+        SleepPhaseKind.AWAKE ->
+            "richtlijn ${Format.decimal(SleepPhaseAnalysis.AWAKE_TYPICAL_MAX, 0)} % of minder · ${ownNormText(item) { pct(it) }}"
+        SleepPhaseKind.REGULARITY ->
+            "inslapen / opstaan · richtlijn gemiddeld ±${Format.decimal(SleepPhaseAnalysis.REGULARITY_TYPICAL_MAX_SD_MINUTES, 0)} min of minder (${item.ownN} nachten)"
+    }
+
+    private fun sleepAnalysis(r: RecoveryReport, targetMinutes: Int): SleepAnalysisView? {
+        val report = SleepPhaseAnalysis.analyze(r.sleep, targetMinutes) ?: return null
+        val night = r.sleep.night ?: return null
+        val rows = report.items.map { item ->
+            SleepAnalysisRow(
+                sleepPhaseLabel(item.kind),
+                sleepItemValue(item),
+                sleepItemReference(item, targetMinutes),
+                item.points?.let { "${Format.decimal(it, 1)} / 10" } ?: "geen score",
+            )
+        }
+        val observations = mutableListOf<String>()
+        fun add(text: String) {
+            if (text !in observations) observations += text
+        }
+        report.items.forEach { item ->
+            val pts = item.points
+            val v = item.value
+            if (pts != null && v != null && pts < 8.0) {
+                when (item.kind) {
+                    SleepPhaseKind.DURATION -> if (v < targetMinutes) add(
+                        "Slaapduur ${hm(v)} is ${Format.decimal(targetMinutes - v, 0, unit = "min")} korter dan je doel van ${hm(targetMinutes.toDouble())}.",
+                    )
+                    SleepPhaseKind.DEEP -> if (v < SleepPhaseAnalysis.DEEP_TYPICAL_LOW) add(
+                        "Diepe slaap ${pct(v)} ligt onder het indicatieve bereik van ${SleepPhaseAnalysis.DEEP_TYPICAL_LOW.toInt()}–${SleepPhaseAnalysis.DEEP_TYPICAL_HIGH.toInt()} %.",
+                    )
+                    SleepPhaseKind.LIGHT -> when {
+                        v > SleepPhaseAnalysis.LIGHT_TYPICAL_HIGH -> add(
+                            "Lichte slaap ${pct(v)} ligt boven het gebruikelijke bereik van ${SleepPhaseAnalysis.LIGHT_TYPICAL_LOW.toInt()}–${SleepPhaseAnalysis.LIGHT_TYPICAL_HIGH.toInt()} %.",
+                        )
+                        v < SleepPhaseAnalysis.LIGHT_TYPICAL_LOW -> add(
+                            "Lichte slaap ${pct(v)} ligt onder het gebruikelijke bereik van ${SleepPhaseAnalysis.LIGHT_TYPICAL_LOW.toInt()}–${SleepPhaseAnalysis.LIGHT_TYPICAL_HIGH.toInt()} %.",
+                        )
+                    }
+                    SleepPhaseKind.REM -> if (v < SleepPhaseAnalysis.REM_TYPICAL_LOW) add(
+                        "REM ${pct(v)} ligt onder het gebruikelijke bereik van ${SleepPhaseAnalysis.REM_TYPICAL_LOW.toInt()}–${SleepPhaseAnalysis.REM_TYPICAL_HIGH.toInt()} %.",
+                    )
+                    SleepPhaseKind.AWAKE -> if (v > SleepPhaseAnalysis.AWAKE_TYPICAL_MAX) add(
+                        "Wakker in bed ${pct(v)} ligt boven de richtlijn van ${Format.decimal(SleepPhaseAnalysis.AWAKE_TYPICAL_MAX, 0)} % of minder.",
+                    )
+                    SleepPhaseKind.REGULARITY -> if (v > SleepPhaseAnalysis.REGULARITY_TYPICAL_MAX_SD_MINUTES) add(
+                        "De slaaptijden schommelen gemiddeld ±${Format.decimal(v, 0, unit = "min")}; de richtlijn is ±${Format.decimal(SleepPhaseAnalysis.REGULARITY_TYPICAL_MAX_SD_MINUTES, 0, unit = "min")} of minder.",
+                    )
+                }
+            }
+            if (item.belowOwnNorm) {
+                val text = when (item.kind) {
+                    SleepPhaseKind.DURATION -> "Slaapduur ligt duidelijk onder je eigen mediaan."
+                    SleepPhaseKind.DEEP -> "Diepe slaap ligt duidelijk onder je eigen mediaan."
+                    SleepPhaseKind.LIGHT -> "Lichte slaap ligt duidelijk boven je eigen mediaan."
+                    SleepPhaseKind.REM -> "REM ligt duidelijk onder je eigen mediaan."
+                    SleepPhaseKind.AWAKE -> "Wakker in bed ligt duidelijk boven je eigen mediaan."
+                    SleepPhaseKind.REGULARITY -> null
+                }
+                if (text != null) add(text)
+            }
+        }
+        if (observations.isEmpty()) add("Alle beschikbare onderdelen vallen binnen de gebruikelijke ranges en je eigen norm.")
+
+        val missingNote = if (!report.phasesAvailable) {
+            if (night.stagesHidden) "Slaapfasen zijn niet beoordeeld: meer dan 10 % van de nacht was niet meetbaar. De score gebruikt alleen de onderdelen met data."
+            else "Slaapfasen zijn niet beoordeeld: niet alle fasen zijn gemeten. De score gebruikt alleen de onderdelen met data."
+        } else null
+
+        val generalNote = "Een slaapcyclus duurt ongeveer 90 tot 110 minuten; een nacht heeft meestal 4 tot 6 cycli. " +
+            "Diepe slaap valt vooral in de eerste helft van de nacht, REM vooral later. Garmin schat de fasen en levert de totalen per nacht, " +
+            "niet de losse cycli. Gebruikelijke verdeling bij volwassenen: diep 15–20 %, licht 45–55 %, REM 20–25 %, wakker in bed 5 % of minder. " +
+            "Eén nacht schommelt; de ranges zijn indicatief en geen medische norm."
+
+        val f1 = { v: Double -> Format.decimal(v, 1) }
+        val method = listOf(
+            "De score is een gewogen gemiddelde op 10: slaapduur ${Format.decimal(SleepPhaseAnalysis.WEIGHT_DURATION * 100, 0)} %, " +
+                "diepe slaap ${Format.decimal(SleepPhaseAnalysis.WEIGHT_DEEP * 100, 0)} %, REM ${Format.decimal(SleepPhaseAnalysis.WEIGHT_REM * 100, 0)} %, " +
+                "lichte slaap ${Format.decimal(SleepPhaseAnalysis.WEIGHT_LIGHT * 100, 0)} %, wakker in bed ${Format.decimal(SleepPhaseAnalysis.WEIGHT_AWAKE * 100, 0)} % " +
+                "en regelmaat ${Format.decimal(SleepPhaseAnalysis.WEIGHT_REGULARITY * 100, 0)} %. Onderdelen zonder data tellen niet mee; hun gewicht wordt evenredig over de andere verdeeld.",
+            "Slaapduur: 10 vanaf je doel, ${f1(1.0)} punt minder per ${Format.decimal(SleepPhaseAnalysis.DURATION_MINUTES_PER_POINT, 0)} minuten eronder. " +
+                "Algemeen advies voor volwassenen is ${adultRangeHours()}.",
+            "Diepe slaap en REM: 10 vanaf de ondergrens van de gebruikelijke range (${Format.decimal(SleepPhaseAnalysis.DEEP_TYPICAL_LOW, 0)} % en ${Format.decimal(SleepPhaseAnalysis.REM_TYPICAL_LOW, 0)} %), " +
+                "1 punt minder per procentpunt eronder; meer is geen aftrek. Lichte slaap: 10 tussen ${Format.decimal(SleepPhaseAnalysis.LIGHT_TYPICAL_LOW, 0)} en ${Format.decimal(SleepPhaseAnalysis.LIGHT_TYPICAL_HIGH, 0)} %, " +
+                "${f1(SleepPhaseAnalysis.LIGHT_PERCENT_PER_POINT)} punt minder per procentpunt erbuiten.",
+            "Wakker in bed: 10 tot ${Format.decimal(SleepPhaseAnalysis.AWAKE_TYPICAL_MAX, 0)} %, ${f1(SleepPhaseAnalysis.AWAKE_PERCENT_PER_POINT)} punt minder per procentpunt erboven.",
+            "Regelmaat: 10 bij een gemiddelde schommeling van ±${Format.decimal(SleepPhaseAnalysis.REGULARITY_TYPICAL_MAX_SD_MINUTES, 0)} minuten of minder, " +
+                "${f1(SleepPhaseAnalysis.REGULARITY_MINUTES_PER_POINT)} punt minder per minuut erboven.",
+            "Je eigen norm: ligt een nacht meer dan ${f1(Baseline.DEVIATING_AT)} SD aan de ongunstige kant van je eigen 28-daagse mediaan, dan gaat er ${f1(SleepPhaseAnalysis.OWN_DEVIATING_PENALTY)} punt af; " +
+                "meer dan ${f1(Baseline.STRONG_AT)} SD: ${f1(SleepPhaseAnalysis.OWN_STRONG_PENALTY)} punt. Dit geldt voor slaapduur, diepe slaap, REM, lichte slaap (omhoog) en wakker in bed (omhoog).",
+            "De ranges en de weging zijn indicatief en niet klinisch gevalideerd. Slaapfasen zijn Garmin-schattingen.",
+        )
+        val (qualifier, tone) = when {
+            report.score >= 8.5 -> "zeer goed" to Tone.GOOD
+            report.score >= 7.0 -> "goed" to Tone.GOOD
+            report.score >= 5.5 -> "redelijk" to Tone.UNCERTAIN
+            else -> "matig" to Tone.BAD
+        }
+        return SleepAnalysisView(
+            Format.decimal(report.score, 1), qualifier, tone, observations, rows, missingNote, generalNote, method,
+        )
     }
 
     // ---------------------------------------------------------------- shared: day table and charts

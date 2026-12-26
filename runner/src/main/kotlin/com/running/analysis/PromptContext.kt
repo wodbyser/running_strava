@@ -28,6 +28,7 @@ enum class PromptPage(val key: String) {
     RACE("race"),
     PAIN("pain"),
     DEVIATIONS("deviations"),
+    SLEEP("sleep"),
     ;
 
     companion object {

@@ -243,6 +243,7 @@ class AiPromptTest {
     fun `every page key resolves and unknown keys do not`() {
         assertEquals(PromptPage.LOAD, PromptPage.of("load"))
         assertEquals(PromptPage.ACTIVITY, PromptPage.of(" Activity "))
+        assertEquals(PromptPage.SLEEP, PromptPage.of("sleep"))
         assertNull(PromptPage.of("bestaat-niet"))
         assertNull(PromptPage.of(null))
     }

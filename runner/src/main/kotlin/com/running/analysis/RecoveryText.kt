@@ -18,6 +18,9 @@ import com.running.garmin.recovery.ReadinessKind
 import com.running.garmin.recovery.ReadinessSummary
 import com.running.garmin.recovery.RecoveryPattern
 import com.running.garmin.recovery.SleepAnalysis
+import com.running.garmin.recovery.SleepPhaseAnalysis
+import com.running.garmin.recovery.SleepPhaseItem
+import com.running.garmin.recovery.SleepPhaseKind
 import com.running.strava.analysis.Format
 import com.running.garmin.recovery.RecoveryReport
 import com.running.garmin.recovery.RecoveryWindows
@@ -283,7 +286,7 @@ object RecoveryText {
         sleepRows += if (reg.status == BaselineStatus.OK)
             RecoveryRow("Regelmaat (laatste ${w.regularityNights} nachten)", "inslapen SD ${f(reg.startSdMinutes!!, 0)} min, ontwaken SD ${f(reg.endSdMinutes!!, 0)} min", "n=${reg.nights} nachten, tijden in Europe/Brussels", "-", RecoveryTag.COMPUTED)
         else na("Regelmaat", "onvoldoende data (n=${reg.nights} nachten, minimaal ${reg.needed})")
-        sections += RecoverySection("sleep", "Slaapkwaliteit", listOf("Geen gecombineerde slaapscore van de app. Slaapfasen zijn Garmin-schattingen."), sleepRows)
+        sections += RecoverySection("sleep", "Slaapkwaliteit", listOf("De aparte analyse van de slaapfasen geeft een indicatieve beoordeling; slaapfasen zijn Garmin-schattingen."), sleepRows)
 
         val d = r.sleepDebt
         val debtRows = if (d.status == BaselineStatus.OK) listOfNotNull(
@@ -555,6 +558,119 @@ object RecoveryText {
         )
     }
 
+    /** Shared Dutch labels for the sleep-phase analysis (the card and the AI prompt). */
+    fun sleepPhaseLabel(kind: SleepPhaseKind) = when (kind) {
+        SleepPhaseKind.DURATION -> "Slaapduur"
+        SleepPhaseKind.DEEP -> "Diepe slaap"
+        SleepPhaseKind.LIGHT -> "Lichte slaap"
+        SleepPhaseKind.REM -> "REM"
+        SleepPhaseKind.AWAKE -> "Wakker in bed"
+        SleepPhaseKind.REGULARITY -> "Regelmaat"
+    }
+
+    private fun sleepItemText(item: SleepPhaseItem): String = when (item.kind) {
+        SleepPhaseKind.DURATION -> item.value?.let { hm(it) } ?: PerformanceText.NO_MEASUREMENT
+        SleepPhaseKind.DEEP, SleepPhaseKind.LIGHT, SleepPhaseKind.REM, SleepPhaseKind.AWAKE ->
+            item.value?.let { "${f(it)} %" } ?: PerformanceText.NO_MEASUREMENT
+        SleepPhaseKind.REGULARITY -> {
+            val start = item.startSdMinutes
+            val end = item.endSdMinutes
+            if (start != null && end != null) "inslapen SD ${f(start, 0)} min, ontwaken SD ${f(end, 0)} min"
+            else "te weinig nachten"
+        }
+    }
+
+    private fun sleepItemOwnNorm(item: SleepPhaseItem): String {
+        val median = item.ownMedian
+        if (median != null) {
+            val value = if (item.kind == SleepPhaseKind.DURATION) hm(median) else "${f(median)} %"
+            return "eigen mediaan $value (n=${item.ownN})"
+        }
+        return if (item.kind == SleepPhaseKind.REGULARITY) "n=${item.ownN} nachten (minimaal ${item.ownNeeded})"
+        else "eigen norm nog niet beschikbaar (${item.ownN} van ${item.ownNeeded} nachten)"
+    }
+
+    /** The local sleep-phase analysis as prompt lines, shared by the Herstel prompt and the sleep prompt. */
+    fun sleepPhasePromptLines(r: RecoveryReport, sleepTargetMinutes: Int): List<String> {
+        val analysis = SleepPhaseAnalysis.analyze(r.sleep, sleepTargetMinutes) ?: return listOf(
+            "- Lokale slaapfasenanalyse: niet beschikbaar (geen slaapduur en/of bruikbare fasen voor deze nacht).",
+        )
+        val lines = mutableListOf<String>()
+        lines += "- Lokale slaapfasenanalyse ${RecoveryTag.COMPUTED.text} (indicatief, niet klinisch gevalideerd; Garmin-fasen zijn schattingen): ${f(analysis.score)} / 10."
+        analysis.items.forEach { item ->
+            val points = item.points?.let { "${f(it)} / 10" } ?: "geen score"
+            val own = sleepItemOwnNorm(item)
+            val penalty = if (item.ownPenalty > 0) ", eigen-normcorrectie -${f(item.ownPenalty)} punt" else ""
+            lines += "- Component ${sleepPhaseLabel(item.kind)}: ${sleepItemText(item)}; score $points; $own$penalty."
+        }
+        if (!analysis.phasesAvailable) {
+            lines += "- Niet alle slaapfasen zijn beoordeeld: fasen zonder data tellen niet mee en hun gewicht gaat evenredig naar de onderdelen met data."
+        }
+        return lines
+    }
+
+    private fun sleepRangesText(): String =
+        "Algemene indicatieve ranges voor volwassenen (geen medische norm): diep ${SleepPhaseAnalysis.DEEP_TYPICAL_LOW.toInt()}–${SleepPhaseAnalysis.DEEP_TYPICAL_HIGH.toInt()} %, " +
+            "licht ${SleepPhaseAnalysis.LIGHT_TYPICAL_LOW.toInt()}–${SleepPhaseAnalysis.LIGHT_TYPICAL_HIGH.toInt()} %, " +
+            "REM ${SleepPhaseAnalysis.REM_TYPICAL_LOW.toInt()}–${SleepPhaseAnalysis.REM_TYPICAL_HIGH.toInt()} %, " +
+            "wakker in bed ${SleepPhaseAnalysis.AWAKE_TYPICAL_MAX.toInt()} % of minder, slaapduur " +
+            "${f(SleepPhaseAnalysis.ADULT_SLEEP_MIN_MINUTES / 60, 0)}–${f(SleepPhaseAnalysis.ADULT_SLEEP_MAX_MINUTES / 60, 0)} u, " +
+            "regelmaat gemiddeld ±${SleepPhaseAnalysis.REGULARITY_TYPICAL_MAX_SD_MINUTES.toInt()} min of minder."
+
+    private fun sleepMethodText(): String =
+        "Opbouw score ${RecoveryTag.COMPUTED.text}: gewichten slaapduur ${f(SleepPhaseAnalysis.WEIGHT_DURATION * 100, 0)} %, " +
+            "diep ${f(SleepPhaseAnalysis.WEIGHT_DEEP * 100, 0)} %, REM ${f(SleepPhaseAnalysis.WEIGHT_REM * 100, 0)} %, " +
+            "licht ${f(SleepPhaseAnalysis.WEIGHT_LIGHT * 100, 0)} %, wakker in bed ${f(SleepPhaseAnalysis.WEIGHT_AWAKE * 100, 0)} %, " +
+            "regelmaat ${f(SleepPhaseAnalysis.WEIGHT_REGULARITY * 100, 0)} %. Eigen-normcorrectie: ≥${f(Baseline.DEVIATING_AT)} SD aan de ongunstige kant van je 28-daagse mediaan kost " +
+            "${f(SleepPhaseAnalysis.OWN_DEVIATING_PENALTY)} punt, ≥${f(Baseline.STRONG_AT)} SD kost ${f(SleepPhaseAnalysis.OWN_STRONG_PENALTY)} punt."
+
+    /**
+     * The `<slaap>` block of the focused sleep-phase prompt. Values, ranges, own norm, weights and labels; no raw
+     * payloads or identifiers. Slaapfasen are Garmin estimates and the score is an app choice, never a medical verdict.
+     */
+    fun sleepPromptBlock(r: RecoveryReport, sleepTargetMinutes: Int): String = buildString {
+        val n = r.sleep.night
+        val reg = r.sleep.regularity
+        appendLine("<slaap datum=\"${r.date}\" doel=\"${hm(sleepTargetMinutes.toDouble())}\">")
+        appendLine("Slaapfasen van deze nacht (bron: Garmin-slaapgegevens en de slaapanalyse van de app).")
+        if (n == null) {
+            appendLine("- Geen Garmin-slaapgegevens voor deze nacht.")
+        } else {
+            appendLine("- Slaapduur ${RecoveryTag.MEASURED.text}: ${n.durationSeconds?.let { hmSeconds(it.toLong()) } ?: PerformanceText.NO_MEASUREMENT}.")
+            n.overallScore?.let { score ->
+                appendLine("- Garmin-slaapscore ${RecoveryTag.MEASURED.text}: $score" + (n.overallQualifier?.let { " ($it)" } ?: "") + ".")
+            }
+            if (n.stagesHidden) {
+                appendLine("- Slaapfasen: niet getoond; ${f(n.unmeasurableSharePercent ?: 0.0)} % van de nacht was niet meetbaar (grens ${SleepAnalysis.UNMEASURABLE_LIMIT_PERCENT.toInt()} %).")
+            } else {
+                appendLine("- Slaapfasen (Garmin-schatting) ${RecoveryTag.ESTIMATE.text}: diep ${n.deepSharePercent?.let { "${f(it)} %" } ?: PerformanceText.NO_MEASUREMENT}, " +
+                    "licht ${n.lightSharePercent?.let { "${f(it)} %" } ?: PerformanceText.NO_MEASUREMENT}, " +
+                    "REM ${n.remSharePercent?.let { "${f(it)} %" } ?: PerformanceText.NO_MEASUREMENT}, " +
+                    "wakker in bed ${n.awakeSharePercent?.let { "${f(it)} %" } ?: PerformanceText.NO_MEASUREMENT}.")
+            }
+            val startSd = reg.startSdMinutes
+            val endSd = reg.endSdMinutes
+            appendLine("- Regelmaat ${RecoveryTag.COMPUTED.text}: " +
+                if (reg.status == BaselineStatus.OK && startSd != null && endSd != null)
+                    "inslapen SD ${f(startSd, 0)} min, ontwaken SD ${f(endSd, 0)} min (n=${reg.nights} nachten)."
+                else "onvoldoende data (n=${reg.nights} van ${reg.needed} nachten).")
+        }
+        appendLine()
+        sleepPhasePromptLines(r, sleepTargetMinutes).forEach { appendLine(it) }
+        appendLine("- Slaapcycli: een cyclus duurt ongeveer 90 tot 110 minuten; een nacht heeft meestal 4 tot 6 cycli. Diepe slaap valt vooral in de eerste helft van de nacht, REM vooral later. Garmin levert totalen per nacht, geen losse cycli.")
+        appendLine("- ${sleepRangesText()}")
+        appendLine("- ${sleepMethodText()}")
+        val recent = r.recentNights.filter { it.sleepMinutes != null }
+        if (recent.isNotEmpty()) {
+            appendLine("Slaapduur laatste 7 dagen ${RecoveryTag.MEASURED.text} (Garmin): " +
+                recent.joinToString(", ") { "${it.date} ${hm(it.sleepMinutes!!.toDouble())}" } + ".")
+        }
+        appendLine("Vraag aan de AI: leg uit wat deze slaapfasen-analyse wel en niet zegt, welke onderdelen opvallen en wat de gebruiker zelf kan nagaan of proberen. Geen medische beoordeling.")
+        appendLine("Niet in de data: hoe de gebruiker zich voelt, slaapmiddelen, cafeïne, alcohol, temperatuur of geluid in de slaapkamer; zeg 'niet bepaalbaar uit deze data' als een conclusie daarvan afhangt.")
+        appendLine(SAFETY)
+        appendLine("</slaap>")
+    }
+
     /** The `<herstel>` block of a copy-paste prompt. Values, norms, deviations, n and labels; no raw payloads, no identifiers. */
     fun promptBlock(r: RecoveryReport, sleepTargetMinutes: Int): String = buildString {
         val p = page(r, sleepTargetMinutes)
@@ -565,6 +681,10 @@ object RecoveryText {
             sec.rows.forEach { row ->
                 appendLine("- ${row.label}: ${row.value}; ${row.reference}; ${row.deviation} ${row.tag.text}")
             }
+        }
+        if (r.sleep.night != null) {
+            appendLine("Slaapfasen-analyse:")
+            sleepPhasePromptLines(r, sleepTargetMinutes).forEach { appendLine(it) }
         }
         appendLine("Laatste 7 dagen ${AiAnalysisService.TAG_MEASURED}:")
         p.recentNights.forEach { appendLine("- $it") }

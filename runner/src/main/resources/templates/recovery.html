@@ -135,6 +135,42 @@
                 <dl class="facts facts-sm" th:if="${!c.facts.isEmpty()}">
                     <div th:each="f : ${c.facts}"><dt th:text="${f.first}">-</dt><dd th:text="${f.second}">-</dd></div>
                 </dl>
+                <details class="sleep-analysis" th:if="${c.sleepAnalysis != null}">
+                    <summary class="btn btn-secondary btn-sm">Analyseer slaapfasen</summary>
+                    <div class="sleep-analysis-panel">
+                        <div class="sleep-analysis-head">
+                            <span class="sleep-score" th:text="${c.sleepAnalysis.score} + ' / 10'">8,8 / 10</span>
+                            <span class="pill" th:classappend="${c.sleepAnalysis.qualifierTone.css}" th:text="${c.sleepAnalysis.qualifier}">goed</span>
+                            <button type="button" class="btn btn-ghost btn-sm sleep-ask" data-ai-open data-ai-page="sleep"
+                                    th:attr="data-ai-params=${'date=' + dateValue}"
+                                    data-ai-question="Leg uit wat mijn slaapfasen-analyse van deze nacht zegt: welke onderdelen vallen op, wat betekenen ze en wat kan ik zelf nagaan of proberen? Geen medische beoordeling."
+                                    title="Stel je vraag met de context van deze slaapanalyse">
+                                <svg class="icon" aria-hidden="true" focusable="false"><use th:href="@{'/img/icons.svg#' + 'ai'}"/></svg>Vraag AI
+                            </button>
+                        </div>
+                        <p class="note-xs">Indicatieve beoordeling van deze nacht: gebruikelijk bij volwassenen en je eigen 28-daagse norm samen.</p>
+                        <p class="callout" th:if="${c.sleepAnalysis.missingNote != null}" th:text="${c.sleepAnalysis.missingNote}">-</p>
+                        <ul class="sleep-notes">
+                            <li th:each="o : ${c.sleepAnalysis.observations}" th:text="${o}">-</li>
+                        </ul>
+                        <dl class="sleep-breakdown">
+                            <div th:each="it : ${c.sleepAnalysis.rows}">
+                                <dt th:text="${it.label}">Slaapduur</dt>
+                                <dd class="sleep-value" th:text="${it.value}">8:06 u</dd>
+                                <dd class="sleep-points" th:text="${it.points}">10,0 / 10</dd>
+                                <dd class="sleep-ref" th:text="${it.reference}">-</dd>
+                            </div>
+                        </dl>
+                        <p class="sleep-general" th:text="${c.sleepAnalysis.generalNote}">-</p>
+                        <details class="more">
+                            <summary>Hoe de score werkt</summary>
+                            <ul class="plain">
+                                <li th:each="line : ${c.sleepAnalysis.method}" th:text="${line}">-</li>
+                            </ul>
+                        </details>
+                        <p class="note-xs">Slaapfasen zijn een schatting van Garmin. Deze score is geen medische maat; hoe je je voelt weegt zwaarder.</p>
+                    </div>
+                </details>
                 <details class="more" th:if="${!c.norms.isEmpty()}">
                     <summary>Eigen norm over andere periodes</summary>
                     <p class="chips"><span class="chip" th:each="nm : ${c.norms}" th:text="${nm}">7 dagen</span></p>

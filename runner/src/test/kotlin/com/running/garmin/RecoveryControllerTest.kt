@@ -64,6 +64,36 @@ class RecoveryControllerTest @Autowired constructor(private val mvc: MockMvc, pr
     }
 
     @Test
+    fun `sleep card offers the sleep-phase analysis and renders its score`() {
+        fun fullSleep(d: LocalDate, minutes: Int, deepPct: Double, lightPct: Double, remPct: Double, awakePct: Double): GarminSleepDay {
+            val sleep = minutes * 60
+            fun part(p: Double) = Math.round(sleep * p / 100.0).toInt()
+            val awake = Math.round(sleep * awakePct / (100.0 - awakePct)).toInt()
+            val start = d.minusDays(1).atTime(22, 30).toInstant(java.time.ZoneOffset.UTC).toEpochMilli()
+            val end = d.atTime(6, 30).toInstant(java.time.ZoneOffset.UTC).toEpochMilli()
+            return GarminSleepDay(d, sleep, part(deepPct), part(lightPct), part(remPct), awake, 0, null, start, end, null, null, null, null, null, null, null, src)
+        }
+        repo.upsertHrv((0..28).map { GarminHrvDay(day.minusDays(it.toLong()), 50 + it % 2, 50 + it % 2, null, 40, 45, 60, null, "BALANCED", null, src) }, Instant.EPOCH)
+        repo.upsertSleep((1..28).map { fullSleep(day.minusDays(it.toLong()), 472, 20.0, 55.0, 25.0, 3.0) } +
+            fullSleep(day, 486, 25.0, 60.0, 15.0, 2.0), Instant.EPOCH)
+        val html = mvc.perform(get("/recovery?date=$day")).andExpect(status().isOk).andReturn().response.contentAsString
+        assertTrue(html.contains("Analyseer slaapfasen"))
+        assertTrue(html.contains("8,5 / 10"))
+        assertTrue(html.contains("Hoe de score werkt"))
+        assertTrue(html.contains("gebruikelijk 20–25 %"))
+        assertTrue(html.contains("slaapcyclus"))
+        assertTrue(html.contains("data-ai-page=\"sleep\""))
+        assertTrue(html.contains("data-ai-question=\"Leg uit wat mijn slaapfasen-analyse"))
+
+        val prompt = mvc.perform(get("/ai/prompt").param("page", "sleep").param("date", day.toString()))
+            .andExpect(status().isOk).andReturn().response.contentAsString
+        assertTrue(prompt.contains("\"title\":\"Slaapfasen\""), prompt)
+        assertTrue(prompt.contains("8,5 / 10"), prompt)
+        assertTrue(prompt.contains("Lokale slaapfasenanalyse"), prompt)
+        assertTrue(prompt.contains("Garmin-schattingen"), prompt)
+    }
+
+    @Test
     fun `a lower resting heart rate renders as within norm`() {
         repo.upsertHrv((0..28).map { GarminHrvDay(day.minusDays(it.toLong()), 50 + it % 2, 50 + it % 2, null, 40, 45, 60, null, "BALANCED", null, src) }, Instant.EPOCH)
         repo.upsertRestingHr((0..28).map { GarminRestingHrDay(day.minusDays(it.toLong()), if (it == 0) 47 else 50 + it % 2, null, null, src) }, Instant.EPOCH)

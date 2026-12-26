@@ -1485,6 +1485,39 @@ details.more[open] > summary { margin-bottom: var(--sp-2); }
 .rcard-trend { font-size: var(--fs-sm); color: var(--ink); background: var(--surface-2); border-radius: var(--radius-sm); padding: var(--sp-2) var(--sp-3); }
 .facts-sm { grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); gap: var(--sp-2) var(--sp-4); }
 .facts-sm dd { font-size: var(--fs-sm); }
+/* Sleep-phase analysis inside the sleep card: button-like summary, inline panel, compact breakdown. */
+details.sleep-analysis { margin-top: 0; align-self: flex-start; max-width: 100%; }
+details.sleep-analysis > summary { list-style: none; user-select: none; }
+details.sleep-analysis > summary::-webkit-details-marker { display: none; }
+details.sleep-analysis[open] > summary { margin-bottom: var(--sp-2); background: var(--surface-2); }
+.sleep-analysis-panel {
+    display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0;
+    padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line); border-radius: var(--radius-sm);
+    background: var(--surface-2);
+}
+.sleep-analysis-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-2); }
+.sleep-analysis-head .sleep-ask { margin-left: auto; align-self: center; }
+.sleep-score { font-family: var(--font-display); font-size: var(--fs-xl); font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--ink); }
+.sleep-notes { margin: 0; padding-left: 1.1em; font-size: var(--fs-sm); color: var(--ink-2); }
+.sleep-notes li + li { margin-top: 2px; }
+.sleep-breakdown { margin: 0; display: grid; }
+.sleep-breakdown > div {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 2px var(--sp-3); align-items: baseline;
+    padding: var(--sp-2) 0; border-top: 1px solid var(--line);
+}
+.sleep-breakdown > div:first-child { border-top: 0; }
+.sleep-breakdown dt { font-weight: 600; font-size: var(--fs-sm); color: var(--ink); }
+.sleep-breakdown dd { margin: 0; font-size: var(--fs-sm); color: var(--ink-2); min-width: 0; }
+.sleep-breakdown .sleep-value { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.sleep-breakdown .sleep-points { font-weight: 600; color: var(--ink); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sleep-breakdown .sleep-ref { grid-column: 1 / -1; color: var(--muted); font-size: var(--fs-xs); }
+.sleep-general { margin: 0; font-size: var(--fs-xs); color: var(--muted); }
+.sleep-analysis-panel details.more { margin-top: 0; }
+.sleep-analysis-panel .plain { margin-top: 0; }
+@media (max-width: 640px) {
+    .sleep-analysis-panel { padding: var(--sp-3); }
+}
 .rcard details.more { margin-top: 0; }
 /* Structural wrappers inside a recovery card: the inner bars and legends carry the styling. */
 .stage-wrap, .night-bars, .battery { margin-top: var(--sp-2); }

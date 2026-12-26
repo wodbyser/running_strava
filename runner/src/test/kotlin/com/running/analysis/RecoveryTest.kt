@@ -174,6 +174,47 @@ class RecoveryTest {
     }
 
     @Test
+    fun `sleep card carries the local phase analysis with score and rows`() {
+        fun fullSleep(d: LocalDate, minutes: Int, deepPct: Double, lightPct: Double, remPct: Double, awakePct: Double): GarminSleepDay {
+            val sleep = minutes * 60
+            fun part(p: Double) = Math.round(sleep * p / 100.0).toInt()
+            val awake = Math.round(sleep * awakePct / (100.0 - awakePct)).toInt()
+            val start = d.minusDays(1).atTime(22, 30).toInstant(java.time.ZoneOffset.UTC).toEpochMilli()
+            val end = d.atTime(6, 30).toInstant(java.time.ZoneOffset.UTC).toEpochMilli()
+            return GarminSleepDay(d, sleep, part(deepPct), part(lightPct), part(remPct), awake, 0, null, start, end, null, null, null, null, null, null, null, src)
+        }
+        val sleep = (1..28).map { fullSleep(day.minusDays(it.toLong()), 472, 20.0, 55.0, 25.0, 3.0) } +
+            fullSleep(day, 486, 25.0, 60.0, 15.0, 2.0)
+        val inputs = RecoveryInputs(
+            hrvDays { 50 + it % 2 }, sleep,
+            (0..28).map { GarminRestingHrDay(day.minusDays(it.toLong()), 50 + it % 2, null, null, src) },
+            emptyList(), emptyList(), emptyList(), null,
+        )
+        val r = RecoveryAnalyzer.analyze(inputs, day, day.plusDays(1), 450, RecoveryService.ZONE)
+        val a = RecoveryViewBuilder.day(r, 450).cards.first { it.id == "sleep" }.sleepAnalysis
+        assertNotNull(a)
+        a!!
+        assertEquals("8,5", a.score)
+        assertTrue(a.rows.any { it.label == "Diepe slaap" && it.points.contains("/ 10") })
+        assertTrue(a.rows.any { it.label == "REM" && it.reference.contains("20–25 %") && it.reference.contains("eigen norm") })
+        assertTrue(a.observations.any { "REM 15 %" in it }, a.observations.toString())
+        assertTrue(a.generalNote.contains("slaapcyclus"))
+        assertTrue(a.method.any { "30 %" in it })
+        assertTrue(a.method.any { "30" in it && "regelmaat" in it.lowercase() })
+
+        val block = RecoveryText.sleepPromptBlock(r, 450)
+        assertTrue(block.startsWith("<slaap "))
+        assertTrue(block.contains("8,5 / 10"), block)
+        assertTrue(block.contains("Component REM: 15,0 %; score 4,0 / 10"), block)
+        assertTrue(block.contains("eigen mediaan 25,0 % (n=28)"), block)
+        assertTrue(block.contains("eigen-normcorrectie -1,0 punt"), block)
+        assertTrue(block.contains("Algemene indicatieve ranges voor volwassenen"), block)
+        assertTrue(block.contains("Garmin-schatting"), block)
+        assertTrue(block.contains(RecoveryText.SAFETY), block)
+        assertTrue(RecoveryText.promptBlock(r, 450).contains("Slaapfasen-analyse:"))
+    }
+
+    @Test
     fun `hero levels follow the documented rules`() {
         assertEquals(HeroLevel.WITHIN, RecoveryText.heroLevel(withRhr(51)))
         assertEquals(HeroLevel.SLIGHT, RecoveryText.heroLevel(withRhr(52))) // 1.5 SD, one deviating component
