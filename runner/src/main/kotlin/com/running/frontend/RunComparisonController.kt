@@ -44,6 +44,8 @@ class RunComparisonController(
         val kind: String,
         val kindLabel: String,
         val sport: String,
+        /** Distance in km, comma-free for the numeric filter. */
+        val km: String,
     )
 
     data class Option(val value: String, val label: String, val count: Int)
@@ -75,7 +77,7 @@ class RunComparisonController(
                 .filter { it != "-" }.joinToString(" · ")
             val kindLabel = RunComparisonPage.typeLabel(c.sessionType)
             PickRow(a.id, a.name, date, meta, c.similar, a.id in shownIds, "${a.name} $date".lowercase(), day.toString(),
-                c.sessionType.name.lowercase(), kindLabel, sport(a))
+                c.sessionType.name.lowercase(), kindLabel, sport(a), (a.distance / 1000.0).toString())
         }
         model.addAttribute("pick", rows)
         model.addAttribute("pickTotal", rows.size)

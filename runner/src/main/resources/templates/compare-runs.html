@@ -59,6 +59,10 @@
                         <input type="date" id="pick-till" th:min="${pickFrom}" th:max="${pickTill}" data-pick-filter="till" aria-label="Trainingen tot en met">
                     </span>
                     <span class="filter-group">
+                        <label for="pick-min-km">Afstand vanaf</label>
+                        <span class="inline"><input type="number" id="pick-min-km" min="0" step="0.5" placeholder="km" inputmode="decimal" data-pick-filter="minKm" aria-label="Minimale afstand in kilometers"></span>
+                    </span>
+                    <span class="filter-group">
                         <label for="pick-kind">Soort training <th:block th:replace="~{fragments :: help(${g['sessietype']})}"/></label>
                         <select id="pick-kind" data-pick-filter="kind">
                             <option value="">Alle soorten</option>
@@ -80,7 +84,7 @@
                     <span class="field-hint" th:if="${hasSimilar}">Met <span class="badge badge-est">lijkt erop</span>: zelfde soort training, afstand en terrein als je eerste keuze.</span>
                 </div>
                 <ul class="pick-list">
-                    <li th:each="p : ${pick}" th:attr="data-search=${p.search},data-date=${p.iso},data-kind=${p.kind},data-sport=${p.sport}">
+                    <li th:each="p : ${pick}" th:attr="data-search=${p.search},data-date=${p.iso},data-km=${p.km},data-kind=${p.kind},data-sport=${p.sport}">
                         <label class="pick-row">
                             <input type="checkbox" name="ids" th:value="${p.id}" th:checked="${p.checked}">
                             <span class="pick-main">

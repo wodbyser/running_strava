@@ -73,6 +73,20 @@ class CompareManyRunsTest @Autowired constructor(
         assertTrue(html.contains("Toon als tabel"), "the detailed table stays folded away")
     }
 
+    @Test
+    fun `the picker offers a minimum distance filter backed by each run's distance`() {
+        val short = Fixtures.run(601, at(20), 5000.0, 1800, 150.0, maxHr = 190.0)
+        val long = Fixtures.run(602, at(21), 21000.0, 7200, 150.0, maxHr = 190.0)
+        activityRepository.saveAll(listOf(short, long))
+
+        val html = mvc.perform(get("/compare-runs?ids=601,602")).andExpect(status().isOk).andReturn().response.contentAsString
+
+        assertTrue(html.contains("data-pick-filter=\"minKm\""), "minimum distance filter")
+        assertTrue(html.contains("id=\"pick-min-km\""), "labelled distance input")
+        assertTrue(html.contains("data-km=\"5.0\""), "distance of the short run")
+        assertTrue(html.contains("data-km=\"21.0\""), "distance of the long run")
+    }
+
     private fun lap(runId: Long, index: Int, meters: Double, pace: Int, hr: Int, start: ZonedDateTime) = Lap(
         id = runId * 100 + index, name = "Lap $index", elapsedTime = Math.round(meters / 1000.0 * pace).toInt(),
         movingTime = Math.round(meters / 1000.0 * pace).toInt(), startDate = start.plusMinutes(index.toLong() * 5),
