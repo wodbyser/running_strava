@@ -136,15 +136,16 @@
 </details>
 
 <!--/* Period inputs for one section of the performance page. keys = list of PerformanceWindows keys, anchor = section id.
-       Uses the model attributes spec, wv and keep (the user's other choices, sent along as hidden fields). */-->
+       Uses the model attributes spec, wv and keep (the user's other choices, sent along as hidden fields). When the
+       page sets wBase (the chosen period's own defaults) the hint compares against that instead of spec's fallback. */-->
 <form th:fragment="windowForm(keys, anchor)" method="get" th:action="${formAction ?: '/performance'} + '#' + ${anchor}" class="window-form">
     <th:block th:each="e : ${keep}"><input type="hidden" th:unless="${keys.contains(e.key)}" th:name="${e.key}" th:value="${e.value}"></th:block>
-    <span class="filter-group" th:each="k : ${keys}">
+    <span class="filter-group" th:each="k : ${keys}" th:with="def=${wBase != null ? wBase.get(k) : spec.get(k).default}">
         <label th:for="'w-' + ${anchor} + '-' + ${k}" th:text="${spec.get(k).label}">Periode</label>
         <span class="inline">
             <input type="number" th:id="'w-' + ${anchor} + '-' + ${k}" th:name="${k}" th:value="${wv.get(k)}" th:min="${spec.get(k).min}" th:max="${spec.get(k).max}" required>
             <span class="unit" th:text="${spec.get(k).unit}">dagen</span>
-            <span class="field-hint" th:text="${wv.get(k) == spec.get(k).default} ? '(standaard)' : '(standaard ' + ${spec.get(k).default} + ')'">(standaard)</span>
+            <span class="field-hint" th:text="${wv.get(k) == def} ? '(standaard)' : '(standaard ' + ${def} + ')'">(standaard)</span>
         </span>
     </span>
     <button type="submit" class="btn btn-secondary btn-sm">Toepassen</button>

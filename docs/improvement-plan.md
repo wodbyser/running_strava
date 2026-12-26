@@ -1,13 +1,15 @@
 # Verbeterpunten voor Running Coach
 
-> **Source of truth for active improvements.** Bijgewerkt 25 december 2026. Alleen nog open, inhoudelijk zinvolle
+> **Source of truth for active improvements.** Bijgewerkt 26 december 2026. Alleen nog open, inhoudelijk zinvolle
 > verbeteringen staan hier. De volledige afgeronde geschiedenis en het oorspronkelijke reviewmateriaal staan in
 > [`archive/improvement-plan.md`](archive/improvement-plan.md); de read-only audit van 17 december 2026 staat in
 > [`archive/improvement-plan2.md`](archive/improvement-plan2.md), de audit van 23 december 2026 (AUD-01 tot AUD-04,
 > afgerond op 23 december 2026) in
-> [`archive/improvement-audit-2026-12-23.md`](archive/improvement-audit-2026-12-23.md) en de audit van 24 december 2026
+> [`archive/improvement-audit-2026-12-23.md`](archive/improvement-audit-2026-12-23.md), de audit van 24 december 2026
 > (AUD-05 tot AUD-11, afgerond op 25 december 2026) in
-> [`archive/improvement-audit-2026-12-24.md`](archive/improvement-audit-2026-12-24.md). Bewuste beperkingen staan
+> [`archive/improvement-audit-2026-12-24.md`](archive/improvement-audit-2026-12-24.md) en de audit van 26 december 2026
+> (AUD-12 tot AUD-15, afgerond op 26 december 2026) in
+> [`archive/improvement-audit-2026-12-26.md`](archive/improvement-audit-2026-12-26.md). Bewuste beperkingen staan
 > onderaan.
 
 ## 1. Nog open

@@ -532,6 +532,21 @@ class DailyRecommendationServiceTest {
     }
 
     @Test
+    fun `a completed training day says completed and keeps its measured kind, not a rest day`() {
+        val plans = MemoryPlans().apply { rows[today] = plan(PlannedKind.LONG, 22.0) }
+        val activities = history() + run(999, 0, km = 22.0, minutes = 129)
+        val rig = rig(activities, plans)
+        val advice = rig.recommendation.advice()
+        assertEquals("training_al_gedaan", advice.rule)
+        assertTrue(advice.displayKind != AdviceKind.REST)
+
+        val page = DailyAdvicePageBuilder.build(advice)
+        assertEquals("Training voltooid", page.kind)
+        assertTrue(page.recommended.startsWith(advice.displayKind.label), page.recommended)
+        assertTrue(DailyAdvicePageBuilder.promptBlock(advice).contains("Aanbevolen training: ${advice.displayKind.label}"))
+    }
+
+    @Test
     fun `the dashboard and the today page use the same advice fields`() {
         val rig = rig(history())
         val advice = rig.recommendation.advice()

@@ -1,5 +1,9 @@
 package com.running.analysis
 
+import com.running.garmin.domain.EP_DAILY_SUMMARIES
+import com.running.garmin.domain.GarminRestingHrDay
+import com.running.garmin.domain.GarminSource
+import com.running.garmin.spi.GarminRepository
 import com.running.strava.spi.ActivityRepository
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -11,6 +15,8 @@ import org.springframework.test.annotation.DirtiesContext
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import java.time.Instant
+import java.time.LocalDate
 import java.time.ZonedDateTime
 
 /** Renders the real blocks page with an empty database and with two seeded blocks that each lead up to a race. */
@@ -26,6 +32,7 @@ class BlocksControllerTest @Autowired constructor(
     private val mvc: MockMvc,
     private val activityRepository: ActivityRepository,
     private val blockService: BlockService,
+    private val garminRepository: GarminRepository,
 ) {
     private fun at(date: String) = ZonedDateTime.parse("${date}T08:00:00Z")
 
@@ -61,6 +68,26 @@ class BlocksControllerTest @Autowired constructor(
         assertTrue(out.contains("Verband, geen oorzaak"))
         assertTrue(out.contains("Kies als A") && out.contains("Kies als B"))
         assertFalse(out.contains("\${"))
+    }
+
+    @Test
+    fun `a half-beat resting heart rate difference shows as 46,5 and -0,5, not as two 47s with -1`() {
+        val runs = (0 until 40).map { Fixtures.run(1000L + it, at("2026-02-01").plusDays(it * 2L), 8000.0 + it * 100, 2700, hr = 145.0, maxHr = 190.0) }
+        val races = listOf(
+            Fixtures.run(2001, at("2026-04-05"), 10000.0, 2400, hr = 175.0, workoutType = 1, maxHr = 190.0),
+            Fixtures.run(2002, at("2026-07-05"), 10000.0, 2300, hr = 176.0, workoutType = 1, maxHr = 190.0),
+        )
+        activityRepository.saveAll(runs + races)
+        val source = GarminSource(EP_DAILY_SUMMARIES, null, "bpm")
+        val aDays = (0L..41L).map { GarminRestingHrDay(LocalDate.of(2026, 2, 22).plusDays(it), 47, 45, 50, source) }
+        val bDays = (0L..41L).map { GarminRestingHrDay(LocalDate.of(2026, 5, 24).plusDays(it), if (it < 21) 46 else 47, 44, 50, source) }
+        garminRepository.upsertRestingHr(aDays + bDays, Instant.parse("2026-07-05T10:00:00Z"))
+
+        val out = page("/blocks")
+
+        assertTrue(out.contains("46,5 bpm"), out)
+        assertTrue(out.contains("-0,5 bpm"), out)
+        assertFalse(out.contains("-1 bpm"), out)
     }
 
     @Test

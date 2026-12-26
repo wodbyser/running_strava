@@ -13,6 +13,7 @@ Start here when you need documentation. Only the files listed under **Active** a
 | [`ui-guidelines.md`](ui-guidelines.md) | Binding UI/layout/wording rules (owner feedback) | Any template or page change |
 | [`improvement-plan.md`](improvement-plan.md) | **The only current list of open improvements** (no open active items; deliberate limitations listed below) | Deciding what to build next |
 | [`improvement_prompt.md`](improvement_prompt.md) | Reusable prompt for a deep improvement/quality audit (writes a new dated report; archived audits are not overwritten) | Starting a new improvement audit |
+| [`improve-prompt.md`](improve-prompt.md) | Reusable end-to-end prompt for an AI agent: audit, implement and verify improvements across UI/UX, algorithms, architecture and functionality | Handing the app to an agent for an improvement round |
 | [`ai-integration.md`](ai-integration.md) | In-app AI answer: provider, free models, limits, privacy | AI prompt/answer work |
 | [`garmin-status.md`](garmin-status.md) | Garmin integration: what is built, versions, what is left | Garmin sync or physiology work |
 | [`multi-user-status.md`](multi-user-status.md) | Multi-user: state, flag, pre-launch checklist | Tenant, security, admin, launch work |
@@ -22,7 +23,8 @@ Open work lives in `improvement-plan.md`; do not add a second "ideas" or "TODO" 
 implementation reports, prompts and designs are frozen in [`archive/`](archive/README.md), which lists which archived
 file was replaced by which current document. A new audit is started with [`improvement_prompt.md`](improvement_prompt.md),
 which writes a new dated report (`docs/improvement-audit-YYYY-MM-DD.md`); once implemented, that report moves to
-`archive/`.
+`archive/`. Use [`improve-prompt.md`](improve-prompt.md) when one agent should audit **and** implement the
+improvements end-to-end (it reuses the audit rubric in `improvement_prompt.md`).
 
 ## Modules
 

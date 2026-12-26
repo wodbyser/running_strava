@@ -45,7 +45,7 @@ object DailyAdvicePageBuilder {
     fun build(advice: DailyAdvice): DailyAdvicePage = DailyAdvicePage(
         dateLong = PerfDates.dayLong(advice.date),
         dateShort = PerfDates.day(advice.date),
-        kind = advice.kind.label,
+        kind = kind(advice),
         duration = advice.durationText,
         distance = advice.distanceText,
         lead = advice.lead,
@@ -120,8 +120,12 @@ object DailyAdvicePageBuilder {
         return plan.kind.label + km + note
     }
 
+    /** The day's state: once the training is in, say so instead of showing the closing rest as the day's advice. */
+    private fun kind(a: DailyAdvice): String =
+        if (a.rule == "training_al_gedaan") "Training voltooid" else a.kind.label
+
     private fun recommended(a: DailyAdvice): String {
-        val parts = listOfNotNull(a.kind.label, a.distanceText, a.durationText)
+        val parts = listOfNotNull(a.displayKind.label, a.distanceText, a.durationText)
         return parts.joinToString(" · ")
     }
 
@@ -173,7 +177,7 @@ object DailyAdvicePageBuilder {
     fun promptBlock(advice: DailyAdvice): String = buildString {
         appendLine("<advies_van_de_app>")
         appendLine("Datum: ${PerfDates.dayLong(advice.date)}")
-        appendLine("Aanbevolen training: ${advice.kind.label}")
+        appendLine("Aanbevolen training: ${advice.displayKind.label}")
         advice.distanceText?.let { appendLine("Afstand: $it") }
         advice.durationText?.let { appendLine("Duur: $it") }
         appendLine("Uitgelegd in één zin: ${advice.lead}")

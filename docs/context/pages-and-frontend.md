@@ -131,7 +131,9 @@ Other HTTP infrastructure: `ChartMarkers` (shared chart JSON markers: race/pain/
 4. **Plain Dutch**: short sentences, no internal jargon; explain hard terms with `fragments :: help`/glossary; one
    name per thing; Dutch number formatting (`Format`) and Dutch dates (`PerfDates`/`RCDate`).
 5. **Every period adjustable** via `windowForm`/period choice; URLs carry the period so views are shareable; a
-   hand-typed window under "Instellingen voor deze berekening" wins over the top-level period.
+   hand-typed window under "Instellingen voor deze berekening" wins over the top-level period. `windowForm` hints
+   compare with the period's own default (`wBase`, set by `/performance`) when present; the static spec default is
+   only the fallback for pages without a page period.
 6. **Honest**: label measured vs calculated vs estimated vs unknown (`badge`, provenance); never fill missing data;
    show data limits where relevant (`limits`); no medical claims.
 7. **Check in a browser before reporting**: start the app (`./gradlew :runner:bootRun -Dspring.profiles.active=dev`

@@ -245,8 +245,11 @@ object WeeklyPlanner {
     private fun todayDay(base: CoachInput, ownerPlan: PlannedSession?): WeeklyPlanDay {
         val advice = DailyAdvisor.recommend(base)
         val plan = ownerPlan ?: base.plan
+        // Once the training of the day is in, the Daily Advisor closes the day with rest. The day itself is still
+        // what was run, so the week counts and shows the measured kind instead of a rest day. A different session
+        // than planned stays visible through PlanMath.status and the page's verdict.
         return WeeklyPlanDay(
-            date = base.today, kind = advice.kind, advice = advice, plan = plan, whatIf = null,
+            date = base.today, kind = advice.displayKind, advice = advice, plan = plan, whatIf = null,
             done = advice.done, planStatus = PlanMath.status(base.today, plan, advice.done, base.today),
             source = DaySource.TODAY, confidence = confidence(0, advice, base, DaySource.TODAY),
             changed = false, changeNote = null,
@@ -270,7 +273,7 @@ object WeeklyPlanner {
             status != null -> DaySource.DONE
             else -> DaySource.UNKNOWN
         }
-        val kind = kindOf(done) ?: plan?.let { AdviceKind.of(it.kind) }
+        val kind = AdviceKind.doneKind(done) ?: plan?.let { AdviceKind.of(it.kind) }
             ?: if (status == DayStatus.REST) AdviceKind.REST else null
         return WeeklyPlanDay(
             date = date, kind = kind, advice = null,
@@ -579,30 +582,24 @@ object WeeklyPlanner {
         )
     }
 
-    /** A past training day has measured kilometres; today and later have the estimated range of the advice. */
-    private fun kmRange(day: WeeklyPlanDay, today: LocalDate): Pair<Double, Double>? =
-        if (day.date.isBefore(today)) {
-            if (day.done.isNotEmpty()) day.doneKm to day.doneKm else null
-        } else {
-            day.advice?.let { a ->
-                if (a.kmLow != null && a.kmHigh != null) a.kmLow!! to a.kmHigh!! else null
-            }
+    /** A completed session counts its measured kilometres, also when it was run today; a future day uses its advice. */
+    private fun kmRange(day: WeeklyPlanDay, today: LocalDate): Pair<Double, Double>? = when {
+        !day.date.isAfter(today) && day.done.isNotEmpty() -> day.doneKm to day.doneKm
+        day.date.isBefore(today) -> null
+        else -> day.advice?.let { a ->
+            if (a.kmLow != null && a.kmHigh != null) a.kmLow!! to a.kmHigh!! else null
         }
+    }
 
-    /** A past training day has its measured moving time; today and later have the estimated range of the advice. */
-    private fun minutesRange(day: WeeklyPlanDay, today: LocalDate): Pair<Int, Int>? =
-        if (day.date.isBefore(today)) {
-            if (day.done.isEmpty()) {
-                null
-            } else {
-                val minutes = (day.done.sumOf { it.movingSeconds } / 60.0).roundToInt()
-                minutes to minutes
-            }
-        } else {
-            day.advice?.let { a ->
-                if (a.minutesLow != null && a.minutesHigh != null) a.minutesLow!! to a.minutesHigh!! else null
-            }
+    /** Same rule as [kmRange] for the measured moving time. */
+    private fun minutesRange(day: WeeklyPlanDay, today: LocalDate): Pair<Int, Int>? = when {
+        !day.date.isAfter(today) && day.done.isNotEmpty() ->
+            (day.done.sumOf { it.movingSeconds } / 60.0).roundToInt().let { it to it }
+        day.date.isBefore(today) -> null
+        else -> day.advice?.let { a ->
+            if (a.minutesLow != null && a.minutesHigh != null) a.minutesLow!! to a.minutesHigh!! else null
         }
+    }
 
     /**
      * A total that leaves a training day out is a lower bound. Saying that is better than hiding the whole week because
@@ -651,16 +648,6 @@ object WeeklyPlanner {
             add("Je pijnregistratie geldt voor de hele week: zolang die er staat blijven dagen met pijn rust.")
         }
     }
-
-    private fun kindOf(done: List<LoadSession>): AdviceKind? =
-        when (done.filter { it.isRun }.maxByOrNull { it.cls.severity }?.cls) {
-            SessionClass.RACE -> AdviceKind.RACE
-            SessionClass.INTERVAL -> AdviceKind.INTERVAL
-            SessionClass.TEMPO -> AdviceKind.TEMPO
-            SessionClass.LONG -> AdviceKind.LONG
-            SessionClass.EASY -> AdviceKind.EASY
-            else -> null
-        }
 
     private fun midKm(advice: DailyAdvice?): Double? {
         val low = advice?.kmLow ?: return advice?.kmHigh

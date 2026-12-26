@@ -323,6 +323,41 @@ class WeeklyPlannerTest {
         assertEquals(com.running.plan.PlanStatus.EXTRA, plan.day(LocalDate.of(2026, 12, 8)).planStatus)
     }
 
+    @Test
+    fun `a training completed today counts as a training day, not as rest`() {
+        // Regression 26 Dec 2026: after a planned long run was done, the Daily Advisor closed the day with rest and
+        // the week showed that rest kind: the run was marked "Aangepast", the totals missed its 22 km and the week
+        // had one rest day too many and no long run.
+        val todayRun = run(10, today, SessionClass.LONG, km = 22.0, minutes = 129.0)
+        val plan = input(
+            base = base(done = listOf(todayRun)),
+            history = history() + todayRun,
+            plans = listOf(PlannedSession(1, today, PlannedKind.LONG, 22.0, null)),
+        )
+        val day = plan.day(today)
+        assertEquals("training_al_gedaan", day.advice!!.rule)
+        assertEquals(AdviceKind.LONG, day.kind)
+        assertFalse(day.isRest)
+        assertEquals(com.running.plan.PlanStatus.DONE, day.planStatus)
+        assertEquals(today, plan.stats.longRunDate)
+        assertFalse(plan.stats.totalsAreLowerBound)
+        assertEquals(0, plan.stats.daysWithoutEstimate)
+
+        // The closed Monday run (10 km, 60 min), today's measured long run (22 km, 129 min) and the forecast of the
+        // remaining training days together make the week total.
+        val later = plan.dayPlans.filter { it.date.isAfter(today) && it.isTraining }
+        val laterKm = later.mapNotNull { d -> d.advice?.let { a -> if (a.kmLow != null && a.kmHigh != null) a.kmLow!! to a.kmHigh!! else null } }
+        val laterMinutes = later.mapNotNull { d ->
+            d.advice?.let { a -> if (a.minutesLow != null && a.minutesHigh != null) a.minutesLow!! to a.minutesHigh!! else null }
+        }
+        assertEquals(2 + later.size, plan.stats.runDays)
+        assertEquals(32.0 + laterKm.sumOf { it.first }, plan.stats.kmLow!!, 0.001)
+        assertEquals(32.0 + laterKm.sumOf { it.second }, plan.stats.kmHigh!!, 0.001)
+        assertEquals(189 + laterMinutes.sumOf { it.first }, plan.stats.minutesLow!!)
+        assertEquals(189 + laterMinutes.sumOf { it.second }, plan.stats.minutesHigh!!)
+        assertEquals(plan.dayPlans.count { it.kind == AdviceKind.REST }, plan.stats.restDays)
+    }
+
     // ------------------------------------------------------------------ availability and what-if
 
     @Test

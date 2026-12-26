@@ -31,6 +31,10 @@ explains. `WeeklyPlanner` reuses the same helper functions (`gapAfterHard`, `gap
 
 `AdviceKind`: `REST`, `RECOVERY`, `EASY`, `LONG`, `TEMPO`, `INTERVAL`, `RACE` (mirrors `PlannedKind`, maps to
 `SessionClass`). Each has a fixed Dutch lead sentence. `isQuality` = tempo/interval/race; `isHard` = quality + long.
+`AdviceKind.doneKind(done)` is the one mapping from the hardest run of a day to an `AdviceKind`.
+`DailyAdvice.displayKind` uses that mapping when `rule == "training_al_gedaan"`: the advisor keeps `kind = REST` for
+the rest of the day, while the week, `/today`, `/calendar` and the prompt show the measured training. `WeeklyPlanner`
+counts a session completed today (measured km/minutes) as a training day, not as a rest or forecast day.
 `AdviceAlternative` always offers a lighter option derived from the advice (very easy / easy / rest), with usual
 minutes/km or `null` when unknown (never invented). `AdviceTone` OK/ATTENTION/URGENT/UNKNOWN; `AdviceConfidence`
 NORMAL/CAUTION/INSUFFICIENT; `ReasonTone` KEY/SUPPORT/CAUTION/INFO.

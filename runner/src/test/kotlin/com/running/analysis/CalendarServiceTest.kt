@@ -52,8 +52,7 @@ class CalendarServiceTest {
     private fun run(id: Long, daysAgo: Long, km: Double = 8.0): Activity =
         Fixtures.run(id, ZonedDateTime.parse("2026-12-07T09:00:00Z").minusDays(daysAgo), km * 1000, 45 * 60, hr = 145.0, maxHr = 175.0)
 
-    private fun rig(): Rig {
-        val activities = (0 until 30).map { run(it + 1L, 1L + it * 2) }
+    private fun rig(activities: List<Activity> = (0 until 30).map { run(it + 1L, 1L + it * 2) }): Rig {
         val repo = FakeActivityRepository(activities)
         val garmin = mock(GarminRepository::class.java)
         val tokens = mock(PhysiologyOverrides::class.java)
@@ -115,6 +114,23 @@ class CalendarServiceTest {
         }
         assertEquals(rig.daily.advice().kind, cal.day(today)!!.recommended!!.kind)
         assertNull(cal.day(today.minusDays(1))!!.recommended)
+    }
+
+    @Test
+    fun `a completed training today keeps the measured kind on the calendar, not rest`() {
+        val todayRun = Fixtures.run(999, ZonedDateTime.parse("2026-12-07T09:00:00Z"), 22_000.0, 129 * 60, hr = 145.0, maxHr = 175.0)
+        val activities = (0 until 30).map { run(it + 1L, 1L + it * 2) } + todayRun
+        val rig = rig(activities)
+        rig.plans.upsert(PlannedSession(0, today, PlannedKind.LONG, 22.0, null))
+        val advice = rig.daily.advice()
+        assertEquals("training_al_gedaan", advice.rule)
+        assertTrue(advice.displayKind != com.running.coach.AdviceKind.REST)
+        val cal = rig.calendar.month(YearMonth.of(2026, 12))
+        val rec = cal.day(today)!!.recommended!!
+        assertEquals(advice.displayKind, rec.kind)
+        assertEquals(PlannedKind.LONG, rec.kind.planned)
+        val week = rig.weekly.plan(today, WeeklyPlanner.WEEK_DAYS, WeeklyMode.OPTIMIZE_PLAN, null)
+        assertEquals(advice.displayKind, week.dayPlans.first { it.date == today }.kind)
     }
 
     @Test

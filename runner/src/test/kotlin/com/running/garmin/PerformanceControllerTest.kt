@@ -67,6 +67,25 @@ class PerformanceControllerTest @Autowired constructor(private val mvc: MockMvc)
     }
 
     @Test
+    fun `the window hint follows the chosen period, not the static fallback`() {
+        val html = mvc.perform(get("/performance")).andExpect(status().isOk).andReturn().response.contentAsString
+        // Under the page's default "Alles" period the trend window is 365 days; that is the period default.
+        assertTrue(
+            Regex("""id="w-fitness-trend"[^>]*value="365".*?<span class="field-hint">\(standaard\)</span>""", RegexOption.DOT_MATCHES_ALL)
+                .containsMatchIn(html),
+            "Alles default trend should show (standaard), not (standaard 90)",
+        )
+        // A hand-adjusted window names the default of the chosen period, so it can be reset to that value.
+        val custom = mvc.perform(get("/performance").param("period", "4w").param("trend", "60"))
+            .andExpect(status().isOk).andReturn().response.contentAsString
+        assertTrue(
+            Regex("""id="w-fitness-trend"[^>]*value="60".*?<span class="field-hint">\(standaard 28\)</span>""", RegexOption.DOT_MATCHES_ALL)
+                .containsMatchIn(custom),
+            "Adjusted trend under 4 weken should name that period's default 28",
+        )
+    }
+
+    @Test
     fun `json renders and exposes no key, token or coordinates`() {
         val json = mvc.perform(get("/performance/data"))
             .andExpect(status().isOk)

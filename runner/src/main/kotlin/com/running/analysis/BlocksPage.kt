@@ -215,8 +215,8 @@ object BlocksPage {
         val a = r.a
         val b = r.b
         val out = mutableListOf<Line>()
-        val hrv = diff(a.hrv.median, b.hrv.median, "ms", 0)
-        val rhr = diff(a.restingHr.median, b.restingHr.median, "bpm", 0)
+        val hrv = diff(a.hrv.median, b.hrv.median, "ms", 1, trim = true)
+        val rhr = diff(a.restingHr.median, b.restingHr.median, "bpm", 1, trim = true)
         if (hrv != null || rhr != null) {
             out += Line(
                 "Herstel",
@@ -335,14 +335,16 @@ object BlocksPage {
 
     private fun num(v: Double?, d: Int = 1) = PerformanceText.f(v, d)
 
-    private fun metric(m: BlockMetric, unit: String, d: Int = 0) = if (m.median == null) "-" else "${num(m.median, d)} $unit".trim()
+    private fun metric(m: BlockMetric, unit: String, d: Int = 0, trim: Boolean = false) =
+        if (m.median == null) "-" else "${Format.decimal(m.median, d, trim = trim)} $unit".trim()
 
-    private fun diff(a: Double?, b: Double?, unit: String, d: Int = 1): String? =
-        if (a == null || b == null) null else Format.decimal(b - a, d, signed = true, unit = unit)
+    private fun diff(a: Double?, b: Double?, unit: String, d: Int = 1, trim: Boolean = false): String? =
+        if (a == null || b == null) null else Format.decimal(b - a, d, signed = true, unit = unit, trim = trim)
 
     private fun pctText(a: Double?, b: Double?): String = pctChange(a, b)?.let { Format.percent(it, 0, signed = true) } ?: PerformanceText.NO_MEASUREMENT
 
-    private fun absText(a: Double?, b: Double?, unit: String, d: Int = 1) = diff(a, b, unit, d) ?: PerformanceText.NO_MEASUREMENT
+    private fun absText(a: Double?, b: Double?, unit: String, d: Int = 1, trim: Boolean = false) =
+        diff(a, b, unit, d, trim) ?: PerformanceText.NO_MEASUREMENT
 
     private fun tiles(r: BlockResult): List<Tile> {
         val a = r.a
@@ -350,8 +352,8 @@ object BlocksPage {
         return buildList {
             add(Tile("Kilometer per week", num(a.kmPerWeek), num(b.kmPerWeek), pctText(a.kmPerWeek, b.kmPerWeek)))
             add(Tile("Belasting per week", num(a.loadPerWeek, 0), num(b.loadPerWeek, 0), pctText(a.loadPerWeek, b.loadPerWeek)))
-            add(Tile("HRV (nacht)", num(a.hrv.median, 0), num(b.hrv.median, 0), absText(a.hrv.median, b.hrv.median, "ms", 0)))
-            add(Tile("Rusthartslag", num(a.restingHr.median, 0), num(b.restingHr.median, 0), absText(a.restingHr.median, b.restingHr.median, "bpm", 0)))
+            add(Tile("HRV (nacht)", Format.decimal(a.hrv.median, 1, trim = true), Format.decimal(b.hrv.median, 1, trim = true), absText(a.hrv.median, b.hrv.median, "ms", 1, trim = true)))
+            add(Tile("Rusthartslag", Format.decimal(a.restingHr.median, 1, trim = true), Format.decimal(b.restingHr.median, 1, trim = true), absText(a.restingHr.median, b.restingHr.median, "bpm", 1, trim = true)))
             add(Tile("Efficiëntie rustig", PerformanceText.efMetres(r.fitness.periodA.easyEf), PerformanceText.efMetres(r.fitness.periodB.easyEf), PerformanceText.pct(r.fitness.easyEfChangePct)))
         }
     }
@@ -373,9 +375,9 @@ object BlocksPage {
             Row("Dagen zonder run", a.restDays.toString(), b.restDays.toString(), Format.integer(b.restDays - a.restDays, signed = true)),
             Row("Belasting per week", num(a.loadPerWeek, 0), num(b.loadPerWeek, 0), pctText(a.loadPerWeek, b.loadPerWeek), groupStart = true,
                 note = "Hartslaggebaseerd (TRIMP), eigen berekening van de app."),
-            Row("HRV (nachtgemiddelde)", metric(a.hrv, "ms"), metric(b.hrv, "ms"), absText(a.hrv.median, b.hrv.median, "ms", 0), groupStart = true,
+            Row("HRV (nachtgemiddelde)", metric(a.hrv, "ms", 1, trim = true), metric(b.hrv, "ms", 1, trim = true), absText(a.hrv.median, b.hrv.median, "ms", 1, trim = true), groupStart = true,
                 note = "Mediaan van de ochtenden. Bekend op ${a.hrv.days} en ${b.hrv.days} ochtenden."),
-            Row("Rusthartslag", metric(a.restingHr, "bpm"), metric(b.restingHr, "bpm"), absText(a.restingHr.median, b.restingHr.median, "bpm", 0),
+            Row("Rusthartslag", metric(a.restingHr, "bpm", 1, trim = true), metric(b.restingHr, "bpm", 1, trim = true), absText(a.restingHr.median, b.restingHr.median, "bpm", 1, trim = true),
                 note = "Bekend op ${a.restingHr.days} en ${b.restingHr.days} ochtenden."),
             Row("Slaap", sleep(a.sleepMinutes), sleep(b.sleepMinutes), absText(a.sleepMinutes.median?.div(60), b.sleepMinutes.median?.div(60), "u", 1),
                 note = "Bekend op ${a.sleepMinutes.days} en ${b.sleepMinutes.days} nachten."),

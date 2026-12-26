@@ -62,7 +62,7 @@ class CalendarService(
                     val advice = day.advice ?: return@forEach
                     if (!day.date.isBefore(today)) {
                         recommended[day.date] = CalendarAdvice(
-                            kind = advice.kind,
+                            kind = advice.displayKind,
                             kmLow = advice.kmLow,
                             kmHigh = advice.kmHigh,
                             minutesLow = advice.minutesLow,

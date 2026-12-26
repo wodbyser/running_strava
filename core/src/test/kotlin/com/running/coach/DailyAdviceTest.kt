@@ -106,9 +106,10 @@ class DailyAdviceTest {
 
     @Test
     fun `a run that is already in closes the day`() {
-        val a = DailyAdvisor.recommend(input(done = listOf(run(1, today)), plan = plan(PlannedKind.INTERVAL)))
+        val a = DailyAdvisor.recommend(input(done = listOf(run(1, today, cls = SessionClass.LONG)), plan = plan(PlannedKind.INTERVAL)))
         assertEquals(AdviceKind.REST, a.kind)
         assertEquals("training_al_gedaan", a.rule)
+        assertEquals(AdviceKind.LONG, a.displayKind)
         assertNull(a.minutesLow)
         assertFalse(a.planDiffers)
         assertTrue(a.lead.contains("al binnen"))

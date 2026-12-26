@@ -88,6 +88,9 @@ class PerformanceController(
         model.addAttribute("zonesParam", zones ?: "")
         model.addAttribute("w", w)
         model.addAttribute("wv", w.values)
+        // The period's own default per window: the hint in every form says "standaard" against this, not against
+        // the static fallback, so the default Alles view does not show 365 days with "(standaard 90)".
+        model.addAttribute("wBase", baseWindows.values)
         model.addAttribute("spec", PerformanceWindows.SPEC_BY_KEY)
         // The shared period filter (fragments :: rangeFilter) at the top of the page.
         model.addAttribute("periodValue", PeriodChoice.normalize(period))

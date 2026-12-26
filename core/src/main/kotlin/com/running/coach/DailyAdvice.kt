@@ -60,6 +60,17 @@ enum class AdviceKind(
             PlannedKind.RACE -> RACE
             PlannedKind.OTHER -> EASY
         }
+
+        /** The kind of the hardest training in a completed day; null when no run is known. One rule for every page. */
+        fun doneKind(done: List<LoadSession>): AdviceKind? =
+            when (done.filter { it.isRun }.maxByOrNull { it.cls.severity }?.cls) {
+                SessionClass.RACE -> RACE
+                SessionClass.INTERVAL -> INTERVAL
+                SessionClass.TEMPO -> TEMPO
+                SessionClass.LONG -> LONG
+                SessionClass.EASY -> EASY
+                else -> null
+            }
     }
 }
 
@@ -230,6 +241,13 @@ data class DailyAdvice(
     /** The line under the headline: duration and distance when the app knows an own pace. */
     val summary: String?
         get() = listOfNotNull(distanceText, durationText).joinToString(" · ").ifBlank { null }
+
+    /**
+     * The day's training kind for display. The Daily Advisor closes a day after the run with rest (the rest of the
+     * day is recovery), but the day itself is what was run: the week, calendar and Today page show that measured kind.
+     */
+    val displayKind: AdviceKind
+        get() = if (rule == "training_al_gedaan") AdviceKind.doneKind(done) ?: kind else kind
 
     private fun one(v: Double) = Format.decimal(v, 1)
 }
