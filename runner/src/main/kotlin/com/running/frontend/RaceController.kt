@@ -19,6 +19,7 @@ import com.running.race.RaceAlgorithm
 import com.running.race.RaceGoalRepository
 import com.running.race.RaceWindows
 import com.running.strava.adapter.StravaRun
+import com.running.strava.analysis.Format
 import com.running.strava.adapter.StravaSyncCoordinator
 import com.running.strava.usecase.sync.SyncStravaData
 import org.springframework.stereotype.Controller
@@ -313,7 +314,7 @@ class RaceController(
                 ra.addFlashAttribute(
                     "flashMessage",
                     "Markeringen opnieuw opgehaald: ${result.activitiesFetched} activiteiten bekeken, ${result.updatedActivities} bijgewerkt, ${result.newActivities} nieuw" +
-                        (if (result.errors.isNotEmpty()) ", ${result.errors.size} fout(en)" else "") + ".",
+                        (if (result.errors.isNotEmpty()) ", ${Format.plural(result.errors.size, "fout", "fouten")}" else "") + ".",
                 )
                 ra.addFlashAttribute("flashType", if (result.errors.isEmpty()) "success" else "warning")
                 ra.addFlashAttribute("flashErrors", result.errors.take(20))

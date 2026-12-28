@@ -47,8 +47,13 @@ object Format {
     /** Dutch locale for every human-readable number: 3,2 · 1.234 · +3,2 %. */
     val NL: Locale = Locale.forLanguageTag("nl-BE")
 
-    /**
-     * Dutch decimal number, optionally signed, grouped and followed by a unit. Missing, NaN and infinite
+    /** A count with the Dutch noun in singular (1) or plural: "1 nacht", "2 nachten". */
+    fun plural(count: Number, singular: String, plural: String): String {
+        val n = count.toLong()
+        return "$n " + if (n == 1L) singular else plural
+    }
+
+    /** Dutch decimal number, optionally signed, grouped and followed by a unit. Missing, NaN and infinite
      * values become "-". With [trim] trailing zeroes after the decimal comma are dropped ("2,0" -> "2").
      */
     fun decimal(

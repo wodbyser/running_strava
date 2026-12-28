@@ -202,7 +202,7 @@ object RacePageBuilder {
             f.rangeN,
             RaceFmt.pace(p.secondsPerKm),
             if (low != null && high != null) "${RaceFmt.pace(low / km)} tot ${RaceFmt.pace(high / km)} per km" else "-",
-            f.criticalSpeedSeconds?.let { RaceFmt.time(RacePredictorRound.round(it)) },
+            f.criticalSpeedSeconds?.let { RaceFmt.time(it) },
             notes, p.anchors.size,
             "waarvan ${p.raceAnchorCount} ${if (p.raceAnchorCount == 1) "wedstrijd" else "wedstrijden"}",
             lastRace, null, goalPace,
@@ -336,7 +336,7 @@ object RacePageBuilder {
         val e = it.errorPct
         return OutcomeRowView(
             it.race.id, PerfDates.day(it.race.date), it.race.name, RaceFmt.km(it.race.distanceMeters),
-            it.predictedSeconds?.let { p -> RaceFmt.time(RacePredictorRound.round(p)) } ?: PerformanceText.NO_MEASUREMENT, RaceFmt.time(it.actualSeconds),
+            it.predictedSeconds?.let { p -> RaceFmt.time(p) } ?: PerformanceText.NO_MEASUREMENT, RaceFmt.time(it.actualSeconds),
             e?.let { v -> RaceFmt.pct(v) } ?: PerformanceText.NO_MEASUREMENT, if (e == null) "" else if (e < 0) "tone-good" else "tone-uncertain",
             if (it.trail) "trail, geen vergelijking met een wegvoorspelling" else if (it.predictedSeconds == null) "geen voorspelling vóór deze wedstrijd" else null,
         )
@@ -493,7 +493,7 @@ object HistoryPageBuilder {
         val races = r.postRaces.map { p ->
             HistoryRaceView(
                 p.race.id, PerfDates.day(p.race.date), p.race.name, RaceFmt.km(p.race.distanceMeters),
-                p.predictedSeconds?.let { RaceFmt.time(RacePredictorRound.round(it)) } ?: PerformanceText.NO_MEASUREMENT, RaceFmt.time(p.actualSeconds),
+                p.predictedSeconds?.let { RaceFmt.time(it) } ?: PerformanceText.NO_MEASUREMENT, RaceFmt.time(p.actualSeconds),
                 RaceFmt.pct(p.diffPct), p.diffSecondsPerKm?.let { Format.decimal(it, 1, signed = true, unit = "s per km") } ?: PerformanceText.NO_MEASUREMENT,
                 p.diffPct?.let { if (it < 0) "tone-good" else "tone-uncertain" } ?: "tone-none", p.note,
                 p.factors.map { PartView(it.title, "", "", it.detail) },
@@ -546,7 +546,7 @@ object HistoryPageBuilder {
             LoggedRowView(
                 o.race.id, PerfDates.day(o.race.date), o.race.name, RaceFmt.km(o.race.distanceMeters),
                 PerfDates.day(o.entry.date) + if (o.daysBefore == 1L) " (de dag ervoor)" else " (${o.daysBefore} dagen ervoor)",
-                RaceFmt.time(RacePredictorRound.round(o.predictedSeconds)), RaceFmt.time(o.actualSeconds), RaceFmt.pct(o.errorPct),
+                RaceFmt.time(o.predictedSeconds), RaceFmt.time(o.actualSeconds), RaceFmt.pct(o.errorPct),
                 if (o.errorPct < 0) "tone-good" else "tone-uncertain",
                 when (o.withinRange) { true -> "binnen"; false -> "buiten"; null -> "-" }, o.entry.algorithmVersion,
             )

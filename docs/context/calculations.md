@@ -134,6 +134,9 @@ own `EstimateRate` per session class, usual build-up), `PlanDescription` (Dutch 
   resamples 2000, seed 42. `RaceWindows` (anchor/taper/pacing/chart periods) are adjustable on the page.
   `Races`, `Anchors`, `Prediction` (single-anchor Riegel predictions, median); `RacePredictor` in
   `strava/analysis/Models.kt` (Riegel exponent 1.06, ratio 0.4–2.5, min 2 anchors, valid 210 s–230 min).
+  `RacePrediction.seconds` equals the unrounded point estimate (`rawSeconds`); prediction times and ranges are
+  never rounded for display. The race page, plan line, preparation evolution and dashboard tile all show the
+  unrounded value.
 - `Model.kt`: `RaceModelFitter` (race-v4) chooses plain/recency weighting and standard/personal exponent by
   **walk-forward** comparison only; `RaceModel` label/explanation. Never in-sample fitting.
 - `Plan.kt`: `Pacing`, `PacePlan`, `GoalFeasibility`, `GoalBand`, `Specificity`; `Readiness.kt`: `RaceReadiness`,
@@ -178,7 +181,8 @@ own `EstimateRate` per session class, usual build-up), `PlanDescription` (Dutch 
   `GOOD_PCT=8`, `ATTENTION_PCT=15`, min 3 segments; `tone(...)`. Reps use CV in `IntervalAnalysis`, never called
   evenness.
 - `Models.kt`: `EfficiencyFactor`, `EfVerdict`, `RacePredictor`, `HrZones`.
-- `Units.kt`: `isRun`, `Format` (Dutch number/date/pace formatting; use it, not ad-hoc formatting), `WorkoutType`,
+- `Units.kt`: `isRun`, `Format` (Dutch number/date/pace formatting and `Format.plural(count, singular, plural)` for
+  Dutch counts; use it, not ad-hoc formatting or `(en)`/`(s)` notation), `WorkoutType`,
   `Cadence` (Strava per-foot ×2 = spm), `ActivityTime`.
 - Activity page: "Snelste kilometer" is `BestEffortFinder.fastest(time, distance, 1000.0)` (rolling exact 1 km,
   elapsed time so pauses count, GPS-jump and plausible-speed filter); unavailable when there is no reliable stream or

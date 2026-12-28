@@ -199,6 +199,19 @@ class AiPromptTest {
     }
 
     @Test
+    fun `rating prompt tells the model not to blindly trust heart rate`() {
+        val (s, _) = service()
+        val p = s.buildActivityRatingPrompt(35)!!
+        assertTrue(p.contains("Betrouwbaarheid van hartslag"))
+        assertTrue(p.contains("Vertrouw de hartslagmeting niet blind"))
+        assertTrue(p.contains("optische polssensor"))
+        assertTrue(p.contains("koude temperaturen in de winter"))
+        assertTrue(p.contains("eerder een stijgende HR"))
+        assertTrue(p.contains("160-170 bpm"))
+        assertTrue(p.contains("vermoedelijk onjuist"))
+    }
+
+    @Test
     fun `rating prompt lists raw laps with estimated roles`() {
         val (s, _) = service()
         val p = s.buildActivityRatingPrompt(35)!!

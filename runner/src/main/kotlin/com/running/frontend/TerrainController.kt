@@ -94,7 +94,7 @@ class TerrainController(
         }
         if (action == "confirm") {
             val n = terrainService.confirmMany(parsedIds)
-            ra.addFlashAttribute("flashMessage", "$n classificatie(s) bevestigd.")
+            ra.addFlashAttribute("flashMessage", "${Format.plural(n, "classificatie", "classificaties")} bevestigd.")
             ra.addFlashAttribute("flashType", "success")
             return "redirect:/terrain"
         }
@@ -106,7 +106,7 @@ class TerrainController(
         }
         val tech = parseTechnicality(technicality)
         val n = terrainService.setManualMany(parsedIds, chosen, tech)
-        ra.addFlashAttribute("flashMessage", "$n training(en) ingesteld op ${chosen.full} (${tech.label}).")
+        ra.addFlashAttribute("flashMessage", "${Format.plural(n, "training", "trainingen")} ingesteld op ${chosen.full} (${tech.label}).")
         ra.addFlashAttribute("flashType", "success")
         return "redirect:/terrain"
     }

@@ -203,7 +203,7 @@ object PrepPageBuilder {
             focus.matchedRace?.let { race ->
                 val predicted = o.outcomes.firstOrNull { it.race.id == race.id }?.predictedSeconds
                 lines += if (predicted == null) "Voor deze wedstrijd bestond er geen voorspelling van vóór de dag."
-                else "Voorspeld vóór de wedstrijd: ${RaceFmt.time(RacePredictorRound.round(predicted))}, gelopen: " +
+                else "Voorspeld vóór de wedstrijd: ${RaceFmt.time(predicted)}, gelopen: " +
                     "${RaceFmt.time(race.movingSeconds.toDouble())} (${RaceFmt.pct((race.movingSeconds - predicted) / predicted * 100)})."
             }
         } else {
@@ -373,7 +373,7 @@ object PrepPageBuilder {
                 val error = outcome.errorPct
                 OutcomeRowView(
                     outcome.race.id, PerfDates.day(outcome.race.date), outcome.race.name, RaceFmt.km(outcome.race.distanceMeters),
-                    outcome.predictedSeconds?.let { p -> RaceFmt.time(RacePredictorRound.round(p)) } ?: PerformanceText.NO_MEASUREMENT, RaceFmt.time(outcome.actualSeconds),
+                    outcome.predictedSeconds?.let { p -> RaceFmt.time(p) } ?: PerformanceText.NO_MEASUREMENT, RaceFmt.time(outcome.actualSeconds),
                     error?.let { v -> RaceFmt.pct(v) } ?: PerformanceText.NO_MEASUREMENT, if (error == null) "" else if (error < 0) "tone-good" else "tone-uncertain",
                     if (outcome.predictedSeconds == null) "geen voorspelling vóór deze wedstrijd" else null,
                 )

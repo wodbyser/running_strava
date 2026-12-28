@@ -207,7 +207,7 @@ object Anchors {
 /** A prediction (#49). The point estimate is the (recency-weighted) median of the Riegel predictions of every anchor within 0.4 to 2.5 x. */
 data class RacePrediction(
     val targetMeters: Double,
-    /** Median, rounded for display (5 s below 20 min, 15 s below 1 h, whole minutes above). */
+    /** Median point estimate, not rounded for display. */
     val seconds: Double,
     val rawSeconds: Double,
     val lowSeconds: Double,
@@ -248,7 +248,7 @@ object Prediction {
         val raw = if (capped) cap!! else p.seconds
         val low = minOf(p.lowSeconds, raw)
         return RacePrediction(
-            targetMeters, RacePredictor.roundSeconds(raw), raw, RacePredictor.roundSeconds(low), RacePredictor.roundSeconds(p.highSeconds),
+            targetMeters, raw, raw, low, p.highSeconds,
             used, raw < RacePredictor.MIN_VALID_SECONDS || raw > RacePredictor.MAX_VALID_SECONDS, targetMeters >= 40_000.0,
             if (capped) capAnchor else null, model,
         )

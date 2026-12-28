@@ -78,6 +78,15 @@ class FormatTest {
     }
 
     @Test
+    fun `counts use the Dutch singular for one and plural otherwise`() {
+        assertEquals("1 nacht", Format.plural(1, "nacht", "nachten"))
+        assertEquals("2 nachten", Format.plural(2, "nacht", "nachten"))
+        assertEquals("0 nachten", Format.plural(0, "nacht", "nachten"))
+        assertEquals("1 run", Format.plural(1L, "run", "runs"))
+        assertEquals("3 runs", Format.plural(3L, "run", "runs"))
+    }
+
+    @Test
     fun `efficiency factor and training load`() {
         assertEquals("0,0227", Format.ef(0.022727))
         assertEquals("1,364 m", Format.efMetres(0.022727, 3))

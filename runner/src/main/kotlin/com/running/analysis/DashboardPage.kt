@@ -483,7 +483,8 @@ object DashboardPageBuilder {
                 planned = "${one(planned)} km",
                 remaining = "${one(maxOf(0.0, planned - done))} km",
                 remainingSessions = remainingSessions,
-                progressPct = ((done / planned).coerceIn(0.0, 1.0) * 100).roundToInt(),
+                // May exceed 100 when more was run than planned; <progress max="100"> clamps the bar itself.
+                progressPct = ((done / planned) * 100).roundToInt(),
                 note = null,
             )
             planned > 0.0 -> DashWeekTotals(

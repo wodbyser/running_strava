@@ -290,7 +290,7 @@ object RecoveryText {
 
         val d = r.sleepDebt
         val debtRows = if (d.status == BaselineStatus.OK) listOfNotNull(
-            RecoveryRow("Geschat slaaptekort (${w.debtNights} nachten)", hmSeconds(d.shortfallSeconds!!), "doel ${hm(sleepTargetMinutes.toDouble())} per nacht, ${d.nightsWithData} van ${w.debtNights} nachten met data", "${d.nightsBelowTarget} nacht(en) onder het doel", RecoveryTag.COMPUTED),
+            RecoveryRow("Geschat slaaptekort (${w.debtNights} nachten)", hmSeconds(d.shortfallSeconds!!), "doel ${hm(sleepTargetMinutes.toDouble())} per nacht, ${d.nightsWithData} van ${w.debtNights} nachten met data", "${d.nightsBelowTarget?.let { Format.plural(it, "nacht", "nachten") } ?: "-"} onder het doel", RecoveryTag.COMPUTED),
             RecoveryRow("Netto saldo (tweede getal)", (if (d.netBalanceSeconds!! < 0) "-" else "+") + hmSeconds(abs(d.netBalanceSeconds!!)), "lange nachten vullen het tekort hierboven niet aan", "-", RecoveryTag.COMPUTED),
             d.garminSleepNeedBaseline?.let { RecoveryRow("Garmin slaapbehoefte", "$it", "eenheid niet bevestigd, niet gebruikt in de berekening", "-", RecoveryTag.MEASURED) },
         ) else listOf(na("Geschat slaaptekort", "onvoldoende data (n=${d.nightsWithData} van ${w.debtNights} nachten, minimaal ${d.nightsNeeded})"))
@@ -472,7 +472,7 @@ object RecoveryText {
         }
         val d = r.sleepDebt
         val debtLine = if (d.status == BaselineStatus.OK)
-            "Geschat slaaptekort over ${r.windows.debtNights} nachten: ${hmSeconds(d.shortfallSeconds!!)} (doel ${hm(sleepTargetMinutes.toDouble())} per nacht, ${d.nightsBelowTarget} nacht(en) eronder)." else null
+            "Geschat slaaptekort over ${r.windows.debtNights} nachten: ${hmSeconds(d.shortfallSeconds!!)} (doel ${hm(sleepTargetMinutes.toDouble())} per nacht, ${d.nightsBelowTarget?.let { Format.plural(it, "nacht", "nachten") } ?: "-"} eronder)." else null
         return buildHero(
             r.readiness, { dayValue(r, it) },
             listOf("Dag" to PerfDates.dayLong(r.date) + if (r.isToday) " (vandaag)" else "", "Componenten met data" to "${r.readiness.summary.componentsWithData} van 4", "Eigen norm" to "mediaan van ${r.windows.normDays} dagen (niet voor HRV)"),
@@ -523,7 +523,7 @@ object RecoveryText {
         }.toMutableList()
         val d = r.sleepDebt
         rows += if (d.status == BaselineStatus.OK)
-            RecoveryRow("Geschat slaaptekort", hmSeconds(d.shortfallSeconds!!), "doel ${hm(sleepTargetMinutes.toDouble())} per nacht, ${d.nightsWithData} nachten met data", "${d.nightsBelowTarget} nacht(en) onder het doel; netto saldo ${if (d.netBalanceSeconds!! < 0) "-" else "+"}${hmSeconds(abs(d.netBalanceSeconds!!))}", RecoveryTag.COMPUTED)
+            RecoveryRow("Geschat slaaptekort", hmSeconds(d.shortfallSeconds!!), "doel ${hm(sleepTargetMinutes.toDouble())} per nacht, ${d.nightsWithData} nachten met data", "${d.nightsBelowTarget?.let { Format.plural(it, "nacht", "nachten") } ?: "-"} onder het doel; netto saldo ${if (d.netBalanceSeconds!! < 0) "-" else "+"}${hmSeconds(abs(d.netBalanceSeconds!!))}", RecoveryTag.COMPUTED)
         else na("Geschat slaaptekort", "onvoldoende data (n=${d.nightsWithData} van ${r.windowDays} nachten, minimaal ${d.needed})")
         val dash = { v: Int? -> v?.toString() ?: PerformanceText.NO_MEASUREMENT }
         val dayRows = r.days.map { listOf(it.date.toString(), dash(it.hrv), dash(it.restingHr), it.sleepMinutes?.let { m -> hm(m.toDouble()) } ?: PerformanceText.NO_MEASUREMENT, dash(it.bodyBatteryWake), dash(it.stressAvg)) }

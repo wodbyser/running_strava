@@ -31,7 +31,7 @@
            th:text="${pbInfo.runsWithStreams} + ' van ' + ${pbInfo.runsConsidered} + ' runs hebben een GPS-stream en tellen mee'
                     + (${pbInfo.runsWithStravaEffortsOnly} > 0 ? ' (+ ' + ${pbInfo.runsWithStravaEffortsOnly} + ' via Strava best efforts)' : '')
                     + '. Runs zonder stream kunnen niet beoordeeld worden.'
-                    + (${pbInfo.treadmillExcluded} > 0 ? ' ' + ${pbInfo.treadmillExcluded} + ' loopbandrun(s) uitgesloten (afstand is een schatting).' : '')">-</p>
+                    + (${pbInfo.treadmillExcluded} > 0 ? ' ' + ${pbInfo.treadmillExcluded} + (${pbInfo.treadmillExcluded} == 1 ? ' loopbandrun' : ' loopbandruns') + ' uitgesloten (afstand is een schatting).' : '')">-</p>
         <div class="stat-grid">
             <th:block th:each="pb : ${pbs}">
                 <a th:if="${pb.activityId != null}" class="stat" th:href="@{'/activity/' + ${pb.activityId}}">

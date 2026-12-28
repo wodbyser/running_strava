@@ -32,14 +32,14 @@ class PredictionTest {
     private fun anchors(vararg runs: RaceRun) = Anchors.collect(runs.toList(), asOf, 180, 190)
 
     @Test
-    fun `Riegel by hand, 5 km in 20 00 and 10 km in 42 00 give 41 45 for 10 km`() {
+    fun `Riegel by hand, 5 km in 20 00 and 10 km in 42 00 give 41 51 for 10 km without rounding`() {
         val a = anchors(R.race(1, R.D0, 5000.0, 1200), R.race(2, R.D0.plusDays(7), 10000.0, 2520))
         val p = Prediction.predict(10000.0, a)!!
         val first = 1200 * Math.pow(2.0, 1.06)
         assertEquals((first + 2520) / 2, p.rawSeconds, 1e-6)
-        assertEquals(2505.0, p.seconds)
-        assertEquals(2505.0, p.lowSeconds)
-        assertEquals(2520.0, p.highSeconds)
+        assertEquals(p.rawSeconds, p.seconds, 1e-9)
+        assertEquals(2501.92, p.lowSeconds, 0.01)
+        assertEquals(2520.0, p.highSeconds, 0.01)
         assertEquals(2, p.anchors.size)
     }
 
@@ -623,10 +623,10 @@ class PredictionCapTest {
     }
 
     @Test
-    fun `display rounding happens after the cap`() {
+    fun `the cap is the point estimate without display rounding`() {
         val p = Prediction.predict(10000.0, anchors(*slowBase, R.race(3, R.D0.plusDays(2), 10000.0, 2410)))!!
         assertEquals(2410.0, p.rawSeconds, 1e-9)
-        assertEquals(2415.0, p.seconds, 1e-9)
+        assertEquals(2410.0, p.seconds, 1e-9)
     }
 
     @Test

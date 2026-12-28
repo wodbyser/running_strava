@@ -25,6 +25,7 @@ works today. Each file starts with a banner saying where the current version liv
 | `improvement-audit-2026-12-23.md` | Read-only audit of 23 December 2026: four verified improvements AUD-01 to AUD-04 with evidence and acceptance criteria (all implemented) | Code; this file is history |
 | `improvement-audit-2026-12-24.md` | Read-only audit of 24 December 2026: seven verified improvements AUD-05 to AUD-11 with evidence and acceptance criteria (all implemented) | Code; this file is history |
 | `improvement-audit-2026-12-26.md` | Audit of 26 December 2026: four verified improvements AUD-12 to AUD-15 with evidence and acceptance criteria (all implemented in the same round) | Code; this file is history |
+| `improvement-audit-2026-12-27.md` | Audit of 27 December 2026: three verified improvements AUD-16 to AUD-18 with evidence and acceptance criteria (all implemented in the same round) | Code; this file is history |
 | `multi-user-design.md` | Multi-user design, phases, owner-safety rules and review corrections (built and complete, flag off) | [`multi-user-status.md`](../multi-user-status.md), [`multi-user-capabilities.md`](../multi-user-capabilities.md) |
 
 ## Files that are still useful as reference
@@ -48,6 +49,8 @@ These hold information that is not repeated elsewhere. Read them only for the sp
   and the zone provenance fixes.
 - `improvement-audit-2026-12-26.md`: the evidence behind the completed-today weekly plan and display fixes, the
   blocks resting-HR/HRV rounding fix and the period-aware window hint.
+- `improvement-audit-2026-12-27.md`: the evidence behind the single unrounded race prediction time, the dashboard
+  week progress percentage and the Dutch plural formatting.
 
 ## Rule for agents
 

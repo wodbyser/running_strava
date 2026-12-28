@@ -129,7 +129,7 @@ object PostRaceAnalysis {
             it.id != r.id && it.distanceMeters < 3000 && it.date == r.date && !Races.isRace(it) &&
                 (r.startEpochSeconds - (it.startEpochSeconds + it.elapsedSeconds)) in 0..7200
         }
-        out += Factor("warmup", "Warming-up", if (warm.isEmpty()) "geen aparte run van minder dan 3 km in de 2 uur ervoor" else "${warm.size} aparte run(s) van minder dan 3 km in de 2 uur ervoor")
+        out += Factor("warmup", "Warming-up", if (warm.isEmpty()) "geen aparte run van minder dan 3 km in de 2 uur ervoor" else "${Format.plural(warm.size, "aparte run", "aparte runs")} van minder dan 3 km in de 2 uur ervoor")
         return out
     }
 }

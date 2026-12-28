@@ -19,6 +19,7 @@ import com.running.race.LoggedPrediction
 import com.running.race.PredictionLogRepository
 import com.running.race.RaceWindows
 import com.running.race.RangeBasis
+import com.running.strava.analysis.DateRange
 import com.running.strava.analysis.RacePredictor
 import com.running.strava.domain.Activity
 import com.running.strava.domain.ActivityStream
@@ -158,6 +159,48 @@ class RaceServiceTest {
         assertEquals(3, near.focus!!.daysToGo)
         assertNotNull(near.raceWeek)
         assertNull(near.raceWeekHiddenDays)
+    }
+
+    @Test
+    fun `the unrounded prediction time is shown on the race page, the plan, the preparation page and the dashboard`() {
+        val log = MemoryLog()
+        val goals = MemoryGoals().also { it.save(21097.5, today.plusDays(20), null, "Halve marathon") }
+        // Frozen rows over the last 40 days, all at the same raw prediction 1:31:12 (not a whole minute).
+        (0 until 5).forEach { i ->
+            log.rows += LoggedPrediction(today.minusDays(i * 10L), 21097.5, 5472.0, 5000.0, 6000.0, RaceAlgorithm.VERSION, 3, null)
+        }
+        val o = service(races, goals, log = log).overview()
+        val p = o.focus!!.forecast!!.prediction!!
+        assertEquals(p.rawSeconds, p.seconds, 1e-9)
+        assertEquals(p.rawSeconds, o.plan!!.targetSeconds, 1e-9)
+        val shown = RaceFmt.time(p.rawSeconds)
+        assertNotEquals(RaceFmt.time(5460.0), shown, "the fixture must not sit on a rounding step")
+
+        val race = RacePageBuilder.build(o)
+        assertTrue(race.hero.sub.contains(shown), race.hero.sub)
+        assertTrue(race.planLines.first().contains("in $shown"), race.planLines.first())
+
+        val prep = PrepPageBuilder.build(o)
+        assertTrue(prep.hero.sub.contains(shown), prep.hero.sub)
+        val change = prep.evolution!!.changeText!!
+        val first = o.evolution!!.firstSeconds!!
+        val last = o.evolution!!.lastSeconds!!
+        assertEquals(5472.0, first, 1e-9)
+        assertTrue(change.contains("Van 1:31:12"), change)
+        assertTrue(change.contains("naar ${RaceFmt.time(last)}"), change)
+        assertFalse(change.contains("1:31:00"), change)
+
+        val dash = DashboardPageBuilder.build(
+            DashboardInput(
+                today = today, now = java.time.LocalTime.NOON, periodLabel = "4 weken", periodDescription = "4 weken",
+                range = DateRange.ALL, runs = emptyList(), todayPage = null, advice = null, snapshot = null, week = null,
+                weekOpenUrl = "/week", weekPrevUrl = null, weekNextUrl = null, fitness = null, trendDays = 28,
+                monthly = emptyList(), lastRun = null, lastRunZones = emptyList(), goal = o.focus!!.goal,
+                predictions = log.rows.filter { it.distanceMeters == 21097.5 }, lastSync = null, painRecent = emptyList(),
+                garminTodayMissing = false, syncPossible = true, periodQuery = "?period=4w",
+            ),
+        )
+        assertEquals(shown, dash.tiles.single { it.key == "wedstrijd" }.word)
     }
 
     @Test

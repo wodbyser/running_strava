@@ -95,6 +95,16 @@ class AiAnalysisService(
         appendLine("- Tempo in min/km (m:ss /km), afgerond op de seconde. Tijden als m:ss of u:mm:ss.")
         appendLine("- Bewegingstijd = tijd in beweging (pauzes niet meegeteld); totale tijd = inclusief pauzes.")
         appendLine("- Hartslag (HR) in bpm, afgerond. Ontbreekt HR, dan staat er 'HR onbekend' of wordt de regel weggelaten.")
+        appendLine("Betrouwbaarheid van hartslag $TAG_MEASURED (niet blind vertrouwen):")
+        appendLine("- HR komt meestal van de optische polssensor van het horloge. Die kan fout meten: bij koude temperaturen in de winter,")
+        appendLine("  een los of nat horloge, of plotseling bij een wedstrijd of hevige inspanning. Een meetfout kan zowel te hoog als te laag zijn.")
+        appendLine("- Controleer HR altijd zelf tegen het tempo, de duur, de opbouw en de vermoeidheid; vertrouw de meting niet blind.")
+        appendLine("- Bij intervallen met gelijke reps hoor je bij gelijk tempo en gelijke rust eerder een stijgende HR te zien naarmate de reeks vordert,")
+        appendLine("  niet een daling. Toont de data bv. de eerste 4 reps boven 180 bpm en daarna plots 160-170 bpm terwijl het tempo niet zakt,")
+        appendLine("  beschouw die latere HR-waarden dan als onbetrouwbaar (meetfout), niet als een echte hartslagdaling.")
+        appendLine("- Een plotselinge sprong, een vlakke of ontbrekende HR ondanks zware inspanning, of HR die niet op tempo/helling reageert, wijst op een meetfout.")
+        appendLine("- Baseer bij twijfel over HR je beoordeling op tempo, afstand, duur en opbouw, en vermeld expliciet dat de HR-meting onbetrouwbaar lijkt.")
+        appendLine("- In de winter (kou) is de pols-HR vaker onnauwkeurig: wees extra terughoudend met conclusies die alleen op HR steunen.")
         appendLine("- Cadans in spm = stappen per minuut van BEIDE voeten (Strava meet per voet; de app verdubbelt die waarde).")
         appendLine("- Afstand in km (activiteiten) of m (rondes); hoogtemeters = totale stijging in m.")
         appendLine("- Vermogen in W: afkomstig van Strava/het horloge, voor lopen meestal zelf door het toestel geschat (geen powermeter).")
@@ -175,6 +185,8 @@ class AiAnalysisService(
         } else {
             appendLine("- De automatisch herkende opbouw kan fout zijn; de naam van de activiteit is vaak een extra aanwijzing.")
         }
+        appendLine("- Vertrouw de hartslagmeting niet blind: controleer of de HR past bij tempo, duur en opbouw (zie 'Betrouwbaarheid van hartslag' bij de definities).")
+        appendLine("  Wijkt de HR plotseling af zonder dat tempo of inspanning veranderen, noem dat dan een vermoedelijke meetfout en baseer je conclusie op tempo en opbouw.")
         appendLine("- Onderscheid in je antwoord wat rechtstreeks uit de data volgt en wat algemene trainingsrichtlijnen of je eigen inschatting zijn.")
         appendLine("- Verdeel je antwoord in vier soorten uitspraken, elk onder een eigen kop:")
         appendLine("  'Gemeten feiten' (wat rechtstreeks in de data staat), 'Statistische verbanden' (wat uit de cijfers volgt, met hoe")
@@ -329,7 +341,7 @@ class AiAnalysisService(
         if (choice.source == MaxHrSource.GARMIN_SETTING) {
             return "Max. hartslag: ${choice.maxHr} bpm (Garmin-instelling)."
         }
-        val method = if (perRunMax.size < 5) "hoogste max-HR van ${perRunMax.size} run(s), te weinig data voor een robuuste schatting"
+        val method = if (perRunMax.size < 5) "hoogste max-HR van ${Format.plural(perRunMax.size, "run", "runs")}, te weinig data voor een robuuste schatting"
         else "95e percentiel van de max-HR per run over ${perRunMax.size} runs van de laatste 12 maanden; hoogste gemeten waarde ${perRunMax.max()} bpm"
         return "Geschatte max. hartslag: ${choice.maxHr} bpm ($method). Dit is geen max-HR-test; de echte max-HR kan hoger liggen."
     }
@@ -642,7 +654,11 @@ class AiAnalysisService(
             |   doel van de training is niet gekend; leid het af uit de naam en de opbouw en zeg dat je dat doet.
             |2. Als er intervallen/reps waren: was de uitvoering consistent (tempo/HR per rep), was de
             |   herstelduur/afstand tussen reps gepast, en past de intensiteit bij het vermoedelijke doel (bv. VO2max,
-            |   drempel, snelheid)? Houd er rekening mee dat HR bij korte reps achterloopt op de inspanning.
+            |   drempel, snelheid)? Houd er rekening mee dat HR bij korte reps achterloopt op de inspanning, en dat de
+            |   pols-HR (zeker bij koude temperaturen) onbetrouwbaar kan zijn. Controleer per rep of de HR logisch past
+            |   bij tempo en opbouw: bij gelijke reps en gelijk tempo hoort HR eerder te stijgen dan te dalen. Daalt de HR
+            |   plotseling (bv. van boven 180 naar 160-170 bpm) zonder dat het tempo zakt, beoordeel de uitvoering dan op
+            |   tempo en benoem de HR van die reps als vermoedelijk onjuist in plaats van er conclusies op te baseren.
             |3. Hoe verhoudt deze training zich tot mijn recente trainingshistoriek (te licht, precies goed, te
             |   zwaar, past ze binnen de opbouw)?
             |4. Concreet cijfermatig advies: wat had beter gekund (tempo's, aantal/duur reps, hersteltijd)?

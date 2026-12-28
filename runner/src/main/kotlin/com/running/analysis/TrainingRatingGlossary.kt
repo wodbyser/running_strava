@@ -25,7 +25,7 @@ object TrainingRatingGlossary {
         ),
         Term(
             "herstel", "Herstel tussen de reps",
-            "De rustige ronde(s) tussen de reps. De app vergelijkt het tempo van de pauze met het tempo van de reps: minder dan 3 % trager is " +
+            "De rustige rondes tussen de reps. De app vergelijkt het tempo van de pauze met het tempo van de reps: minder dan 3 % trager is " +
                 "nauwelijks rust, 3 tot 10 % is matig en meer dan 10 % is duidelijk rustiger. Loopt de pauze bewust matig (een float, zoals bij " +
                 "cruise-intervallen), dan hoort dat bij de training en is het geen fout. Herkent de app geen aparte pauzerondes, dan was dit " +
                 "eerder een aaneengesloten snel blok dan een intervaltraining.", PAGE,

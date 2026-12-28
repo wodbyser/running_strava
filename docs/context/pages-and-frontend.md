@@ -129,7 +129,8 @@ Other HTTP infrastructure: `ChartMarkers` (shared chart JSON markers: race/pain/
    designed empty and error states; one component and one name per job.
 3. **Charts over tables**: show evolution with a time-axis chart; tables only where needed (details/accessibility).
 4. **Plain Dutch**: short sentences, no internal jargon; explain hard terms with `fragments :: help`/glossary; one
-   name per thing; Dutch number formatting (`Format`) and Dutch dates (`PerfDates`/`RCDate`).
+   name per thing; Dutch number formatting (`Format`) and Dutch dates (`PerfDates`/`RCDate`); counts use
+   singular/plural words (`Format.plural`), never `(en)`/`(s)` notation.
 5. **Every period adjustable** via `windowForm`/period choice; URLs carry the period so views are shareable; a
    hand-typed window under "Instellingen voor deze berekening" wins over the top-level period. `windowForm` hints
    compare with the period's own default (`wBase`, set by `/performance`) when present; the static spec default is

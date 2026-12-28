@@ -617,7 +617,7 @@ class PagePromptService(
             if (p.notJudged.isNotEmpty()) {
                 appendLine()
                 appendLine("Niet te beoordelen:")
-                p.notJudged.forEach { appendLine("- ${it.reason}: ${it.count} training(en)") }
+                p.notJudged.forEach { appendLine("- ${it.reason}: ${Format.plural(it.count, "training", "trainingen")}") }
             }
         }
         return PromptContext("Afwijkende trainingen", ai.wrapPagePrompt("Afwijkende trainingen", body, withTemperature = true), "ai-afwijkingen.txt")

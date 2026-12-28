@@ -177,6 +177,12 @@ The response is `{"title", "prompt", "downloadName", "aiEnabled"}`; an unknown p
 Every prompt ends with one fixed instruction: split the answer into **Gemeten feiten**, **Statistische verbanden**,
 **Mogelijke verklaringen** and **Speculatie**. The panel shows those four headings when the model uses them.
 
+Every prompt tells the model not to blindly trust measured heart rate: the wrist optical sensor can be wrong (cold
+weather, a loose or wet watch), so the model must check HR against pace, duration, structure and fatigue. In interval
+sessions with equal reps and pace, HR should rise rather than fall over the set; a sudden drop (e.g. above 180 bpm in
+the first reps, then 160–170 bpm without the pace slowing) is treated as a likely measurement error, and the training
+is judged on pace and structure with the HR flagged as unreliable. The rating prompt repeats this check per rep.
+
 The next-training prompt and the prompt for rating a completed training add a `<coachingsprincipes>` block that steers
 the model to performance development rather than default risk avoidance: judge a demanding session as
 executable/optimal/needing adjustment on the data, do not lower pace or distance without concrete signals, and give a

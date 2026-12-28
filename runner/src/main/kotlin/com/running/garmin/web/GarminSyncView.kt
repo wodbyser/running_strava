@@ -6,6 +6,7 @@ import com.running.config.GarminProperties
 import com.running.garmin.adapter.GarminSyncCoordinator
 import com.running.garmin.domain.GarminErrorCategory
 import com.running.garmin.spi.GarminSyncStatusRepository
+import com.running.strava.analysis.Format
 import com.running.tenant.CredentialResolver
 import org.springframework.stereotype.Component
 
@@ -37,7 +38,7 @@ class GarminSyncView(
             st.lastErrorCategory == GarminErrorCategory.AUTH ->
                 "Garmin-synchronisatie klaar, maar de aanmelding bij Garmin lukte niet. Controleer de Garmin-sleutel." to "warning"
             st.failedCalls > 0 || st.lastErrorDetail != null ->
-                "Garmin-synchronisatie klaar, maar niet alles is opgehaald (${st.failedCalls} mislukte oproep(en))." to "warning"
+                "Garmin-synchronisatie klaar, maar niet alles is opgehaald (${Format.plural(st.failedCalls, "mislukte oproep", "mislukte oproepen")})." to "warning"
             else -> "Garmin-synchronisatie klaar: je Garmin-gegevens zijn bijgewerkt." to "success"
         }
     }

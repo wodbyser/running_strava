@@ -93,7 +93,7 @@ class ModelsTest {
     }
 
     @Test
-    fun `prediction is the median of anchors in window, rounded and ranged`() {
+    fun `prediction is the median of anchors in window, ranged and unrounded`() {
         val anchors = listOf(
             RacePredictor.Anchor(5000.0, 1200.0, "5 km"),
             RacePredictor.Anchor(10000.0, 2520.0, "10 km"),
@@ -103,9 +103,7 @@ class ModelsTest {
         assertEquals(2510.96, p.seconds, 0.01)
         assertEquals(2501.92, p.lowSeconds, 0.01)
         assertEquals(2520.0, p.highSeconds, 0.01)
-        // < 1 h -> 15 s steps: 2510.96 / 15 = 167.4 -> 2505 s = 41:45
-        assertEquals(2505.0, RacePredictor.roundSeconds(p.seconds))
-        assertEquals("41:45", Format.duration(RacePredictor.roundSeconds(p.seconds)))
+        assertEquals("41:51", Format.duration(RacePredictor.predict(10000.0, anchors)!!.seconds))
     }
 
     @Test

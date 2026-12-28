@@ -786,7 +786,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     titleFor: function (i) { return RC.dateFull(evoMonths[i], 'month'); },
                     note: function (i) {
                         var easyN = evoEasyRunCount[i] || 0, intN = evoIntervalRepCount[i] || 0, sessN = evoIntervalSessionCount[i] || 0;
-                        return 'Gebaseerd op: ' + easyN + ' rustige loop(en), ' + intN + ' rep(s) uit ' + sessN + ' intervalsessie(s)'
+                        return 'Gebaseerd op: ' + easyN + ' rustige ' + (easyN === 1 ? 'loop' : 'lopen') + ', ' + intN + ' ' + (intN === 1 ? 'rep' : 'reps') + ' uit ' + sessN + ' ' + (sessN === 1 ? 'intervalsessie' : 'intervalsessies')
                             + ((easyN < 3 || sessN < 2) ? ' · weinig data deze maand' : '');
                     },
                     previous: { values: evoPrevEasyEf, label: 'Vorige periode: rustige lopen' },

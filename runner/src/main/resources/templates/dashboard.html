@@ -121,7 +121,8 @@
                 </div>
                 <progress class="dash-week-progress" th:if="${d.week.totals.progressPct != null}"
                           max="100" th:value="${d.week.totals.progressPct}"
-                          th:attr="aria-label=${d.week.totals.done + ' van ' + d.week.totals.planned + ' gelopen'}">43 %</progress>
+                          th:attr="aria-label=${'Gelopen ' + d.week.totals.done + ' van ' + d.week.totals.planned + ' gepland (' + d.week.totals.progressPct + ' %)'}"
+                          th:text="${d.week.totals.progressPct + ' %'}">0 %</progress>
                 <p class="note-xs" th:if="${d.week.totals.note != null}" th:text="${d.week.totals.note}">-</p>
             </div>
             <div class="dash-days">

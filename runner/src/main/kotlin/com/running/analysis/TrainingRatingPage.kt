@@ -1020,8 +1020,9 @@ object TrainingRatingPageBuilder {
             if (l.hardSessions7 > 1) {
                 add("Deze training is je ${ordinal(l.hardSessions7)} zware sessie in 7 dagen (interval, tempo of wedstrijd).")
             }
-            if (l.daysSinceAnyRun != null) {
-                add("Tussen deze training en je vorige run zat ${if (l.daysSinceAnyRun == 0L) "geen dag" else "${l.daysSinceAnyRun} dag(en)"}.")
+            val daysSince = l.daysSinceAnyRun
+            if (daysSince != null) {
+                add("Tussen deze training en je vorige run zat ${if (daysSince == 0L) "geen dag" else Format.plural(daysSince, "dag", "dagen")}.")
             }
         }
         return RatingLoad(tiles, lines)

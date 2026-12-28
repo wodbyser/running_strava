@@ -219,16 +219,6 @@ object RacePredictor {
         }
         return pairs.last().first
     }
-
-    /** Avoid false precision: 5 s below 20 min, 15 s below 1 h, whole minutes above. */
-    fun roundSeconds(s: Double): Double {
-        val step = when {
-            s < 20 * 60 -> 5.0
-            s < 60 * 60 -> 15.0
-            else -> 60.0
-        }
-        return Math.round(s / step) * step
-    }
 }
 
 /** Heart-rate zones. Percentages are textbook conventions; individual thresholds differ. */
