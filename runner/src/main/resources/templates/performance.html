@@ -420,7 +420,7 @@
             <p class="callout" th:text="${p.zones.note}">-</p>
         </th:block>
         <th:block th:if="${p.zones.available}">
-            <p class="lead">Hoeveel minuten je per week in elke hartslagzone liep, over de laatste <span th:text="${w.zoneWeeks}">26</span> weken. Hoe hoger de zone, hoe zwaarder.</p>
+            <p class="lead">Hoeveel minuten en welk percentage van je looptijd je per week in elke hartslagzone liep, over de laatste <span th:text="${w.zoneWeeks}">26</span> weken. Hoe hoger de zone, hoe zwaarder.</p>
             <details class="calc-settings">
                 <summary>Instellingen voor deze berekening</summary>
                 <th:block th:replace="~{fragments :: windowForm(${ {'zoneWeeks'} }, 'zones')}"/>
@@ -442,6 +442,7 @@
                     <thead><tr><th>Week</th><th class="num">Runs</th><th class="num">Minuten</th><th class="num">Z1</th><th class="num">Z2</th><th class="num">Z3</th><th class="num">Z4</th><th class="num">Z5</th></tr></thead>
                     <tbody><tr th:each="row : ${p.zones.rows}"><td class="nowrap" th:text="${row[0]}">-</td><td class="num" th:each="c, s : ${row}" th:if="${s.index > 0}" th:text="${c}">-</td></tr></tbody>
                 </table></div>
+                <p class="note-xs mt-2">Per zone: het aandeel van de gemeten looptijd die week en de minuten.</p>
             </details>
             <details class="explain">
                 <summary>Meer uitleg</summary>
@@ -645,10 +646,19 @@ document.addEventListener('DOMContentLoaded', function () {
             if (C.zoneLabels && C.zoneLabels.length) {
                 RC.timeChart('zoneChart', {
                     grain: 'week', labels: C.zoneLabels, dates: C.zoneStarts, stacked: true,
-                    unit: 'min', yTitle: 'Minuten per week', yShort: 'min',
+                    unit: '', yTitle: 'Minuten per week', yShort: 'min',
                     titleFor: function (i) { return C.zoneTitles[i]; },
                     rangeUrls: C.zoneStarts.map(function (s) { return RC.rangeUrl(s, RC.addDays(s, 6), 'run'); }),
-                    series: C.zoneSeries.map(function (v, i) { return { label: 'Zone ' + (i + 1), values: v, color: zoneCols[i], bar: true }; })
+                    series: C.zoneSeries.map(function (v, i) {
+                        var pct = (C.zonePctSeries && C.zonePctSeries[i]) || [];
+                        return {
+                            label: 'Zone ' + (i + 1), values: v, color: zoneCols[i], bar: true,
+                            format: function (val, raw, idx) {
+                                var p = pct[idx];
+                                return RC.num(val, 0) + ' min' + (p == null ? '' : ' (' + RC.num(p, 0) + ' %)');
+                            }
+                        };
+                    })
                 });
             }
 

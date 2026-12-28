@@ -182,6 +182,26 @@ class PerformanceServiceTest {
     }
 
     @Test
+    fun `zone table shows the percentage and minutes per zone for every week`() {
+        val (s, _) = service()
+        val page = PerformancePageBuilder.build(s.report())
+        assertTrue(page.zones.available)
+        assertTrue(page.zones.rows.isNotEmpty())
+        val row = page.zones.rows.first()
+        assertEquals(8, row.size)
+        assertEquals("0 % · 0 min", row[3]) // week, runs, minutes, Z1, Z2
+        assertEquals("0 % · 0 min", row[4])
+        assertTrue(row[5].startsWith("100 % · ") && row[5].endsWith(" min"), row[5])
+        assertEquals("0 % · 0 min", row[6])
+        assertEquals("0 % · 0 min", row[7])
+        @Suppress("UNCHECKED_CAST")
+        val pct = page.charts["zonePctSeries"] as List<List<Double>>
+        assertEquals(5, pct.size)
+        assertTrue(pct[2].isNotEmpty() && pct[2].all { it == 100.0 })
+        assertTrue(pct[0].all { it == 0.0 })
+    }
+
+    @Test
     fun `run report lists all comparable runs and an unknown id gives null`() {
         val (s, _) = service()
         val r = s.runReport(1)!!

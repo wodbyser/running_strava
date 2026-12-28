@@ -444,11 +444,13 @@ object PerformancePageBuilder {
         val last4 = r.weeks.takeLast(4)
         val totals = (0 until 5).map { z -> last4.sumOf { it.minutes[z] } }
         val sum = totals.sum()
+        fun zonePct(w: PeriodZones, z: Int) = if (w.totalMinutes > 0) w.minutes[z] / w.totalMinutes * 100 else 0.0
         val shares = (0 until 5).map { z -> ZoneShare(z + 1, if (sum > 0) totals[z] / sum * 100 else 0.0, Format.decimal(totals[z], 0, unit = "min"), ranges[z]) }
         charts["zoneLabels"] = r.weeks.map { PerfDates.shortIso(it.label) }
         charts["zoneStarts"] = r.weeks.map { it.label }
         charts["zoneTitles"] = r.weeks.map { PerfDates.weekOf(it.label) + " (${it.runs} runs)" }
         charts["zoneSeries"] = (0 until 5).map { z -> r.weeks.map { round1(it.minutes[z]) } }
+        charts["zonePctSeries"] = (0 until 5).map { z -> r.weeks.map { round1(zonePct(it, z)) } }
         charts["zoneRanges"] = ranges
         return ZoneSection(
             available = true,
@@ -457,7 +459,8 @@ object PerformancePageBuilder {
             recentShares = shares,
             recentLabel = if (last4.isEmpty()) "" else "Laatste 4 weken met data (${PerfDates.dayShort(LocalDate.parse(last4.first().label))} – ${PerfDates.day(LocalDate.parse(last4.last().label).plusDays(6))}), ${Format.decimal(sum, 0, unit = "minuten")}",
             rows = r.weeks.reversed().map { w ->
-                listOf(PerfDates.weekOf(w.label), w.runs.toString(), Format.decimal(w.totalMinutes, 0)) + w.minutes.map { Format.decimal(it, 0) }
+                listOf(PerfDates.weekOf(w.label), w.runs.toString(), Format.decimal(w.totalMinutes, 0)) +
+                    (0 until 5).map { z -> "${Format.percent(zonePct(w, z), 0)} · ${Format.decimal(w.minutes[z], 0, unit = "min")}" }
             },
         )
     }
