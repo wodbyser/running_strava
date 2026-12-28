@@ -59,6 +59,7 @@ class AiAnalysisService(
     private val overrides: PhysiologyOverrides? = null,
     private val planRepository: PlanRepository? = null,
     private val raceGoalRepository: RaceGoalRepository? = null,
+    private val physiologyService: PhysiologyService? = null,
 ) {
 
     companion object {
@@ -427,6 +428,7 @@ class AiAnalysisService(
         }
 
         val planBlock = upcomingPlanBlock(params)
+        val zonesBlock = physiologyZonesBlock()
         val planInstruction = if (planBlock != null) {
             "\n   Betrek daarbij de geplande trainingen in <geplande_trainingen> hieronder (datum, type, afstand) en de opbouw\n" +
                 "   van de week; verzin geen trainingen of datums die niet in dat plan staan en behandel dagen zonder regel\n" +
@@ -450,8 +452,10 @@ class AiAnalysisService(
             |1. Aanbevolen tempo's (als bereik in min/km) voor deze training, per onderdeel als het een gestructureerde
             |   training is (bv. warming-up, kern, blokken/intervallen, cooling-down). Vermeld op welke activiteiten uit
             |   mijn historiek je die tempo's baseert.
-            |2. Aanbevolen hartslagbereiken (bpm). De max. hartslag hieronder is een app-schatting, geen test: zeg hoe
-            |   betrouwbaar HR-zones daardoor zijn en gebruik bij twijfel liever tempo of gevoel als leidraad.
+            |2. Aanbevolen hartslagbereiken (bpm), aansluitend bij de zones die de app hieronder gebruikt (verzin geen
+            |   eigen zones). Kijk bij de max. hartslag hieronder of die een Garmin- of handmatige instelling is of een
+            |   app-schatting: is het een schatting, zeg dan dat de zones daardoor onzeker zijn en gebruik bij twijfel
+            |   liever tempo of gevoel als leidraad.
             |3. Hoe ik deze training moet indelen (bv. negative split, even tempo, blokken) om zowel goed te
             |   presteren als te herstellen richting de volgende trainingen.$planInstruction
             |4. Waar ik op moet letten gezien mijn recente trainingsbelasting (weekkilometers, aantal zware sessies).
@@ -466,10 +470,16 @@ class AiAnalysisService(
             |
             |${definitionsBlock(withLaps = false, withEf = false)}
             |${guardrailsBlock(withLaps = false)}
-            |<trainingshistoriek>
+            |${zonesBlock?.let { "Zones die de app gebruikt (zelfde bron als de fysiologie-pagina):\n$it\n" } ?: ""}<trainingshistoriek>
             |$context
             |</trainingshistoriek>
         """.trimMargin()
+    }
+
+    /** The app's resolved HR and pace zones, or null when no physiology service is wired. */
+    private fun physiologyZonesBlock(): String? {
+        val service = physiologyService ?: return null
+        return PromptZones.block(runCatching { service.snapshot() }.getOrNull())
     }
 
     /**
@@ -785,6 +795,7 @@ class AiAnalysisService(
             listOf(result.periodA, result.periodB).forEach { p ->
                 val weeks = weeksIn(p.from, p.till)
                 appendLine("## ${p.label}")
+                appendLine("Periode: ${p.from?.let { Format.date(it) } ?: "onbekend"} t/m ${p.till?.let { Format.date(it) } ?: "onbekend"}")
                 appendLine("Aantal runs (alle loopactiviteiten): ${p.activityCount}")
                 appendLine("Totale afstand: ${Format.kmValue(p.totalDistanceKm, 1)}" +
                     (weeks?.let { " (gem. ${Format.kmValue(p.totalDistanceKm / it, 1)}/week over ${Format.decimal(it, 1, unit = "weken")})" } ?: ""))

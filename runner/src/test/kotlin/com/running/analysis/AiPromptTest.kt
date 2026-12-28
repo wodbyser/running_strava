@@ -228,17 +228,23 @@ class AiPromptTest {
     @Test
     fun `comparison prompt defines EF, shows minimums and has no 150 bpm reference`() {
         val (s, _) = service()
-        val p = s.buildComparisonPrompt(
-            DateRange(LocalDate.now().minusDays(40), LocalDate.now().minusDays(20)),
-            DateRange(LocalDate.now().minusDays(19), LocalDate.now()),
-            "A", "B",
-        )
+        val rangeA = DateRange(LocalDate.now().minusDays(40), LocalDate.now().minusDays(20))
+        val rangeB = DateRange(LocalDate.now().minusDays(19), LocalDate.now())
+        val p = s.buildComparisonPrompt(rangeA, rangeB, "Periode A", "Periode B")
         assertCommonBlocks(p)
         assertTrue(p.contains("Efficiëntiefactor (EF) [berekend]"))
         assertTrue(p.contains("minimum voor een oordeel: 5"))
         assertTrue(p.contains("minimum voor een oordeel: 3"))
         assertTrue(p.contains("km/week over 3,0 weken"))  // 21 days inclusive
         assertFalse(p.contains("150 bpm"))
+        assertTrue(
+            p.contains("Periode: ${com.running.strava.analysis.Format.date(rangeA.from)} t/m ${com.running.strava.analysis.Format.date(rangeA.till)}"),
+            p,
+        )
+        assertTrue(
+            p.contains("Periode: ${com.running.strava.analysis.Format.date(rangeB.from)} t/m ${com.running.strava.analysis.Format.date(rangeB.till)}"),
+            p,
+        )
     }
 
     @Test

@@ -183,6 +183,12 @@ sessions with equal reps and pace, HR should rise rather than fall over the set;
 the first reps, then 160–170 bpm without the pace slowing) is treated as a likely measurement error, and the training
 is judged on pace and structure with the HR flagged as unreliable. The rating prompt repeats this check per rep.
 
+The next-training prompt includes the app's resolved HR and pace zones (the same block and provenance as the
+physiology page) and tells the model to base its recommended HR ranges on them; whether max HR is a Garmin/manual
+setting or an app estimate is read from the max-HR line instead of being assumed. The period-comparison prompt prints
+the explicit dates of both periods. The legacy `/rate-training/prompt` routes use the same full training-page context
+as the Vraag AI panel (load, recovery, zones and comparable runs), not only the base rating prompt.
+
 The next-training prompt and the prompt for rating a completed training add a `<coachingsprincipes>` block that steers
 the model to performance development rather than default risk avoidance: judge a demanding session as
 executable/optimal/needing adjustment on the data, do not lower pace or distance without concrete signals, and give a

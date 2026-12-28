@@ -105,6 +105,28 @@ class PagePromptZoneProvenanceTest {
     }
 
     @Test
+    fun `next training prompt uses the same app zones as the physiology page`() {
+        val repo: ActivityRepository = FakeActivityRepository(history())
+        val garmin = mock(GarminRepository::class.java)
+        `when`(garmin.findHeartRateZones()).thenReturn(garminZones)
+        val overrides = mock(PhysiologyOverrides::class.java)
+        `when`(overrides.zoneMethod()).thenReturn(ZoneMethod.GARMIN)
+        val props = GarminProperties()
+        val perf = PerformanceService(repo, garmin, props, clock, overrides)
+        val recovery = RecoveryService(garmin, overrides, props, clock)
+        val physiology = PhysiologyService(repo, garmin, overrides, perf, clock)
+        val ai = AiAnalysisService(
+            repo, PeriodComparisonService(repo), recovery, props, null, null, garmin, overrides,
+            physiologyService = physiology,
+        )
+        val p = ai.buildNextTrainingPrompt(NextTrainingParams(distanceKm = 12.0))
+        assertTrue(p.contains("Zones die de app gebruikt"))
+        assertTrue(p.contains("- Hartslagzones"), p)
+        assertTrue(p.contains("Aanbevolen hartslagbereiken (bpm), aansluitend bij de zones die de app hieronder gebruikt"))
+        assertFalse(p.contains("De max. hartslag hieronder is een app-schatting"))
+    }
+
+    @Test
     fun `app max-HR zones are marked as an app estimate`() {
         val p = service(emptyList(), ZoneMethod.PCT_MAX, manualMaxHr = 190).build(PromptPage.ACTIVITY, mapOf("id" to "5"))!!
         val hrLine = p.text.lines().first { it.startsWith("- Hartslagzones") }

@@ -22,7 +22,9 @@ import com.running.analysis.NextTrainingParams
 import com.running.analysis.PerfDates
 import com.running.analysis.PeriodComparisonService
 import com.running.analysis.PerformanceGlossary
+import com.running.analysis.PagePromptService
 import com.running.analysis.PhysiologyOverrides
+import com.running.analysis.PromptPage
 import com.running.analysis.SessionKindService
 import com.running.analysis.TerrainPageBuilder
 import com.running.analysis.TerrainService
@@ -99,6 +101,7 @@ class FrontendController(
     private val physiologyOverrides: PhysiologyOverrides,
     private val terrainService: TerrainService,
     private val stravaRuns: StravaSyncCoordinator,
+    private val pagePrompts: PagePromptService,
 ) {
     /** Server-side mode guard for the manual Strava routes (design §9.2): a GARMIN-only account never reaches the Strava use cases. */
     private fun withoutStrava(ra: RedirectAttributes): String? {
@@ -795,12 +798,16 @@ class FrontendController(
     fun rateTraining(request: jakarta.servlet.http.HttpServletRequest): String =
         CoachController.redirect("/activities", request)
 
+    /** The same full page context as the Vraag AI panel on the training page, also for old prompt links. */
+    private fun activityPrompt(activityId: Long): String? =
+        pagePrompts.build(PromptPage.ACTIVITY, mapOf("activityId" to activityId.toString()))?.text
+
     @GetMapping("/rate-training/prompt")
     fun rateTrainingPrompt(model: Model, @RequestParam activityId: Long): String {
-        val prompt = aiAnalysisService.buildActivityRatingPrompt(activityId)
+        val prompt = activityPrompt(activityId)
             ?: return "redirect:/activities"
         model.addAttribute("title", "Training-beoordeling-prompt")
-        model.addAttribute("promptIntro", "Deze prompt bevat de gekozen training met al haar rondes/laps, plus je recente trainingscontext.")
+        model.addAttribute("promptIntro", "Deze prompt bevat de gekozen training met al haar rondes/laps, plus de context van deze trainingspagina (belasting, herstel, zones en vergelijkbare trainingen).")
         model.addAttribute("prompt", prompt)
         model.addAttribute("backUrl", "/activities")
         model.addAttribute("downloadUrl", "/rate-training/prompt/download?activityId=$activityId")
@@ -836,7 +843,7 @@ class FrontendController(
 
     @GetMapping("/rate-training/prompt/download")
     fun rateTrainingPromptDownload(@RequestParam activityId: Long): ResponseEntity<ByteArray> {
-        val prompt = aiAnalysisService.buildActivityRatingPrompt(activityId)
+        val prompt = activityPrompt(activityId)
             ?: return ResponseEntity.notFound().build()
         val bytes = prompt.toByteArray()
         return ResponseEntity.ok()
