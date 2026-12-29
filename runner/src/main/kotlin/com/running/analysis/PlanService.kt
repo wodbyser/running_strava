@@ -161,8 +161,8 @@ class PlanService(
             return Parsed(input.date, null, "De afstand van $day moet tussen 0,1 en 200 km liggen.")
         }
 
-        // The structure only means something for an interval or a tempo session; anything else keeps the day simple.
-        val carriesStructure = kind == PlannedKind.INTERVAL || kind == PlannedKind.TEMPO
+        // The structure only means something for an interval, tempo or long-run session; anything else stays simple.
+        val carriesStructure = kind.supportsStructure
         val keep = keepUnspecified && existing != null && existing.kind == kind
         val form = when {
             !carriesStructure -> null
@@ -173,7 +173,7 @@ class PlanService(
         val parsedSteps = when {
             !carriesStructure -> StepsResult(emptyList(), 1)
             keep -> StepsResult(existing?.steps.orEmpty(), existing?.blockRepeat ?: 1)
-            else -> parseSteps(input.steps, input.blockRepeat, day)
+            else -> parseSteps(input.steps, input.blockRepeat, day, kind)
         }
         parsedSteps.error?.let { return Parsed(input.date, null, it) }
 
@@ -220,22 +220,29 @@ class PlanService(
 
     private class StepsResult(val steps: List<PlannedStep>, val blockRepeat: Int, val error: String? = null)
 
-    private fun parseSteps(raw: String?, rawRepeat: String?, day: String): StepsResult {
+    private fun parseSteps(raw: String?, rawRepeat: String?, day: String, kind: PlannedKind): StepsResult {
         val text = raw?.trim().orEmpty()
         if (text.isEmpty()) return StepsResult(emptyList(), 1)
         val parts = text.split(';').map { it.trim() }.filter { it.isNotEmpty() }
+        val blockWord = if (kind == PlannedKind.LONG) "blok" else "stap"
+        val blockWordCapital = blockWord.replaceFirstChar { it.uppercase() }
         if (parts.size > PlannedSteps.MAX_STEPS) {
-            return StepsResult(emptyList(), 1, "Per training kun je maximaal ${PlannedSteps.MAX_STEPS} stappen plannen ($day).")
+            return StepsResult(
+                emptyList(), 1,
+                "Per training kun je maximaal ${PlannedSteps.MAX_STEPS} ${blockWord}en plannen ($day).",
+            )
         }
+        val maxMeters = if (kind == PlannedKind.LONG) 50_000.0 else 20_000.0
+        val maxMetersText = if (kind == PlannedKind.LONG) "50 km" else "20 km"
         val steps = mutableListOf<PlannedStep>()
         parts.forEachIndexed { i, part ->
             val n = i + 1
             val f = part.split('|').map { it.trim() }
-            fun fail(what: String) = StepsResult(emptyList(), 1, "Stap $n van $day: $what")
+            fun fail(what: String) = StepsResult(emptyList(), 1, "$blockWordCapital $n van $day: $what")
             val reps = f.getOrNull(0)?.takeIf { it.isNotEmpty() }?.let { it.toIntOrNull() ?: return fail("het aantal herhalingen begrijp ik niet.") } ?: 1
             if (reps !in 1..PlannedSteps.MAX_REPS) return fail("het aantal herhalingen moet tussen 1 en ${PlannedSteps.MAX_REPS} liggen.")
             val meters = f.getOrNull(1)?.replace(',', '.')?.toDoubleOrNull()
-            if (meters == null || meters < 50 || meters > 20_000) return fail("de afstand moet tussen 50 m en 20 km liggen.")
+            if (meters == null || meters < 50 || meters > maxMeters) return fail("de afstand moet tussen 50 m en $maxMetersText liggen.")
             val rawFast = f.getOrNull(2).orEmpty()
             val rawSlow = f.getOrNull(3).orEmpty()
             val fast = PlanTargetPace.parse(rawFast)

@@ -61,11 +61,15 @@ severity ≥4. Never diagnoses, never declares a run safe.
 `DailySnapshotService` via `DailyAdviceSnapshotRepository`. Model/advice changes that affect stored snapshots should
 consider the version fields.
 
-`Plan` (`plan/Plan.kt`): `PlannedKind` (EASY/LONG/TEMPO/INTERVAL/RECOVERY/RACE/OTHER/REST), `PlannedForm`,
-`PlannedStep` (reps × meters, pace bounds, recovery), `PlannedSession`; `PlanMath` (estimate load from the owner's
-own `EstimateRate` per session class, usual build-up), `PlanDescription` (Dutch text), `PlanTargetPace`,
-`PlanStatus` (NO_PLAN/PLANNED/DONE/DIFFERENT/MISSED/REST_DONE/REST_BROKEN/EXTRA; "other training" is not failure),
-`PlanWeekReport`. `PlanCalendar` (`plan/PlanCalendar.kt`) builds the month view incl. advice.
+`Plan` (`plan/Plan.kt`): `PlannedKind` (EASY/LONG/TEMPO/INTERVAL/RECOVERY/RACE/OTHER/REST; `supportsStructure` for
+INTERVAL/TEMPO/LONG, `stepsArePaceTarget` for INTERVAL/TEMPO only), `PlannedForm` (interval, tempo and long-run forms
+such as `LONG_PROGRESSIVE`/`LONG_BLOCKS`), `PlannedStep` (reps × meters, pace bounds, recovery), `PlannedSession`;
+`PlanMath` (estimate load from the owner's own `EstimateRate` per session class, usual build-up), `PlanDescription`
+(Dutch text), `PlanTargetPace`, `PlanStatus` (NO_PLAN/PLANNED/DONE/DIFFERENT/MISSED/REST_DONE/REST_BROKEN/EXTRA;
+"other training" is not failure), `PlanWeekReport`. Long-run steps are descriptive blocks (e.g. easy + marathon-pace
+block + easy): they show in the plan/advice text and `plannedDistanceKm`, never set the whole-session pace band
+(`paceFast`/`paceSlow`) and are never compared rep-by-rep in `TrainingAssessment`. `PlanCalendar`
+(`plan/PlanCalendar.kt`) builds the month view incl. advice.
 
 ## Load and response (`load/`)
 

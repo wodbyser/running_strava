@@ -164,6 +164,66 @@ class PlanControllerTest @Autowired constructor(
     }
 
     @Test
+    fun `a long run stores its form and blocks and shows the progression`() {
+        mvc.perform(
+            post("/plan/save")
+                .param("week", monday.toString())
+                .param("date", monday.toString())
+                .param("kind", "LONG")
+                .param("km", "24")
+                .param("note", "24 km progressieve lange loop")
+                .param("form", "LONG_PROGRESSIVE")
+                .param("steps", "1|6000|||;1|6000|4:45|4:45|;1|6000|4:35|4:35|;1|5000|4:15|4:15|;1|1000|||")
+                .param("blockRepeat", "")
+                .param("paceFast", "")
+                .param("paceSlow", ""),
+        ).andExpect(status().is3xxRedirection)
+            .andExpect(flash().attribute("flashType", "success"))
+
+        val plan = plans.findBetween(monday, monday.plusDays(6)).single()
+        assertEquals(PlannedKind.LONG, plan.kind)
+        assertEquals(PlannedForm.LONG_PROGRESSIVE, plan.form)
+        assertEquals(5, plan.steps.size)
+        assertEquals(6000.0, plan.steps[0].meters, 0.001)
+        assertEquals(285.0, plan.steps[1].paceFast!!, 0.001)
+        assertNull(plan.paceFast)
+        assertNull(plan.paceSlow)
+
+        val html = mvc.perform(get("/plan?week=$monday")).andExpect(status().isOk)
+            .andReturn().response.contentAsString
+        assertTrue(html.contains("24,0 km · progressieve lange duurloop"))
+        assertTrue(html.contains("6 km + 6 km aan 4:45/km + 6 km aan 4:35/km + 5 km aan 4:15/km + 1 km"))
+        assertTrue(html.contains("value=\"LONG_PROGRESSIVE\""))
+        assertTrue(html.contains("value=\"1|6000|||;1|6000|4:45||;1|6000|4:35||;1|5000|4:15||;1|1000|||\""))
+    }
+
+    @Test
+    fun `a long-run block may be longer than twenty kilometres but is still validated as a block`() {
+        mvc.perform(
+            post("/plan/save")
+                .param("week", monday.toString())
+                .param("date", monday.toString(), monday.plusDays(1).toString())
+                .param("kind", "LONG", "LONG")
+                .param("km", "24", "24")
+                .param("note", "", "")
+                .param("form", "LONG_BLOCKS", "LONG_BLOCKS")
+                .param("steps", "1|3000|||;1|18000|4:35|4:35|;1|3000|||", "1|10|||")
+                .param("blockRepeat", "", "")
+                .param("paceFast", "", "")
+                .param("paceSlow", "", ""),
+        ).andExpect(status().is3xxRedirection)
+            .andExpect(flash().attribute("flashType", "error"))
+            .andExpect(
+                flash().attribute(
+                    "flashMessage",
+                    "Blok 1 van 6 jan: de afstand moet tussen 50 m en 50 km liggen.",
+                ),
+            )
+
+        assertTrue(plans.findBetween(monday, monday.plusDays(6)).isEmpty())
+    }
+
+    @Test
     fun `a step with an impossible distance is refused with the step number`() {
         mvc.perform(
             post("/plan/save")

@@ -25,6 +25,15 @@ enum class PlannedKind(val label: String, val sessionClass: SessionClass?) {
 
     val isRest: Boolean get() = this == REST
 
+    /** Whether this kind can carry a structured build-up: steps for interval/tempo, blocks for a long run. */
+    val supportsStructure: Boolean get() = this == TEMPO || this == INTERVAL || this == LONG
+
+    /**
+     * Only interval and tempo steps set the pace target of the whole session. Long-run blocks describe a progression
+     * and must never turn the whole run into a pace verdict against the fastest block.
+     */
+    val stepsArePaceTarget: Boolean get() = this == TEMPO || this == INTERVAL
+
     companion object {
         /** The form posts the enum name; an unknown or blank value means "no plan for this day". */
         fun parse(value: String?): PlannedKind? =
@@ -33,8 +42,8 @@ enum class PlannedKind(val label: String, val sessionClass: SessionClass?) {
 }
 
 /**
- * The shape inside a kind of session: what the owner actually intends to run. Only interval and tempo have one; the
- * other kinds are already unambiguous. The label is what the plan form offers and the pages show.
+ * The shape inside a kind of session: what the owner actually intends to run. Interval, tempo and long runs have one;
+ * the other kinds are already unambiguous. The label is what the plan form offers and the pages show.
  */
 enum class PlannedForm(val kind: PlannedKind, val label: String, val shortLabel: String) {
     INTERVAL_SHORT(PlannedKind.INTERVAL, "Korte intervallen", "korte intervallen"),
@@ -48,6 +57,8 @@ enum class PlannedForm(val kind: PlannedKind, val label: String, val shortLabel:
     TEMPO_BLOCKS(PlannedKind.TEMPO, "Tempoblokken met pauze", "tempoblokken"),
     TEMPO_PROGRESSIVE(PlannedKind.TEMPO, "Progressief tempo", "progressief tempo"),
     TEMPO_RACE(PlannedKind.TEMPO, "Wedstrijdtempo", "wedstrijdtempo"),
+    LONG_PROGRESSIVE(PlannedKind.LONG, "Progressieve lange duurloop", "progressieve lange duurloop"),
+    LONG_BLOCKS(PlannedKind.LONG, "Lange duurloop met blok", "lange duurloop met blok"),
     ;
 
     companion object {
@@ -63,9 +74,10 @@ enum class PlannedForm(val kind: PlannedKind, val label: String, val shortLabel:
 }
 
 /**
- * One line of an interval or tempo session: [reps] repetitions of [meters], each at a pace between [paceFastSecondsPerKm]
- * and [paceSlowSecondsPerKm] (either may be empty), with [recoverySeconds] of recovery after every repetition.
- * "6 × 400 m aan 3:50–3:55/km met 90 s pauze" is one step; a pyramid is several steps of one repetition each.
+ * One line of an interval, tempo or long-run session: [reps] repetitions of [meters], each at a pace between
+ * [paceFastSecondsPerKm] and [paceSlowSecondsPerKm] (either may be empty), with [recoverySeconds] of recovery after
+ * every repetition. "6 × 400 m aan 3:50–3:55/km met 90 s pauze" is one step; a pyramid is several steps of one
+ * repetition each, and a long-run block is one repetition of e.g. 6 km at 4:45/km.
  */
 data class PlannedStep(
     val reps: Int,
@@ -127,9 +139,11 @@ object PlannedSteps {
  * [paceSlowSecondsPerKm] are the band that replaced it (fastest and slowest acceptable pace). An old row with only a
  * single target still works: the band getters fall back to it.
  *
- * [steps] describe the structure of an interval or tempo session, each with its own pace band; [blockRepeat] repeats
- * the whole list ("4 × (400 m + 800 m)"). They are optional and only mean something when the owner filled them in;
- * the training assessment compares them with what the laps show. Nothing here is stored as a prescription.
+ * [steps] describe the structure of an interval, tempo or long-run session, each with its own pace band; [blockRepeat]
+ * repeats the whole list ("4 × (400 m + 800 m)"). For a long run they are descriptive blocks (e.g. 6 km easy + 18 km
+ * at marathon pace + 3 km easy), not repetitions to compare with laps. They are optional and only mean something when
+ * the owner filled them in; the training assessment compares interval and tempo steps with what the laps show.
+ * Nothing here is stored as a prescription.
  */
 data class PlannedSession(
     val id: Long,
@@ -146,14 +160,16 @@ data class PlannedSession(
 ) {
     /**
      * Fastest acceptable pace of the whole session (lowest seconds per km). A plan-level band or an old single target
-     * wins; else it is the fastest bound of the steps.
+     * wins; else, for interval and tempo only, it is the fastest bound of the steps. Long-run blocks are descriptive.
      */
     val paceFast: Double?
-        get() = paceFastSecondsPerKm ?: targetPaceSecondsPerKm ?: steps.mapNotNull { it.paceFast }.minOrNull()
+        get() = paceFastSecondsPerKm ?: targetPaceSecondsPerKm
+            ?: steps.takeIf { kind.stepsArePaceTarget }?.mapNotNull { it.paceFast }?.minOrNull()
 
     /** Slowest acceptable pace of the whole session. */
     val paceSlow: Double?
-        get() = paceSlowSecondsPerKm ?: targetPaceSecondsPerKm ?: steps.mapNotNull { it.paceSlow }.maxOrNull()
+        get() = paceSlowSecondsPerKm ?: targetPaceSecondsPerKm
+            ?: steps.takeIf { kind.stepsArePaceTarget }?.mapNotNull { it.paceSlow }?.maxOrNull()
 
     /** True only for a real band: two different bounds. A single target is compared as a point, as before. */
     val hasPaceBand: Boolean

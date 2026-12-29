@@ -835,7 +835,8 @@ object TrainingAssessment {
     }
 
     /**
-     * The planned repetitions next to the reps the lap analysis found. Null when the owner planned no structure.
+     * The planned repetitions next to the reps the lap analysis found. Null when the owner planned no structure, or
+     * for a long run: its blocks describe a progression and are not repetitions to count against laps.
      */
     private fun repComparison(
         plan: PlannedSession,
@@ -843,6 +844,7 @@ object TrainingAssessment {
         interval: Interval?,
         tempo: Tempo?,
     ): RepComparison? {
+        if (!plan.kind.stepsArePaceTarget) return null
         val planned = plan.plannedReps
         if (planned.isEmpty()) return null
         val recognized = if (sessionType == SessionType.INTERVAL) interval?.reps.orEmpty() else emptyList()

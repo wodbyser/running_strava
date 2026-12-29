@@ -90,6 +90,7 @@ data class WeeklyPlanView(
     val kinds: List<Pair<String, String>>,
     val intervalForms: List<WeeklyPlanFormOption>,
     val tempoForms: List<WeeklyPlanFormOption>,
+    val longForms: List<WeeklyPlanFormOption>,
     val days: List<WeeklyPlanDay>,
     val tiles: List<WeeklyPlanTile>,
     val usualText: String?,
@@ -355,6 +356,7 @@ object PlanPageBuilder {
             kinds = PlannedKind.entries.map { it.name to it.label },
             intervalForms = formOptions(PlannedKind.INTERVAL),
             tempoForms = formOptions(PlannedKind.TEMPO),
+            longForms = formOptions(PlannedKind.LONG),
             days = days,
             tiles = tiles,
             usualText = usual?.let {

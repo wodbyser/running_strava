@@ -69,9 +69,10 @@
         </div>
         <p class="lead">Kies per dag een type training. Laat een veld leeg als je het nog niet weet: de app toetst alleen wat je invult.</p>
         <details class="explain mb-2">
-            <summary>Hoe vul ik een interval of tempo in?</summary>
+            <summary>Hoe vul ik een interval, tempo of lange duurloop in?</summary>
             <div>
                 <p>Bij <strong>interval</strong> en <strong>tempo</strong> bouw je de training uit stappen op: per stap het aantal herhalingen, de afstand, het tempo (snelste en rustigste, in min/km) en de pauze. Kies een sjabloon voor een snelle start, bijvoorbeeld 5 &times; 1 km, een piramide of wisseltempo.</p>
+                <p>Bij een <strong>lange duurloop</strong> vul je de opbouw in blokken in: per blok de afstand in kilometer en het tempo in min/km. Laat het tempo leeg voor een rustig blok. Zo leg je bijvoorbeeld een progressieve loop of een blok op marathontempo vast.</p>
                 <p>Een leeg type maakt de dag leeg. <strong>Rustdag</strong> betekent bewust niet lopen.</p>
             </div>
         </details>
@@ -183,6 +184,11 @@
                                                     th:attr="data-short=${f.shortLabel}"
                                                     th:selected="${d.form == f.name}">Duurtempo</option>
                                         </optgroup>
+                                        <optgroup label="Lange duurloop" data-plan-group="LONG">
+                                            <option th:each="f : ${v.longForms}" th:value="${f.name}" th:text="${f.label}"
+                                                    th:attr="data-short=${f.shortLabel}"
+                                                    th:selected="${d.form == f.name}">Progressieve lange duurloop</option>
+                                        </optgroup>
                                     </select>
                                 </div>
 
@@ -190,28 +196,31 @@
                                     <label th:for="'tpl-' + ${d.iso}">Voorbeeld als start</label>
                                     <select th:id="'tpl-' + ${d.iso}" data-plan-template>
                                         <option value="">&mdash; kies een voorbeeld &mdash;</option>
-                                        <option value="6x400">6 &times; 400 m</option>
-                                        <option value="5x1000">5 &times; 1 km</option>
-                                        <option value="3x2000">3 &times; 2 km</option>
-                                        <option value="pyramid">Piramide 200-400-600-800-600-400-200</option>
-                                        <option value="ladder">Ladder 400-800-1200</option>
-                                        <option value="mixed">400 en 800 afwisselend, 4 keer</option>
-                                        <option value="progressive">Progressief: 3 km, 2 km, 1 km</option>
-                                        <option value="onoff">Wisseltempo: 3 &times; (1 km rustig + 1 km snel)</option>
-                                        <option value="onoff2">Wisseltempo: 4 &times; (2 km rustig + 1 km snel)</option>
+                                        <option value="6x400" data-kind="INTERVAL TEMPO">6 &times; 400 m</option>
+                                        <option value="5x1000" data-kind="INTERVAL TEMPO">5 &times; 1 km</option>
+                                        <option value="3x2000" data-kind="INTERVAL TEMPO">3 &times; 2 km</option>
+                                        <option value="pyramid" data-kind="INTERVAL TEMPO">Piramide 200-400-600-800-600-400-200</option>
+                                        <option value="ladder" data-kind="INTERVAL TEMPO">Ladder 400-800-1200</option>
+                                        <option value="mixed" data-kind="INTERVAL TEMPO">400 en 800 afwisselend, 4 keer</option>
+                                        <option value="progressive" data-kind="INTERVAL TEMPO">Progressief: 3 km, 2 km, 1 km</option>
+                                        <option value="onoff" data-kind="INTERVAL TEMPO">Wisseltempo: 3 &times; (1 km rustig + 1 km snel)</option>
+                                        <option value="onoff2" data-kind="INTERVAL TEMPO">Wisseltempo: 4 &times; (2 km rustig + 1 km snel)</option>
+                                        <option value="longProgressive" data-kind="LONG">Progressief: 6 km rustig, dan 4:45, 4:35 en 4:15/km, uitlopen</option>
+                                        <option value="longBlock" data-kind="LONG">Met blok: 3 km rustig + 18 km op tempo + 3 km rustig</option>
                                     </select>
                                 </div>
                             </div>
 
                             <div class="steps" data-plan-steps>
-                                <p class="field-label">Stappen</p>
+                                <p class="field-label" data-plan-steps-label>Stappen</p>
                                 <div class="steps-list" data-plan-step-list></div>
                                 <button type="button" class="btn btn-secondary btn-sm" data-plan-add-step>+ Stap toevoegen</button>
-                                <p class="field-hint">Herhalingen &times; afstand, tempo en pauze in seconden. Voor wisseltempo maak je twee stappen en vul je hieronder in hoe vaak het blok herhaalt.</p>
+                                <p class="field-hint" data-plan-steps-hint-short>Herhalingen &times; afstand, tempo en pauze in seconden. Voor wisseltempo maak je twee stappen en vul je hieronder in hoe vaak het blok herhaalt.</p>
+                                <p class="field-hint" data-plan-steps-hint-long hidden>Afstand in kilometer en tempo in min/km. Laat het tempo leeg voor een rustig blok. De blokken samen vormen de opbouw van je lange duurloop.</p>
                             </div>
                             <input type="hidden" name="steps" th:value="${d.steps}" data-plan-steps-value>
 
-                            <div class="filter-group day-half">
+                            <div class="filter-group day-half" data-plan-block-wrap>
                                 <label th:for="'blockRepeat-' + ${d.iso}">Herhaal het hele blok (keer)</label>
                                 <input type="number" min="1" max="50" inputmode="numeric"
                                        th:id="'blockRepeat-' + ${d.iso}" name="blockRepeat" th:value="${d.blockRepeat}"
@@ -312,10 +321,10 @@ document.addEventListener('DOMContentLoaded', function () {
     <script>
 document.addEventListener('DOMContentLoaded', function () {
 
-        // Per day: the structure editor for interval and tempo (steps with their own pace band), a one-line summary
-        // that matches the server's wording, and the plain pace fields for every other kind.
+        // Per day: the structure editor for interval, tempo and long runs (steps or blocks with their own pace band),
+        // a one-line summary that matches the server's wording, and the plain pace fields for every other kind.
         (function () {
-            var STRUCTURED = ['INTERVAL', 'TEMPO'];
+            var STRUCTURED = ['INTERVAL', 'TEMPO', 'LONG'];
             var MAX_STEPS = 12;
 
             function clock(seconds) {
@@ -379,7 +388,19 @@ document.addEventListener('DOMContentLoaded', function () {
                 return isNaN(v) ? null : v;
             }
 
-            function stepRowHtml() {
+            function stepRowHtml(long) {
+                if (long) {
+                    return '<div class="step-row step-row--long">' +
+                        '<div class="step-head"><span class="step-no">Blok</span>' +
+                        '<button type="button" class="step-remove" data-plan-remove aria-label="Blok verwijderen">&times;</button></div>' +
+                        '<label class="step-field">Afstand (km)<input type="number" min="0.05" max="50" step="0.01" inputmode="decimal" data-f="km" placeholder="6"></label>' +
+                        '<label class="step-field step-field--pace">Tempo (min/km)<span class="pace-band">' +
+                        '<input type="text" maxlength="6" inputmode="decimal" data-f="fast" placeholder="4:35" aria-label="Snelste tempo in minuten per kilometer">' +
+                        '<span class="unit">&ndash;</span>' +
+                        '<input type="text" maxlength="6" inputmode="decimal" data-f="slow" placeholder="4:45" aria-label="Rustigste tempo in minuten per kilometer">' +
+                        '</span></label>' +
+                        '</div>';
+                }
                 return '<div class="step-row">' +
                     '<div class="step-head"><span class="step-no">Stap</span>' +
                     '<button type="button" class="step-remove" data-plan-remove aria-label="Stap verwijderen">&times;</button></div>' +
@@ -404,7 +425,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 'mixed': { steps: ['1|400|||60', '1|800|||90'], repeat: '4' },
                 'progressive': { steps: ['1|3000|||', '1|2000|||', '1|1000|||'], repeat: '' },
                 'onoff': { steps: ['1|1000|4:35|4:35|', '1|1000|3:55|3:55|'], repeat: '3' },
-                'onoff2': { steps: ['1|2000|4:35|4:35|', '1|1000|3:55|3:55|'], repeat: '4' }
+                'onoff2': { steps: ['1|2000|4:35|4:35|', '1|1000|3:55|3:55|'], repeat: '4' },
+                'longProgressive': { steps: ['1|6000|||', '1|6000|4:45||', '1|6000|4:35||', '1|5000|4:15||', '1|1000|||'], repeat: '' },
+                'longBlock': { steps: ['1|3000|||', '1|18000|4:35||', '1|3000|||'], repeat: '' }
             };
 
             document.querySelectorAll('.day-card').forEach(function (card) {
@@ -424,8 +447,13 @@ document.addEventListener('DOMContentLoaded', function () {
                 var list = card.querySelector('[data-plan-step-list]');
                 var hidden = card.querySelector('[data-plan-steps-value]');
                 var block = card.querySelector('[data-plan-block]');
+                var blockWrap = card.querySelector('[data-plan-block-wrap]');
+                var stepsLabel = card.querySelector('[data-plan-steps-label]');
+                var hintShort = card.querySelector('[data-plan-steps-hint-short]');
+                var hintLong = card.querySelector('[data-plan-steps-hint-long]');
                 var template = card.querySelector('[data-plan-template]');
                 var add = card.querySelector('[data-plan-add-step]');
+                var layoutLong = null;
                 var KIND_CSS = {
                     EASY: 'k-easy', RECOVERY: 'k-easy', LONG: 'k-long', TEMPO: 'k-tempo',
                     INTERVAL: 'k-interval', RACE: 'k-race', REST: 'k-rest'
@@ -435,52 +463,102 @@ document.addEventListener('DOMContentLoaded', function () {
                     return STRUCTURED.indexOf(select.value) >= 0;
                 }
 
-                function readRows() {
+                function isLongKind() {
+                    return select.value === 'LONG';
+                }
+
+                function activeLong() {
+                    return layoutLong === null ? isLongKind() : layoutLong;
+                }
+
+                function metersToKm(raw) {
+                    var value = parseFloat(raw);
+                    if (isNaN(value) || value <= 0) return '';
+                    return String(Math.round(value / 10) / 100);
+                }
+
+                // Canonical "reps|metres|fast|slow|pause" rows, whichever layout the editor is showing.
+                function readSteps(useLong) {
+                    var longLayout = useLong === undefined ? activeLong() : useLong;
                     return Array.prototype.map.call(list.querySelectorAll('.step-row'), function (row) {
-                        var get = function (f) { return row.querySelector('[data-f="' + f + '"]').value.trim(); };
-                        return { reps: get('reps'), meters: get('meters'), fast: get('fast'), slow: get('slow'), rest: get('rest') };
-                    });
+                        var get = function (f) {
+                            var el = row.querySelector('[data-f="' + f + '"]');
+                            return el ? el.value.trim() : '';
+                        };
+                        if (longLayout) {
+                            var km = parseFloat(get('km').replace(',', '.'));
+                            var metres = !isNaN(km) && km > 0 ? String(Math.round(km * 1000)) : '';
+                            return ['1', metres, get('fast'), get('slow'), ''];
+                        }
+                        return [get('reps') || '1', get('meters'), get('fast'), get('slow'), get('rest')];
+                    }).filter(function (r) { return parseFloat(r[1]) > 0; });
                 }
 
                 // The hidden field is what is posted: only rows with a distance count, an empty repetition field means 1.
                 function writeHidden() {
-                    var parts = readRows().filter(function (r) { return r.meters !== ''; }).map(function (r) {
-                        return [r.reps || '1', r.meters, r.fast, r.slow, r.rest].join('|');
-                    });
+                    var parts = readSteps().map(function (r) { return r.join('|'); });
                     hidden.value = structured() ? parts.join(';') : '';
                 }
 
-                function renumber() {
+                function renumber(longLayout) {
+                    var word = longLayout ? 'Blok' : 'Stap';
                     Array.prototype.forEach.call(list.querySelectorAll('.step-row'), function (row, i) {
                         var no = row.querySelector('.step-no');
-                        if (no) no.textContent = 'Stap ' + (i + 1);
+                        if (no) no.textContent = word + ' ' + (i + 1);
                         var remove = row.querySelector('.step-remove');
-                        if (remove) remove.setAttribute('aria-label', 'Stap ' + (i + 1) + ' verwijderen');
+                        if (remove) remove.setAttribute('aria-label', word + ' ' + (i + 1) + ' verwijderen');
                     });
                 }
 
-                function addRow(values) {
+                function addRow(values, longLayout) {
                     if (list.querySelectorAll('.step-row').length >= MAX_STEPS) return;
                     var holder = document.createElement('div');
-                    holder.innerHTML = stepRowHtml();
+                    holder.innerHTML = stepRowHtml(longLayout);
                     var row = holder.firstChild;
                     if (values) {
-                        row.querySelector('[data-f="reps"]').value = values[0];
-                        row.querySelector('[data-f="meters"]').value = values[1];
-                        row.querySelector('[data-f="fast"]').value = values[2];
-                        row.querySelector('[data-f="slow"]').value = values[3];
-                        row.querySelector('[data-f="rest"]').value = values[4];
+                        if (longLayout) {
+                            row.querySelector('[data-f="km"]').value = metersToKm(values[1]);
+                            row.querySelector('[data-f="fast"]').value = values[2] || '';
+                            row.querySelector('[data-f="slow"]').value = values[3] || '';
+                        } else {
+                            row.querySelector('[data-f="reps"]').value = values[0];
+                            row.querySelector('[data-f="meters"]').value = values[1];
+                            row.querySelector('[data-f="fast"]').value = values[2];
+                            row.querySelector('[data-f="slow"]').value = values[3];
+                            row.querySelector('[data-f="rest"]').value = values[4];
+                        }
                     }
                     list.appendChild(row);
-                    renumber();
+                    renumber(longLayout);
                 }
 
-                function loadFromHidden() {
+                function loadFromHidden(longLayout) {
                     list.innerHTML = '';
                     (hidden.value || '').split(';').filter(Boolean).forEach(function (part) {
                         var f = part.split('|');
-                        addRow([f[0] || '', f[1] || '', f[2] || '', f[3] || '', f[4] || '']);
+                        addRow([f[0] || '', f[1] || '', f[2] || '', f[3] || '', f[4] || ''], longLayout);
                     });
+                }
+
+                function updateEditorCopy(longLayout) {
+                    if (stepsLabel) stepsLabel.textContent = longLayout ? 'Blokken' : 'Stappen';
+                    if (add) add.textContent = longLayout ? '+ Blok toevoegen' : '+ Stap toevoegen';
+                    if (hintShort) hintShort.hidden = longLayout;
+                    if (hintLong) hintLong.hidden = !longLayout;
+                }
+
+                // Show only the example templates that fit the chosen kind.
+                function updateTemplates() {
+                    if (!template) return;
+                    Array.prototype.forEach.call(template.options, function (opt) {
+                        if (!opt.value) return;
+                        var kinds = (opt.getAttribute('data-kind') || '').split(' ');
+                        var show = select.value !== '' && kinds.indexOf(select.value) >= 0;
+                        opt.hidden = !show;
+                        opt.disabled = !show;
+                    });
+                    var current = template.options[template.selectedIndex];
+                    if (current && current.disabled) template.value = '';
                 }
 
                 function kmText() {
@@ -512,15 +590,15 @@ document.addEventListener('DOMContentLoaded', function () {
                     return parts.length ? parts.join(' · ') : 'Nog geen afstand of tempo';
                 }
 
-                // Only the steps for interval and tempo; the form label is already in the meta line.
+                // Only the steps/blocks; the form label is already in the meta line.
                 function structureText() {
                     if (select.value === '' || select.value === 'REST' || !structured()) return '';
-                    var steps = readRows().filter(function (r) { return r.meters !== '' && parseFloat(r.meters) > 0; }).map(function (r) {
-                        var reps = parseInt(r.reps, 10) || 1;
-                        var text = (reps > 1 ? reps + ' × ' : '') + meters(parseFloat(r.meters));
-                        var range = paceRange(r.fast, r.slow);
+                    var steps = readSteps().map(function (r) {
+                        var reps = parseInt(r[0], 10) || 1;
+                        var text = (reps > 1 ? reps + ' × ' : '') + meters(parseFloat(r[1]));
+                        var range = paceRange(r[2], r[3]);
                         if (range) text += ' aan ' + range + '/km';
-                        var rest = recoverySeconds(r.rest);
+                        var rest = recoverySeconds(r[4]);
                         if (rest && rest > 0) text += ', pauze ' + duration(rest);
                         return text;
                     });
@@ -548,6 +626,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 function sync(userChange) {
                     var rest = select.value === 'REST';
                     var on = structured();
+                    var longLayout = isLongKind();
                     // Fields are hidden, never disabled: a disabled input is skipped on submit, which would shift every
                     // per-day list the form posts.
                     if (km && rest) km.value = '';
@@ -563,7 +642,23 @@ document.addEventListener('DOMContentLoaded', function () {
                             optGroup.hidden = optGroup.getAttribute('data-plan-group') !== select.value;
                         });
                     }
-                    if (on && list.children.length === 0) addRow(null);
+                    if (on) {
+                        if (layoutLong === null) {
+                            loadFromHidden(longLayout);
+                            layoutLong = longLayout;
+                        } else if (layoutLong !== longLayout) {
+                            // Keep what was typed while switching between interval/tempo and long-run rows.
+                            var steps = readSteps(layoutLong);
+                            list.innerHTML = '';
+                            steps.forEach(function (r) { addRow(r, longLayout); });
+                            layoutLong = longLayout;
+                        }
+                        if (list.children.length === 0) addRow(null, longLayout);
+                        if (blockWrap) blockWrap.hidden = longLayout;
+                        if (longLayout && userChange === true && block) block.value = '';
+                        updateEditorCopy(longLayout);
+                        updateTemplates();
+                    }
                     writeHidden();
                     writeSummary();
                 }
@@ -571,26 +666,26 @@ document.addEventListener('DOMContentLoaded', function () {
                 select.addEventListener('change', function () { sync(true); });
                 card.addEventListener('input', function () { writeHidden(); writeSummary(); });
                 card.addEventListener('change', function () { writeHidden(); writeSummary(); });
-                if (add) add.addEventListener('click', function () { addRow(null); writeHidden(); });
+                if (add) add.addEventListener('click', function () { addRow(null, activeLong()); writeHidden(); });
                 list.addEventListener('click', function (event) {
                     var button = event.target.closest('[data-plan-remove]');
                     if (!button) return;
                     button.closest('.step-row').remove();
-                    renumber();
+                    renumber(activeLong());
                     writeHidden();
                     writeSummary();
                 });
                 if (template) template.addEventListener('change', function () {
                     var t = TEMPLATES[template.value];
                     if (!t) return;
+                    var longLayout = isLongKind();
                     list.innerHTML = '';
-                    t.steps.forEach(function (text) { addRow(text.split('|')); });
+                    t.steps.forEach(function (text) { addRow(text.split('|'), longLayout); });
                     if (block) block.value = t.repeat;
                     template.value = '';
                     writeHidden();
                     writeSummary();
                 });
-                loadFromHidden();
                 sync(false);
 
                 var fields = {
@@ -605,7 +700,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 card.planRestore = function (d) {
                     Object.keys(fields).forEach(function (k) { if (fields[k] && d[k] != null) fields[k].value = d[k]; });
                     hidden.value = d.steps || '';
-                    loadFromHidden();
+                    layoutLong = null;
                     sync(false);
                 };
             });

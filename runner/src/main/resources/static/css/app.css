@@ -2166,6 +2166,9 @@ a.duel-race:hover { color: var(--accent); text-decoration: underline; }
     align-items: end; padding: var(--sp-1) var(--sp-3) var(--sp-3); background: var(--surface);
     border: 1px solid var(--line); border-radius: var(--radius-sm);
 }
+.day-card .step-row--long {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr);
+}
 .step-row .step-head {
     grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2);
     min-height: 28px;
@@ -2279,6 +2282,7 @@ form.is-dirty .plan-dirty { display: inline-flex; }
     .day-fields, .day-pair { grid-template-columns: 1fr; }
     .day-card .day-half { width: 100%; }
     .day-card .step-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .day-card .step-row.step-row--long { grid-template-columns: 1fr; }
     .day-card .step-row .step-field--pace { grid-column: 1 / -1; }
     .day-card .day-head .today-tag { margin-left: 0; }
     .plan-savebar .btn { width: 100%; margin-left: 0; min-width: 0; }

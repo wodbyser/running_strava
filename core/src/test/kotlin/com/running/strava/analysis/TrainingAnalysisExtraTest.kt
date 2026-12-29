@@ -333,6 +333,26 @@ class TrainingAnalysisExtraTest {
     }
 
     @Test
+    fun `a structured long run is described but not judged on block pace or repetitions`() {
+        val plan = PlannedSession(
+            1, date, PlannedKind.LONG, 18.0, null,
+            form = PlannedForm.LONG_PROGRESSIVE,
+            steps = listOf(
+                PlannedStep(1, 6000.0),
+                PlannedStep(1, 6000.0, 345.0),
+                PlannedStep(1, 6000.0, 330.0),
+            ),
+        )
+        val p = assessed(GoldenLaps.longRun, plan).plan!!
+
+        assertEquals(true, p.kindMatches)
+        assertNull(p.targetPaceSecondsPerKm)
+        assertEquals(PlanPaceVerdict.NO_TARGET, p.paceVerdict)
+        assertNull(p.reps)
+        assertEquals("progressieve lange duurloop · 6 km + 6 km aan 5:45/km + 6 km aan 5:30/km", p.plannedStructure)
+    }
+
+    @Test
     fun `the morning after is judged against the norm before the training`() {
         val runDate = LocalDate.of(2026, 9, 1)
         val days = (1L..28L).map { runDate.minusDays(it) }
