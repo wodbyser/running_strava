@@ -10,8 +10,8 @@ panel copies the prompt plus the question (`<vraag>…</vraag>`) as one block fo
 writes the same text. Beantwoorden is the extra, styled as a secondary action.
 
 The panel loads the prompt only when it opens (`GET /ai/prompt?page=…`), so no page gets slower. The context follows
-the page: a training brings that training, the load and recovery around its date, the zones and comparable earlier
-trainings; Belasting brings the load; Herstel the Garmin recovery; the sleep-phase button in the Slaap card has its own focused prompt (`page=sleep`); Prestaties the trend analysis; Patronen the six
+the page: a training brings that training, the load and recovery around its date, the zones, comparable earlier
+trainings and (when entered) the owner's plan for the following 21 days and upcoming race goals; Belasting brings the load; Herstel the Garmin recovery; the sleep-phase button in the Slaap card has its own focused prompt (`page=sleep`); Prestaties the trend analysis; Patronen the six
 patterns; Wedstrijd the forecasts, goals and pacing plan; and Pain and Afwijkingen their own journal. `/ai` stays the
 prompt for the whole history and lives in the profile menu as **AI-analyse**.
 
@@ -203,6 +203,13 @@ date and the following 21 days: kind, distance, structure, pace, note and rest d
 period has plan rows it says how many days have a row and that days without a row are unknown (not filled in), not a
 rest day and not a training. When no plan rows exist the block is omitted completely, so a forgotten plan is never read
 as rest or as a plan.
+
+The prompt for rating a completed training includes the same `<geplande_trainingen>` block, anchored on the activity's
+own date (the training day plus the following 21 days), so the model can judge whether the session fits the days
+after it (recovery before a quality session, long-run spacing, week volume). It also adds `<doelwedstrijden>` with
+the saved race goals on or after that date (distance, name, date, days away, target time). Both blocks are omitted
+when empty, and the rating prompt only refers to plan days or goals when the matching block is present; days without
+a plan row are unknown, not rest.
 
 The old prompt routes (`/today/prompt`, `/week/prompt`, `/next-training/prompt`, `/rate-training/prompt`,
 `/compare/prompt`, `/compare-runs/prompt`) and their `/download` variants still work for old links and bookmarks, but

@@ -807,7 +807,7 @@ class FrontendController(
         val prompt = activityPrompt(activityId)
             ?: return "redirect:/activities"
         model.addAttribute("title", "Training-beoordeling-prompt")
-        model.addAttribute("promptIntro", "Deze prompt bevat de gekozen training met al haar rondes/laps, plus de context van deze trainingspagina (belasting, herstel, zones en vergelijkbare trainingen).")
+        model.addAttribute("promptIntro", "Deze prompt bevat de gekozen training met al haar rondes/laps, plus de context van deze trainingspagina (belasting, herstel, zones en vergelijkbare trainingen) en, indien ingevuld, je eigen planning van de volgende ${AiAnalysisService.PLAN_LOOKAHEAD_DAYS} dagen en je doelwedstrijden.")
         model.addAttribute("prompt", prompt)
         model.addAttribute("backUrl", "/activities")
         model.addAttribute("downloadUrl", "/rate-training/prompt/download?activityId=$activityId")

@@ -187,6 +187,64 @@ class AiPromptTest {
     }
 
     @Test
+    fun `rating prompt includes the upcoming plan anchored on the training date`() {
+        val (probe, runs) = service()
+        val day = com.running.strava.analysis.ActivityTime.localDate(runs.first { it.id == 35L })
+        val plans = MemoryPlans(
+            listOf(
+                PlannedSession(1, day, PlannedKind.INTERVAL, 10.0, null, form = PlannedForm.INTERVAL_MEDIUM,
+                    steps = listOf(PlannedStep(6, 800.0, 235.0, 245.0, 90))),
+                PlannedSession(2, day.plusDays(1), PlannedKind.REST, null, null),
+                PlannedSession(3, day.plusDays(AiAnalysisService.PLAN_LOOKAHEAD_DAYS), PlannedKind.LONG, 22.0, "lange duurloop"),
+                PlannedSession(4, day.plusDays(AiAnalysisService.PLAN_LOOKAHEAD_DAYS + 1), PlannedKind.TEMPO, 12.0, null),
+            ),
+        )
+        val p = service(plans).first.buildActivityRatingPrompt(35)!!
+        val dayText = com.running.analysis.PerfDates.dayLong(day)
+        val endText = com.running.analysis.PerfDates.dayLong(day.plusDays(AiAnalysisService.PLAN_LOOKAHEAD_DAYS))
+        assertTrue(p.contains("<geplande_trainingen>"))
+        assertTrue(p.contains("Periode: $dayText t/m $endText."))
+        assertTrue(p.contains("- $dayText: middellange intervallen · 6 × 800 m aan 3:55–4:05/km, pauze 90 s · 10,0 km"))
+        assertTrue(p.contains("- ${com.running.analysis.PerfDates.dayLong(day.plusDays(1))}: Rustdag"))
+        assertTrue(p.contains("Totaal geplande afstand in deze periode: 32,0 km over 2 trainingsdagen"))
+        assertTrue(p.contains("Het plan is gedeeltelijk ingevuld: 3 van de 22 dagen hebben een regel."))
+        assertFalse(p.contains(com.running.analysis.PerfDates.dayLong(day.plusDays(AiAnalysisService.PLAN_LOOKAHEAD_DAYS + 1))))
+        assertTrue(p.contains("Betrek daarbij de geplande trainingen in <geplande_trainingen>"))
+        assertTrue(p.contains("Verzin geen trainingen of datums die niet in"))
+        assertTrue(p.contains("behandel dagen zonder regel niet als rustdag"))
+
+        // without plan rows the block and the instruction are omitted
+        val none = service(MemoryPlans(emptyList())).first.buildActivityRatingPrompt(35)!!
+        assertFalse(none.contains("<geplande_trainingen>"))
+        assertFalse(none.contains("Betrek daarbij de geplande trainingen"))
+    }
+
+    @Test
+    fun `rating prompt includes race goals on or after the training date`() {
+        val (probe, runs) = service()
+        val day = com.running.strava.analysis.ActivityTime.localDate(runs.first { it.id == 35L })
+        val goals = mock(RaceGoalRepository::class.java)
+        `when`(goals.findAll()).thenReturn(
+            listOf(
+                RaceGoal(1, 21097.5, day.minusDays(1), null, "Voorbije halve"),
+                RaceGoal(2, 10000.0, day, null, "Wedstrijd op de dag zelf"),
+                RaceGoal(3, 42195.0, day.plusDays(80), 10800, "Sofico Marathon Gent"),
+            ),
+        )
+        val p = service(goals = goals).first.buildActivityRatingPrompt(35)!!
+        assertTrue(p.contains("<doelwedstrijden>"))
+        assertTrue(p.contains("- 10 km \"Wedstrijd op de dag zelf\" · ${com.running.analysis.PerfDates.dayLong(day)} (op deze dag)"))
+        assertTrue(p.contains("- Marathon \"Sofico Marathon Gent\" · ${com.running.analysis.PerfDates.dayLong(day.plusDays(80))} (over 80 dagen) · doel 3:00:00"))
+        assertFalse(p.contains("Voorbije halve"))
+        assertTrue(p.contains("Betrek ook de doelwedstrijden in <doelwedstrijden>"))
+        assertFalse(p.contains("<geplande_trainingen>"))
+
+        val none = service(goals = mock(RaceGoalRepository::class.java)).first.buildActivityRatingPrompt(35)!!
+        assertFalse(none.contains("<doelwedstrijden>"))
+        assertFalse(none.contains("Betrek ook de doelwedstrijden"))
+    }
+
+    @Test
     fun `rating prompt uses the same performance coaching principles`() {
         val (s, _) = service()
         val p = s.buildActivityRatingPrompt(35)!!

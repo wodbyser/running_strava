@@ -427,7 +427,8 @@ class AiAnalysisService(
             params.notes?.takeIf { it.isNotBlank() }?.let { appendLine("Extra context/opmerkingen: $it") }
         }
 
-        val planBlock = upcomingPlanBlock(params)
+        val planAnchor = params.trainingDate?.trim()?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: LocalDate.now()
+        val planBlock = upcomingPlanBlock(planAnchor)
         val zonesBlock = physiologyZonesBlock()
         val planInstruction = if (planBlock != null) {
             "\n   Betrek daarbij de geplande trainingen in <geplande_trainingen> hieronder (datum, type, afstand) en de opbouw\n" +
@@ -617,9 +618,26 @@ class AiAnalysisService(
         val activity = activityRepository.findById(activityId) ?: return null
         val laps = activityRepository.findLaps(activityId)
         val context = buildTrainingContext()
+        val local = ActivityTime.local(activity)
+        val day = local.toLocalDate()
+        val planBlock = upcomingPlanBlock(day)
+        val goalsBlock = upcomingGoalsBlock(day)
+        val futureInstruction = buildString {
+            if (planBlock != null) {
+                appendLine("   Betrek daarbij de geplande trainingen in <geplande_trainingen> hieronder (datum, type, afstand):")
+                appendLine("   past deze training in de dagen en de opbouw erna (herstel vóór een volgende kwaliteitssessie,")
+                appendLine("   spreiding van de lange duurloop en het weekvolume)? Verzin geen trainingen of datums die niet in")
+                appendLine("   het plan staan en behandel dagen zonder regel niet als rustdag.")
+            }
+            if (goalsBlock != null) {
+                appendLine("   Betrek ook de doelwedstrijden in <doelwedstrijden> hieronder bij de vraag of deze training")
+                appendLine("   bijdraagt aan het traject richting die wedstrijd.")
+            }
+        }.trimEnd().let { if (it.isEmpty()) "" else "\n$it" }
+        val futureBlocks = listOfNotNull(planBlock, goalsBlock).joinToString("\n").trimEnd()
+            .let { if (it.isEmpty()) "" else "\n$it" }
 
         val detail = buildString {
-            val local = ActivityTime.local(activity)
             appendLine("Gemeten data $TAG_MEASURED:")
             appendLine("Datum: ${Format.date(local.toLocalDate())} (lokale starttijd ${local.toLocalTime().withSecond(0).withNano(0)})")
             appendLine("Naam (door gebruiker): ${activity.name}")
@@ -669,8 +687,8 @@ class AiAnalysisService(
             |   bij tempo en opbouw: bij gelijke reps en gelijk tempo hoort HR eerder te stijgen dan te dalen. Daalt de HR
             |   plotseling (bv. van boven 180 naar 160-170 bpm) zonder dat het tempo zakt, beoordeel de uitvoering dan op
             |   tempo en benoem de HR van die reps als vermoedelijk onjuist in plaats van er conclusies op te baseren.
-            |3. Hoe verhoudt deze training zich tot mijn recente trainingshistoriek (te licht, precies goed, te
-            |   zwaar, past ze binnen de opbouw)?
+            |3. Hoe verhoudt deze training zich tot mijn recente trainingshistoriek en het verdere trainingsplan
+            |   (te licht, precies goed, te zwaar, past ze binnen de opbouw)?$futureInstruction
             |4. Concreet cijfermatig advies: wat had beter gekund (tempo's, aantal/duur reps, hersteltijd)?
             |5. Een score op 10 voor hoe nuttig deze training was voor mijn ontwikkeling, met korte motivatie en
             |   vermelding van wat je niet kon beoordelen (bv. gevoel, weer, vermoeidheid).
@@ -689,18 +707,17 @@ class AiAnalysisService(
             |
             |<trainingshistoriek>
             |$context
-            |</trainingshistoriek>
+            |</trainingshistoriek>$futureBlocks
         """.trimMargin()
     }
 
     /**
-     * The owner's own plan for the days around and after the planned training, so the model can place the session in
-     * the week and the build-up (recovery before the next quality session, long-run spacing). Null when no plan
-     * repository is wired or when no plan rows exist in the window: a forgotten plan must not read as rest days.
+     * The owner's own plan for the days around and after the training, so the model can place the session in the week
+     * and the build-up (recovery before the next quality session, long-run spacing). Null when no plan repository is
+     * wired or when no plan rows exist in the window: a forgotten plan must not read as rest days.
      */
-    private fun upcomingPlanBlock(params: NextTrainingParams): String? {
+    private fun upcomingPlanBlock(anchor: LocalDate): String? {
         val repo = planRepository ?: return null
-        val anchor = params.trainingDate?.trim()?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: LocalDate.now()
         val to = anchor.plusDays(PLAN_LOOKAHEAD_DAYS)
         val plans = repo.findBetween(anchor, to)
         if (plans.isEmpty()) return null
@@ -735,6 +752,29 @@ class AiAnalysisService(
                 )
             }
             appendLine("</geplande_trainingen>")
+        }
+    }
+
+    /**
+     * The owner's saved race goals on or after [anchor] (a training date), so the model can judge whether the training
+     * serves the trajectory toward that race. Null when no goal repository is wired or no goal is on/after the anchor.
+     */
+    private fun upcomingGoalsBlock(anchor: LocalDate): String? {
+        val goals = raceGoalRepository?.findAll().orEmpty()
+            .filter { !it.date.isBefore(anchor) }
+            .sortedBy { it.date }
+        if (goals.isEmpty()) return null
+        return buildString {
+            appendLine("<doelwedstrijden>")
+            appendLine("Doelwedstrijden van de gebruiker op of na deze dag (door de gebruiker ingevoerd in de app; geen meting):")
+            goals.forEach { goal ->
+                val name = goal.name?.takeIf { it.isNotBlank() }?.let { " \"$it\"" }.orEmpty()
+                val target = goal.targetSeconds?.let { " · doel ${Format.duration(it.toDouble())}" }.orEmpty()
+                val days = ChronoUnit.DAYS.between(anchor, goal.date).toInt()
+                val whenText = if (days == 0) "op deze dag" else "over $days dagen"
+                appendLine("- ${goalRaceLabel(goal)}$name · ${PerfDates.dayLong(goal.date)} ($whenText)$target")
+            }
+            appendLine("</doelwedstrijden>")
         }
     }
 
