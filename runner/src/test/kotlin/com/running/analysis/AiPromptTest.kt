@@ -83,6 +83,39 @@ class AiPromptTest {
         assertTrue(p.contains("Er is geen lactaatmeting"))
         assertTrue(p.contains("individueel blessurerisico is niet te bepalen"))
         assertTrue(p.contains("GEEN individuele laps"))
+        assertFalse(p.contains("Zones die de app gebruikt"))
+    }
+
+    @Test
+    fun `general prompt includes the app zones and tells the model not to invent its own`() {
+        val (_, runs) = service()
+        val repo = FakeActivityRepository(runs)
+        val garmin = mock(com.running.garmin.spi.GarminRepository::class.java)
+        val zones = listOf(
+            com.running.garmin.domain.GarminHeartRateZones(
+                "RUNNING", "LT", 50, 170, 120, 140, 155, 170, 183, 190,
+                com.running.garmin.domain.GarminSource("test", null, "test"),
+            ),
+        )
+        `when`(garmin.findHeartRateZones()).thenReturn(zones)
+        val overrides = mock(PhysiologyOverrides::class.java)
+        `when`(overrides.zoneMethod()).thenReturn(com.running.physiology.ZoneMethod.GARMIN)
+        val props = com.running.config.GarminProperties()
+        val clock = java.time.Clock.systemUTC()
+        val perf = PerformanceService(repo, garmin, props, clock, overrides)
+        val physiology = PhysiologyService(repo, garmin, overrides, perf, clock)
+        val ai = AiAnalysisService(
+            repo, PeriodComparisonService(repo), garminRepository = garmin, overrides = overrides,
+            physiologyService = physiology,
+        )
+        val p = ai.buildAiPrompt()
+        assertEquals(1, Regex("Zones die de app gebruikt").findAll(p).count(), "zones block appears once")
+        assertTrue(p.contains("Zones die de app gebruikt (zelfde bron als de fysiologie-pagina):"))
+        assertTrue(p.contains("- Hartslagzones"), p)
+        assertTrue(p.contains("- Tempozones"), p)
+        assertTrue(p.contains("Garmin-zones"))
+        assertTrue(p.contains("Gebruik voor hartslag- en tempo-advies de zones die de app hieronder gebruikt (verzin geen eigen zones)."))
+        assertTrue(p.indexOf("Zones die de app gebruikt") < p.indexOf("<trainingshistoriek>"))
     }
 
     private class MemoryPlans(private val rows: List<PlannedSession>) : PlanRepository {
@@ -357,6 +390,7 @@ class AiPromptRecoveryGuardrailTest {
         val s = AiAnalysisService(repo, PeriodComparisonService(repo), recoveryService())
         val p = s.buildAiPrompt()
         assertTrue(p.contains("Deze data bevat GEEN weer, slaap, HRV, rusthartslag, ziekte, pijn/klachten,"))
+        assertTrue(p.contains("Rusthartslag: niet beschikbaar"))
         assertFalse(p.contains("<herstel"))
         assertEquals(p, AiAnalysisService(repo, PeriodComparisonService(repo)).buildAiPrompt())
     }
@@ -370,6 +404,7 @@ class AiPromptRecoveryGuardrailTest {
         assertTrue(p.contains("Deze data bevat GEEN weer, ziekte, pijn/klachten,"))
         assertTrue(p.contains("niet bepaalbaar uit deze data"))
         assertTrue(p.contains("Garmin-schattingen"))
+        assertFalse(p.contains("Rusthartslag: niet beschikbaar"))
     }
 
     @Test

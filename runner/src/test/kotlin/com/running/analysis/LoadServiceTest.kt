@@ -121,6 +121,46 @@ class LoadServiceTest {
         assertEquals(200, ref.maxHr)
         assertEquals(45, ref.restHr)
         assertTrue(ref.source.contains("handmatig"), ref.source)
+        assertTrue(ref.maxSource.contains("handmatig"), ref.maxSource)
+        assertTrue(ref.restSource.contains("handmatig"), ref.restSource)
+    }
+
+    @Test
+    fun `manual resting HR mixed with Garmin max HR keeps each source with its own value`() {
+        val memory = MemoryPhysiology()
+        val overrides = PhysiologyOverrides(memory)
+        overrides.save(com.running.physiology.PhysiologyParameter.RESTING_HR, 43.0)
+        val (s, _) = service(regular, overrides = overrides)
+        val o = s.overview()
+        val ref = o.reference!!
+        assertEquals(190, ref.maxHr)
+        assertEquals(43, ref.restHr)
+        assertTrue(ref.maxSource.contains("Garmin-instelling (hardlopen)"), ref.maxSource)
+        assertTrue(ref.restSource.contains("handmatig ingesteld (fysiologie-pagina)"), ref.restSource)
+        assertFalse(ref.restSource.contains("Garmin"), ref.restSource)
+        val page = LoadPageBuilder.build(o)
+        val fact = page.hero.facts.first { it.first == "Hartslagreferentie" }.second
+        assertEquals("max 190 bpm — Garmin-instelling (hardlopen); rust 43 bpm — handmatig ingesteld (fysiologie-pagina)", fact)
+        assertFalse(fact.contains("(Garmin-instelling (hardlopen))"), fact)
+        val method = page.coverage.first { it.contains("Hartslagreferentie") }
+        assertTrue(method.contains("max 190 bpm — Garmin-instelling (hardlopen)"), method)
+        assertTrue(method.contains("rust 43 bpm — handmatig ingesteld (fysiologie-pagina)"), method)
+        assertFalse(method.contains("(Garmin-instelling (hardlopen))"), method)
+        assertFalse(method.contains("de huidige instelling"), method)
+    }
+
+    @Test
+    fun `manual max HR mixed with Garmin resting HR keeps each source with its own value`() {
+        val memory = MemoryPhysiology()
+        val overrides = PhysiologyOverrides(memory)
+        overrides.save(com.running.physiology.PhysiologyParameter.MAX_HR, 200.0)
+        val (s, _) = service(regular, overrides = overrides)
+        val ref = s.overview().reference!!
+        assertEquals(200, ref.maxHr)
+        assertEquals(50, ref.restHr)
+        assertTrue(ref.maxSource.contains("handmatig ingesteld (fysiologie-pagina)"), ref.maxSource)
+        assertFalse(ref.maxSource.contains("Garmin"), ref.maxSource)
+        assertTrue(ref.restSource.contains("Garmin-instelling (hardlopen)"), ref.restSource)
     }
 
     @Test

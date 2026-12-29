@@ -62,7 +62,13 @@ data class Coverage(
     val calibration: TrimpCalibration.Fit? = null,
 )
 
-data class ReferenceInfo(val maxHr: Int, val restHr: Int, val source: String)
+data class ReferenceInfo(
+    val maxHr: Int,
+    val restHr: Int,
+    val source: String,
+    val maxSource: String = source,
+    val restSource: String = source,
+)
 
 /** One day of the load chart. `trimp` is null when unknown (before heart rate data), never 0. */
 data class DayPoint(
@@ -223,10 +229,12 @@ class LoadService(
      * [response] after this, and every write that changes activities, streams, laps, Garmin rows, overrides or terrain
      * bumps the revision, so an edit is never served from the old base.
      */
+    private data class ResolvedReference(val hr: HrReference, val info: ReferenceInfo)
+
     private class Base(
         val today: LocalDate,
         val cfg: LoadConfig,
-        val reference: HrReference?,
+        val reference: ReferenceInfo?,
         val sessions: List<LoadSession>,
         val days: List<DayLoad>,
         val weeks: List<WeekLoad>,
@@ -244,22 +252,37 @@ class LoadService(
         val statusByDate: Map<LocalDate, DayStatus> get() = days.associate { it.date to it.status }
     }
 
-    private fun reference(runs: List<Activity>, today: LocalDate, rows: List<GarminHeartRateZones>): HrReference? {
+    private fun reference(runs: List<Activity>, today: LocalDate, rows: List<GarminHeartRateZones>): ResolvedReference? {
         val row = HrZones.garminSetting(rows)
         // One policy, shared with every Prestaties page: a manual value wins, then Garmin's setting, then the estimate.
         val choice = HrZones.resolveMaxHr(runs, row?.maxHr, ZonedDateTime.now(clock), overrides?.maxHr()) ?: return null
         val manualRest = overrides?.restingHr()
-        val garminRest = row?.restingHr
-            ?: LoadStats.median(garminRepository.findRestingHr(today.minusDays(28), today).mapNotNull { it.restingHr?.toDouble() })?.toInt()
+        val rowRest = row?.restingHr
+        val medianRest = if (rowRest == null) {
+            LoadStats.median(garminRepository.findRestingHr(today.minusDays(28), today).mapNotNull { it.restingHr?.toDouble() })?.toInt()
+        } else {
+            null
+        }
+        val garminRest = rowRest ?: medianRest
         val rest = manualRest ?: garminRest
         if (rest == null || choice.maxHr <= rest) return null
-        val source = when (choice.source) {
+        val sport = if (row?.sport.equals("RUNNING", true)) "hardlopen" else "standaard"
+        val maxSource = when (choice.source) {
             MaxHrSource.MANUAL_SETTING -> "handmatig ingesteld (fysiologie-pagina)"
-            MaxHrSource.GARMIN_SETTING -> "Garmin-instelling (${if (row?.sport.equals("RUNNING", true)) "hardlopen" else "standaard"})"
-            MaxHrSource.APP_ESTIMATE -> "app-schatting (max-HR uit je runs, rusthartslag " +
-                (if (manualRest != null) "handmatig" else if (garminRest != null) "uit Garmin" else "handmatig") + ")"
+            MaxHrSource.GARMIN_SETTING -> "Garmin-instelling ($sport)"
+            MaxHrSource.APP_ESTIMATE -> "app-schatting (max-HR uit je runs)"
         }
-        return HrReference(choice.maxHr, rest, source)
+        val restSource = when {
+            manualRest != null -> "handmatig ingesteld (fysiologie-pagina)"
+            rowRest != null -> "Garmin-instelling ($sport)"
+            medianRest != null -> "mediaan van je Garmin-rusthartslag (laatste 28 dagen)"
+            else -> "Garmin-rusthartslag"
+        }
+        val source = "max: $maxSource; rust: $restSource"
+        return ResolvedReference(
+            HrReference(choice.maxHr, rest, source),
+            ReferenceInfo(choice.maxHr, rest, source, maxSource, restSource),
+        )
     }
 
     private fun heavy(a: Activity, ref: HrReference, set: HrZoneSet?, cfg: LoadConfig): Heavy {
@@ -319,7 +342,7 @@ class LoadService(
         val ref = reference(runs, today, zoneRows)
         val laps = activityRepository.findLapsForActivities(runs.map { it.id })
         val maxChoice = HrZones.resolveMaxHr(runs, zoneRows, ZonedDateTime.now(clock), overrides?.maxHr())
-        val set = overrides?.hrZoneSet(zoneRows, maxChoice, ref?.restHr)
+        val set = overrides?.hrZoneSet(zoneRows, maxChoice, ref?.hr?.restHr)
             ?: HrZoneSet.garmin(zoneRows)
             ?: maxChoice?.maxHr?.let { HrZoneSet.app(it) }
 
@@ -328,7 +351,7 @@ class LoadService(
             val date = ActivityTime.localDate(a)
             val recent = runDates.filter { it.first.isBefore(date) && !it.first.isBefore(date.minusDays(90)) }.map { it.second }
             val median = if (recent.size >= 5) LoadStats.median(recent) else null
-            val h = heavy(a, ref, set, cfg)
+            val h = heavy(a, ref.hr, set, cfg)
             LoadSession(
                 id = a.id, date = date, name = a.name, sport = a.sportType ?: a.type, isRun = a.isRun(),
                 cls = sessionClass(a, laps[a.id].orEmpty(), median), movingSeconds = a.movingTime,
@@ -381,7 +404,7 @@ class LoadService(
                 if (g.typeKey?.lowercase() != "running") return@mapNotNull null
                 val load = g.activityTrainingLoad ?: return@mapNotNull null
                 val run = runById[m.stravaActivityId] ?: return@mapNotNull null
-                val minutes = heavy(run, r, set, cfg).intensity ?: return@mapNotNull null
+                val minutes = heavy(run, r.hr, set, cfg).intensity ?: return@mapNotNull null
                 TrimpCalibration.Sample(minutes, load)
             }
             TrimpCalibration.fit(samples, cfg.trimpB)
@@ -396,7 +419,7 @@ class LoadService(
             LoadAlgorithm.VERSION, sessions.size, coverage.fromStream, coverage.fromAverage, coverage.withoutHr, days.size, weeks.size,
             perfPoints.size, cache.size, (System.nanoTime() - started) / 1_000_000,
         )
-        val result = Base(today, cfg, ref, sessions, days, weeks, firstKnown, series, sleepDays, perfPoints, longRunEf, perfStratum, coverage, otherActivityDays)
+        val result = Base(today, cfg, ref?.info, sessions, days, weeks, firstKnown, series, sleepDays, perfPoints, longRunEf, perfStratum, coverage, otherActivityDays)
         if (key != null) baseCache[key] = result
         return result
     }
@@ -529,7 +552,7 @@ class LoadService(
         log.info("Load overview {}: days={} weeks={} signalsActive={} ms={}", LoadAlgorithm.VERSION, points.size, weekRows.size, signals?.set?.active, (System.nanoTime() - started) / 1_000_000)
         val dataCoverage = DailyLoad.coverage(b.days, today.minusDays(w.chronicDays.toLong()), today.minusDays(1))
         return LoadOverview(
-            LoadAlgorithm.VERSION, today, w, b.reference?.let { ReferenceInfo(it.maxHr, it.restHr, it.source) }, b.coverage, dataCoverage, points,
+            LoadAlgorithm.VERSION, today, w, b.reference, b.coverage, dataCoverage, points,
             acute, chronic, diff, acuteBand, byDate[today], weekRows, lastMon, monotonyBand, timeline, signals, readiness, model, forecasts,
             properties.recovery.sleepTargetMinutes, components,
         )

@@ -79,8 +79,8 @@ object LoadGlossary {
         ),
         Term(
             "referentie", "Hartslagreferentie",
-            "De vaste maximum- en rusthartslag waarmee elke training wordt omgerekend. De app gebruikt de huidige instelling van je Garmin voor al je runs. " +
-                "Zo blijven oude trainingen vergelijkbaar, ook als je instelling verandert. Hoe de Garmin die waarden bepaalt is niet bekend.",
+            "De vaste maximum- en rusthartslag waarmee elke training wordt omgerekend. Per waarde kiest de app één bron: een handmatige waarde op de fysiologie-pagina wint van een Garmin-instelling, en die wint van een schatting of mediaan uit je gegevens. " +
+                "De app gebruikt de huidige referentie voor al je runs, zodat oude trainingen vergelijkbaar blijven, ook als je instelling verandert. Hoe de Garmin die waarden bepaalt is niet bekend.",
             P,
         ),
         Term(

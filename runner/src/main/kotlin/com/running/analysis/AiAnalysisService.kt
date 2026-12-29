@@ -257,7 +257,7 @@ class AiAnalysisService(
 
     // ---------------------------------------------------------------- training context
 
-    fun buildTrainingContext(): String {
+    fun buildTrainingContext(includeRestingHr: Boolean = true): String {
         val activities = runs()
         val garminOnly = caps?.garminOnly() == true
         if (activities.isEmpty()) return if (garminOnly) NO_DATA_GARMIN else NO_DATA
@@ -323,7 +323,7 @@ class AiAnalysisService(
             appendLine("## 4. App-schattingen $TAG_ESTIMATE")
             appendLine()
             appendLine(maxHrLine(activities))
-            appendLine("Rusthartslag: niet beschikbaar (niet gemeten in deze data).")
+            if (includeRestingHr) appendLine("Rusthartslag: niet beschikbaar (niet gemeten in deze data).")
         }
     }
 
@@ -356,9 +356,15 @@ class AiAnalysisService(
     }
 
     fun buildAiPrompt(includeRecovery: Boolean = false): String {
-        val context = buildTrainingContext()
-        if (context == NO_DATA || context == NO_DATA_GARMIN) return context
         val recovery = recoveryBlock(includeRecovery)
+        val context = buildTrainingContext(includeRestingHr = recovery == null)
+        if (context == NO_DATA || context == NO_DATA_GARMIN) return context
+        val zonesBlock = physiologyZonesBlock()
+        val zonesInstruction = if (zonesBlock != null) {
+            "Gebruik voor hartslag- en tempo-advies de zones die de app hieronder gebruikt (verzin geen eigen zones).\n"
+        } else {
+            ""
+        }
 
         return """
             |Je bent een ervaren hardloopcoach. Analyseer onderstaande trainingshistoriek en geef concreet advies.
@@ -375,10 +381,10 @@ class AiAnalysisService(
             |   sprongen in weekvolume). Een individueel blessurerisico is niet te bepalen uit deze data.
             |
             |Geef je antwoord in het Nederlands, met concrete cijfers en per punt een duidelijk actieplan.
-            |
+            |$zonesInstruction
             |${definitionsBlock(withLaps = false, withEf = false)}
             |${guardrailsBlock(withLaps = false, withRecovery = recovery != null)}
-            |<trainingshistoriek>
+            |${zonesBlock?.let { "Zones die de app gebruikt (zelfde bron als de fysiologie-pagina):\n$it\n" } ?: ""}<trainingshistoriek>
             |$context
             |</trainingshistoriek>${recovery?.let { "\n$it" } ?: ""}
         """.trimMargin()

@@ -185,7 +185,9 @@ is judged on pace and structure with the HR flagged as unreliable. The rating pr
 
 The next-training prompt includes the app's resolved HR and pace zones (the same block and provenance as the
 physiology page) and tells the model to base its recommended HR ranges on them; whether max HR is a Garmin/manual
-setting or an app estimate is read from the max-HR line instead of being assumed. The period-comparison prompt prints
+setting or an app estimate is read from the max-HR line instead of being assumed. The general `/ai` prompt includes
+the same resolved HR/pace zones block, and adding the recovery toggle removes the "Rusthartslag: niet beschikbaar"
+line. The period-comparison prompt prints
 the explicit dates of both periods. The legacy `/rate-training/prompt` routes use the same full training-page context
 as the Vraag AI panel (load, recovery, zones and comparable runs), not only the base rating prompt.
 

@@ -520,7 +520,7 @@ object DashboardPageBuilder {
     private fun title(day: WeeklyPlanDay): String {
         val parts = mutableListOf(PerfDates.dayLong(day.date))
         val plan = day.plan
-        if (plan != null) parts += "plan: " + planText(plan, " (") + if (plan.plannedDistanceKm != null) ")" else ""
+        if (plan != null) parts += "plan: " + planText(plan, " (")
         if (day.done.isNotEmpty()) parts += "gedaan: " + day.done.joinToString(", ") { it.name }
         val kind = day.kind
         if (kind != null) parts += "advies: " + kind.label

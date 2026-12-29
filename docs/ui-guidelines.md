@@ -303,7 +303,7 @@ The owner also reads the pages on a phone, so these rules are as binding as the 
 
 - **Tap targets**: 44px for buttons, `.back-link`, `.check`, `.flash-close`, `.row-action`, `.toc a` and the summaries of
   `details.explain`/`details.more`/`details.race-row`. Two cases stay at 36px, because a taller box would pull a block of
-  text apart: links in a table cell, and links inside `.note-xs`/`.page-meta`.
+  text apart: links in a table cell, and inline links inside `.note`/`.note-xs`/`.page-meta`.
 - **Meta text is never 11px on a phone**: `--fs-2xs` is 12px there (badges, `th`, stacked-table labels).
 - **Tiles** sit in a 2 × 2 grid; blocks stack in the same order as on desktop.
 - **Secondary facts** (`.facts`) sit in two columns, because the values are short; `.facts-sm` keeps its own layout.

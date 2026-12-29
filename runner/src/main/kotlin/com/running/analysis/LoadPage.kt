@@ -117,10 +117,13 @@ object LoadPageBuilder {
         Stance.UNKNOWN -> "tone-none"
     }
 
+    private fun referenceText(r: ReferenceInfo) =
+        "max ${r.maxHr} bpm — ${r.maxSource}; rust ${r.restHr} bpm — ${r.restSource}"
+
     fun hero(o: LoadOverview, pain: List<PainEntry> = emptyList()): LoadHero {
         val w = o.windows
         val facts = mutableListOf<Pair<String, String>>()
-        o.reference?.let { facts += "Hartslagreferentie" to "max ${it.maxHr} bpm, rust ${it.restHr} bpm (${it.source})" }
+        o.reference?.let { facts += "Hartslagreferentie" to referenceText(it) }
         o.readiness?.let { facts += "Herstel gemeten op" to PerfDates.dayLong(it.date) }
         val dc = o.dataCoverage
         if (dc.unknownDays > 0) {
@@ -337,7 +340,7 @@ object LoadPageBuilder {
             (if (c.otherSportsIncluded) " (die tellen mee voor de belasting als ze hartslag hebben, apart getoond)." else " (tellen niet mee).")
         out += "Belasting uit de hartslagstroom: ${c.fromStream}. Geschat uit de gemiddelde hartslag: ${c.fromAverage} (onderschat intervallen). Zonder hartslag, dus zonder belasting: ${c.withoutHr}."
         c.firstHrDate?.let { out += "Belasting is er vanaf ${PerfDates.day(it)}. Eerdere weken hebben geen hartslag en tellen niet mee (grijs in de grafieken)." }
-        o.reference?.let { out += "Hartslagreferentie: max ${it.maxHr} bpm en rust ${it.restHr} bpm (${it.source}), de huidige instelling toegepast op alle runs." }
+        o.reference?.let { out += "Hartslagreferentie: ${referenceText(it)}, de huidige referentie toegepast op alle runs." }
         val x = c.crossCheck
         out += if (x.spearman != null) "Garmin-belasting (Garmin-schatting, formule onbekend): rangcorrelatie ${f(x.spearman, 2)} met de app-belasting over ${x.n} gekoppelde runs. Dit is een overeenkomstcheck, geen bewijs dat een van beide klopt."
         else "Garmin-belasting kon niet vergeleken worden (${x.n} gekoppelde runs, minstens 8 nodig)."
