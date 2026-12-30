@@ -9,6 +9,7 @@ import com.running.plan.PlannedSession
 import com.running.strava.analysis.performance.TerrainClass
 import com.running.strava.analysis.terrain.TerrainClassifier
 import com.running.strava.domain.Activity
+import com.running.strava.domain.ActivityStream
 import com.running.strava.domain.Lap
 import com.running.strava.domain.LapClassifier
 import com.running.strava.domain.LapKind
@@ -356,8 +357,9 @@ object TrainingAssessment {
         garminMaxHr: Int? = null,
         extra: ExtraContext = ExtraContext(),
         manualMaxHr: Int? = null,
+        stream: ActivityStream? = null,
     ): Result {
-        val elevationPerKm = TerrainClass.elevationPerKm(activity)
+        val elevationPerKm = TerrainClass.elevationPerKm(activity, stream)
         val baseline = PersonalBaseline.from(allRuns.filter { it.isRun() }, garminMaxHr, activity.startDate, manualMaxHr)
         val sessionType = if (laps.size > 1 || activity.workoutType == 1) {
             SessionClassifier.classify(laps, activity.workoutType, elevationPerKm, activity, baseline)
@@ -396,7 +398,7 @@ object TrainingAssessment {
         } else {
             null
         }
-        val race = if (sessionType == SessionType.RACE) race(laps, activity) else null
+        val race = if (sessionType == SessionType.RACE) race(laps, activity, elevationPerKm) else null
 
         val refEf = EfficiencyComparison.referenceFor(
             activityId = activity.id,
@@ -634,8 +636,8 @@ object TrainingAssessment {
 
     // ---------------------------------------------------------------- race
 
-    private fun race(laps: List<Lap>, activity: Activity): Race? {
-        val kinds = if (laps.size > 1) LapClassifier.classify(laps, activity.workoutType, TerrainClass.elevationPerKm(activity)) else emptyList()
+    private fun race(laps: List<Lap>, activity: Activity, elevationPerKm: Double): Race? {
+        val kinds = if (laps.size > 1) LapClassifier.classify(laps, activity.workoutType, elevationPerKm) else emptyList()
         val valid = laps.indices.filter { kinds.getOrNull(it) != LapKind.NOISE }.map { laps[it] }
         if (valid.size < 2) return null
         val h = halves(valid)

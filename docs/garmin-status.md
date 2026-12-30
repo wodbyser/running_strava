@@ -9,7 +9,7 @@ is the current summary. The designs, gate evidence and the 81-item backlog are f
 |---|---|---|---|
 | Sync and storage (Phase 1) | `/garmin` | – | Personal API key, 24 h bearer token, daily summaries and the Body Battery series. Gates 0-3 approved |
 | Recovery (Phase 2) | `/recovery`, `/recovery/data` | `recovery-v3` | HRV, resting HR, sleep, sleep debt, Body Battery, stress; one conclusion, bands first, components shown, no score |
-| Performance (Phase 3) | `/performance`, `/performance/run/{id}` | `performance-v2` | Efficiency, drift, decoupling, critical speed, zones, durability (baseline minute 20-30 when reliable), intervals, HRR over the last 30 s, comparable runs |
+| Performance (Phase 3) | `/performance`, `/performance/run/{id}` | `performance-v3` | Efficiency, drift, decoupling, critical speed, zones, durability (baseline minute 20-30 when reliable), intervals, HRR over the last 30 s, comparable runs |
 | Training load (Phase 4) | `/load`, `/load/response`, `/load/data` | `load-v3` | TRIMP load, acute/chronic without overlap, monotony/strain, recovery-adjusted load, session readiness, component split (cardiovascular, mechanical estimate, intensity, duration); missing days are unknown, not rest |
 | Race (Phase 5) | `/race`, `/race/prep`, `/race/history`, `/race/data` | `race-v4` | Riegel + critical speed, range, goals, pacing, readiness, frozen prediction log; `/race/prep` follows one goal race with the evolution of its prediction (frozen or walk-forward, a direction only above the noise limit) |
 | Pain journal (backlog #64) | `/pain` | – | Descriptive only, no diagnosis; shown next to the load and recovery of the 7 days before |

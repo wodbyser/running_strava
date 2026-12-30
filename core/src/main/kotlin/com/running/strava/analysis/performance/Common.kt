@@ -8,8 +8,8 @@ import kotlin.math.pow
 import kotlin.math.sqrt
 
 object PerformanceAlgorithm {
-    /** v2: durability baseline minute 20-30 when reliable; HRR uses the last 30 s instead of the last 15 s. */
-    const val VERSION = "performance-v2"
+    /** v3: terrain class uses verified, noise-filtered elevation gain when the altitude stream is noisy. */
+    const val VERSION = "performance-v3"
 }
 
 /** All thresholds are PROPOSALS (design section 2.4), UNVERIFIED, and configurable via `garmin.performance.*`. */

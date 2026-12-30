@@ -67,7 +67,7 @@ class PerformanceServiceTest {
         assertEquals(6, t.nB)
         assertEquals(EfVerdict.Status.STABLE, t.status)
         assertEquals(0, r.efTrends.single { it.stratum == Stratum.ZONE_1_2 && it.windowDays == 28 }.nB)
-        assertEquals("performance-v2", r.algorithmVersion)
+        assertEquals("performance-v3", r.algorithmVersion)
     }
 
     @Test
@@ -381,7 +381,7 @@ class PerformanceServiceTest {
             logger.level = old
         }
         val text = appender.list.joinToString("\n") { it.formattedMessage }
-        assertTrue(text.contains("Performance computed performance-v2"))
+        assertTrue(text.contains("Performance computed performance-v3"))
         listOf("51.2345", "4.9876", "run 1", "150").forEach { assertFalse(text.contains(it) && it != "150", it) }
     }
 }

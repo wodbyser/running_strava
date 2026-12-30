@@ -14,8 +14,9 @@ format. When changing a formula or threshold, change the owning `core` object (a
 | `DailyAdvisor.VERSION` | `daily-advisor-v1` | `coach/DailyAdvice.kt` | Stored in every daily snapshot |
 | `RaceAlgorithm.VERSION` | `race-v4` | `race/Race.kt` | Race prediction, anchors, ranges |
 | `TerrainPacing.VERSION` | `terrain-pacing-v1` | `race/TerrainPacing.kt` | Elevation-based pace plan |
-| `PerformanceAlgorithm.VERSION` | `performance-v2` | `strava/analysis/performance/Common.kt` | Per-run performance metrics/comparisons |
+| `PerformanceAlgorithm.VERSION` | `performance-v3` | `strava/analysis/performance/Common.kt` | Per-run performance metrics/comparisons |
 | `ElevationGate`/elevation | `elevation-v2` | `strava/analysis/performance/ElevationQuality.kt` | Elevation quality gate |
+| `ElevationGain` | `elevation-gain-v1` | `strava/analysis/performance/ElevationQuality.kt` | Verified elevation gain for terrain class |
 | `OsmTerrain` | `osm-v1` | `strava/analysis/terrain/OsmTerrain.kt` | OSM surface check/cache |
 | `PatternAlgorithm.VERSION` | `patterns-v1` | `patterns/Patterns.kt` | Automatic patterns |
 | `DeviationAlgorithm.VERSION` | `deviation-v1` | `explain/Deviations.kt` | Run deviation detection |
@@ -154,7 +155,7 @@ block + easy): they show in the plan/advice text and `plannedDistanceKm`, never 
 
 ## Performance (`strava/analysis/performance/`)
 
-- `Common.kt`: `PerformanceAlgorithm.VERSION=performance-v2`; `PerformanceConfig` defaults (warm-up 10 min,
+- `Common.kt`: `PerformanceAlgorithm.VERSION=performance-v3`; `PerformanceConfig` defaults (warm-up 10 min,
   min steady 30 min, speed CV ≤0.10, elevation ≤15 m/km, HR coverage 0.90, min runs trend/drift 5, durability
   ≥75 min, min interval sessions 3, min HRR 10, min power runs 5 / coverage 0.70, consistency 8 weeks, max temp
   gap 8 °C, `durabilityLateBaseline=true` for minute 20–30). `Stats`, `DifferenceTrend`.
@@ -164,16 +165,24 @@ block + easy): they show in the plan/advice text and `plannedDistanceKm`, never 
 - `RunComparison.kt`: pairwise run comparison (steady metrics, intervals, intervals overview; `RunCurves`).
 - `EfIndex.kt`: efficiency factor per run and trends/strata; `EfVerdict` in `Models.kt`
   (`THRESHOLD_PCT=3.0`, min 5 easy runs / 3 interval sessions).
-- `SteadyAndDrift.kt`: `GradeAdjusted` (GAP), `TerrainClass` (flat/rolling/hilly by height profile), `SteadyRun`
-  (steady-window detection + failure reasons), `DriftAnalysis` (decoupling).
+- `SteadyAndDrift.kt`: `GradeAdjusted` (GAP), `TerrainClass` (flat below 5, rolling 5–15, hilly above 15 m/km,
+  from `ElevationGain.verify` when a stream is passed), `SteadyRun` (steady-window detection + failure reasons),
+  `DriftAnalysis` (decoupling).
 - `Durability.kt`: `DurabilityProfile`, `LongRun`.
-- `Intervals.kt`: `HeartRateRecovery` (60 s drop, last 30 s average since performance-v2), `IntervalPerformance`
+- `Intervals.kt`: `HeartRateRecovery` (60 s drop, last 30 s average since performance-v3), `IntervalPerformance`
   (rep speed/HR vs comparable).
 - `Power.kt`: `PowerEfficiency` (running power, Strava), `CriticalSpeed` (CS fit).
 - `RepComparison.kt`: rep-to-rep comparison.
 - `Zones.kt`: `HrZoneSet`, `ZoneSource`, `ZoneRun`, `PeriodZones`, `SessionMix`, `ZoneDistribution`.
 - `ElevationQuality.kt` (`elevation-v2`): `ElevationGate` assesses altitude stream quality (HIGH/MEDIUM/LOW/UNKNOWN),
   reasons and manual ignore; terrain pacing and hilly comparisons depend on it.
+- `ElevationGain` (`elevation-gain-v1`): verified elevation gain for terrain class and comparability. Keeps Strava's
+  `total_elevation_gain` unless `ElevationGate` flags recording noise (`NOISE_REASONS`: altitude_spike,
+  altitude_jump, altitude_oscillation, noisy_elevation, smoothing_sensitive); then uses the lower of the summary and
+  the stream ascent after a 10 s moving average + 5 m hysteresis filter (`NOISE_GAIN_STEP_M`). Without an altitude
+  stream or with too few samples the summary stands. Performance (`PerformanceAlgorithm.VERSION=performance-v3`),
+  `TrainingAssessment`, `/activity` and `/rate-training` pass the stream so watch jitter cannot make a flat run
+  "glooiend" or drop it from comparable runs.
 - `TerrainComparison.kt`: terrain-aware metric comparisons.
 - `Behind these`: `IntervalAnalysis.kt` (rep detection), `LapClassifier.kt` (`strava/domain`), `WorkoutStructure.kt`
   (blocks/steps from laps), `TrainingAssessment.kt` (per-run judgement: thresholds documented inline:

@@ -394,9 +394,11 @@ class FrontendController(
         model.addAttribute("technicalityOptions", TerrainPageBuilder.TECHNICALITY_OPTIONS)
 
         val laps = activityRepository.findLaps(a.id)
-        model.addAttribute("laps", buildLapRows(laps, a))
+        val stream = activityRepository.findStreams(a.id)
+        val elevationPerKm = TerrainClass.elevationPerKm(a, stream)
+        model.addAttribute("laps", buildLapRows(laps, a, elevationPerKm))
         model.addAttribute("hasLaps", laps.size > 1)
-        model.addAttribute("sessionType", if (laps.size > 1 || a.workoutType == 1) sessionLabel(SessionClassifier.classify(laps, a.workoutType, TerrainClass.elevationPerKm(a), a, PersonalBaselines.of(activityRepository, garminRepository, physiologyOverrides))) else null)
+        model.addAttribute("sessionType", if (laps.size > 1 || a.workoutType == 1) sessionLabel(SessionClassifier.classify(laps, a.workoutType, elevationPerKm, a, PersonalBaselines.of(activityRepository, garminRepository, physiologyOverrides))) else null)
 
         return "activity"
     }
@@ -444,8 +446,8 @@ class FrontendController(
         val type: String,
     )
 
-    private fun buildLapRows(laps: List<Lap>, activity: Activity): List<LapRow> {
-        val labels = lapLabels(laps, activity)
+    private fun buildLapRows(laps: List<Lap>, activity: Activity, elevationPerKm: Double = TerrainClass.elevationPerKm(activity)): List<LapRow> {
+        val labels = lapLabels(laps, activity, elevationPerKm)
         return laps.mapIndexed { i, lap ->
             LapRow(
                 index = i + 1,
@@ -461,9 +463,9 @@ class FrontendController(
     }
 
     /** Automatic (heuristic) role per lap; "-" when there is only one lap. */
-    private fun lapLabels(laps: List<Lap>, activity: Activity): List<String> {
+    private fun lapLabels(laps: List<Lap>, activity: Activity, elevationPerKm: Double = TerrainClass.elevationPerKm(activity)): List<String> {
         if (laps.size < 2) return laps.map { "-" }
-        val kinds = LapClassifier.classify(laps, activity.workoutType, TerrainClass.elevationPerKm(activity), PersonalBaselines.of(activityRepository, garminRepository, physiologyOverrides))
+        val kinds = LapClassifier.classify(laps, activity.workoutType, elevationPerKm, PersonalBaselines.of(activityRepository, garminRepository, physiologyOverrides))
         val race = activity.workoutType == 1
         return kinds.map { kind ->
             when {

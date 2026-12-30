@@ -167,7 +167,8 @@ object PerformanceGlossary {
         ),
         Term(
             "terrein", "Terreinklasse",
-            "Op basis van de hoogtemeters per km volgens Strava: vlak (minder dan 5 m/km), glooiend (5 tot 15 m/km) of heuvelachtig (meer dan 15 m/km).",
+            "Op basis van de hoogtemeters per km: vlak (minder dan 5 m/km), glooiend (5 tot 15 m/km) of heuvelachtig (meer dan 15 m/km). " +
+                "Bij ruizige hoogtedata gebruikt de app de opgeschoonde meting uit de hoogtestroom in plaats van het ruwe Strava-getal.",
         ),
         Term(
             "ondergrond", "Ondergrond",

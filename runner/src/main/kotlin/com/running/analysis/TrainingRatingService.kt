@@ -70,7 +70,8 @@ class TrainingRatingService(
         val lapsById = activityRepository.findLapsForActivities(contextRuns.map { it.id })
         val context = contextRuns.map { TrainingAssessment.ContextRun(it, lapsById[it.id].orEmpty()) }
         val extra = if (deep) extra(activity, allRuns) else TrainingAssessment.ExtraContext()
-        return Rated(activity, TrainingAssessment.assess(activity, laps, allRuns, context, maxHr, extra))
+        val stream = activityRepository.findStreams(activity.id)
+        return Rated(activity, TrainingAssessment.assess(activity, laps, allRuns, context, maxHr, extra, stream = stream))
     }
 
     private fun extra(activity: Activity, allRuns: List<Activity>): TrainingAssessment.ExtraContext {

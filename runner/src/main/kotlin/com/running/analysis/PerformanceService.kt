@@ -294,12 +294,14 @@ class PerformanceService(
         // A race is run flat out from the first to the last metre: no warm-up or cool-down to skip.
         val cfg = if (a.workoutType == 1) config.copy(warmupMinutes = 0) else config
         val stream = activityRepository.findStreams(a.id)
-        val elevationPerKm = TerrainClass.elevationPerKm(a)
+        val terrainOn = terrainAware()
+        val elevation = if (terrainOn) ElevationGate.assess(stream, terrain?.ignored(a.id) == true, terrain = classification.terrain, technicality = classification.technicality) else null
+        val elevationPerKm = TerrainClass.elevationPerKm(a, stream, elevation)
         val baseline = PersonalBaselines.of(activityRepository, garminRepository, overrides)
         val type = SessionClassifier.classify(laps, a.workoutType, elevationPerKm, a, baseline)
         val cleaned = stream?.let { CleanRun.clean(it, a.movingTime.toDouble()) }
         val date = ActivityTime.localDate(a)
-        val steadyRes = SteadyRun.evaluate(a, type, cleaned, maxHr, cfg)
+        val steadyRes = SteadyRun.evaluate(a, type, cleaned, maxHr, cfg, elevationPerKm)
         val failure = when {
             steadyRes.failure == SteadyFailure.NO_STREAM && stream != null -> SteadyFailure.NO_HR
             steadyRes.failure == null && a.isTrainer -> SteadyFailure.SESSION_TYPE
@@ -307,14 +309,11 @@ class PerformanceService(
         }
         val steady = failure == null
         val coverageOk = cleaned != null && cleaned.coverage >= cfg.minHrCoverage && cleaned.validSeconds >= 300
-        val elev = TerrainClass.elevationPerKm(a)
         val temp = cleaned?.let { Series.medianTemp(it.samples) }
-        val terrainOn = terrainAware()
-        val elevation = if (terrainOn) ElevationGate.assess(stream, terrain?.ignored(a.id) == true, terrain = classification.terrain, technicality = classification.technicality) else null
         val ef = if (steady && cleaned != null) {
             val w = steadyRes.window
             EfRun(a.id, date, Series.distance(w), steadyRes.windowSeconds, steadyRes.avgHr!!, steadyRes.ef!!,
-                GradeAdjusted.efGap(w, cleaned.hasGrade), Series.medianTemp(w), elev,
+                GradeAdjusted.efGap(w, cleaned.hasGrade), Series.medianTemp(w), elevationPerKm,
                 elevationAssessment = elevation,
                 gapDistanceMeters = if (terrainOn) GradeAdjusted.gapDistance(w, cleaned.hasGrade) else null,
                 surface = classification.terrain)
@@ -341,7 +340,7 @@ class PerformanceService(
             gap = if (cleaned != null && !a.isTrainer && coverageOk) GradeAdjusted.assess(cleaned.samples, cleaned.hasGrade) else null,
             efforts = efforts,
             intervals = intervals,
-            tempC = temp, elevationPerKm = elev, terrain = TerrainClass.of(elev),
+            tempC = temp, elevationPerKm = elevationPerKm, terrain = TerrainClass.of(elevationPerKm),
             watts = a.averageWatts?.toDouble(), measuredPower = PowerEfficiency.hasMeasuredPower(a),
             startLat = a.startLatlng?.getOrNull(0), startLon = a.startLatlng?.getOrNull(1),
             elevation = elevation,

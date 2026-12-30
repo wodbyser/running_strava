@@ -3,6 +3,7 @@ package com.running.strava.analysis.performance
 import com.running.strava.analysis.terrain.Technicality
 import com.running.strava.analysis.terrain.Terrain
 import com.running.strava.analysis.terrain.TerrainGap
+import com.running.strava.domain.Activity
 import com.running.strava.domain.ActivityStream
 import kotlin.math.abs
 import kotlin.math.max
@@ -83,6 +84,9 @@ object ElevationGate {
     const val SMOOTH_SENSITIVITY_SOFT = 0.20
     const val MIN_MATERIAL_GAP_DEVIATION_PCT = 0.5
     const val MAX_SAMPLE_SPEED_MS = 12.0
+    const val NOISE_SMOOTH_SECONDS = 10.0
+    const val NOISE_GAIN_STEP_M = 5.0
+    val NOISE_REASONS = setOf("altitude_spike", "altitude_jump", "altitude_oscillation", "noisy_elevation", "smoothing_sensitive")
 
     private fun Double.finite(): Boolean = !isNaN() && !isInfinite()
     private fun Float.finite(): Boolean = !isNaN() && !isInfinite()
@@ -272,6 +276,45 @@ object ElevationGate {
         ).withFlags(ignored, blocked)
     }
 
+    /**
+     * Ascent after suppressing recording noise: a 10 s moving average followed by a 5 m hysteresis filter. Real
+     * climbs and descents larger than the step survive; jitter and short spikes do not. Internal for [ElevationGain].
+     */
+    internal fun noiseFilteredAscent(time: List<Int>, alt: List<Float>, n: Int = minOf(time.size, alt.size)): Double? {
+        if (n < MIN_SAMPLES) return null
+        val smooth = movingAverage(time, alt, n, NOISE_SMOOTH_SECONDS)
+        if (smooth.any { !it.finite() }) return null
+        return hysteresisAscent(smooth, NOISE_GAIN_STEP_M)
+    }
+
+    private fun hysteresisAscent(values: DoubleArray, step: Double): Double {
+        if (values.isEmpty()) return 0.0
+        var low = values[0]
+        var high = values[0]
+        var rising = false
+        var gain = 0.0
+        for (i in 1 until values.size) {
+            val v = values[i]
+            if (!rising) {
+                if (v < low) low = v
+                else if (v >= low + step) {
+                    rising = true
+                    high = v
+                    gain += v - low
+                }
+            } else {
+                if (v > high) {
+                    gain += v - high
+                    high = v
+                } else if (v <= high - step) {
+                    rising = false
+                    low = v
+                }
+            }
+        }
+        return gain
+    }
+
     /** Time-window moving average of altitude; prefix sums keep it linear. */
     private fun movingAverage(time: List<Int>, alt: List<Float>, n: Int, windowSeconds: Double): DoubleArray {
         val out = DoubleArray(n)
@@ -328,6 +371,34 @@ object ElevationGate {
             last = i
         }
         return if (totalDd > 0) weighted / totalDd else null
+    }
+}
+
+/**
+ * Verified elevation gain for training classification and display. The Strava summary is kept unless the altitude
+ * stream shows recording noise (see [ElevationGate.NOISE_REASONS]); then the gain is recomputed from the smoothed
+ * stream with a hysteresis step and only used when it is lower, so noise cannot inflate a run's terrain class.
+ */
+object ElevationGain {
+    const val VERSION = "elevation-gain-v1"
+
+    data class Verified(
+        val gainMeters: Double,
+        val corrected: Boolean,
+        val noiseReasons: List<String>,
+    )
+
+    fun verify(activity: Activity, stream: ActivityStream?, assessment: ElevationAssessment? = null): Verified {
+        val summary = activity.totalElevationGain.toDouble().let { if (it.isFinite() && it >= 0.0) it else 0.0 }
+        val time = stream?.time
+        val alt = stream?.altitude
+        if (stream == null || time == null || alt == null) return Verified(summary, false, emptyList())
+        val a = assessment ?: ElevationGate.assess(stream)
+        val noise = a.reasons.filter { it in ElevationGate.NOISE_REASONS }
+        if (noise.isEmpty()) return Verified(summary, false, emptyList())
+        val filtered = ElevationGate.noiseFilteredAscent(time, alt) ?: return Verified(summary, false, noise)
+        val gain = minOf(summary, filtered)
+        return Verified(gain, gain < summary - 1e-9, noise)
     }
 }
 

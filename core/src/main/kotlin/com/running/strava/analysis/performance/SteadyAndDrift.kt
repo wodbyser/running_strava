@@ -1,6 +1,7 @@
 package com.running.strava.analysis.performance
 
 import com.running.strava.domain.Activity
+import com.running.strava.domain.ActivityStream
 import com.running.strava.domain.SessionType
 import com.running.strava.analysis.Evenness
 import com.running.strava.analysis.HrZones
@@ -13,17 +14,22 @@ enum class TerrainClass(val text: String) {
     ;
 
     companion object {
-        /** Strava elevation gain per km: flat below 5, rolling 5 to 15 (inclusive), hilly above 15. PROPOSAL. */
+        /** Elevation gain per km: flat below 5, rolling 5 to 15 (inclusive), hilly above 15. PROPOSAL. */
         fun of(elevationGainPerKm: Double): TerrainClass = when {
             elevationGainPerKm < 5.0 -> FLAT
             elevationGainPerKm <= 15.0 -> ROLLING
             else -> HILLY
         }
 
-        fun of(activity: Activity): TerrainClass = of(elevationPerKm(activity))
+        fun of(activity: Activity, stream: ActivityStream? = null, assessment: ElevationAssessment? = null): TerrainClass =
+            of(elevationPerKm(activity, stream, assessment))
 
-        fun elevationPerKm(activity: Activity): Double =
-            if (activity.distance > 0) activity.totalElevationGain / (activity.distance / 1000.0) else 0.0
+        /**
+         * Gain per km from the verified elevation gain ([ElevationGain]): Strava's summary unless the altitude stream
+         * shows recording noise, then the noise-filtered stream ascent (never higher than the summary).
+         */
+        fun elevationPerKm(activity: Activity, stream: ActivityStream? = null, assessment: ElevationAssessment? = null): Double =
+            if (activity.distance > 0) ElevationGain.verify(activity, stream, assessment).gainMeters / (activity.distance / 1000.0) else 0.0
     }
 }
 
@@ -137,6 +143,7 @@ object SteadyRun {
         cleaned: CleanedRun?,
         maxHr: Int?,
         config: PerformanceConfig = PerformanceConfig.DEFAULT,
+        elevationPerKm: Double = TerrainClass.elevationPerKm(activity),
     ): SteadyResult {
         if (cleaned == null) return SteadyResult(SteadyFailure.NO_STREAM, emptyList(), 0.0, null, null, 0.0)
         val window = Series.afterWarmup(cleaned.samples, config.warmupSeconds)
@@ -154,7 +161,7 @@ object SteadyRun {
             cleaned.coverage < config.minHrCoverage -> SteadyFailure.HR_COVERAGE
             sessionType != SessionType.STEADY -> SteadyFailure.SESSION_TYPE
             HrZones.isHardEffort(activity.averageHeartrate, maxHr) -> SteadyFailure.HARD_EFFORT
-            TerrainClass.elevationPerKm(activity) > config.elevationLimitMPerKm -> SteadyFailure.HILLY
+            elevationPerKm > config.elevationLimitMPerKm -> SteadyFailure.HILLY
             windowSeconds < config.minSteadyWindowMinutes * 60.0 -> SteadyFailure.WINDOW_SHORT
             cv == null || cv > config.speedCvLimit -> SteadyFailure.SPEED_VARIES
             else -> null
