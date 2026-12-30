@@ -21,8 +21,10 @@
             <div>
                 <p>Een gewone Strava <em>Run</em> betekent niet automatisch dat je op de weg liep. De app gebruikt
                     jouw handmatige keuze eerst, dan expliciete Strava-metadata (<em>sport_type TrailRun</em>), en daarna alleen
-                    betrouwbare kaartgegevens (OSM) van je GPS-route. Een titel met "trail" is alleen een signaal om je een
-                    suggestie te tonen; de app wijzigt daarop nooit zelf een classificatie.</p>
+                    betrouwbare kaartgegevens (OSM) van je GPS-route. Voor nieuwe trainingen zonder eigen bron kan daarnaast
+                    je standaardkeuze uit Instellingen gelden; die staat als bron &ldquo;standaardkeuze&rdquo; en nooit als
+                    handmatig bevestigd. Bestaande trainingen blijven ongewijzigd. Een titel met "trail" is alleen een signaal
+                    om je een suggestie te tonen; de app wijzigt daarop nooit zelf een classificatie.</p>
                 <p class="note-xs">Terrein (ondergrond) staat los van technische moeilijkheid: een vlakke bosweg kan trail zijn
                     zonder technisch te zijn. Alleen technisch terrein blokkeert GAP; de bestaande kwaliteitscontrole van de
                     hoogtedata blijft ongewijzigd en de GAP-schakelaar staat standaard uit.</p>
@@ -112,9 +114,9 @@
 
     <section class="card" aria-labelledby="h-unknown">
         <h2 id="h-unknown">Nog onbekend terrein</h2>
-        <p class="note">Deze runs hebben nog geen betrouwbare terreinklasse. Ze worden niet stilzwijgend als weg
-            behandeld en mengen niet met weg- of trailcohorten. Kies gerust alleen wat je zeker weet; de rest mag
-            onbekend blijven.</p>
+        <p class="note">Deze runs hebben nog geen betrouwbare terreinklasse en ook geen standaardkeuze. Ze worden niet
+            stilzwijgend als weg behandeld en mengen niet met weg- of trailcohorten. Kies gerust alleen wat je zeker weet;
+            de rest mag onbekend blijven.</p>
         <p class="note" th:if="${v.unknown.isEmpty()}">Alle runs hebben een terreinklasse of zijn handmatig bevestigd.</p>
         <div class="table-wrap" th:if="${!v.unknown.isEmpty()}">
             <table>

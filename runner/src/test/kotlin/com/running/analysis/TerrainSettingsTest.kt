@@ -8,6 +8,9 @@ import com.running.strava.analysis.DateRange
 import com.running.strava.analysis.performance.ComparisonMetric
 import com.running.strava.analysis.performance.ElevationGate
 import com.running.strava.analysis.performance.TerrainComparison
+import com.running.strava.analysis.terrain.Technicality
+import com.running.strava.analysis.terrain.Terrain
+import com.running.strava.analysis.terrain.TerrainSource
 import com.running.strava.domain.ActivityStream
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -95,6 +98,28 @@ class TerrainSettingsTest {
         val broken = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(AppSettingJpaRepository::class.java)) { _, _, _ -> error("no table") } as AppSettingJpaRepository
         assertFalse(TerrainSettings(broken).enabled())
         assertFalse(TerrainSettings(broken).ignored(1))
+        assertNull(TerrainSettings(broken).defaultTerrain(), "a storage failure never invents a default")
+    }
+
+    @Test
+    fun `new activities default to road non-technical until the owner changes or removes the default`() {
+        val rows = linkedMapOf<String, AppSettingEntity>()
+        val s = TerrainSettings(fakeRepo(rows))
+        assertEquals(Terrain.ROAD, s.defaultTerrain(), "absent row means road for new activities")
+        val stored = s.newActivityTerrain()!!
+        assertEquals(Terrain.ROAD, stored.terrain)
+        assertEquals(Technicality.NON_TECHNICAL, stored.technicality)
+        assertEquals(TerrainSource.NONE, stored.source, "persisted as NONE to respect the existing terrain_source check constraint")
+        assertFalse(stored.confirmed)
+
+        s.setDefaultTerrain(Terrain.TRAIL)
+        assertEquals(Terrain.TRAIL, TerrainSettings(fakeRepo(rows)).defaultTerrain())
+
+        s.setDefaultTerrain(null)
+        assertNull(s.defaultTerrain())
+        assertNull(s.newActivityTerrain(), "an explicit no-default keeps unknown unknown")
+        assertEquals(TerrainSettings.DEFAULT_TERRAIN_NONE, rows[TerrainSettings.DEFAULT_TERRAIN_KEY]?.value)
+        assertNull(TerrainSettings(fakeRepo(rows)).defaultTerrain())
     }
 
     @Test

@@ -246,5 +246,9 @@
             <button type="submit" class="btn btn-secondary btn-sm" th:text="${elev.ignored} ? 'Hoogtecorrectie weer toestaan' : 'Hoogtecorrectie negeren'">Hoogtecorrectie negeren</button>
         </form>
     </section>
+
+    <th:block th:with="terrainBack=@{/performance/run/{id}(id=${a.id})}">
+        <div th:replace="~{fragments :: terrainInline(${terrainClassification}, ${a.id}, ${terrainBack})}"/>
+    </th:block>
 </th:block>
 </html>

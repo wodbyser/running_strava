@@ -173,8 +173,9 @@ object PerformanceGlossary {
         Term(
             "ondergrond", "Ondergrond",
             "Waar je liep: weg, trail, gemengd of onbekend. De app gebruikt eerst je handmatige keuze, dan Strava sport_type TrailRun, " +
-                "en anders alleen betrouwbare kaartgegevens (OSM). Los daarvan staat de technische moeilijkheid; die bepaalt of GAP mag. " +
-                "Een gewone Strava Run betekent niet automatisch weg.",
+                "dan alleen betrouwbare kaartgegevens (OSM), en voor een nieuwe training zonder eigen bron je standaardkeuze uit Instellingen. " +
+                "Los daarvan staat de technische moeilijkheid; die bepaalt of GAP mag. " +
+                "Een gewone Strava Run betekent niet automatisch weg; een standaardkeuze is geen meting.",
         ),
         Term(
             "sessietype", "Sessietype",

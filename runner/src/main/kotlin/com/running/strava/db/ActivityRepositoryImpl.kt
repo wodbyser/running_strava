@@ -1,9 +1,12 @@
 package com.running.strava.db
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.running.analysis.TerrainSettings
+import com.running.strava.analysis.isRun
 import com.running.strava.analysis.terrain.StoredTerrain
 import com.running.strava.analysis.terrain.Technicality
 import com.running.strava.analysis.terrain.Terrain
+import com.running.strava.analysis.terrain.TerrainClassifier
 import com.running.strava.analysis.terrain.TerrainConfidence
 import com.running.strava.analysis.terrain.TerrainPersistence
 import com.running.strava.analysis.terrain.TerrainSource
@@ -53,6 +56,7 @@ class ActivityRepositoryImpl(
     private val syncStatusJpaRepository: SyncStatusJpaRepository,
     private val mapper: ObjectMapper,
     private val dataRevision: com.running.analysis.DataRevision? = null,
+    private val terrainSettings: TerrainSettings? = null,
 ) : ActivityRepository {
 
     override fun save(activity: Activity) {
@@ -183,7 +187,16 @@ class ActivityRepositoryImpl(
         val existingTerrain = existing?.let {
             StoredTerrain(it.terrain, it.technicality, it.terrainSource, it.terrainConfidence, it.terrainConfirmed == true)
         }
-        val terrain = TerrainPersistence.merge(incomingTerrain, existingTerrain)
+        val merged = TerrainPersistence.merge(incomingTerrain, existingTerrain)
+        // Only a newly inserted run without any terrain gets the stored default. Existing rows (including legacy
+        // UNKNOWN ones) are never rewritten, and explicit Strava TrailRun metadata is never pre-empted by it.
+        val terrain = if (
+            existing == null && merged.terrain == null && activity.isRun() && !TerrainClassifier.stravaTrail(activity)
+        ) {
+            terrainSettings?.newActivityTerrain() ?: merged
+        } else {
+            merged
+        }
         return ActivityEntity(
         id = activity.id,
         name = activity.name,

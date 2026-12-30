@@ -171,6 +171,10 @@
         <a class="btn btn-primary btn-sm" th:href="@{/compare-runs(ids=${activityId})}">Vergelijk met andere trainingen &rarr;</a>
     </section>
 
+    <th:block th:with="terrainBack=@{/rate-training/{activityId}(activityId=${activityId})}">
+        <div th:replace="~{fragments :: terrainInline(${terrainClassification}, ${activityId}, ${terrainBack})}"/>
+    </th:block>
+
     <div th:replace="~{fragments :: limits(${v.caveats}, null)}"/>
 
     <div th:replace="~{fragments :: glossary(${glossary})}"/>

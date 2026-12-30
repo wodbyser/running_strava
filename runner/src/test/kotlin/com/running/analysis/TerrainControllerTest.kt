@@ -43,6 +43,9 @@ class TerrainControllerTest @Autowired constructor(
             terrain = null, technicality = null, terrainSource = null, terrainConfidence = null,
         ).copy(name = "Duurloop", sportType = "Run")
         activityRepository.saveAll(listOf(plain, other))
+        // These are legacy rows that existed before the standard choice: keep them explicitly unknown.
+        activityRepository.updateTerrain(701, null, null, null, null, false)
+        activityRepository.updateTerrain(702, null, null, null, null, false)
 
         val html = mvc.perform(get("/terrain")).andExpect(status().isOk).andReturn().response.contentAsString
         assertTrue(html.contains("Kluisbos trail"))
@@ -89,6 +92,9 @@ class TerrainControllerTest @Autowired constructor(
         val result = mvc.perform(post("/terrain/703/route"))
             .andExpect(status().is3xxRedirection).andExpect(redirectedUrl("/terrain")).andReturn()
         assertTrue(result.flashMap["flashMessage"].toString().contains("ongeclassificeerd") || result.flashMap["flashMessage"].toString().contains("ongewijzigd"))
-        assertEquals(null, activityRepository.findById(703)!!.terrain)
+        val stored = activityRepository.findById(703)!!
+        assertEquals(Terrain.ROAD, stored.terrain)
+        assertEquals(TerrainSource.NONE, stored.terrainSource)
+        assertEquals(TerrainSource.DEFAULT, com.running.strava.analysis.terrain.TerrainClassifier.resolve(stored).source)
     }
 }

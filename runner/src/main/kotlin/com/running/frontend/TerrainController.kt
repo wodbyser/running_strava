@@ -148,6 +148,7 @@ class TerrainController(
         back == "/terrain" -> "/terrain"
         back != null && Regex("^/activity/\\d+$").matches(back) -> back
         back != null && Regex("^/performance/run/\\d+$").matches(back) -> back
+        back != null && Regex("^/rate-training/\\d+$").matches(back) -> back
         else -> "/terrain"
     }
 

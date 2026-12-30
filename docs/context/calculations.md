@@ -205,12 +205,18 @@ block + easy): they show in the plan/advice text and `plannedDistanceKm`, never 
 ## Terrain (`strava/analysis/terrain/`)
 
 `Terrain.kt`: `Terrain` ROAD / TRAIL / MIXED / UNKNOWN (never silently ROAD; UNKNOWN is its own cohort);
-`Technicality` NON_TECHNICAL / TECHNICAL kept separate from surface; `TerrainClassifier` (from Strava metadata and
-owner overrides); `TerrainGap`. `OsmTerrain.kt` (`osm-v1`): reliability-gated GPS-route-vs-OSM surface check
-(`OsmSurface` from `surface`/`tracktype`, link radius 25 m, min 8 samples, route/surface coverage ≥0.80, unpaved
-share ≥0.75 trail / ≤0.25 road, HIGH confidence at coverage ≥0.95); missing data yields UNKNOWN, never a guess.
-Settings/override stored via app settings; every surface decision can be corrected on `/terrain`.
-`TerrainService` in runner contains the Strava+OSM assembly; pure classification stays in core.
+`Technicality` NON_TECHNICAL / TECHNICAL kept separate from surface; `TerrainClassifier` (manual > Strava
+`TrailRun` > reliable OSM > stored default for new activities > UNKNOWN; `TerrainSource.DEFAULT` is a stored
+standard choice, not a measurement); `TerrainGap`. `OsmTerrain.kt` (`osm-v1`): reliability-gated GPS-route-vs-OSM
+surface check (`OsmSurface` from `surface`/`tracktype`, link radius 25 m, min 8 samples, route/surface coverage
+≥0.80, unpaved share ≥0.75 trail / ≤0.25 road, HIGH confidence at coverage ≥0.95); missing data yields UNKNOWN,
+never a guess. Settings/override stored via app settings; every surface decision can be corrected on `/terrain`.
+`TerrainSettings` (`default_terrain_for_new_activities`, absent = ROAD + NON_TECHNICAL) is stamped only on
+newly inserted runs without another source (`ActivityRepositoryImpl`); existing rows are never rewritten and
+Strava `TrailRun` is never pre-set. The stored default is persisted as `terrain` + `technicality` +
+`terrain_source = NONE` (existing DB check constraints do not accept a new source enum value); the classifier
+reports it as `TerrainSource.DEFAULT`. `TerrainService` in runner contains the Strava+OSM assembly; pure
+classification stays in core.
 
 ## Patterns (`patterns/Patterns.kt`, `patterns-v1`)
 

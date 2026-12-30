@@ -1,7 +1,10 @@
 package com.running.tenant.web
 
+import com.running.analysis.TerrainPageBuilder
+import com.running.analysis.TerrainSettings
 import com.running.garmin.adapter.GarminTokenProvider
 import com.running.garmin.web.GarminSyncView
+import com.running.strava.analysis.terrain.Terrain
 import com.running.strava.spi.StravaTokenRepository
 import com.running.tenant.AppSettings
 import com.running.tenant.SecretCipher
@@ -17,7 +20,6 @@ import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
-import com.running.analysis.TerrainSettings
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.server.ResponseStatusException
 import org.springframework.web.servlet.mvc.support.RedirectAttributes
@@ -56,6 +58,8 @@ class SettingsController(
             model.addAttribute("garminLast4", null)
             addDataAttributes(model, mode)
             model.addAttribute("terrainAware", terrain.enabled())
+            model.addAttribute("defaultTerrain", terrain.defaultTerrain()?.name ?: "")
+            model.addAttribute("defaultTerrainOptions", TerrainPageBuilder.TERRAIN_OPTIONS.filter { it.value != Terrain.UNKNOWN.name })
             return "settings-owner"
         }
         val user = tenantUser(modes)
@@ -69,7 +73,27 @@ class SettingsController(
         addDataAttributes(model, mode)
         if (mode.usesStrava) model.addAttribute("backfillPhase", backfill.phase().name)
         model.addAttribute("terrainAware", terrain.enabled())
+        model.addAttribute("defaultTerrain", terrain.defaultTerrain()?.name ?: "")
+        model.addAttribute("defaultTerrainOptions", TerrainPageBuilder.TERRAIN_OPTIONS.filter { it.value != Terrain.UNKNOWN.name })
         return "settings"
+    }
+
+    @PostMapping("/settings/terrain/default")
+    fun defaultTerrain(@RequestParam(defaultValue = "") value: String, ra: RedirectAttributes): String {
+        val chosen = Terrain.entries.firstOrNull { it.name.equals(value.trim(), true) && it != Terrain.UNKNOWN }
+        if (value.isNotBlank() && chosen == null) {
+            ra.addFlashAttribute("flashMessage", "Kies een geldige standaardondergrond.")
+            ra.addFlashAttribute("flashType", "warning")
+            return "redirect:/settings"
+        }
+        terrain.setDefaultTerrain(chosen)
+        ra.addFlashAttribute(
+            "flashMessage",
+            if (chosen == null) "Nieuwe trainingen krijgen geen standaardondergrond meer. Bestaande trainingen blijven ongewijzigd."
+            else "Nieuwe trainingen krijgen standaard ${chosen.full} (niet technisch). Bestaande trainingen blijven ongewijzigd.",
+        )
+        ra.addFlashAttribute("flashType", "success")
+        return "redirect:/settings"
     }
 
     @PostMapping("/settings/terrain")

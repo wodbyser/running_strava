@@ -55,7 +55,9 @@ Repository/adapter behavior is covered by tests such as `RepositoryRevisionTest`
 - Activity source: Strava rows have `source = null` (legacy) or `STRAVA`; Garmin-only projected activities carry
   `source = GARMIN` and provenance in `GarminActivityProjection`. Garmin daily rows carry `GarminSource`/provenance.
 - Terrain: manual confirmation (`terrain_confirmed`, `TerrainSource`/`TerrainConfidence`) is preserved by sync;
-  UNKNOWN is never silently treated as ROAD.
+  UNKNOWN is never silently treated as ROAD. A new run without another source gets one stored default
+  (`TerrainSource.DEFAULT`, road/non-technical unless changed in Instellingen); existing rows and explicit manual
+  choices are never rewritten by it.
 - Physiology: `ManualValue` origin MANUAL vs automatic; `Reliability` HIGH/MEDIUM/LOW; source text shown on
   `/physiology` and in prompts. Precedence in core `Physiology`: manual > Garmin > estimate.
 - Daily snapshots: `SnapshotProvenance` per fact (MEASURED/CALCULATED/ESTIMATED/UNKNOWN); old snapshots are never

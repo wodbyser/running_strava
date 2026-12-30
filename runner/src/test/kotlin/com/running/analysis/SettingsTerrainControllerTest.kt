@@ -2,6 +2,8 @@ package com.running.analysis
 
 import com.running.settings.db.AppSettingEntity
 import com.running.settings.db.AppSettingJpaRepository
+import com.running.strava.analysis.terrain.Terrain
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -33,6 +35,8 @@ class SettingsTerrainControllerTest @Autowired constructor(
     fun clean() {
         rows.deleteAll()
         terrain.setEnabled(false)
+        terrain.setDefaultTerrain(Terrain.ROAD)
+        rows.deleteAll()
     }
 
     @Test
@@ -63,6 +67,30 @@ class SettingsTerrainControllerTest @Autowired constructor(
             .andExpect(status().is3xxRedirection).andExpect(redirectedUrl("/settings"))
         assertFalse(terrain.enabled())
         assertTrue(rows.findAll().isEmpty())
+    }
+
+    @Test
+    fun `the default for new activities starts as road, can be changed or removed and refuses an invalid value`() {
+        val initial = mvc.perform(get("/settings")).andExpect(status().isOk).andReturn().response.contentAsString
+        assertTrue(initial.contains("Standaard voor nieuwe trainingen"))
+        assertTrue(initial.contains("<option value=\"ROAD\" selected=\"selected\">"))
+        assertEquals(Terrain.ROAD, terrain.defaultTerrain())
+
+        mvc.perform(post("/settings/terrain/default").param("value", "TRAIL"))
+            .andExpect(status().is3xxRedirection).andExpect(redirectedUrl("/settings"))
+        assertEquals(Terrain.TRAIL, terrain.defaultTerrain())
+        assertEquals("TRAIL", rows.findById(TerrainSettings.DEFAULT_TERRAIN_KEY).orElseThrow().value)
+
+        val refused = mvc.perform(post("/settings/terrain/default").param("value", "UNKNOWN"))
+            .andExpect(status().is3xxRedirection).andExpect(redirectedUrl("/settings")).andReturn()
+        assertTrue(refused.flashMap.containsKey("flashMessage"))
+        assertEquals(Terrain.TRAIL, terrain.defaultTerrain(), "an invalid choice leaves the stored default unchanged")
+
+        mvc.perform(post("/settings/terrain/default").param("value", ""))
+            .andExpect(status().is3xxRedirection).andExpect(redirectedUrl("/settings"))
+        assertEquals(null, terrain.defaultTerrain())
+        val cleared = mvc.perform(get("/settings")).andExpect(status().isOk).andReturn().response.contentAsString
+        assertTrue(cleared.contains("<option value=\"\" selected=\"selected\">"))
     }
 
     @Test

@@ -247,6 +247,37 @@ class TerrainClassificationTest {
     }
 
     @Test
+    fun `a stored standard choice is respected but Strava TrailRun, manual and reliable OSM outrank it`() {
+        val standard = activity(
+            terrain = Terrain.ROAD, technicality = Technicality.NON_TECHNICAL,
+            source = TerrainSource.NONE, confidence = TerrainConfidence.LOW, confirmed = false,
+        )
+        val c = TerrainClassifier.resolve(standard)
+        assertEquals(Terrain.ROAD, c.terrain)
+        assertEquals(TerrainSource.DEFAULT, c.source)
+        assertFalse(c.confirmed)
+
+        // Explicit Strava trail metadata outranks the stored standard choice.
+        val trail = TerrainClassifier.resolve(standard.copy(type = "Run", sportType = "TrailRun"))
+        assertEquals(Terrain.TRAIL, trail.terrain)
+        assertEquals(TerrainSource.STRAVA, trail.source)
+
+        // A manual choice outranks it too.
+        val manual = TerrainClassifier.resolve(standard.copy(
+            terrain = Terrain.TRAIL, technicality = Technicality.NON_TECHNICAL,
+            terrainSource = TerrainSource.MANUAL, terrainConfidence = TerrainConfidence.HIGH, terrainConfirmed = true,
+        ))
+        assertEquals(Terrain.TRAIL, manual.terrain)
+        assertEquals(TerrainSource.MANUAL, manual.source)
+
+        // A reliable route check outranks the stored standard choice.
+        val unpaved = OsmTerrain.assess(route(), listOf(way(50.0, surface = "gravel")))
+        val osm = TerrainClassifier.resolve(standard, unpaved)
+        assertEquals(Terrain.TRAIL, osm.terrain)
+        assertEquals(TerrainSource.OSM, osm.source)
+    }
+
+    @Test
     fun `the four terrain cohorts are separate and dominant only summarises a group`() {
         for (a in Terrain.entries) for (b in Terrain.entries) {
             assertEquals(a == b, TerrainCohort.compatible(a, b), "$a vs $b")

@@ -34,6 +34,18 @@
             </label>
             <button type="submit" class="btn btn-secondary" th:text="${terrainAware} ? 'Uitzetten' : 'Aanzetten'">Aanzetten</button>
         </form>
+        <h3>Standaard voor nieuwe trainingen</h3>
+        <p class="note">Een nieuwe training zonder eigen bron krijgt deze ondergrond. Bestaande trainingen blijven ongewijzigd; je kunt ze per training aanpassen. Strava TrailRun en een betrouwbare routecheck gaan voor.</p>
+        <form method="post" action="/settings/terrain/default" class="actions">
+            <label for="defaultTerrain" class="field-label">Ondergrond</label>
+            <select id="defaultTerrain" name="value">
+                <option value="" th:selected="${defaultTerrain == ''}">Geen (onbekend blijft onbekend)</option>
+                <option th:each="o : ${defaultTerrainOptions}" th:value="${o.value}" th:text="${o.label}"
+                        th:selected="${defaultTerrain == o.value}">-</option>
+            </select>
+            <button type="submit" class="btn btn-secondary">Opslaan</button>
+        </form>
+        <p class="note-xs">De standaardkeuze is geen meting: ze staat als bron &ldquo;standaardkeuze&rdquo; en niet als handmatig bevestigd.</p>
     </section>
 
     <section class="card" aria-labelledby="h-about">

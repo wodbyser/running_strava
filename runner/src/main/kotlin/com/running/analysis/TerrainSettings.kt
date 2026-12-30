@@ -3,6 +3,11 @@ package com.running.analysis
 import com.running.settings.db.AppSettingEntity
 import com.running.settings.db.AppSettingJpaRepository
 import com.running.strava.analysis.performance.ElevationGate
+import com.running.strava.analysis.terrain.StoredTerrain
+import com.running.strava.analysis.terrain.Technicality
+import com.running.strava.analysis.terrain.Terrain
+import com.running.strava.analysis.terrain.TerrainConfidence
+import com.running.strava.analysis.terrain.TerrainSource
 import com.running.tenant.TenantKey
 import org.springframework.stereotype.Component
 import java.time.Instant
@@ -23,7 +28,7 @@ class TerrainSettings(
     private val repository: AppSettingJpaRepository,
     private val dataRevision: DataRevision? = null,
 ) {
-    private data class Entry(val at: Long, val enabled: Boolean, val ignored: Set<Long>)
+    private data class Entry(val at: Long, val enabled: Boolean, val ignored: Set<Long>, val defaultTerrain: Terrain?)
 
     private val cache = ConcurrentHashMap<TenantKey<Unit>, Entry>()
 
@@ -36,7 +41,39 @@ class TerrainSettings(
         val acknowledged = rows.firstOrNull { it.key == UNVALIDATED_ACK_KEY }?.value == ElevationGate.VERSION
         val enabled = requested && acknowledged
         val ignored = rows.filter { it.key.startsWith(IGNORE_PREFIX) }.mapNotNull { it.key.removePrefix(IGNORE_PREFIX).toLongOrNull() }.toSet()
-        return Entry(now, enabled, ignored).also { cache[key] = it }
+        val defaultTerrain = when (val stored = rows.firstOrNull { it.key == DEFAULT_TERRAIN_KEY }?.value) {
+            null -> Terrain.ROAD // new installs start with road/non-technical for new activities
+            DEFAULT_TERRAIN_NONE -> null
+            else -> Terrain.entries.firstOrNull { it.name.equals(stored, ignoreCase = true) && it != Terrain.UNKNOWN }
+        }
+        return Entry(now, enabled, ignored, defaultTerrain).also { cache[key] = it }
+    }
+
+    /**
+     * Default terrain for a newly stored run (not a measurement). Existing activities are never changed by this
+     * setting; only an activity inserted after the choice gets the stored default. Absent means road/non-technical.
+     */
+    fun defaultTerrain(): Terrain? = runCatching { read().defaultTerrain }.getOrNull()
+
+    /** The stored default fields for a new activity row, or null when the owner chose no default. */
+    fun newActivityTerrain(): StoredTerrain? = defaultTerrain()?.let {
+        StoredTerrain(
+            terrain = it,
+            technicality = Technicality.NON_TECHNICAL,
+            // NONE + a terrain is how the classifier recognises a stored default; the database check constraint on
+            // terrain_source predates TerrainSource.DEFAULT and is not extended by ddl-auto update.
+            source = TerrainSource.NONE,
+            confidence = TerrainConfidence.LOW,
+            confirmed = false,
+        )
+    }
+
+    /** Saves the default for future activities only; null stores an explicit "no default". Existing rows stay. */
+    fun setDefaultTerrain(terrain: Terrain?) {
+        val value = terrain?.takeIf { it != Terrain.UNKNOWN }?.name ?: DEFAULT_TERRAIN_NONE
+        repository.save(AppSettingEntity(DEFAULT_TERRAIN_KEY, value, Instant.now()))
+        cache.remove(TenantKey.of(Unit))
+        dataRevision?.bump()
     }
 
     /**
@@ -84,6 +121,8 @@ class TerrainSettings(
         const val ENABLED_KEY = "terrain_aware_performance"
         const val UNVALIDATED_ACK_KEY = "terrain_aware_performance_unvalidated_ack"
         const val IGNORE_PREFIX = "ignore_elevation:"
+        const val DEFAULT_TERRAIN_KEY = "default_terrain_for_new_activities"
+        const val DEFAULT_TERRAIN_NONE = "NONE"
         private const val TTL_MILLIS = 30_000L
     }
 }

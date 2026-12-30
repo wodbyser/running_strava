@@ -10,7 +10,8 @@ import java.util.Locale
  * - ROAD: mainly paved roads.
  * - TRAIL: mainly unpaved paths, forest tracks or trails.
  * - MIXED: a meaningful combination of road and unpaved terrain.
- * - UNKNOWN: not enough reliable information. Never silently treated as ROAD.
+ * - UNKNOWN: not enough reliable information. Never silently treated as ROAD, unless the owner set a stored default
+ *   for new activities ([TerrainSource.DEFAULT]); that is shown as a default choice, not as a measurement.
  */
 enum class Terrain(val label: String, val full: String) {
     ROAD("weg", "Weg / verhard"),
@@ -41,7 +42,14 @@ enum class TerrainSource(val label: String) {
     STRAVA("Strava-metadata"),
     /** Automatic derivation from reliable map data (OSM). */
     OSM("kaartgegevens (OSM)"),
-    /** No source could classify the terrain; it stays UNKNOWN. */
+    /**
+     * A stored default choice for new activities, set once by the owner (see TerrainSettings). It only applies
+     * where no other source exists and is never treated as a measurement or as a manual confirmation.
+     * It is derived on read: rows store [NONE] with a non-null [Terrain], because existing databases have a
+     * check constraint on the stored source values that `ddl-auto: update` does not extend.
+     */
+    DEFAULT("standaardkeuze"),
+    /** No source could classify the terrain; it stays UNKNOWN, unless a terrain is stored as the new-activity default. */
     NONE("geen bron"),
 }
 
@@ -122,7 +130,8 @@ object TerrainGap {
  * 1. manual override (always wins, also over Strava and OSM);
  * 2. explicit Strava metadata (`sportType = TrailRun`, or legacy `type = TrailRun` when `sportType` is missing);
  * 3. OSM-derived terrain, only when its reliability gate passed (see [com.running.strava.analysis.terrain.OsmTerrain]);
- * 4. otherwise UNKNOWN, with at most a non-binding suggestion from the title or an unreliable OSM reading.
+ * 4. a stored default choice for new activities ([TerrainSource.DEFAULT]), never a measurement;
+ * 5. otherwise UNKNOWN, with at most a non-binding suggestion from the title or an unreliable OSM reading.
  *
  * A plain Strava `Run` is never ROAD by itself. A title never proves ROAD or TRAIL.
  */
@@ -141,15 +150,20 @@ object TerrainClassifier {
         if (TerrainClassifier.stravaTrail(activity)) {
             return classify(activity, null, null)
         }
-        if (stored != null && activity.terrainSource == TerrainSource.OSM && (osm == null || !osm.reliable)) {
+        val storedSource = activity.terrainSource
+        // A stored new-activity default is persisted as NONE with a terrain (existing DB check constraints do not
+        // accept a new enum value); only the derived classification calls it DEFAULT.
+        val storedDefault = stored != null && storedSource == TerrainSource.NONE && !activity.terrainConfirmed
+        val storedOsm = stored != null && storedSource == TerrainSource.OSM
+        if ((storedDefault || storedOsm) && (osm == null || !osm.reliable)) {
             return TerrainClassification(
                 terrain = stored,
                 technicality = activity.technicality ?: Technicality.UNKNOWN,
-                source = TerrainSource.OSM,
+                source = if (storedDefault) TerrainSource.DEFAULT else TerrainSource.OSM,
                 confidence = activity.terrainConfidence ?: TerrainConfidence.MEDIUM,
                 confirmed = false,
                 suggestion = null,
-                evidence = listOf("osm_stored"),
+                evidence = listOf(if (storedDefault) "default_stored" else "osm_stored"),
             )
         }
         return classify(activity, override = null, osm = osm)
