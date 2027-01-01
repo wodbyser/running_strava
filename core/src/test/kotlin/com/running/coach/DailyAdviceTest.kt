@@ -41,6 +41,7 @@ class DailyAdviceTest {
 
     private fun input(
         plan: PlannedSession? = null,
+        relativeDay: String = "vandaag",
         weekPlan: List<PlannedSession> = emptyList(),
         upcomingRaces: List<PlannedSession> = emptyList(),
         done: List<LoadSession> = emptyList(),
@@ -75,7 +76,7 @@ class DailyAdviceTest {
         painAlert: String? = null,
         painSeverity: Int? = null,
     ) = CoachInput(
-        today = today, plan = plan, weekPlan = weekPlan, done = done, readiness = readiness,
+        today = today, relativeDay = relativeDay, plan = plan, weekPlan = weekPlan, done = done, readiness = readiness,
         upcomingRacePlans = upcomingRaces,
         deviatingComponents = deviating, strongComponents = strong,
         sleepShortfallMinutes = sleepShortfall, activeSignals = activeSignals, signalsWithData = signalsWithData,
@@ -407,6 +408,21 @@ class DailyAdviceTest {
         assertEquals(AdviceKind.REST, a.kind)
         assertEquals("plan_rust", a.rule)
         assertFalse(a.planDiffers)
+    }
+
+    @Test
+    fun `plan reasons use the relative day of the input and today keeps vandaag`() {
+        val todayPlan = DailyAdvisor.recommend(input(plan = plan(PlannedKind.TEMPO, 8.0)))
+        assertTrue(todayPlan.reasons.first().detail.startsWith("Je hebt vandaag "), todayPlan.reasons.first().detail)
+        val todayRest = DailyAdvisor.recommend(input(plan = plan(PlannedKind.REST)))
+        assertEquals("Je hebt vandaag een rustdag gepland.", todayRest.reasons.first().detail)
+
+        val futurePlan = DailyAdvisor.recommend(input(plan = plan(PlannedKind.TEMPO, 8.0), relativeDay = "deze dag"))
+        assertTrue(futurePlan.reasons.first().detail.startsWith("Je hebt deze dag "), futurePlan.reasons.first().detail)
+        assertFalse(futurePlan.reasons.first().detail.contains("vandaag"))
+        val futureRest = DailyAdvisor.recommend(input(plan = plan(PlannedKind.REST), relativeDay = "deze dag"))
+        assertEquals("Je hebt deze dag een rustdag gepland.", futureRest.reasons.first().detail)
+        assertFalse(futureRest.reasons.first().detail.contains("vandaag"))
     }
 
     // ------------------------------------------------------------------ rule 9: free choice

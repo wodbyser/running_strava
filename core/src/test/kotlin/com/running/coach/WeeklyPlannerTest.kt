@@ -181,6 +181,46 @@ class WeeklyPlannerTest {
         assertTrue(plan.kinds().all { it != AdviceKind.REST || it == AdviceKind.REST })
     }
 
+    // ------------------------------------------------------------------ relative-day wording
+
+    @Test
+    fun `a future planned day and a future generated day never say vandaag`() {
+        val thursday = LocalDate.of(2026, 12, 10)
+        val saturday = LocalDate.of(2026, 12, 12)
+        val planned = input(
+            plans = listOf(
+                PlannedSession(2, thursday, PlannedKind.EASY, 8.0, null),
+                PlannedSession(3, saturday, PlannedKind.REST, null, null),
+            ),
+        )
+        val plannedDay = planned.day(thursday)
+        assertEquals("plan", plannedDay.advice!!.rule)
+        val plannedKey = plannedDay.advice!!.reasons.first().detail
+        assertTrue(plannedKey.contains("deze dag"), plannedKey)
+        assertFalse(plannedKey.contains("vandaag"), plannedKey)
+
+        val restDay = planned.day(saturday)
+        assertEquals("plan_rust", restDay.advice!!.rule)
+        assertEquals("Je hebt deze dag een rustdag gepland.", restDay.advice!!.reasons.first().detail)
+
+        val generated = input(base = base(activeSignals = 2))
+        val generatedDay = generated.dayPlans.firstOrNull {
+            it.date.isAfter(today) && it.advice?.rule == "weekplanning"
+        }
+        assertNotNull(generatedDay, "a normal week must contain a generated future day")
+        val generatedKey = generatedDay!!.advice!!.reasons.first().detail
+        assertTrue(generatedKey.contains("deze dag"), generatedKey)
+        assertFalse(generatedKey.contains("vandaag"), generatedKey)
+    }
+
+    @Test
+    fun `today on the week page still says vandaag`() {
+        val plan = input(base = base(plan = PlannedSession(2, today, PlannedKind.EASY, 8.0, null)))
+        val day = plan.day(today)
+        assertEquals("plan", day.advice!!.rule)
+        assertTrue(day.advice!!.reasons.first().detail.contains("vandaag"), day.advice!!.reasons.first().detail)
+    }
+
     // ------------------------------------------------------------------ unknown days
 
     @Test

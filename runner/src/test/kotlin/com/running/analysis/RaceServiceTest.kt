@@ -245,6 +245,15 @@ class RaceServiceTest {
     }
 
     @Test
+    fun `the race recap recovery line agrees in number with one deviating value`() {
+        assertEquals("1 van 4 herstelwaarden wijkt af van je norm (HRV)", recoveryMorningSummary(1, 4, listOf("HRV")))
+        assertEquals(
+            "2 van 4 herstelwaarden wijken af van je norm (HRV, Rusthartslag)",
+            recoveryMorningSummary(2, 4, listOf("HRV", "Rusthartslag")),
+        )
+    }
+
+    @Test
     fun `the history explains each race with factors, never as a cause`() {
         val h = service(races + easy(50, 61)).history()
         val post = h.postRaces.first { it.race.id == 3L }

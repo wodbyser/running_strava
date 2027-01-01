@@ -144,6 +144,8 @@ data class CoachGoal(
  */
 data class CoachInput(
     val today: LocalDate,
+    /** The relative day used in reason texts; "vandaag" for the daily advice, a neutral phrase for another day. */
+    val relativeDay: String = "vandaag",
     val plan: PlannedSession? = null,
     val weekPlan: List<PlannedSession> = emptyList(),
     /** Runs already done today. */
@@ -552,7 +554,7 @@ object DailyAdvisor {
 
     private fun fromPlan(i: CoachInput, plan: PlannedSession, warnings: List<String>): DailyAdvice {
         if (plan.kind.isRest) {
-            val key = AdviceReason("Rust gepland", "Je hebt vandaag een rustdag gepland.", ReasonTone.KEY)
+            val key = AdviceReason("Rust gepland", "Je hebt ${i.relativeDay} een rustdag gepland.", ReasonTone.KEY)
             return finish(
                 i, AdviceKind.REST, null, null, null, null, "plan_rust",
                 tone = toneForRecovery(i), confidence = AdviceConfidence.NORMAL,
@@ -587,7 +589,7 @@ object DailyAdvisor {
 
         val key = AdviceReason(
             "Je eigen planning",
-            "Je hebt vandaag $planned gepland." + if (level == ReadinessLevel.NONE) " De controles voor ${type.label.lowercase()} geven geen tegensignaal." else "",
+            "Je hebt ${i.relativeDay} $planned gepland." + if (level == ReadinessLevel.NONE) " De controles voor ${type.label.lowercase()} geven geen tegensignaal." else "",
             ReasonTone.KEY,
         )
         val caution = against.map { partReason(it, ReasonTone.CAUTION) }

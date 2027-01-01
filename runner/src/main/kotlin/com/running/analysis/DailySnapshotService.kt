@@ -116,7 +116,7 @@ class DailySnapshotService(
             acuteDays = input.acuteDays,
             chronicDays = input.chronicDays,
             acute = fact(overview.acute.sum, SnapshotProvenance.CALCULATED, "Som van je belasting over ${input.acuteDays} dagen"),
-            chronic = fact(overview.chronic.sum, SnapshotProvenance.CALCULATED, "Gemiddelde belasting over ${input.chronicDays} dagen"),
+            chronic = fact(overview.chronic.sum, SnapshotProvenance.CALCULATED, "Som van je belasting over ${input.chronicDays} dagen"),
             differencePct = fact(overview.differencePct, SnapshotProvenance.CALCULATED, "Verschil met je gemiddelde week"),
             level = if (overview.acuteBand.level == OwnLevel.UNKNOWN) {
                 SnapshotFact(null, SnapshotProvenance.UNKNOWN, "Eigen band van je belasting")
@@ -126,6 +126,11 @@ class DailySnapshotService(
             activeSignals = activeSignals,
             signalsWithData = signalsWithData,
             algorithmVersion = LoadAlgorithm.VERSION,
+            chronicPerWeek = fact(
+                overview.chronic.perWeek,
+                SnapshotProvenance.CALCULATED,
+                "Gemiddelde week over ${input.chronicDays} dagen",
+            ),
         )
         val recovery = SnapshotRecovery(
             deviatingComponents = fact(

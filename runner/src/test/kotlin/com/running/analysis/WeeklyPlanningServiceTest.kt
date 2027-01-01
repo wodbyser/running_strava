@@ -267,6 +267,29 @@ class WeeklyPlanningServiceTest {
     }
 
     @Test
+    fun `future days on the week page say deze dag and never vandaag`() {
+        val rig = rig()
+        val saturday = today.plusDays(5)
+        rig.plans.rows[saturday] = PlannedSession(1, saturday, PlannedKind.LONG, 20.0, null)
+
+        val week = rig.weekly.plan(today, 7, WeeklyMode.OPTIMIZE_PLAN, null)
+        val planned = week.day(saturday)
+        assertEquals("plan", planned.advice!!.rule)
+        assertTrue(planned.advice!!.reasons.first().detail.contains("deze dag"), planned.advice!!.reasons.first().detail)
+        assertFalse(planned.advice!!.reasons.first().detail.contains("vandaag"))
+
+        val generated = week.dayPlans.firstOrNull { it.date.isAfter(today) && it.advice?.rule == "weekplanning" }
+        assertNotNull(generated, "a normal week must contain a generated future day")
+        assertTrue(generated!!.advice!!.reasons.first().detail.contains("deze dag"), generated.advice!!.reasons.first().detail)
+        assertFalse(generated.advice!!.reasons.first().detail.contains("vandaag"))
+
+        val todayAdvice = week.day(today).advice!!
+        if (todayAdvice.rule == "plan") {
+            assertTrue(todayAdvice.reasons.first().detail.contains("vandaag"))
+        }
+    }
+
+    @Test
     fun `a kan-niet day is stored as a rest note and shown as unavailable`() {
         val rig = rig()
         val monday = LocalDate.of(2026, 12, 7)

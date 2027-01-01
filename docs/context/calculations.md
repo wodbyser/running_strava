@@ -59,8 +59,12 @@ severity ≥4. Never diagnoses, never declares a run safe.
 
 `DailySnapshot` (`coach/DailySnapshot.kt`): immutable record with provenance per fact
 (`SnapshotProvenance`: measured/calculated/estimated/unknown), versions, planned and done training. Stored by
-`DailySnapshotService` via `DailyAdviceSnapshotRepository`. Model/advice changes that affect stored snapshots should
-consider the version fields.
+`DailySnapshotService` via `DailyAdviceSnapshotRepository`. `SnapshotLoad` stores the chronic window sum in `chronic`
+and, additively since AUD-23, the weekly average in nullable `chronicPerWeek`; legacy snapshots without it show the
+stored sum under the label "Som van je belasting over N dagen" (never as an average week). Model/advice changes that
+affect stored snapshots should consider the version fields.
+`CoachInput.relativeDay` (default `"vandaag"`) is the relative-day wording in plan and week reasons; `WeeklyPlanner`
+passes `"deze dag"` for days after today so future days never say "vandaag".
 
 `Plan` (`plan/Plan.kt`): `PlannedKind` (EASY/LONG/TEMPO/INTERVAL/RECOVERY/RACE/OTHER/REST; `supportsStructure` for
 INTERVAL/TEMPO/LONG, `stepsArePaceTarget` for INTERVAL/TEMPO only), `PlannedForm` (interval, tempo and long-run forms

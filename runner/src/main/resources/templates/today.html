@@ -22,7 +22,7 @@
             <div class="hero-facts">
                 <span th:if="${p.distance != null}"><strong>Afstand</strong>: <span th:text="${p.distance}">8,2–9,1 km</span></span>
                 <span th:if="${p.duration != null}"><strong>Duur</strong>: <span th:text="${p.duration}">45–50 min</span></span>
-                <span th:if="${p.goal != null}"><strong>Doel</strong>: <span th:text="${p.goal}">halve marathon</span> <span th:if="${p.goalDays != null}" th:text="' (' + ${p.goalDays} + ')'">(over 30 dagen)</span></span>
+                <span th:if="${p.goal != null}"><strong>Doel</strong>: <span th:text="${p.goal}">halve marathon</span><span th:if="${p.goalDays != null}" th:text="' · ' + ${p.goalDays}"> · over 30 dagen</span></span>
                 <span><strong>Datum</strong>: <span th:text="${p.dateLong}">woensdag 9 december 2026</span></span>
             </div>
         </th:block>

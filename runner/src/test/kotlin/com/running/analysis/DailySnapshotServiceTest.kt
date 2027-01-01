@@ -442,6 +442,78 @@ class DailySnapshotServiceTest {
     }
 
     @Test
+    fun `capture stores the weekly average next to the chronic sum`() {
+        val daily = (1..35).map { i -> snapRun(i.toLong(), i.toLong()) }
+        val rig = snapshotRig(daily)
+        val expected = rig.load.snapshot().overview.chronic
+
+        val snapshot = rig.service.captureToday().snapshot!!
+        val load = snapshot.context.load
+
+        assertEquals(expected.sum!!, load.chronic.value!!, 1e-9)
+        assertEquals(expected.perWeek!!, load.chronicPerWeek!!.value!!, 1e-9)
+        assertEquals(SnapshotProvenance.CALCULATED, load.chronicPerWeek!!.provenance)
+        assertEquals("Gemiddelde week over 28 dagen", load.chronicPerWeek!!.source)
+        assertEquals("Som van je belasting over 28 dagen", load.chronic.source)
+    }
+
+    @Test
+    fun `snapshot page shows the weekly average and labels a legacy sum as a sum`() {
+        val current = minimalSnapshot(SNAP_TODAY).let { s ->
+            s.copy(
+                context = s.context.copy(
+                    load = s.context.load.copy(
+                        acute = SnapshotFact(573.3541, SnapshotProvenance.CALCULATED, "Som van je belasting over 7 dagen"),
+                        chronic = SnapshotFact(1097.2682, SnapshotProvenance.CALCULATED, "Som van je belasting over 28 dagen"),
+                        chronicPerWeek = SnapshotFact(274.317, SnapshotProvenance.CALCULATED, "Gemiddelde week over 28 dagen"),
+                        differencePct = SnapshotFact(109.0115, SnapshotProvenance.CALCULATED, "Verschil met je gemiddelde week"),
+                    ),
+                ),
+            )
+        }
+        val facts = DailySnapshotPageBuilder.build(listOf(current), null, false) { null }.selected!!.loadFacts
+        val week = facts.single { it.label.startsWith("Gemiddelde week") }
+        assertEquals("274,3", week.value)
+        assertEquals("Gemiddelde week over 28 dagen", week.note)
+        assertEquals("+109,0 %", facts.single { it.label == "Verschil met je gemiddelde week" }.value)
+
+        val legacy = minimalSnapshot(SNAP_TODAY.minusDays(1)).let { s ->
+            s.copy(
+                context = s.context.copy(
+                    load = s.context.load.copy(
+                        chronic = SnapshotFact(1097.2682, SnapshotProvenance.CALCULATED, "Gemiddelde belasting over 28 dagen"),
+                        differencePct = SnapshotFact(109.0115, SnapshotProvenance.CALCULATED, "Verschil met je gemiddelde week"),
+                    ),
+                ),
+            )
+        }
+        val legacyFacts = DailySnapshotPageBuilder.build(listOf(legacy), null, false) { null }.selected!!.loadFacts
+        assertTrue(legacyFacts.none { it.label.startsWith("Gemiddelde week") })
+        val sum = legacyFacts.single { it.label == "Som van je belasting over 28 dagen" }
+        assertEquals("1.097,3", sum.value)
+        assertEquals("Som van je belasting over 28 dagen", sum.note)
+    }
+
+    @Test
+    fun `a single deviating recovery value uses the singular`() {
+        fun factValue(count: Int): String {
+            val snapshot = minimalSnapshot(SNAP_TODAY).let { s ->
+                s.copy(
+                    context = s.context.copy(
+                        recovery = s.context.recovery.copy(
+                            deviatingComponents = SnapshotFact(count, SnapshotProvenance.CALCULATED, "Garmin-herstelmetingen buiten je eigen norm"),
+                        ),
+                    ),
+                )
+            }
+            val page = DailySnapshotPageBuilder.build(listOf(snapshot), null, false) { null }
+            return page.selected!!.recoveryFacts.single { it.label == "Afwijkende herstelwaarden" }.value
+        }
+        assertEquals("1 waarde", factValue(1))
+        assertEquals("3 waarden", factValue(3))
+    }
+
+    @Test
     fun `page builder handles empty history, invalid dates and a missing requested day`() {
         val empty = DailySnapshotPageBuilder.build(emptyList(), null, false) { null }
         assertTrue(empty.empty)

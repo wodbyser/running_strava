@@ -236,7 +236,12 @@ object DailySnapshotPageBuilder {
             ),
             loadFacts = listOf(
                 fact("Acute belasting (${c.load.acuteDays} dagen, punten)", c.load.acute) { number(it, 1) },
-                fact("Gemiddelde week (${c.load.chronicDays} dagen, punten)", c.load.chronic) { number(it, 1) },
+                c.load.chronicPerWeek?.takeIf { it.value != null }?.let { weekly ->
+                    fact("Gemiddelde week (${c.load.chronicDays} dagen, punten)", weekly) { number(it, 1) }
+                } ?: run {
+                    val label = "Som van je belasting over ${c.load.chronicDays} dagen"
+                    fact(label, c.load.chronic.copy(source = label)) { number(it, 1) }
+                },
                 fact("Verschil met je gemiddelde week", c.load.differencePct) { signedPercent(it) },
                 fact("Eigen band van je belasting", c.load.level) { level ->
                     runCatching { OwnLevel.valueOf(level).text }.getOrDefault(level)
@@ -249,7 +254,7 @@ object DailySnapshotPageBuilder {
                 ),
             ),
             recoveryFacts = listOf(
-                fact("Afwijkende herstelwaarden", c.recovery.deviatingComponents) { "$it waarden" },
+                fact("Afwijkende herstelwaarden", c.recovery.deviatingComponents) { Format.plural(it, "waarde", "waarden") },
                 fact("Sterk afwijkende herstelwaarden", c.recovery.strongComponents) { listText(it) },
                 fact("Slaaptekort", c.recovery.sleepShortfallMinutes) { minutes(it) },
                 fact("Actieve vermoeidheidssignalen", c.recovery.activeSignals) { "$it van 6" },

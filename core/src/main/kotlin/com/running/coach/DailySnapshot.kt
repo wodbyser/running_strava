@@ -71,12 +71,15 @@ data class SnapshotLoad(
     val acuteDays: Int,
     val chronicDays: Int,
     val acute: SnapshotFact<Double>,
+    /** The sum of the chronic window, kept for compatibility with snapshots stored before the weekly average existed. */
     val chronic: SnapshotFact<Double>,
     val differencePct: SnapshotFact<Double>,
     val level: SnapshotFact<String>,
     val activeSignals: SnapshotFact<Int>,
     val signalsWithData: SnapshotFact<Int>,
     val algorithmVersion: String,
+    /** The weekly average the difference percentage is based on; null in legacy snapshots that only stored the sum. */
+    val chronicPerWeek: SnapshotFact<Double>? = null,
 )
 
 data class SnapshotReadiness(

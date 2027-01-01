@@ -123,7 +123,7 @@
         <p th:each="l : ${p.deload.lines}" class="mt-2" th:text="${l}">-</p>
         <div class="table-wrap mt-2" th:if="${!p.deload.table.rows.isEmpty()}"><table>
             <thead><tr><th th:each="h : ${p.deload.table.head}" th:text="${h}">-</th></tr></thead>
-            <tbody><tr th:each="r : ${p.deload.table.rows}"><td th:each="c : ${r.cells}" th:text="${c}" style="white-space: pre-line; vertical-align: top;">-</td></tr></tbody>
+            <tbody><tr th:each="r : ${p.deload.table.rows}"><td th:each="c : ${r.cells}" class="cell-multiline" th:text="${c}">-</td></tr></tbody>
         </table></div>
         <p class="note mt-2" th:if="${p.deload.table.rows.isEmpty()}">Geen rustweken herkend met deze drempel.</p>
         <p class="note-xs mt-2" th:text="${p.deload.note}">-</p>

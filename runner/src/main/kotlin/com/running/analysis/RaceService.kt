@@ -493,7 +493,7 @@ class RaceService(
         return when {
             !s.available -> "te weinig herstelwaarden die ochtend om een samenvatting te geven"
             s.deviating.isEmpty() -> "alle herstelwaarden binnen je norm"
-            else -> "${s.deviating.size} van ${s.componentsWithData} herstelwaarden wijken af van je norm (${s.deviating.joinToString(", ") { dutch(it.kind) }})"
+            else -> recoveryMorningSummary(s.deviating.size, s.componentsWithData, s.deviating.map { dutch(it.kind) })
         }
     }
 
@@ -552,3 +552,8 @@ class RaceService(
         val ZONE: ZoneId = ZoneId.of("Europe/Brussels")
     }
 }
+
+/** The recovery line of a race recap: one deviating value takes a singular verb, the count stays "van N herstelwaarden". */
+internal fun recoveryMorningSummary(deviating: Int, componentsWithData: Int, names: List<String>): String =
+    "$deviating van $componentsWithData herstelwaarden ${if (deviating == 1) "wijkt" else "wijken"} af van je norm " +
+        "(${names.joinToString(", ")})"
