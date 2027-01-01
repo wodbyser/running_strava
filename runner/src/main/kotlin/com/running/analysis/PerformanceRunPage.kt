@@ -84,7 +84,7 @@ data class RunPage(
     val repWindSummary: String? = null,
     /** True when at least one rep has an estimated wind value, so the table can show the wind column. */
     val hasRepWind: Boolean = false,
-    /** True when the user explicitly enabled weather and wind on this page; off by default like before the feature. */
+    /** True when the user enabled per-rep wind in the interval table; off by default like before the wind feature. */
     val showWind: Boolean = false,
 )
 
@@ -193,24 +193,22 @@ object RunPageBuilder {
                 "De spreiding van je tempo over blokken van 5 minuten: (traagste − snelste) / gemiddelde. Dezelfde maat als op de vergelijkingspagina.",
                 if (a.evennessPct == null) "Niet beschikbaar: te weinig detailmetingen." else null,
             ))
-            if (showWind) {
-                val sensorTemp = a.sensorTempC
-                val weatherText = a.weather?.let { WeatherText.summary(it) + " " + WeatherText.sourceNote(it) }
-                val sensorText = sensorTemp?.let { WeatherText.sensorTemperature(it) }
-                add(Metric(
-                    "Weer en wind", "weer",
-                    a.weather?.let { WeatherText.short(it) }
-                        ?: sensorTemp?.let { WeatherText.sensorShort(it) }
-                        ?: PerformanceText.NO_MEASUREMENT,
-                    a.weather != null || sensorTemp != null,
-                    listOfNotNull(weatherText, sensorText).joinToString(" ").ifEmpty { "Geen weergegevens voor deze training." },
-                    when {
-                        a.weather == null -> null
-                        a.windEffect == null -> "Geen bruikbare windrichting of route om het windeffect te schatten."
-                        else -> WeatherText.windEffect(a.windEffect, paceSeconds)
-                    },
-                ))
-            }
+            val sensorTemp = a.sensorTempC
+            val weatherText = a.weather?.let { WeatherText.summary(it) + " " + WeatherText.sourceNote(it) }
+            val sensorText = sensorTemp?.let { WeatherText.sensorTemperature(it) }
+            add(Metric(
+                "Weer en wind", "weer",
+                a.weather?.let { WeatherText.short(it) }
+                    ?: sensorTemp?.let { WeatherText.sensorShort(it) }
+                    ?: PerformanceText.NO_MEASUREMENT,
+                a.weather != null || sensorTemp != null,
+                listOfNotNull(weatherText, sensorText).joinToString(" ").ifEmpty { "Geen weergegevens voor deze training." },
+                when {
+                    a.weather == null -> null
+                    a.windEffect == null -> "Geen bruikbare windrichting of route om het windeffect te schatten."
+                    else -> WeatherText.windEffect(a.windEffect, paceSeconds)
+                },
+            ))
         }
 
         val set = report.zoneSet
@@ -225,7 +223,8 @@ object RunPageBuilder {
         val reps = a.intervals?.reps.orEmpty().map { rep ->
             // Actual measured pace stays in its own column; the wind-adjusted pace is a separate app estimate
             // per rep from that rep's own GPS route, never corrected with the session-average wind effect.
-            // Wind is only shown (and these strings only computed) when the user ticks the weather/wind checkbox.
+            // Wind is only shown in the interval table (and these strings only computed) when the user ticks the
+            // per-rep wind checkbox in the intervals section.
             val repPaceSecondsPerKm = if (showWind && rep.speed > 0.0) 1000.0 / rep.speed else null
             val wind = rep.windEffect?.takeIf { showWind }
             val adjustedPace = if (repPaceSecondsPerKm != null && wind != null) {

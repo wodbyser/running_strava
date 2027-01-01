@@ -268,9 +268,10 @@ used by `/activity`, `/performance/run`, deviations and the AI prompt; the UI la
   confidence counts) and the Dutch `WeatherText.repWindSummary`/`repWindCell`. This keeps tailwind in the first reps
   and headwind in the last reps visible even when the whole-route average is neutral. Each rep uses **only its own
   GPS slice**; the session/whole-run average correction is never applied to a rep. The measured pace stays untouched;
-  `/performance/run` shows actual pace and (only when the user ticks "Weer en wind meenemen in de analyse", query
-  `wind=true`, default off) a separate wind-adjusted pace column per rep (`RepRow.windAdjustedPace`). With the box off
-  the run analysis page shows no weather/wind metric, wind notes or wind columns, like before the weather feature.
+  `/performance/run` shows actual pace and (only when the user ticks "Wind per rep tonen in de tabel" in the intervals
+  section, query `wind=true`, default off) a separate wind-adjusted pace column per rep (`RepRow.windAdjustedPace`).
+  With the box off only the interval table hides per-rep wind, wind notes and wind columns; the "Weer en wind" metric
+  stays visible.
   Per-rep naming uses the same `WindEffect.kind` threshold as the run summary (headwind/tailwind only from
   `NAMED_EFFECT_SECONDS_PER_KM`; crosswind, calm and negligible count as neutral). Per-rep wind is only computed
   when `stream.latlng` is index-aligned with `stream.time` (same length and non-empty time), because the parser

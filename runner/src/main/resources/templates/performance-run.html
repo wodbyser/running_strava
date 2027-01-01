@@ -13,15 +13,6 @@
         <a href="#h-elev" th:if="${elev != null}">Hoogtedata</a>
     </nav>
 
-    <form method="get" th:action="@{/performance/run/{id}(id=${a.id})}" class="window-form" aria-label="Weer en wind">
-        <input type="hidden" name="zones" th:if="${zonesParam != ''}" th:value="${zonesParam}">
-        <input type="hidden" name="days" th:value="${days}">
-        <input type="hidden" name="cmpSort" th:value="${v.cmpSort.name.toLowerCase()}">
-        <label class="compare-switch"><input type="checkbox" name="wind" value="true" th:checked="${v.showWind}" data-autosubmit="true"> Weer en wind meenemen in de analyse</label>
-        <span class="field-hint">Standaard uit. Aan = weertoestand en geschat windeffect op deze run en per rep.</span>
-        <noscript><button type="submit" class="btn btn-secondary btn-sm">Toepassen</button></noscript>
-    </form>
-
     <section class="card" id="h-basis" aria-labelledby="h-basis-title">
         <h2 id="h-basis-title">Kenmerken van de run</h2>
         <div class="fact-groups" th:with="prestatie=${v.facts.?[label == 'Sessietype' and value != '-']}, hartslag=${v.facts.?[label == 'Hartslagdekking' and value != 'geen meting']}, overig=${v.facts.?[(label == 'Stabiele run?' or label == 'Terreinklasse')]}">
@@ -110,6 +101,14 @@
     <section class="card" id="h-int" th:if="${!v.reps.isEmpty()}" aria-labelledby="h-int-title">
         <h2 id="h-int-title">Intervallen <th:block th:replace="~{fragments :: badge('badge-est', 'automatisch herkend', 'Reps worden automatisch herkend uit je rondes.')}"/><th:block th:replace="~{fragments :: help(${g['opbouw']})}"/></h2>
         <p class="lead" th:text="${v.intervalSignature != null} ? ('Herkende opbouw: ' + ${v.intervalSignature} + '. Wordt vergeleken met andere trainingen met dezelfde opbouw.') : 'Reps van verschillende lengte (gemengd): niet vergeleken met andere trainingen.'">-</p>
+        <form method="get" th:action="@{/performance/run/{id}(id=${a.id})} + '#h-int'" class="window-form" aria-label="Wind per rep in de intervaltabel">
+            <input type="hidden" name="zones" th:if="${zonesParam != ''}" th:value="${zonesParam}">
+            <input type="hidden" name="days" th:value="${days}">
+            <input type="hidden" name="cmpSort" th:value="${v.cmpSort.name.toLowerCase()}">
+            <label class="compare-switch"><input type="checkbox" name="wind" value="true" th:checked="${v.showWind}" data-autosubmit="true"> Wind per rep tonen in de tabel</label>
+            <span class="field-hint">Standaard uit. Aan = wind en windgecorrigeerd tempo per rep.</span>
+            <noscript><button type="submit" class="btn btn-secondary btn-sm">Toepassen</button></noscript>
+        </form>
         <p class="note" th:if="${v.windNote != null}" th:text="${v.windNote}">-</p>
         <p class="note" th:if="${v.repWindSummary != null}" th:text="${v.repWindSummary}">-</p>
         <p class="note-xs" th:if="${v.hasRepWind}">Wind per rep is een app-schatting uit de GPS-route van die rep en de wind in het externe weermodel (Open-Meteo), geen meting aan de loper. Het gemeten tempo blijft staan; het windgecorrigeerde tempo is een aparte schatting per rep en gebruikt nooit de gemiddelde correctie van de hele sessie.</p>
