@@ -93,7 +93,7 @@ laps, sync status). `StravaSyncScheduler` runs daily per config (`strava.sync.cr
 new/detail-fetched activities and `WeatherBackfillService`/`WeatherBackfillScheduler` fill missing weather after
 startup and nightly per tenant. Weather columns are nullable on `ActivityEntity`; failures never break a sync.
 `IntervalPerformance.analyze` applies the same `Wind.routeEffect` to each rep's GPS slice (`RepWind.kt`), so
-`/performance/run` shows wind per rep and a separate wind-adjusted pace (`RepRow.wind`, `RepRow.windAdjustedPace`,
+`/performance/run` shows wind per rep and — only with the query flag `wind=true` (checkbox, default off) — a separate wind-adjusted pace (`RepRow.wind`, `RepRow.windAdjustedPace`,
 `repWindSummary`) and deviations can use it per rep. Route estimates carry `WindConfidence`/`WindLimit` flags
 (from GPS quality, gusts/crosswind and the single start-hour weather); a straight start-to-end fallback is marked
 LOW and warns about loops/out-and-back, and low-confidence wind is not presented as a possible deviation cause.

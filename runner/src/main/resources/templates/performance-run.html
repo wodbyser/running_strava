@@ -13,6 +13,15 @@
         <a href="#h-elev" th:if="${elev != null}">Hoogtedata</a>
     </nav>
 
+    <form method="get" th:action="@{/performance/run/{id}(id=${a.id})}" class="window-form" aria-label="Weer en wind">
+        <input type="hidden" name="zones" th:if="${zonesParam != ''}" th:value="${zonesParam}">
+        <input type="hidden" name="days" th:value="${days}">
+        <input type="hidden" name="cmpSort" th:value="${v.cmpSort.name.toLowerCase()}">
+        <label class="compare-switch"><input type="checkbox" name="wind" value="true" th:checked="${v.showWind}" data-autosubmit="true"> Weer en wind meenemen in de analyse</label>
+        <span class="field-hint">Standaard uit. Aan = weertoestand en geschat windeffect op deze run en per rep.</span>
+        <noscript><button type="submit" class="btn btn-secondary btn-sm">Toepassen</button></noscript>
+    </form>
+
     <section class="card" id="h-basis" aria-labelledby="h-basis-title">
         <h2 id="h-basis-title">Kenmerken van de run</h2>
         <div class="fact-groups" th:with="prestatie=${v.facts.?[label == 'Sessietype' and value != '-']}, hartslag=${v.facts.?[label == 'Hartslagdekking' and value != 'geen meting']}, overig=${v.facts.?[(label == 'Stabiele run?' or label == 'Terreinklasse')]}">
@@ -55,6 +64,7 @@
         <form method="get" th:action="@{/performance/run/{id}(id=${a.id})} + '#h-metrics'" class="window-form" aria-label="Periode voor je eigen mediaan">
             <input type="hidden" name="zones" th:if="${zonesParam != ''}" th:value="${zonesParam}">
             <input type="hidden" name="cmpSort" th:value="${v.cmpSort.name.toLowerCase()}">
+            <input type="hidden" name="wind" th:if="${v.showWind}" value="true">
             <span class="filter-group">
                 <label for="w-days">Vergelijk met je runs van de laatste</label>
                 <span class="inline"><input type="number" id="w-days" name="days" th:value="${days}" th:min="${minDays}" th:max="${maxDays}" required><span class="unit">dagen</span></span>

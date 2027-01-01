@@ -132,7 +132,9 @@ class PerformanceController(
         @RequestParam(required = false) zones: String?,
         @RequestParam(required = false) days: String?,
         @RequestParam(required = false) cmpSort: String?,
+        @RequestParam(required = false) wind: Boolean?,
     ): String {
+        val showWind = wind == true
         val d = days?.trim()?.toIntOrNull()?.coerceIn(PerformanceService.MIN_TYPICAL_DAYS, PerformanceService.MAX_TYPICAL_DAYS)
             ?: PerformanceService.DEFAULT_TYPICAL_DAYS
         val sort = cmpSort?.let { runCatching { CmpSort.valueOf(it.uppercase()) }.getOrNull() } ?: CmpSort.SIMILARITY
@@ -154,7 +156,7 @@ class PerformanceController(
             model.addAttribute("terrainOptions", TerrainPageBuilder.TERRAIN_OPTIONS)
             model.addAttribute("technicalityOptions", TerrainPageBuilder.TECHNICALITY_OPTIONS)
         }
-        val page = RunPageBuilder.build(r, sort, service::sportOf)
+        val page = RunPageBuilder.build(r, sort, service::sportOf, showWind)
         model.addAttribute("v", page)
         model.addAttribute("cmpHasEf", page.cmpRows.any { it.ef != PerformanceText.NO_MEASUREMENT })
         model.addAttribute("cmpHasDrift", page.cmpRows.any { it.drift != PerformanceText.NO_MEASUREMENT })
@@ -178,6 +180,7 @@ class PerformanceController(
         val keep = listOfNotNull(
             zones?.takeIf { it.isNotBlank() }?.let { "zones" to it },
             days?.takeIf { it.isNotBlank() && it.trim().toIntOrNull() != null }?.let { "days" to it },
+            "true".takeIf { showWind }?.let { "wind" to it },
         ).toMap()
         model.addAttribute("cmpSortUrls", CmpSort.entries.associate { s ->
             s.name.lowercase() to (runUrl(id, keep + ("cmpSort" to s.name.lowercase())) + "#h-cmp")

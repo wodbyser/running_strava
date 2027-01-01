@@ -259,14 +259,14 @@ class PerformanceServiceTest {
         assertEquals(Agreement.UNKNOWN, matchC.criteria[Criterion.TEMPERATURE])
 
         // Single-run display keeps the sensor value with its source next to the external weather.
-        val weatherMetric = RunPageBuilder.build(reportA).metrics.single { it.label == "Weer en wind" }
+        val weatherMetric = RunPageBuilder.build(reportA, showWind = true).metrics.single { it.label == "Weer en wind" }
         assertTrue(weatherMetric.available)
         assertTrue(weatherMetric.value.contains("10 °C"), weatherMetric.value)
         assertTrue(weatherMetric.explanation.contains("Temperatuur op het horloge: 30,0 °C"), weatherMetric.explanation)
         assertTrue(weatherMetric.explanation.contains("Strava-temperatuurstroom"), weatherMetric.explanation)
         assertTrue(weatherMetric.explanation.contains("Open-Meteo"), weatherMetric.explanation)
 
-        val sensorOnly = RunPageBuilder.build(reportC).metrics.single { it.label == "Weer en wind" }
+        val sensorOnly = RunPageBuilder.build(reportC, showWind = true).metrics.single { it.label == "Weer en wind" }
         assertTrue(sensorOnly.available)
         assertTrue(sensorOnly.value.contains("25,0 °C"), sensorOnly.value)
         assertTrue(sensorOnly.explanation.contains("Strava-temperatuurstroom"), sensorOnly.explanation)
@@ -418,10 +418,19 @@ class PerformanceServiceTest {
             GarminStub(), GarminProperties(), clock,
         )
         val report = service.runReport(301)!!
-        val page = RunPageBuilder.build(report)
+        val defaultPage = RunPageBuilder.build(report)
+        assertFalse(defaultPage.showWind)
+        assertFalse(defaultPage.hasRepWind)
+        assertNull(defaultPage.repWindSummary)
+        assertNull(defaultPage.windNote)
+        assertTrue(defaultPage.reps.all { it.wind == null && it.windAdjustedPace == null })
+        assertTrue(defaultPage.metrics.none { it.label == "Weer en wind" })
+
+        val page = RunPageBuilder.build(report, showWind = true)
         val analysedReps = report.run.intervals!!.reps
 
         assertEquals(3, page.reps.size)
+        assertTrue(page.showWind)
         assertTrue(page.hasRepWind)
         // Measured pace stays in its own column (3:50 for rep 1, 3:52 for rep 3); the wind-adjusted pace is separate.
         assertEquals("3:50 /km", page.reps[0].pace)
