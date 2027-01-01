@@ -26,6 +26,7 @@ import com.running.strava.analysis.ActivityTime
 import com.running.strava.analysis.performance.Stats
 import com.running.strava.domain.Activity
 import com.running.strava.spi.ActivityRepository
+import com.running.weather.WeatherText
 import org.springframework.stereotype.Service
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -99,6 +100,11 @@ class DeviationService(
         steadySeconds = r.ef?.seconds,
         gapSpeed = r.gap?.takeIf { it.available }?.gapSpeed,
         evennessPct = r.evennessPct,
+        windSpeedKmh = r.windEffect?.windSpeedKmh,
+        windFromDeg = r.windEffect?.windFromDeg,
+        windHeadwindKmh = r.windEffect?.headwindKmh,
+        windPaceEffectSecondsPerKm = r.windEffect?.paceEffectSecondsPerKm,
+        windConfidence = r.windEffect?.confidence,
         interval = r.intervals?.let { s ->
             // Only a rep where the heart rate really fell is a recovery measurement; mixed protocols are never pooled.
             val measured = s.reps.mapNotNull { it.hrr }.filter { it.hrr60 > 0 }
@@ -111,6 +117,8 @@ class DeviationService(
                 fadePct = s.paceFadePct,
                 hrr60 = if (oneProtocol) Stats.median(measured.map { it.hrr60 }) else null,
                 hrrProtocol = if (oneProtocol) measured.first().protocol.text else null,
+                repWindNote = WeatherText.repWindSummary(s.repWind),
+                repWindVaries = s.repWind?.variesAcrossReps == true,
             )
         },
         eligible = true,

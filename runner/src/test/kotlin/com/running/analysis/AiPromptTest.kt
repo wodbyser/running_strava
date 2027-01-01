@@ -12,6 +12,8 @@ import com.running.plan.PlannedForm
 import com.running.plan.PlannedKind
 import com.running.plan.PlannedSession
 import com.running.plan.PlannedStep
+import com.running.weather.Weather
+import com.running.weather.WeatherCondition
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -73,6 +75,34 @@ class AiPromptTest {
         assertTrue(ctx.contains("Geschatte max. hartslag: 180 bpm"))
         // weighted: 350 km + 7.8 km over 105000 s + 2200 s -> 1000 / (357.8/107200) = 299.6 s -> 5:00
         assertTrue(ctx.contains("Gem. tempo (totale afstand / totale bewegingstijd): 5:00 /km"))
+    }
+
+    @Test
+    fun `training context includes weather rows so the guardrail matches the prompt content`() {
+        val weather = Weather(
+            temperatureC = 3.0,
+            windSpeedKmh = 18.0,
+            windDirectionDeg = 270.0,
+            condition = WeatherCondition.RAIN,
+        )
+        val runs = (1..3).map { i ->
+            val run = run(i.toLong(), now.minusDays(4L - i), 10000.0, 3000, 152.3)
+            if (i == 3) run.copy(weather = weather) else run
+        }
+        val repo = FakeActivityRepository(runs)
+        val s = AiAnalysisService(repo, PeriodComparisonService(repo))
+
+        val ctx = s.buildTrainingContext()
+        assertTrue(
+            ctx.contains(
+                "Weer (extern weermodel Open-Meteo op het startpunt en tijdstip, geen meting aan de loper): " +
+                    "Regenachtig, 3 °C. Wind: 18,0 km/u vanuit W.",
+            ),
+            ctx,
+        )
+        val p = s.buildAiPrompt()
+        assertTrue(p.contains("Weer per training (temperatuur, gevoelstemperatuur"), p)
+        assertFalse(p.contains("Deze data bevat GEEN weer"), p)
     }
 
     @Test

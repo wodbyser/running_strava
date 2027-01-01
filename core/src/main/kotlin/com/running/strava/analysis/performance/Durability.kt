@@ -41,7 +41,7 @@ object DurabilityProfile {
             get() = buildList {
                 if (coverage < 0.90) add("hartslagdekking ${Format.percent(coverage * 100, 0)} (minimum 90 %)")
                 if (dropoutShare > MAX_HR_DROPOUT_SHARE) add("${Format.percent(dropoutShare * 100, 0)} van de hartslagmetingen viel weg")
-                if (cold) add("koude run (mediaan ${Format.temperature(medianTempC, 0)}); je hartslag kan lager liggen")
+                if (cold) add("koude run (mediaan ${Format.temperature(medianTempC, 0)} aan het horloge gemeten); je hartslag kan lager liggen")
             }
     }
 

@@ -25,6 +25,8 @@ import com.running.strava.usecase.fetch.impl.FetchAllHistoricalDataImpl
 import com.running.strava.usecase.fetch.impl.FetchRemainingDataImpl
 import com.running.strava.usecase.sync.SyncStravaData
 import com.running.strava.usecase.sync.impl.SyncStravaDataImpl
+import com.running.weather.WeatherProvider
+import org.springframework.beans.factory.ObjectProvider
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -33,7 +35,7 @@ import java.time.Clock
 import java.time.ZoneId
 
 @Configuration
-@EnableConfigurationProperties(StravaProperties::class, GarminProperties::class, DailySnapshotProperties::class)
+@EnableConfigurationProperties(StravaProperties::class, GarminProperties::class, DailySnapshotProperties::class, WeatherProperties::class)
 class AppConfig {
 
     @Bean
@@ -59,7 +61,8 @@ class AppConfig {
         stravaApiClient: StravaApiClient,
         tokenRepository: StravaTokenRepository,
         activityRepository: ActivityRepository,
-    ): SyncStravaData = SyncStravaDataImpl(stravaApiClient, tokenRepository, activityRepository)
+        weatherProvider: ObjectProvider<WeatherProvider>,
+    ): SyncStravaData = SyncStravaDataImpl(stravaApiClient, tokenRepository, activityRepository, weatherProvider.ifAvailable)
 
     @Bean
     fun fetchAllHistoricalData(

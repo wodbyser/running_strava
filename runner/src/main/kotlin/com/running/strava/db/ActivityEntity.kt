@@ -103,6 +103,25 @@ class ActivityEntity(
     var terrainConfidence: TerrainConfidence? = null,
     @Column(name = "terrain_confirmed")
     var terrainConfirmed: Boolean? = false,
+    /** Weather at the start location/time (Open-Meteo). Additive, nullable; summary sync never overwrites them. */
+    @Column(name = "weather_temperature_c")
+    var weatherTemperatureC: Double? = null,
+    @Column(name = "weather_apparent_c")
+    var weatherApparentC: Double? = null,
+    @Column(name = "weather_humidity_pct")
+    var weatherHumidityPct: Double? = null,
+    @Column(name = "weather_precipitation_mm")
+    var weatherPrecipitationMm: Double? = null,
+    @Column(name = "weather_wind_speed_kmh")
+    var weatherWindSpeedKmh: Double? = null,
+    @Column(name = "weather_wind_direction_deg")
+    var weatherWindDirectionDeg: Double? = null,
+    @Column(name = "weather_wind_gust_kmh")
+    var weatherWindGustKmh: Double? = null,
+    @Column(name = "weather_condition", length = 24)
+    var weatherCondition: String? = null,
+    @Column(name = "weather_source", length = 24)
+    var weatherSource: String? = null,
 )
 
 @Entity

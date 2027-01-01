@@ -11,6 +11,8 @@ import com.running.strava.analysis.Format
 import com.running.strava.analysis.performance.TerrainClass
 import com.running.strava.analysis.terrain.Terrain
 import com.running.strava.domain.SessionType
+import com.running.weather.Wind
+import com.running.weather.WindConfidence
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -57,6 +59,7 @@ enum class Factor(val label: String) {
     TERRAIN("Hoogtemeters en terrein"),
     SURFACE("Ondergrond"),
     TEMPERATURE("Temperatuur"),
+    WIND("Wind"),
     DURATION("Duur"),
     LOAD("Belasting vooraf"),
     ACUTE_LOAD("Acute trainingsbelasting"),
@@ -113,6 +116,10 @@ data class DeviationInterval(
     /** Median heart-rate drop 60 s after the reps, when at least one rep had a usable measurement. */
     val hrr60: Double?,
     val hrrProtocol: String?,
+    /** Estimated wind per rep from each rep's GPS route (app estimate), when the reps have usable routes. */
+    val repWindNote: String? = null,
+    /** Whether the estimated wind effect actually varies across the measured reps (spread above the naming threshold). */
+    val repWindVaries: Boolean = false,
 )
 
 /**
@@ -154,6 +161,13 @@ data class DeviationRun(
     val evennessPct: Double?,
     val interval: DeviationInterval? = null,
     val eligible: Boolean = true,
+    /** Wind at the start location/time (external weather model), and the app-estimated effect on this route. */
+    val windSpeedKmh: Double? = null,
+    val windFromDeg: Double? = null,
+    val windHeadwindKmh: Double? = null,
+    val windPaceEffectSecondsPerKm: Double? = null,
+    /** Confidence of the route-based wind estimate; LOW must not be presented as a reliable possible cause. */
+    val windConfidence: WindConfidence? = null,
 ) {
     val speed: Double get() = if (movingSeconds > 0) distanceMeters / movingSeconds else 0.0
 }
@@ -509,6 +523,70 @@ object DeviationDetector {
                 )
             }
 
+            // Wind is an external model estimate on the actual route; it can slow the pace and raise HR at that pace,
+            // so it stays a possible explanation (never confirmed). Strong wind can also spread rep paces.
+            val windSpeed = target.windSpeedKmh
+            val windFrom = target.windFromDeg
+            val windEffect = target.windPaceEffectSecondsPerKm
+            val windReliable = target.windConfidence != WindConfidence.LOW
+            val repWind = target.interval?.repWindNote
+            val repWindVaries = target.interval?.repWindVaries == true
+            var windExplained = false
+            if (windSpeed != null && windFrom != null && windEffect != null &&
+                windEffect >= Wind.NAMED_EFFECT_SECONDS_PER_KM && windReliable
+            ) {
+                val from = Wind.compassLabel(windFrom)
+                val penalty = Format.decimal(windEffect, 0, unit = "s/km")
+                val actualPace = 1000.0 / targetSpeed
+                val adjustedPace = actualPace - windEffect
+                val adjustedSentence = if (hasPace && paceMedian != null && adjustedPace > 0.0) {
+                    val adjustedSpeed = 1000.0 / adjustedPace
+                    val adjustedDelta = (adjustedSpeed - paceMedian) / paceMedian * 100.0
+                    if (adjustedDelta >= -config.paceMeaningfulPct) {
+                        " Op windgecorrigeerd tempo (${Format.paceFromSeconds(adjustedPace)}) was je tempo wel normaal."
+                    } else {
+                        " Ook op windgecorrigeerd tempo (${Format.paceFromSeconds(adjustedPace)}) bleef je trager dan je gewoonte."
+                    }
+                } else {
+                    " Tegenwind drukt het tempo en kan je hartslag opdrijven."
+                }
+                val intervalSentence = when {
+                    !hasInterval -> ""
+                    repWind != null -> " $repWind"
+                    else -> " Ook de tempo's van de intervallen kunnen door tegenwind drukken."
+                }
+                possible += Explanation(
+                    ExplanationClass.POSSIBLE, Factor.WIND,
+                    "Bij wind uit $from van ${Format.decimal(windSpeed, 1, unit = "km/u")} schat de app op deze route " +
+                        "een temponadeel van ongeveer $penalty door tegenwind.$adjustedSentence$intervalSentence",
+                )
+                windExplained = true
+            } else if (windSpeed != null && windFrom != null && windEffect != null &&
+                windEffect >= Wind.NAMED_EFFECT_SECONDS_PER_KM && !windReliable
+            ) {
+                unknown += Explanation(
+                    ExplanationClass.UNDETERMINED, Factor.WIND,
+                    "De weergegevens wijzen op tegenwind die het tempo kan hebben gedrukt, maar de schatting op deze route is " +
+                        "onzeker (weinig bruikbare GPS of alleen start–einde), dus de app kan het windeffect niet betrouwbaar bepalen.",
+                )
+            }
+            if (hasInterval && !windExplained && repWind != null && repWindVaries) {
+                possible += Explanation(
+                    ExplanationClass.POSSIBLE, Factor.WIND,
+                    repWind + " De wind kan de tempo's tussen de reps verschillen; dit is een app-schatting per rep " +
+                        "uit je GPS-route en het externe weermodel, geen meting aan de loper.",
+                )
+            } else if (hasInterval && !windExplained && repWind == null && windSpeed != null && windFrom != null &&
+                windSpeed >= Wind.NOTABLE_SPEED_KMH
+            ) {
+                possible += Explanation(
+                    ExplanationClass.POSSIBLE, Factor.WIND,
+                    "Er stond ${Format.decimal(windSpeed, 1, unit = "km/u")} wind uit ${Wind.compassLabel(windFrom)}. " +
+                        "Als je tijdens de intervallen van richting veranderde, kan de wind de tempo's tussen de reps " +
+                        "verschillen; de app kan dit niet per rep schatten zonder bruikbare GPS-route per rep.",
+                )
+            }
+
             // A much longer or shorter training changes the efficiency; say so instead of blaming the condition.
             val usualSeconds = median(paceEfPool.map { it.movingSeconds.toDouble() })
             if (usualSeconds != null && usualSeconds > 0) {
@@ -615,8 +693,17 @@ object DeviationDetector {
         }
         if (target.tempC == null) unknown += Explanation(
             ExplanationClass.UNDETERMINED, Factor.TEMPERATURE,
-            "Er is geen temperatuurmeting, dus warmte kan niet als verklaring uitgesloten worden.",
+            "Er zijn geen temperatuurgegevens uit het weermodel om deze training te vergelijken (een eventuele meting op het horloge telt niet mee voor vergelijkingen), dus warmte kan niet als verklaring uitgesloten worden.",
         )
+        if (performanceDeviation && target.surface != SurfaceClass.TREADMILL &&
+            (target.windSpeedKmh == null || target.windFromDeg == null || target.windPaceEffectSecondsPerKm == null)
+        ) {
+            unknown += Explanation(
+                ExplanationClass.UNDETERMINED, Factor.WIND,
+                "Er zijn geen bruikbare windgegevens voor deze training (geen wind in de weergegevens of geen bruikbare route), " +
+                    "dus wind kan niet als verklaring gecontroleerd worden.",
+            )
+        }
         if (!context.recoveryKnown) unknown += Explanation(
             ExplanationClass.UNDETERMINED, Factor.DATA,
             "Er zijn geen herstelmetingen (HRV, rusthartslag, slaap of Body Battery), dus herstel voor en na de training zijn niet te beoordelen.",
@@ -633,7 +720,7 @@ object DeviationDetector {
         if (performanceDeviation && confirmed.isEmpty() && possible.isEmpty()) {
             unknown += Explanation(
                 ExplanationClass.UNDETERMINED, Factor.DATA,
-                "De app vindt geen verschil in terrein, ondergrond, temperatuur, belasting of herstel dat de afwijking verklaart.",
+                "De app vindt geen verschil in terrein, ondergrond, temperatuur, wind, belasting of herstel dat de afwijking verklaart.",
             )
         }
         if (deviations.isNotEmpty()) {

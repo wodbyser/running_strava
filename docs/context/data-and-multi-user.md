@@ -12,13 +12,13 @@
   (default local Postgres `running`, pool max 2), port 8080, fixed Thymeleaf locale `en`, session cookie SameSite=Lax.
   Profiles: `application-dev.yml` (H2), `application-prod.yml` (PORT, INFO logging, `APP_PASSWORD` required).
   `.env` in project root is auto-loaded by `buildSrc` convention plugin. Properties classes: `StravaProperties`,
-  `GarminProperties`, `MultiUserProperties`, `AppSecurityProperties`, `AiProperties`, `DailySnapshotProperties`.
+  `GarminProperties`, `WeatherProperties`, `MultiUserProperties`, `AppSecurityProperties`, `AiProperties`, `DailySnapshotProperties`.
 
 ## Entities and tables (JPA, in `runner/.../*/db/`)
 
 | Table | Entity | Area / notes |
 |---|---|---|
-| `activities` | `strava/db/ActivityEntity.kt` `ActivityEntity` | Strava activity summary + detail fields; `source` null=STRAVA, GARMIN projectie has its own value; terrain columns (`terrain`, `technicality`, `terrain_source`, `terrain_confidence`, `terrain_confirmed`); `best_efforts_json`; `detail_fetched_at`; `external_id` for Garmin match. |
+| `activities` | `strava/db/ActivityEntity.kt` `ActivityEntity` | Strava activity summary + detail fields; `source` null=STRAVA, GARMIN projectie has its own value; terrain columns (`terrain`, `technicality`, `terrain_source`, `terrain_confidence`, `terrain_confirmed`); `best_efforts_json`; `detail_fetched_at`; `external_id` for Garmin match; nullable `weather_*` columns (temperature, apparent temperature, humidity, precipitation, wind speed/direction/gust, condition, source) filled from Open-Meteo at the start location/hour. |
 | `activity_streams` | `ActivityStreamEntity` | One row per activity, JSON text per stream (`time`, `distance`, `latlng`, `altitude`, `heartrate`, `cadence`, `velocity_smooth`, `grade_smooth`, `temp`). |
 | `activity_laps` | `LapEntity` | Laps with indices, distance/time/pace/HR/cadence. |
 | `sync_status` | `SyncStatusEntity` | Strava sync cursor/last sync. |
@@ -62,6 +62,16 @@ Repository/adapter behavior is covered by tests such as `RepositoryRevisionTest`
   `/physiology` and in prompts. Precedence in core `Physiology`: manual > Garmin > estimate.
 - Daily snapshots: `SnapshotProvenance` per fact (MEASURED/CALCULATED/ESTIMATED/UNKNOWN); old snapshots are never
   rewritten when rules change (versions show which rule version produced them).
+- Weather: stored per activity from Open-Meteo (external model as one hourly value at the start coordinates and hour),
+  source `OPEN_METEO`. It is an external estimate, not a sensor measurement and not per point of the route; the UI
+  labels it "extern weermodel". Wind confidence/limits are computed on demand in core (`WindEffect.confidence`/`limits`)
+  and not persisted, so stored schema stays the same. Every
+  `updateWeather` bumps `DataRevision` per activity; backfill uses `updateWeatherBatch`, which stores all updates and
+  bumps `DataRevision` once at the end; `save`/`saveAll` keep stored weather when the incoming activity has none
+  (summary sync never erases it). `SyncStravaDataImpl` fetches weather best-effort for new/detail-fetched non-treadmill
+  activities; failures are logged and never fail a Strava sync. `WeatherBackfillService` +
+  `WeatherBackfillScheduler` fill missing weather after startup (`weather.backfill.startup.*`, delay 60 s) and on
+  `weather.backfill.cron` (04:45), grouped per 0.01° location bucket and month, per tenant.
 - Pain: journal describes what was logged; no diagnosis or prediction.
 
 ## Caching and invalidation (`analysis/DataRevision.kt`)
@@ -95,6 +105,13 @@ Repository/adapter behavior is covered by tests such as `RepositoryRevisionTest`
   default 06:00) and once after startup (`strava.sync.startup.delay` 10 s, `min-interval` 10 m, guarded by token
   presence). Strava stays source of truth for activities/laps/streams once connected.
 
+### Open-Meteo (weather per activity)
+- Port in core: `weather/WeatherProvider` (`range`, `at`). Adapter: `runner/weather/OpenMeteoClient` (no API key;
+  archive API for runs older than 5 days, forecast API for recent ones, hourly fields with `timezone=auto`), built by
+  `WeatherConfig` with a dedicated `RestClient` and connect/read timeout (`weather.timeout`, default 10 s). Config
+  `weather.*` in `application.yml`; disable with `weather.enabled=false` (removes the provider, service and backfill
+  scheduler) or `weather.backfill.enabled=false` alone.
+
 ### Garmin (daily recovery/physiology data)
 - Adapter: `garmin/adapter/GarminApiClientImpl` (endpoints as `EP_*` constants in `core/garmin/domain/GarminRecords.kt`,
   base `https://personal.connectapi.garmin.com` configurable via `GARMIN_PERSONAL_API_BASE_URL`), `GarminTokenProvider`
@@ -111,8 +128,9 @@ Repository/adapter behavior is covered by tests such as `RepositoryRevisionTest`
 ## Schedulers and jobs
 
 - Config in `application.yml`: `strava.sync.cron`, `garmin.sync.cron`, `daily.snapshot.cron` (07:05),
-  `garmin.race.log-cron` (07:00), startup delays (`*.startup.enabled/delay`). Classes: `StravaSyncScheduler`,
-  `GarminSyncScheduler`, `DailySnapshotScheduler`, race prediction logging via `RaceService`/`RaceController`.
+  `garmin.race.log-cron` (07:00), `weather.backfill.cron` (04:45), startup delays (`*.startup.enabled/delay`).
+  Classes: `StravaSyncScheduler`, `GarminSyncScheduler`, `DailySnapshotScheduler`, `WeatherBackfillScheduler`, race
+  prediction logging via `RaceService`/`RaceController`.
 - **Multi-user:** every job runs via `TenantJobRunner.runPerTenant(name) { ... }` (extension on
   `ObjectProvider<TenantJobRunner>`): active tenants strictly sequential, OWNER first, configured pause
   (`app.multi-user.tenant-pause`, default 5 s) between tenants, failures logged per tenant without aborting others.

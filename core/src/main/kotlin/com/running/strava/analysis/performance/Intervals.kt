@@ -13,6 +13,11 @@ import com.running.strava.domain.PersonalBaseline
 import com.running.strava.domain.SessionClassifier
 import com.running.strava.domain.SessionType
 import com.running.strava.domain.WorkoutStructure
+import com.running.weather.RepWind
+import com.running.weather.RepWindStats
+import com.running.weather.Weather
+import com.running.weather.Wind
+import com.running.weather.WindEffect
 import kotlin.math.abs
 
 enum class RecoveryProtocol(val text: String) {
@@ -168,6 +173,8 @@ object IntervalPerformance {
         val hrrNote: String?,
         /** True when the rep belongs to the main (same-size) group used for the signature and statistics. */
         val comparable: Boolean = true,
+        /** App-estimated wind effect on this rep's own GPS route; null without weather or a usable route. */
+        val windEffect: WindEffect? = null,
     )
 
     data class Session(
@@ -189,11 +196,22 @@ object IntervalPerformance {
         val recoveryTrendSeconds: Double?,
         val recoveryVaries: Boolean,
         val hasStatistics: Boolean,
+        /** Wind per rep from each rep's GPS route, so tailwind in the first reps and headwind in the last stays visible. */
+        val repWind: RepWindStats? = null,
     )
 
     const val MIN_REPS_FOR_STATISTICS = IntervalAnalysis.MIN_COMPARABLE_REPS
 
-    fun analyze(laps: List<Lap>, workoutType: Int?, stream: ActivityStream?, maxHr: Int?, elevationPerKm: Double? = null, activity: Activity? = null, baseline: PersonalBaseline? = null): Session? {
+    fun analyze(
+        laps: List<Lap>,
+        workoutType: Int?,
+        stream: ActivityStream?,
+        maxHr: Int?,
+        elevationPerKm: Double? = null,
+        activity: Activity? = null,
+        baseline: PersonalBaseline? = null,
+        weather: Weather? = null,
+    ): Session? {
         if (SessionClassifier.classify(laps, workoutType, elevationPerKm, activity, baseline) != SessionType.INTERVAL) return null
         val kinds = LapClassifier.classify(laps, workoutType, elevationPerKm, baseline)
         val efforts = LapClassifier.repEfforts(laps, kinds).filter { it.lap.movingTime >= LapClassifier.MIN_REP_SECONDS }
@@ -222,6 +240,26 @@ object IntervalPerformance {
 
         val usedLaps = analysis.reps.map { it.lap }
         val time = stream?.time
+        val latlng = stream?.latlng
+        // Wind per rep from the GPS points inside that rep's lap, using the same Wind formula as the whole run.
+        // Slicing by lap startIndex/endIndex is only valid when latlng is index-aligned with the time stream (the
+        // parser drops missing GPS points); otherwise leave the per-rep wind unknown instead of shifting the route.
+        val repWindEffects: List<WindEffect?> =
+            if (stream != null && weather != null && time != null && time.isNotEmpty() &&
+                latlng != null && latlng.size == time.size
+            ) {
+                efforts.map { e ->
+                    val from = e.lap.startIndex.coerceIn(0, latlng.size - 1)
+                    val to = laps[e.last].endIndex.coerceIn(0, latlng.size - 1)
+                    if (to > from) {
+                        Wind.routeEffect(weather, latlng.subList(from, to + 1), durationSeconds = e.lap.movingTime)
+                    } else {
+                        null
+                    }
+                }
+            } else {
+                efforts.map { null }
+            }
         val reps = efforts.mapIndexed { i, e ->
             val lap = e.lap
             var hrr: HeartRateRecovery.Measurement? = null
@@ -240,6 +278,7 @@ object IntervalPerformance {
                 recoverySeconds = recoverySecondsPerRep[i],
                 hrr = hrr, hrrNote = note,
                 comparable = usedLaps.any { it === lap },
+                windEffect = repWindEffects.getOrNull(i),
             )
         }
         val stats = analysis.comparable
@@ -257,6 +296,7 @@ object IntervalPerformance {
             recoveryTrendSeconds = analysis.recoveryTrendSeconds,
             recoveryVaries = analysis.recoveryVaries,
             hasStatistics = stats,
+            repWind = RepWind.summarize(repWindEffects).takeIf { it.measuredReps > 0 },
         )
     }
 

@@ -1,5 +1,6 @@
 package com.running.strava.usecase.sync.impl
 
+import com.running.strava.analysis.ActivityTime
 import com.running.strava.domain.Activity
 import com.running.strava.domain.RateLimitExceededException
 import com.running.strava.domain.StravaToken
@@ -7,6 +8,8 @@ import com.running.strava.spi.ActivityRepository
 import com.running.strava.spi.StravaApiClient
 import com.running.strava.spi.StravaTokenRepository
 import com.running.strava.usecase.sync.SyncStravaData
+import com.running.weather.Weather
+import com.running.weather.WeatherProvider
 import org.slf4j.LoggerFactory
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
@@ -15,6 +18,8 @@ class SyncStravaDataImpl(
     private val stravaApiClient: StravaApiClient,
     private val tokenRepository: StravaTokenRepository,
     private val activityRepository: ActivityRepository,
+    /** Optional: when present, a new activity gets its hourly weather at the start location/time. */
+    private val weatherProvider: WeatherProvider? = null,
 ) : SyncStravaData {
 
     private val log = LoggerFactory.getLogger(SyncStravaDataImpl::class.java)
@@ -117,7 +122,8 @@ class SyncStravaDataImpl(
                                 splits = detail.splits,
                                 bestEfforts = detail.bestEfforts,
                             )
-                            activityRepository.save(fullActivity)
+                            val weather = fullActivity.weather ?: fetchWeather(fullActivity)
+                            activityRepository.save(if (weather != null) fullActivity.copy(weather = weather) else fullActivity)
 
                             val streams = stravaApiClient.getActivityStreams(refreshedToken, activity.id)
                             activityRepository.saveStreams(activity.id, streams)
@@ -196,6 +202,19 @@ class SyncStravaDataImpl(
             maxSpeed = summary.maxSpeed,
             laps = null,
         )
+    }
+
+    /** Best-effort: weather is enrichment and must never make a Strava sync fail. */
+    private fun fetchWeather(activity: Activity): Weather? {
+        val provider = weatherProvider ?: return null
+        if (activity.isTrainer) return null
+        val lat = activity.startLatlng?.getOrNull(0) ?: return null
+        val lon = activity.startLatlng?.getOrNull(1) ?: return null
+        return runCatching {
+            provider.at(lat, lon, ActivityTime.local(activity).toLocalDateTime())
+        }.onFailure {
+            log.warn("Weather fetch failed for activity {}: {}", activity.id, it.message)
+        }.getOrNull()
     }
 
     private fun ensureValidToken(token: StravaToken): StravaToken {

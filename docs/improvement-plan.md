@@ -28,7 +28,7 @@ in plaats van te suggereren dat ze zijn meegenomen.
   en wedstrijdpacing"; aanzetten vraagt een expliciete bevestiging dat GAP-EF niet gevalideerd is. Validatie wacht op
   een onafhankelijke hoogtebron of parcoursprofiel; de huidige historiek levert geen geschikte wedstrijd en geen
   wedstrijd-HIGH-profiel op.
-- **Temperatuur/weer:** geen temperatuurstroom in de Strava-data; temperatuur blijft expliciet onbekend.
+- **Temperatuur/weer:** de Strava-temperatuurstroom is leeg; temperatuur, luchtvochtigheid en wind komen per training uit een extern weermodel (Open-Meteo) als uurwaarde op het startpunt en starttijdstip, niet van een sensor en niet per plek langs de route. Het windeffect op het tempo is een expliciete app-schatting (klasse D, niet gevalideerd); zijwind en windstoten worden niet omgerekend en de app toont een betrouwbaarheidsniveau (redelijk/beperkt/laag) met de beperkingen, ook per intervalrep.
 - **Toekomstige wedstrijdpacing met parcoursprofiel / GPX:** geen invoer van een parcoursprofiel; de vlakke planning
   met expliciete melding blijft.
 - **Kritische snelheid:** de walk-forward-poort werkt correct maar haalt op de huidige historiek 3,20 % tegen een grens

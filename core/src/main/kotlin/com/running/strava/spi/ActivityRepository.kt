@@ -31,6 +31,19 @@ interface ActivityRepository {
         confirmed: Boolean,
     ): Boolean = false
 
+    /**
+     * Stores only the weather fields of one activity (Open-Meteo hourly data), leaving every Strava/Garmin field and
+     * stream untouched. A later Strava summary sync never clears them.
+     */
+    fun updateWeather(activityId: Long, weather: com.running.weather.Weather?): Boolean = false
+
+    /**
+     * Stores only the weather fields of several activities (backfill), leaving every Strava/Garmin field and stream
+     * untouched, and bumps the data revision once at the end instead of once per activity.
+     */
+    fun updateWeatherBatch(weatherByActivityId: Map<Long, com.running.weather.Weather>): Int =
+        weatherByActivityId.count { (id, weather) -> updateWeather(id, weather) }
+
     /** Ids of activities that have stored streams. Adapters should override this with a query that skips the stream data. */
     fun findIdsWithStreams(): Set<Long> = findAllIds().filter { findStreams(it) != null }.toSet()
 

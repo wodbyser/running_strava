@@ -16,6 +16,8 @@ import com.running.strava.domain.ActivityStream
 import com.running.strava.domain.Lap
 import com.running.strava.domain.SyncStatus
 import com.running.strava.spi.ActivityRepository
+import com.running.weather.Weather
+import com.running.weather.WeatherCondition
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
@@ -92,6 +94,41 @@ class ActivityRepositoryImpl(
         activityJpaRepository.save(entity)
         dataRevision?.bump()
         return true
+    }
+
+    override fun updateWeather(activityId: Long, weather: Weather?): Boolean {
+        val entity = activityJpaRepository.findById(activityId).orElse(null) ?: return false
+        applyWeather(entity, weather)
+        activityJpaRepository.save(entity)
+        dataRevision?.bump()
+        return true
+    }
+
+    @Transactional
+    override fun updateWeatherBatch(weatherByActivityId: Map<Long, Weather>): Int {
+        if (weatherByActivityId.isEmpty()) return 0
+        val entities = activityJpaRepository.findAllById(weatherByActivityId.keys).associateBy { it.id }
+        val updated = weatherByActivityId.mapNotNull { (id, weather) -> entities[id]?.let { entity ->
+            applyWeather(entity, weather)
+            entity
+        } }
+        if (updated.isNotEmpty()) {
+            activityJpaRepository.saveAll(updated)
+            dataRevision?.bump()
+        }
+        return updated.size
+    }
+
+    private fun applyWeather(entity: ActivityEntity, weather: Weather?) {
+        entity.weatherTemperatureC = weather?.temperatureC
+        entity.weatherApparentC = weather?.apparentTemperatureC
+        entity.weatherHumidityPct = weather?.humidityPct
+        entity.weatherPrecipitationMm = weather?.precipitationMm
+        entity.weatherWindSpeedKmh = weather?.windSpeedKmh
+        entity.weatherWindDirectionDeg = weather?.windDirectionDeg
+        entity.weatherWindGustKmh = weather?.windGustKmh
+        entity.weatherCondition = weather?.condition?.name
+        entity.weatherSource = weather?.source
     }
 
     override fun saveStreams(activityId: Long, streams: ActivityStream) {
@@ -197,6 +234,7 @@ class ActivityRepositoryImpl(
         } else {
             merged
         }
+        val weather = activity.weather ?: existing?.let { weatherOf(it) }
         return ActivityEntity(
         id = activity.id,
         name = activity.name,
@@ -242,7 +280,34 @@ class ActivityRepositoryImpl(
         terrainSource = terrain.source,
         terrainConfidence = terrain.confidence,
         terrainConfirmed = terrain.confirmed,
+        weatherTemperatureC = weather?.temperatureC,
+        weatherApparentC = weather?.apparentTemperatureC,
+        weatherHumidityPct = weather?.humidityPct,
+        weatherPrecipitationMm = weather?.precipitationMm,
+        weatherWindSpeedKmh = weather?.windSpeedKmh,
+        weatherWindDirectionDeg = weather?.windDirectionDeg,
+        weatherWindGustKmh = weather?.windGustKmh,
+        weatherCondition = weather?.condition?.name,
+        weatherSource = weather?.source,
     )
+    }
+
+    private fun weatherOf(entity: ActivityEntity): Weather? {
+        val temp = entity.weatherTemperatureC ?: return null
+        val condition = entity.weatherCondition?.let { name ->
+            runCatching { WeatherCondition.valueOf(name) }.getOrDefault(WeatherCondition.UNKNOWN)
+        } ?: WeatherCondition.UNKNOWN
+        return Weather(
+            temperatureC = temp,
+            apparentTemperatureC = entity.weatherApparentC,
+            humidityPct = entity.weatherHumidityPct,
+            precipitationMm = entity.weatherPrecipitationMm,
+            windSpeedKmh = entity.weatherWindSpeedKmh,
+            windDirectionDeg = entity.weatherWindDirectionDeg,
+            windGustKmh = entity.weatherWindGustKmh,
+            condition = condition,
+            source = entity.weatherSource ?: "OPEN_METEO",
+        )
     }
 
     private fun toDomain(entity: ActivityEntity) = Activity(
@@ -294,6 +359,7 @@ class ActivityRepositoryImpl(
         terrainSource = entity.terrainSource,
         terrainConfidence = entity.terrainConfidence,
         terrainConfirmed = entity.terrainConfirmed == true,
+        weather = weatherOf(entity),
     )
 
     private fun toDomainStream(entity: ActivityStreamEntity) = ActivityStream(

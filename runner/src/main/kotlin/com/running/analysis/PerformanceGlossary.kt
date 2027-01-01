@@ -171,6 +171,17 @@ object PerformanceGlossary {
                 "Bij ruizige hoogtedata gebruikt de app de opgeschoonde meting uit de hoogtestroom in plaats van het ruwe Strava-getal.",
         ),
         Term(
+            "weer", "Weer en wind",
+            "Het weer is een uurwaarde op het startpunt en startuur uit een extern weermodel (Open-Meteo), niet van een sensor aan de loper " +
+                "en niet per plek langs de route. Het windeffect is een app-schatting: de windrichting en -snelheid worden per GPS-segment " +
+                "langs je route gelegd en omgerekend naar een temponadeel of -voordeel. De formule telt alleen de tegenwindcomponent; " +
+                "zijwind en windstoten worden niet in het tempoverschil verwerkt. De formule is een voorstel van de app, niet wetenschappelijk " +
+                "gevalideerd. De app geeft daarom een betrouwbaarheid (redelijk, beperkt of laag): weinig of korte GPS-segmenten, een rechte " +
+                "lijn van start naar einde, zijwind, windstoten of een lange training op één uurwaarde maken de schatting beperkt of onzeker. " +
+                "Per interval krijgt elke rep een eigen schatting uit de GPS-route van die rep; het gemeten tempo en het windgecorrigeerde " +
+                "tempo staan altijd apart.",
+        ),
+        Term(
             "ondergrond", "Ondergrond",
             "Waar je liep: weg, trail, gemengd of onbekend. De app gebruikt eerst je handmatige keuze, dan Strava sport_type TrailRun, " +
                 "dan alleen betrouwbare kaartgegevens (OSM), en voor een nieuwe training zonder eigen bron je standaardkeuze uit Instellingen. " +

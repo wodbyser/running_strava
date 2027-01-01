@@ -778,7 +778,7 @@ object PerformancePageBuilder {
                 if (it.enough) Tone.NEUTRAL else Tone.NONE)
         }
         return tiles to "Laatste ${r.windows.hrrDays} dagen, ${r.hrrN} bruikbare metingen na een rep; de hartslag is gemiddeld over de laatste 30 s van de rep." +
-            if (cold > 0) " $cold metingen waren bij kou (<5 °C); kou kan je hartslag en herstel drukken." else ""
+            if (cold > 0) " $cold metingen waren bij kou (<5 °C, horlogetemperatuur); kou kan je hartslag en herstel drukken." else ""
     }
 
     private fun power(r: PerformanceReport): Pair<List<Tile>, String> {

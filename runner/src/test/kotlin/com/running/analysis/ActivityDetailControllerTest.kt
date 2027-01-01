@@ -1,6 +1,8 @@
 package com.running.analysis
 
 import com.running.strava.spi.ActivityRepository
+import com.running.weather.Weather
+import com.running.weather.WeatherCondition
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -37,6 +39,31 @@ class ActivityDetailControllerTest @Autowired constructor(
         assertTrue(html.contains("4:10 /km"))
         assertTrue(html.contains("GPS-pieksnelheid (indicatief)"))
         assertFalse(html.contains("Snelste moment (max. snelheid)"))
+    }
+
+    @Test
+    fun `activity page shows strava-style weather from an external model and the estimated wind effect`() {
+        val weather = Weather(
+            temperatureC = 3.0, apparentTemperatureC = -7.0, humidityPct = 94.0,
+            windSpeedKmh = 32.0, windDirectionDeg = 135.0, windGustKmh = 48.0, condition = WeatherCondition.RAIN,
+        )
+        val run = Fixtures.run(804, start, 6000.0, 1500, hr = 150.0).copy(
+            weather = weather,
+            startLatlng = listOf(50.0, 3.0),
+            endLatlng = listOf(49.99365, 3.00986), // south-east, straight into the wind from the south-east
+        )
+        activityRepository.save(run)
+
+        val html = mvc.perform(get("/activity/804")).andExpect(status().isOk).andReturn().response.contentAsString
+        assertTrue(html.contains("Weer"), html)
+        assertTrue(html.contains("Regenachtig, 3 °C"), html)
+        assertTrue(html.contains("Gevoelstemperatuur: -7 °C"), html)
+        assertTrue(html.contains("Luchtvochtigheid: 94 %"), html)
+        assertTrue(html.contains("Wind: 32,0 km/u vanuit ZO"), html)
+        assertTrue(html.contains("extern weermodel"), html)
+        assertTrue(html.contains("Open-Meteo"), html)
+        assertTrue(html.contains("Tegenwind uit ZO"), html)
+        assertTrue(html.contains("Windgecorrigeerd tempo"), html)
     }
 
     @Test

@@ -7,6 +7,7 @@ import com.running.load.MorningVerdict
 import com.running.load.ResponseMetric
 import com.running.strava.analysis.performance.TerrainClass
 import com.running.strava.domain.SessionType
+import com.running.weather.WindConfidence
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -36,6 +37,10 @@ class DeviationsTest {
         hasHr: Boolean = true,
         hasGrade: Boolean = true,
         terrainConfirmable: Boolean = false,
+        windSpeedKmh: Double? = null,
+        windFromDeg: Double? = null,
+        windPaceEffectSecondsPerKm: Double? = null,
+        windConfidence: WindConfidence? = null,
     ) = DeviationRun(
         activityId = id,
         date = date,
@@ -60,6 +65,10 @@ class DeviationsTest {
         gapSpeed = gap,
         evennessPct = 2.0,
         interval = interval,
+        windSpeedKmh = windSpeedKmh,
+        windFromDeg = windFromDeg,
+        windPaceEffectSecondsPerKm = windPaceEffectSecondsPerKm,
+        windConfidence = windConfidence,
     )
 
     private fun baseline(n: Int = 5): List<DeviationRun> =
@@ -141,6 +150,46 @@ class DeviationsTest {
     }
 
     @Test
+    fun `estimated headwind on the route is a possible explanation with the wind-corrected pace`() {
+        val target = run(
+            99, today, ef = 0.0435, speed = 2.8,
+            windSpeedKmh = 32.0, windFromDeg = 135.0, windPaceEffectSecondsPerKm = 15.0,
+        )
+        val e = explained(target, baseline() + target)
+
+        assertTrue(e.deviating)
+        val wind = e.possible.single { it.factor == Factor.WIND }
+        assertTrue(wind.text.contains("wind uit ZO"), wind.text)
+        assertTrue(wind.text.contains("temponadeel"), wind.text)
+        assertTrue(wind.text.contains("tempo"), wind.text)
+        assertTrue(e.undetermined.none { it.factor == Factor.WIND }, "with usable wind data wind is not listed as unknown")
+    }
+
+    @Test
+    fun `a low-confidence route wind estimate is not presented as a possible explanation`() {
+        val target = run(
+            99, today, ef = 0.0435, speed = 2.8,
+            windSpeedKmh = 32.0, windFromDeg = 135.0, windPaceEffectSecondsPerKm = 15.0,
+            windConfidence = WindConfidence.LOW,
+        )
+        val e = explained(target, baseline() + target)
+
+        assertTrue(e.deviating)
+        assertTrue(e.possible.none { it.factor == Factor.WIND })
+        val wind = e.undetermined.single { it.factor == Factor.WIND }
+        assertTrue(wind.text.contains("onzeker"), wind.text)
+    }
+
+    @Test
+    fun `without wind data the app says wind could not be checked instead of ignoring it`() {
+        val target = run(99, today, ef = 0.0435, efGap = 0.0435)
+        val e = explained(target, baseline() + target)
+
+        val wind = e.undetermined.single { it.factor == Factor.WIND }
+        assertTrue(wind.text.contains("geen bruikbare windgegevens"), wind.text)
+    }
+
+    @Test
     fun `when nothing explains the deviation the app says so instead of inventing a cause`() {
         val target = run(99, today, ef = 0.0435, efGap = 0.0435)
         val e = explained(target, baseline() + target)
@@ -202,6 +251,62 @@ class DeviationsTest {
     }
 
     @Test
+    fun `per-rep wind explains spread between interval reps even when the whole-route average is neutral`() {
+        val history = (0 until 3).map { i ->
+            run(
+                i + 1L, today.minusDays(7L * (i + 1)), sessionType = SessionType.INTERVAL,
+                ef = null, efGap = null, gap = null,
+                interval = DeviationInterval("10 x 400 m", 10, 10, 3.0, 1.0, 35.0, "staand"),
+            )
+        }
+        val target = run(
+            99, today, sessionType = SessionType.INTERVAL, ef = null, efGap = null, gap = null,
+            windSpeedKmh = 32.0, windFromDeg = 270.0, windPaceEffectSecondsPerKm = 0.0,
+            interval = DeviationInterval(
+                "10 x 400 m", 10, 10, 6.0, 2.0, 30.0, "staand",
+                repWindNote = "Wind per rep (geschat uit je GPS-route): rep 1–4 meewind (gem. 8 s/km voordeel); " +
+                    "rep 5–10 tegenwind (gem. 15 s/km nadeel).",
+                repWindVaries = true,
+            ),
+        )
+        val e = explained(target, history + target)
+
+        assertTrue(e.deviations.any { it.kind == DeviationKind.INTERVAL_CONSISTENCY })
+        val wind = e.possible.single { it.factor == Factor.WIND }
+        assertTrue(wind.text.contains("rep 1–4 meewind"), wind.text)
+        assertTrue(wind.text.contains("rep 5–10 tegenwind"), wind.text)
+        assertTrue(wind.text.contains("app-schatting"), wind.text)
+    }
+
+    @Test
+    fun `uniform per-rep wind is not suggested as a cause of interval spread`() {
+        val history = (0 until 3).map { i ->
+            run(
+                i + 1L, today.minusDays(7L * (i + 1)), sessionType = SessionType.INTERVAL,
+                ef = null, efGap = null, gap = null,
+                interval = DeviationInterval("10 x 400 m", 10, 10, 3.0, 1.0, 35.0, "staand"),
+            )
+        }
+        val target = run(
+            99, today, sessionType = SessionType.INTERVAL, ef = null, efGap = null, gap = null,
+            windSpeedKmh = 32.0, windFromDeg = 270.0, windPaceEffectSecondsPerKm = 0.0,
+            interval = DeviationInterval(
+                "10 x 400 m", 10, 10, 6.0, 2.0, 30.0, "staand",
+                repWindNote = "Wind per rep (geschat uit je GPS-route): rep 1–10 tegenwind (gem. 15 s/km nadeel).",
+                repWindVaries = false,
+            ),
+        )
+        val e = explained(target, history + target)
+
+        assertTrue(e.deviations.any { it.kind == DeviationKind.INTERVAL_CONSISTENCY })
+        assertTrue(e.possible.none { it.factor == Factor.WIND }, "uniform wind must not be offered as an explanation")
+        assertTrue(
+            e.possible.none { it.text.contains("De wind kan de tempo's tussen de reps verschillen") },
+            "uniform wind must not claim it can spread the rep paces",
+        )
+    }
+
+    @Test
     fun `deviating recovery values after the run are reported without a medical claim`() {
         val metrics = listOf(
             MorningMetric(ResponseMetric.HRV, 60.0, 65.0, -5.0, -1.5, DeviationBand.DEVIATING),
@@ -237,6 +342,17 @@ class DeviationsTest {
 
         assertTrue(e.deviating)
         assertEquals(5, e.comparableRuns)
+    }
+
+    @Test
+    fun `missing weather temperature does not claim there was no watch measurement`() {
+        val target = run(99, today, temp = null)
+        val e = explained(target, baseline() + target)
+
+        val temp = e.undetermined.single { it.factor == Factor.TEMPERATURE }
+        assertTrue(temp.text.contains("weermodel"), temp.text)
+        assertTrue(temp.text.contains("horloge"), temp.text)
+        assertTrue(temp.text.contains("telt niet mee"), temp.text)
     }
 
     @Test

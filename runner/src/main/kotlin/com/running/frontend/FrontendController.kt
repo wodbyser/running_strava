@@ -59,6 +59,8 @@ import com.running.strava.usecase.backfill.BackfillStreamsData
 import com.running.strava.usecase.fetch.FetchAllHistoricalData
 import com.running.strava.usecase.fetch.FetchRemainingData
 import com.running.strava.usecase.sync.SyncStravaData
+import com.running.weather.Wind
+import com.running.weather.WeatherText
 import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
@@ -350,6 +352,7 @@ class FrontendController(
 
         val a = activity
         model.addAttribute("stravaUsed", caps.stravaUsed())
+        val stream = activityRepository.findStreams(a.id)
         val detail = mutableMapOf<String, Any>()
         detail["id"] = a.id
         detail["name"] = a.name
@@ -377,6 +380,11 @@ class FrontendController(
         detail["sufferScore"] = a.sufferScore?.toString() ?: "-"
         detail["description"] = a.description?.take(500) ?: "-"
         detail["stravaUrl"] = "https://www.strava.com/activities/${a.id}"
+        val paceSecondsPerKm = if (a.distance > 0f && a.movingTime > 0) a.movingTime * 1000.0 / a.distance else null
+        val windEffect = a.weather?.let { Wind.routeEffect(it, stream?.latlng, a.startLatlng, a.endLatlng, a.movingTime) }
+        detail["weather"] = a.weather?.let { WeatherText.summary(it) } ?: ""
+        detail["weatherSource"] = a.weather?.let { WeatherText.sourceNote(it) } ?: ""
+        detail["windEffect"] = windEffect?.let { WeatherText.windEffect(it, paceSecondsPerKm) } ?: ""
         model.addAttribute("a", detail)
         model.addAttribute(
             "runHeader",
@@ -394,7 +402,6 @@ class FrontendController(
         model.addAttribute("technicalityOptions", TerrainPageBuilder.TECHNICALITY_OPTIONS)
 
         val laps = activityRepository.findLaps(a.id)
-        val stream = activityRepository.findStreams(a.id)
         val elevationPerKm = TerrainClass.elevationPerKm(a, stream)
         model.addAttribute("laps", buildLapRows(laps, a, elevationPerKm))
         model.addAttribute("hasLaps", laps.size > 1)

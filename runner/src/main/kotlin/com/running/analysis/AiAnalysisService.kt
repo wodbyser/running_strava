@@ -31,6 +31,8 @@ import org.springframework.stereotype.Service
 import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
+import com.running.weather.WeatherText
+import com.running.weather.Wind
 
 data class NextTrainingParams(
     val distanceKm: Double? = null,
@@ -143,15 +145,22 @@ class AiAnalysisService(
     ): String = buildString {
         appendLine("<werkwijze>")
         if (withRecovery) {
+            val weatherPart = if (withTemperature) "" else "weer, "
             if (includesPain) {
-                appendLine("- Baseer je enkel op de data hieronder. Deze data bevat GEEN weer, ziekte, gevoel (RPE), voeding, schoenen,")
+                appendLine("- Baseer je enkel op de data hieronder. Deze data bevat GEEN ${weatherPart}ziekte, gevoel (RPE), voeding, schoenen,")
                 appendLine("  lactaat- of VO2max-metingen, tenzij de gebruiker die zelf in de opmerkingen vermeldt. Pijn/klachten in deze prompt")
                 appendLine("  komen uit het eigen logboek van de gebruiker (zelf gerapporteerd), zijn geen medische meting en de app stelt geen diagnose.")
                 appendLine("  Hangt een conclusie af van wat ontbreekt of niet in de data staat, zeg dan expliciet 'niet bepaalbaar uit deze data' in plaats van te gokken.")
             } else {
-                appendLine("- Baseer je enkel op de data hieronder. Deze data bevat GEEN weer, ziekte, pijn/klachten,")
+                appendLine("- Baseer je enkel op de data hieronder. Deze data bevat GEEN ${weatherPart}ziekte, pijn/klachten,")
                 appendLine("  gevoel (RPE), voeding, schoenen, lactaat- of VO2max-metingen, tenzij de gebruiker die zelf in de opmerkingen vermeldt.")
                 appendLine("  Hangt een conclusie daarvan af, zeg dan expliciet 'niet bepaalbaar uit deze data' in plaats van te gokken.")
+            }
+            if (withTemperature) {
+                appendLine("  Weer per training (temperatuur, gevoelstemperatuur, luchtvochtigheid, wind, regen) komt uit een extern weermodel op het")
+                appendLine("  startpunt en tijdstip, niet van een sensor aan de loper; velden kunnen ontbreken. Het windeffect op het tempo is een")
+                appendLine("  schatting van de app, geen meting; gebruik wind alleen als mogelijke verklaring, nooit als bewezen oorzaak, en houd")
+                appendLine("  het windgecorrigeerde tempo apart van het gemeten tempo. Een onzekere of beperkte windschatting mag je niet als hard feit gebruiken.")
             }
             appendLine("- De blokken <herstel> en <slaap> bevatten Garmin-herstelwaarden (HRV-nachtgemiddelde, rusthartslag, slaap, Body Battery, stress)")
             appendLine("  en de slaapfasenanalyse, gelabeld met $TAG_MEASURED, $TAG_COMPUTED of $TAG_ESTIMATE. Slaapfasen, Body Battery, stress en HRV zijn Garmin-schattingen.")
@@ -166,7 +175,10 @@ class AiAnalysisService(
                 appendLine("- Baseer je enkel op de data hieronder. Deze data bevat GEEN slaap, HRV, rusthartslag, ziekte, pijn/klachten,")
                 appendLine("  gevoel (RPE), voeding, schoenen, lactaat- of VO2max-metingen, tenzij de gebruiker die zelf in de opmerkingen vermeldt.")
             }
-            appendLine("  De temperatuur per training is de enige weersfactor die in de data staat; wind, regen en luchtvochtigheid ontbreken.")
+            appendLine("  Weer per training (temperatuur, gevoelstemperatuur, luchtvochtigheid, wind, regen) komt uit een extern weermodel op het")
+            appendLine("  startpunt en tijdstip, niet van een sensor aan de loper; velden kunnen ontbreken. Het windeffect op het tempo is een")
+            appendLine("  schatting van de app, geen meting; gebruik wind alleen als mogelijke verklaring, nooit als bewezen oorzaak, en houd")
+            appendLine("  het windgecorrigeerde tempo apart van het gemeten tempo. Een onzekere of beperkte windschatting mag je niet als hard feit gebruiken.")
             appendLine("  Hangt een conclusie daarvan af, zeg dan expliciet 'niet bepaalbaar uit deze data' in plaats van te gokken.")
         } else {
             if (includesPain) {
@@ -257,19 +269,24 @@ class AiAnalysisService(
 
     // ---------------------------------------------------------------- training context
 
-    fun buildTrainingContext(includeRestingHr: Boolean = true): String {
+    private data class TrainingContext(val text: String, val hasWeather: Boolean)
+
+    fun buildTrainingContext(includeRestingHr: Boolean = true): String = trainingContext(includeRestingHr).text
+
+    private fun trainingContext(includeRestingHr: Boolean = true): TrainingContext {
         val activities = runs()
         val garminOnly = caps?.garminOnly() == true
-        if (activities.isEmpty()) return if (garminOnly) NO_DATA_GARMIN else NO_DATA
+        if (activities.isEmpty()) return TrainingContext(if (garminOnly) NO_DATA_GARMIN else NO_DATA, hasWeather = false)
 
-        return buildString {
+        val recent = activities.takeLast(RECENT_COUNT)
+        val hasWeather = recent.any { it.weather != null }
+        val text = buildString {
             appendLine("TRAININGSHISTORIEK (enkel loopactiviteiten)")
             appendLine("=".repeat(50))
             if (garminOnly) {
                 appendLine("Bron: Garmin-samenvattingen per training. Er zijn geen rondes, geen seconde-data en geen hoogtemeters; trek daar geen conclusies over.")
             }
 
-            val recent = activities.takeLast(RECENT_COUNT)
             val lapsByActivity = activityRepository.findLapsForActivities(recent.map { it.id })
             appendLine()
             appendLine("## 1. Laatste ${recent.size} activiteiten (${Format.date(ActivityTime.localDate(recent.first()))} t/m ${Format.date(ActivityTime.localDate(recent.last()))}, oud -> nieuw)")
@@ -288,6 +305,9 @@ class AiAnalysisService(
                 activity.averageWatts?.let { appendLine("   Gem. vermogen: ${Format.decimal(it.toDouble(), 0, unit = "W")}") }
                 if (activity.source == "GARMIN") appendLine("   Hoogtemeters: onbekend (niet beschikbaar uit Garmin)")
                 else appendLine("   Hoogtemeters: ${Format.decimal(activity.totalElevationGain.toDouble(), 0, unit = "m")}")
+                activity.weather?.let { weather ->
+                    appendLine("   Weer (extern weermodel Open-Meteo op het startpunt en tijdstip, geen meting aan de loper): ${WeatherText.summary(weather)}")
+                }
                 val laps = lapsByActivity[activity.id].orEmpty()
                 val structure = WorkoutStructure.describe(laps, activity.workoutType, TerrainClass.elevationPerKm(activity), PersonalBaselines.of(activityRepository, garminRepository, overrides))
                 when {
@@ -325,6 +345,7 @@ class AiAnalysisService(
             appendLine(maxHrLine(activities))
             if (includeRestingHr) appendLine("Rusthartslag: niet beschikbaar (niet gemeten in deze data).")
         }
+        return TrainingContext(text, hasWeather)
     }
 
     private fun raceSuffix(a: Activity) = if (a.workoutType == 1) " (door de gebruiker op Strava als wedstrijd gemarkeerd)" else ""
@@ -357,7 +378,8 @@ class AiAnalysisService(
 
     fun buildAiPrompt(includeRecovery: Boolean = false): String {
         val recovery = recoveryBlock(includeRecovery)
-        val context = buildTrainingContext(includeRestingHr = recovery == null)
+        val training = trainingContext(includeRestingHr = recovery == null)
+        val context = training.text
         if (context == NO_DATA || context == NO_DATA_GARMIN) return context
         val zonesBlock = physiologyZonesBlock()
         val zonesInstruction = if (zonesBlock != null) {
@@ -383,7 +405,7 @@ class AiAnalysisService(
             |Geef je antwoord in het Nederlands, met concrete cijfers en per punt een duidelijk actieplan.
             |$zonesInstruction
             |${definitionsBlock(withLaps = false, withEf = false)}
-            |${guardrailsBlock(withLaps = false, withRecovery = recovery != null)}
+            |${guardrailsBlock(withLaps = false, withRecovery = recovery != null, withTemperature = training.hasWeather)}
             |${zonesBlock?.let { "Zones die de app gebruikt (zelfde bron als de fysiologie-pagina):\n$it\n" } ?: ""}<trainingshistoriek>
             |$context
             |</trainingshistoriek>${recovery?.let { "\n$it" } ?: ""}
@@ -416,7 +438,8 @@ class AiAnalysisService(
 
     fun buildNextTrainingPrompt(input: NextTrainingParams): String {
         val params = withNextGoal(input)
-        val context = buildTrainingContext()
+        val training = trainingContext()
+        val context = training.text
         if (context == NO_DATA || context == NO_DATA_GARMIN) return context
 
         val details = buildString {
@@ -476,7 +499,7 @@ class AiAnalysisService(
             |richtlijnen.
             |
             |${definitionsBlock(withLaps = false, withEf = false)}
-            |${guardrailsBlock(withLaps = false)}
+            |${guardrailsBlock(withLaps = false, withTemperature = training.hasWeather)}
             |${zonesBlock?.let { "Zones die de app gebruikt (zelfde bron als de fysiologie-pagina):\n$it\n" } ?: ""}<trainingshistoriek>
             |$context
             |</trainingshistoriek>
@@ -494,7 +517,8 @@ class AiAnalysisService(
      * tells the model in so many words that it may explain but never raise the intensity or invent a different session.
      */
     fun buildDailyAdvicePrompt(advice: com.running.coach.DailyAdvice): String {
-        val context = buildTrainingContext()
+        val training = trainingContext()
+        val context = training.text
         if (context == NO_DATA || context == NO_DATA_GARMIN) return context
         val block = DailyAdvicePageBuilder.promptBlock(advice)
 
@@ -518,7 +542,7 @@ class AiAnalysisService(
             |- Verzin geen cijfers die niet in de gegevens staan. Ontbreekt iets, zeg dat.
             |- Dit is geen medische beoordeling.
             |
-            |${guardrailsBlock(withLaps = false)}
+            |${guardrailsBlock(withLaps = false, withTemperature = training.hasWeather)}
             |<trainingshistoriek>
             |$context
             |</trainingshistoriek>
@@ -526,7 +550,8 @@ class AiAnalysisService(
     }
 
     fun buildWeeklyPlanPrompt(plan: com.running.coach.WeeklyPlan): String {
-        val context = buildTrainingContext()
+        val training = trainingContext()
+        val context = training.text
         if (context == NO_DATA || context == NO_DATA_GARMIN) return context
         val block = weeklyPlanBlock(plan)
 
@@ -554,7 +579,7 @@ class AiAnalysisService(
             |- Verzin geen cijfers die niet in de gegevens staan. Ontbreekt iets, zeg dat.
             |- Dit is geen medische beoordeling.
             |
-            |${guardrailsBlock(withLaps = false)}
+            |${guardrailsBlock(withLaps = false, withTemperature = training.hasWeather)}
             |<trainingshistoriek>
             |$context
             |</trainingshistoriek>
@@ -623,7 +648,8 @@ class AiAnalysisService(
     fun buildActivityRatingPrompt(activityId: Long): String? {
         val activity = activityRepository.findById(activityId) ?: return null
         val laps = activityRepository.findLaps(activityId)
-        val context = buildTrainingContext()
+        val training = trainingContext()
+        val context = training.text
         val local = ActivityTime.local(activity)
         val day = local.toLocalDate()
         val planBlock = upcomingPlanBlock(day)
@@ -657,6 +683,14 @@ class AiAnalysisService(
             activity.averageWatts?.let { appendLine("Gem. vermogen: ${Format.decimal(it.toDouble(), 0, unit = "W")}") }
             appendLine("Hoogtemeters: ${Format.decimal(activity.totalElevationGain.toDouble(), 0, unit = "m")}")
             activity.sufferScore?.let { appendLine("Suffer score: $it (Strava-berekening op basis van HR; geen app-waarde)") }
+            activity.weather?.let { weather ->
+                appendLine("Weer (extern weermodel Open-Meteo op het startpunt en tijdstip, geen meting aan de loper): ${WeatherText.summary(weather)}")
+                val stream = activityRepository.findStreams(activity.id)
+                Wind.routeEffect(weather, stream?.latlng, activity.startLatlng, activity.endLatlng, activity.movingTime)?.let { effect ->
+                    val paceSec = if (activity.distance > 0f && activity.movingTime > 0) activity.movingTime * 1000.0 / activity.distance else null
+                    appendLine("Windeigen effect op deze route $TAG_ESTIMATE: ${WeatherText.windEffect(effect, paceSec)}")
+                }
+            }
 
             if (laps.size > 1) {
                 formatIntervalSummary(laps, activity.workoutType, TerrainClass.elevationPerKm(activity))?.let {
@@ -706,7 +740,7 @@ class AiAnalysisService(
             |${coachingPrinciplesBlock()}
             |
             |${definitionsBlock(withLaps = laps.size > 1, withEf = false)}
-            |${guardrailsBlock(withLaps = laps.size > 1)}
+            |${guardrailsBlock(withLaps = laps.size > 1, withTemperature = activity.weather != null || training.hasWeather)}
             |<training_om_te_beoordelen>
             |$detail
             |</training_om_te_beoordelen>
@@ -903,7 +937,7 @@ class AiAnalysisService(
         val letters = RunComparisonPage.LETTERS
         val lapsByRun = activityRepository.findLapsForActivities(entries.map { it.analysis.id })
         val withLaps = entries.any { lapsByRun[it.analysis.id].orEmpty().size > 1 }
-        val withTemperature = entries.any { it.analysis.tempC != null }
+        val withTemperature = entries.any { it.analysis.tempC != null || it.analysis.weather != null }
 
         val context = buildString {
             appendLine("VERGELIJKING VAN ${entries.size} TRAININGEN")
@@ -924,7 +958,7 @@ class AiAnalysisService(
             |Je bent een ervaren hardloopcoach. Vergelijk onderstaande trainingen van dezelfde loper met elkaar. De
             |trainingen staan als A, B, C, ... in de data. Behandel minimaal deze punten:
             |1. Zeg eerst hoe vergelijkbaar de runs zijn (soort training, afstand, terrein, ondergrond, temperatuur,
-            |   hartslag) en welke verschillen een eerlijk vergelijk in de weg staan. Vergelijk alleen gelijksoortige
+            |   wind, hartslag) en welke verschillen een eerlijk vergelijk in de weg staan. Vergelijk alleen gelijksoortige
             |   trainingen op tempo: een interval is niet 'beter' dan een rustige loop.
             |2. Intervaltrainingen: vergelijk de reps alleen bij dezelfde opbouw (aantal reps, afstand of duur, herstel).
             |   Vergelijk tempo en hartslag per rep, de spreiding en het verval over de reps, en het hartslagherstel na de
@@ -942,8 +976,8 @@ class AiAnalysisService(
             |6. Sluit af met een eindoordeel in één alinea: wat zeggen deze trainingen over het huidige niveau en de
             |   ontwikkeling, en wat is de eerstvolgende logische trainingsprikkel. Zijn de runs te verschillend voor een
             |   eerlijk oordeel, zeg dat dan in plaats van een winnaar te kiezen.
-            |7. Als je context mist die niet in de data staat (gevoel/RPE, weer, slaap, ziekte, schoenen, voeding), vraag
-            |   die aan de gebruiker in plaats van te gokken.
+            |7. Als je context mist die niet in de data staat (gevoel/RPE, slaap, ziekte, schoenen, voeding of weer als
+            |   dat ontbreekt), vraag die aan de gebruiker in plaats van te gokken.
             |
             |Geef je antwoord in het Nederlands, met concrete cijfers. Gebruik de letters A, B, C, ... om de trainingen
             |aan te duiden.
@@ -981,7 +1015,18 @@ class AiAnalysisService(
             "Hoogtemeters: ${Format.decimal(a.totalElevationGain.toDouble(), 0, unit = "m")} " +
                 "(${Format.decimal(TerrainClass.elevationPerKm(a), 0, unit = "m/km")}, ${TerrainClass.of(a).text})",
         )
-        r.tempC?.let { appendLine("Temperatuur: ${Format.temperature(it, 1)} $TAG_MEASURED (Garmin)") }
+        r.sensorTempC?.let { appendLine("Temperatuur: ${Format.temperature(it, 1)} $TAG_MEASURED (Strava-temperatuurstroom, horloge; alleen deze run)") }
+        val weather = a.weather
+        if (weather != null) {
+            appendLine("Weer (extern weermodel Open-Meteo op het startpunt en tijdstip, geen meting aan de loper): ${WeatherText.summary(weather)}")
+            r.windEffect?.let { effect ->
+                val paceSec = if (a.distance > 0f && a.movingTime > 0) a.movingTime * 1000.0 / a.distance else null
+                appendLine("Windeigen effect op deze route $TAG_ESTIMATE: ${WeatherText.windEffect(effect, paceSec)}")
+            }
+            r.intervals?.repWind?.let { WeatherText.repWindSummary(it) }?.let {
+                appendLine("$it $TAG_ESTIMATE")
+            }
+        }
         a.sufferScore?.let { appendLine("Suffer score: $it (Strava-berekening op basis van HR; geen app-waarde)") }
         entry.assessment?.let {
             appendLine("Uitvoering $TAG_ESTIMATE: ${assessmentLevelText(it.level)} (zekerheid ${confidenceText(it.confidence)})")

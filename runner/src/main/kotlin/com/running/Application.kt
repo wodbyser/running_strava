@@ -28,6 +28,7 @@ fun main(args: Array<String>) {
                 "strava.sync.startup.enabled" to "false",
                 "garmin.sync.startup.enabled" to "false",
                 "daily.snapshot.startup.enabled" to "false",
+                "weather.backfill.startup.enabled" to "false",
             ),
         )
     }

@@ -38,7 +38,7 @@
 | Package | Responsibility | Key files |
 |---|---|---|
 | `.` | Spring Boot entry point | `Application.kt` |
-| `.config` | Wiring, properties, security, startup jobs | `AppConfig.kt` (use case beans), `GarminConfig.kt`, `SecurityConfig.kt`, `StartupSync.kt`, `StravaProperties.kt`, `GarminProperties.kt`, `DailySnapshotProperties.kt`, `AppSecurityProperties.kt` |
+| `.config` | Wiring, properties, security, startup jobs | `AppConfig.kt` (use case beans), `GarminConfig.kt`, `SecurityConfig.kt`, `StartupSync.kt`, `StravaProperties.kt`, `GarminProperties.kt`, `WeatherProperties.kt`, `WeatherConfig.kt`, `DailySnapshotProperties.kt`, `AppSecurityProperties.kt` |
 | `.analysis` | Assembly services (read stored data, call core, build page models, cache per tenant/revision) | `LoadService`, `RecoveryService`, `DailyRecommendationService`, `WeeklyPlanningService`, `PlanService`, `CalendarService`, `RaceService`, `PerformanceService`, `RunComparisonService`, `PeriodComparisonService`, `TrainingRatingService`, `SessionKindService`, `TerrainService`, `PainService`, `PatternService`, `DeviationService`, `BlockService`, `BestEffortService`, `PhysiologyService`, `PhysiologyOverrides`, `DailySnapshotService`; builders (`*Page.kt`, `*Text.kt`, `WeeklyPageBuilder`); prompts (`AiAnalysisService`, `PagePromptService`, `PromptContext`) |
 | `.frontend` | MVC controllers for pages/actions + shared view advice | `FrontendController` (`/`, `/activities`, `/activity/{id}`, `/pbs`, `/ai`, export, sync POSTs), `TodayController`, `HistoryController`, `WeeklyController`, `PlanController`, `CalendarController`, `BlocksController`, `PerformanceController`, `RunComparisonController`, `RecoveryController`, `LoadController`, `PatternController`, `DeviationController`, `RaceController`, `PainController`, `TerrainController`, `PhysiologyController`, `CoachController`, `AiController`, `Navigation`, `ChartMarkers`, `PerfDates` (in analysis) |
 | `.ai` | In-app AI answer client, model allowlist, guardrails | `AiChatService`, `LangChain4jAiChat`, `AiModelCatalog`, `AiConfig`, `AiProperties`, `AiFailure`, `AiMessages` |
@@ -88,6 +88,16 @@ domain) + `StravaTokenRepositoryImpl`; persistence: `ActivityRepositoryImpl`/`Ac
 laps, sync status). `StravaSyncScheduler` runs daily per config (`strava.sync.cron`) and once after startup via
 `StartupSync` (delay/min-interval guard). Writes bump `DataRevision`.
 
+### Weather enrichment
+`OpenMeteoClient` implements the core `WeatherProvider` port; `SyncStravaDataImpl` attaches weather best-effort to
+new/detail-fetched activities and `WeatherBackfillService`/`WeatherBackfillScheduler` fill missing weather after
+startup and nightly per tenant. Weather columns are nullable on `ActivityEntity`; failures never break a sync.
+`IntervalPerformance.analyze` applies the same `Wind.routeEffect` to each rep's GPS slice (`RepWind.kt`), so
+`/performance/run` shows wind per rep and a separate wind-adjusted pace (`RepRow.wind`, `RepRow.windAdjustedPace`,
+`repWindSummary`) and deviations can use it per rep. Route estimates carry `WindConfidence`/`WindLimit` flags
+(from GPS quality, gusts/crosswind and the single start-hour weather); a straight start-to-end fallback is marked
+LOW and warns about loops/out-and-back, and low-confidence wind is not presented as a possible deviation cause.
+
 ### Garmin sync
 
 `garmin/adapter/GarminApiClientImpl` calls the Garmin Connect personal API endpoints declared as `EP_*` constants in
@@ -130,6 +140,7 @@ without a tenant key.
 
 ### Background jobs
 
+- `WeatherBackfillScheduler`: nightly cron + startup backfill of missing weather per tenant, idempotent.
 - `StravaSyncScheduler` / `GarminSyncScheduler`: cron + startup (background, guarded by token/key presence;
   `StartupSync` delay/min-interval).
 - `DailySnapshotScheduler`: startup capture + optional cron (`daily.snapshot.*`), idempotent per date, runs per

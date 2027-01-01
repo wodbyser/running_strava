@@ -8,13 +8,18 @@ import com.running.config.GarminProperties
 import com.running.garmin.domain.GarminHeartRateZones
 import com.running.garmin.spi.GarminRepository
 import com.running.strava.analysis.EfVerdict
+import com.running.strava.analysis.performance.Agreement
 import com.running.strava.analysis.performance.CriticalSpeed
+import com.running.strava.analysis.performance.Criterion
 import com.running.strava.analysis.performance.Direction
 import com.running.strava.analysis.performance.FitnessView
 import com.running.strava.analysis.performance.Stratum
 import com.running.strava.domain.ActivityStream
 import com.running.strava.domain.Lap
 import com.running.strava.spi.ActivityRepository
+import com.running.strava.analysis.Format
+import com.running.weather.Weather
+import com.running.weather.Wind
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
@@ -67,7 +72,7 @@ class PerformanceServiceTest {
         assertEquals(6, t.nB)
         assertEquals(EfVerdict.Status.STABLE, t.status)
         assertEquals(0, r.efTrends.single { it.stratum == Stratum.ZONE_1_2 && it.windowDays == 28 }.nB)
-        assertEquals("performance-v3", r.algorithmVersion)
+        assertEquals("performance-v4", r.algorithmVersion)
     }
 
     @Test
@@ -212,6 +217,63 @@ class PerformanceServiceTest {
     }
 
     @Test
+    fun `temperature comparisons use only the weather model while the sensor temperature stays a single-run display`() {
+        val start = ZonedDateTime.parse("2026-10-20T10:00:00Z")
+        fun runWithWeather(id: Long, daysAgo: Long, weatherTemp: Double?, sensorTemp: Int?) = Fixtures.run(
+            id, start.minusDays(daysAgo), 7200.0, 2400, hr = 150.0, maxHr = 190.0,
+        ).copy(
+            startLatlng = listOf(51.23456, 4.98765),
+            weather = weatherTemp?.let { Weather(temperatureC = it) },
+        )
+        val a = runWithWeather(401, 1, 10.0, 30) // sensor stream says 30 °C, weather says 10 °C
+        val b = runWithWeather(402, 3, 12.0, null) // no sensor temperature stream
+        val c = runWithWeather(403, 5, null, 25) // sensor only, weather missing -> comparison unknown
+        val base = stream(2400)
+        val withSensor = base.copy(temp = List(base.time!!.size) { 30 })
+        val svc = PerformanceService(
+            FakeActivityRepository(
+                listOf(a, b, c),
+                streams = mapOf(
+                    401L to withSensor,
+                    402L to base,
+                    403L to base.copy(temp = List(base.time!!.size) { 25 }),
+                ),
+            ),
+            GarminStub(), GarminProperties(), clock,
+        )
+
+        val reportA = svc.runReport(401)!!
+        val reportB = svc.runReport(402)!!
+        val reportC = svc.runReport(403)!!
+        assertEquals(10.0, reportA.run.tempC)
+        assertEquals(30.0, reportA.run.sensorTempC)
+        assertEquals(12.0, reportB.run.tempC)
+        assertNull(reportB.run.sensorTempC)
+        assertNull(reportC.run.tempC)
+        assertEquals(25.0, reportC.run.sensorTempC)
+
+        // Comparison uses the weather difference (10 vs 12 °C), not the sensor value (30 °C); missing weather is unknown.
+        val matchB = reportA.comparable.matches.single { it.run.activityId == 402L }
+        assertEquals(Agreement.AGREE, matchB.criteria[Criterion.TEMPERATURE])
+        val matchC = reportA.comparable.matches.single { it.run.activityId == 403L }
+        assertEquals(Agreement.UNKNOWN, matchC.criteria[Criterion.TEMPERATURE])
+
+        // Single-run display keeps the sensor value with its source next to the external weather.
+        val weatherMetric = RunPageBuilder.build(reportA).metrics.single { it.label == "Weer en wind" }
+        assertTrue(weatherMetric.available)
+        assertTrue(weatherMetric.value.contains("10 °C"), weatherMetric.value)
+        assertTrue(weatherMetric.explanation.contains("Temperatuur op het horloge: 30,0 °C"), weatherMetric.explanation)
+        assertTrue(weatherMetric.explanation.contains("Strava-temperatuurstroom"), weatherMetric.explanation)
+        assertTrue(weatherMetric.explanation.contains("Open-Meteo"), weatherMetric.explanation)
+
+        val sensorOnly = RunPageBuilder.build(reportC).metrics.single { it.label == "Weer en wind" }
+        assertTrue(sensorOnly.available)
+        assertTrue(sensorOnly.value.contains("25,0 °C"), sensorOnly.value)
+        assertTrue(sensorOnly.explanation.contains("Strava-temperatuurstroom"), sensorOnly.explanation)
+        assertTrue(sensorOnly.explanation.contains("meting"), sensorOnly.explanation)
+    }
+
+    @Test
     fun `run page names comparable runs, hides criteria without data and explains every metric`() {
         val (s, _) = service()
         val page = RunPageBuilder.build(s.runReport(1)!!)
@@ -308,6 +370,73 @@ class PerformanceServiceTest {
     }
 
     @Test
+    fun `interval page keeps measured pace and shows a separate per-rep wind-adjusted pace`() {
+        val start = ZonedDateTime.parse("2026-10-20T10:00:00Z")
+        data class L(val dist: Double, val seconds: Int, val hr: Int)
+        val specs = listOf(L(1000.0, 360, 140)) +
+            (0 until 3).flatMap { i -> listOf(L(1000.0, 230 + i, 170 + i), L(200.0, 90, 150)) } +
+            listOf(L(1000.0, 360, 145))
+
+        val time = mutableListOf(0)
+        val dist = mutableListOf(0f)
+        val heart = mutableListOf(specs.first().hr)
+        val points = mutableListOf(listOf(50.0, 3.0))
+        val laps = mutableListOf<Lap>()
+        var sec = 0
+        var meters = 0.0
+        var lat = 50.0
+        var lon = 3.0
+        specs.forEachIndexed { i, l ->
+            val startIndex = sec
+            val step = l.dist / l.seconds
+            repeat(l.seconds) {
+                sec++
+                meters += step
+                when (i) {
+                    1, 3 -> lon += step / 71_000.0 // reps 1-2 head east
+                    5 -> lon -= step / 71_000.0 // rep 3 heads west
+                    else -> lat += step / 111_000.0
+                }
+                time += sec
+                dist += meters.toFloat()
+                heart += l.hr
+                points += listOf(lat, lon)
+            }
+            laps += Lap(
+                id = i.toLong(), name = "Lap $i", elapsedTime = l.seconds, movingTime = l.seconds,
+                startDate = start.plusSeconds(startIndex.toLong()), startIndex = startIndex, endIndex = sec - 1,
+                distance = l.dist.toFloat(), averageSpeed = step.toFloat(), maxSpeed = 0f,
+                averageHeartrate = l.hr.toFloat(), maxHeartrate = (l.hr + 5).toFloat(), averageCadence = 84f,
+                lapIndex = i, split = i + 1,
+            )
+        }
+        val weather = Weather(temperatureC = 10.0, windSpeedKmh = 18.0, windDirectionDeg = 270.0)
+        val run = Fixtures.run(301, start, meters, sec, hr = 168.0, maxHr = 190.0).copy(weather = weather)
+        val stream = ActivityStream(time, dist, points, null, heart, null, null, null, null)
+        val service = PerformanceService(
+            FakeActivityRepository(listOf(run), laps = mapOf(301L to laps), streams = mapOf(301L to stream)),
+            GarminStub(), GarminProperties(), clock,
+        )
+        val report = service.runReport(301)!!
+        val page = RunPageBuilder.build(report)
+        val analysedReps = report.run.intervals!!.reps
+
+        assertEquals(3, page.reps.size)
+        assertTrue(page.hasRepWind)
+        // Measured pace stays in its own column (3:50 for rep 1, 3:52 for rep 3); the wind-adjusted pace is separate.
+        assertEquals("3:50 /km", page.reps[0].pace)
+        assertEquals("3:52 /km", page.reps[2].pace)
+        val rep1Adjusted = Format.paceFromSeconds(Wind.adjustedPaceSecondsPerKm(230.0, analysedReps[0].windEffect!!))
+        val rep3Adjusted = Format.paceFromSeconds(Wind.adjustedPaceSecondsPerKm(232.0, analysedReps[2].windEffect!!))
+        assertEquals(rep1Adjusted, page.reps[0].windAdjustedPace)
+        assertEquals(rep3Adjusted, page.reps[2].windAdjustedPace)
+        assertTrue(page.reps[0].wind!!.startsWith("mee"), page.reps[0].wind!!)
+        assertTrue(page.reps[2].wind!!.startsWith("tegen"), page.reps[2].wind!!)
+        assertTrue(page.repWindSummary!!.contains("rep 1–2 meewind"), page.repWindSummary)
+        assertTrue(page.repWindSummary!!.contains("rep 3 tegenwind"), page.repWindSummary)
+    }
+
+    @Test
     fun `fitness summary counts all five evidence classes including strong evidence`() {
         fun ind(d: Direction, fav: FitnessView.Favourable) = FitnessView.Indicator("x", "x", d, fav, "", 5, 5, "")
         val s = FitnessView.summarize(
@@ -381,7 +510,7 @@ class PerformanceServiceTest {
             logger.level = old
         }
         val text = appender.list.joinToString("\n") { it.formattedMessage }
-        assertTrue(text.contains("Performance computed performance-v3"))
+        assertTrue(text.contains("Performance computed performance-v4"))
         listOf("51.2345", "4.9876", "run 1", "150").forEach { assertFalse(text.contains(it) && it != "150", it) }
     }
 }

@@ -133,6 +133,17 @@ daily:
       enabled: true
       delay: 10s
 
+weather:
+  enabled: true
+  timeout: 10s
+  backfill:
+    enabled: true
+    cron: 0 45 4 * * *
+    # Fills weather for old/new runs that have none yet; after start-up sync, in the background.
+    startup:
+      enabled: true
+      delay: 60s
+
 logging:
   level:
     com.running: DEBUG

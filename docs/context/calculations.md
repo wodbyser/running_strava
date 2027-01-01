@@ -14,7 +14,7 @@ format. When changing a formula or threshold, change the owning `core` object (a
 | `DailyAdvisor.VERSION` | `daily-advisor-v1` | `coach/DailyAdvice.kt` | Stored in every daily snapshot |
 | `RaceAlgorithm.VERSION` | `race-v4` | `race/Race.kt` | Race prediction, anchors, ranges |
 | `TerrainPacing.VERSION` | `terrain-pacing-v1` | `race/TerrainPacing.kt` | Elevation-based pace plan |
-| `PerformanceAlgorithm.VERSION` | `performance-v3` | `strava/analysis/performance/Common.kt` | Per-run performance metrics/comparisons |
+| `PerformanceAlgorithm.VERSION` | `performance-v4` | `strava/analysis/performance/Common.kt` | Per-run performance metrics/comparisons |
 | `ElevationGate`/elevation | `elevation-v2` | `strava/analysis/performance/ElevationQuality.kt` | Elevation quality gate |
 | `ElevationGain` | `elevation-gain-v1` | `strava/analysis/performance/ElevationQuality.kt` | Verified elevation gain for terrain class |
 | `OsmTerrain` | `osm-v1` | `strava/analysis/terrain/OsmTerrain.kt` | OSM surface check/cache |
@@ -159,7 +159,7 @@ block + easy): they show in the plan/advice text and `plannedDistanceKm`, never 
 
 ## Performance (`strava/analysis/performance/`)
 
-- `Common.kt`: `PerformanceAlgorithm.VERSION=performance-v3`; `PerformanceConfig` defaults (warm-up 10 min,
+- `Common.kt`: `PerformanceAlgorithm.VERSION=performance-v4` (v4: comparisons use only the external weather temperature; the Strava sensor temperature is single-run display only); `PerformanceConfig` defaults (warm-up 10 min,
   min steady 30 min, speed CV ≤0.10, elevation ≤15 m/km, HR coverage 0.90, min runs trend/drift 5, durability
   ≥75 min, min interval sessions 3, min HRR 10, min power runs 5 / coverage 0.70, consistency 8 weeks, max temp
   gap 8 °C, `durabilityLateBaseline=true` for minute 20–30). `Stats`, `DifferenceTrend`.
@@ -184,7 +184,7 @@ block + easy): they show in the plan/advice text and `plannedDistanceKm`, never 
   `total_elevation_gain` unless `ElevationGate` flags recording noise (`NOISE_REASONS`: altitude_spike,
   altitude_jump, altitude_oscillation, noisy_elevation, smoothing_sensitive); then uses the lower of the summary and
   the stream ascent after a 10 s moving average + 5 m hysteresis filter (`NOISE_GAIN_STEP_M`). Without an altitude
-  stream or with too few samples the summary stands. Performance (`PerformanceAlgorithm.VERSION=performance-v3`),
+  stream or with too few samples the summary stands. Performance (`PerformanceAlgorithm.VERSION=performance-v4`),
   `TrainingAssessment`, `/activity` and `/rate-training` pass the stream so watch jitter cannot make a flat run
   "glooiend" or drop it from comparable runs.
 - `TerrainComparison.kt`: terrain-aware metric comparisons.
@@ -222,6 +222,73 @@ Strava `TrailRun` is never pre-set. The stored default is persisted as `terrain`
 reports it as `TerrainSource.DEFAULT`. `TerrainService` in runner contains the Strava+OSM assembly; pure
 classification stays in core.
 
+## Weather and wind (`weather/Weather.kt`, `weather/Wind.kt`, `weather/RepWind.kt`, `weather/WeatherText.kt`)
+
+Weather comes from an external model (Open-Meteo) as a **single hourly value at the activity's start coordinates and
+start hour**, stored per activity (`Activity.weather`); it is never a measurement at the runner and not weather per
+point of the route. `WeatherText` is the one Dutch wording (Strava-style summary, source note, wind sentence, limits)
+used by `/activity`, `/performance/run`, deviations and the AI prompt; the UI labels it "extern weermodel".
+`WeatherCondition.fromWmo` maps WMO codes; unknown/missing fields are omitted, never zero.
+- Location/time resolution: only one request point/time per activity (avoiding per-segment weather calls); the
+  nearest-hour fallback in backfill accepts at most 90 min. Backfill groups missing activities by 0.01° bucket and
+  calendar month, skips treadmills/locations already filled, and logs/continues on a failed bucket. Runs longer than
+  `Wind.SINGLE_HOUR_AFTER_SECONDS=90 min` get the `START_HOUR_ONLY` limitation; a full per-route weather model is
+  deliberately not fetched because it would multiply API calls for an app estimate with unvalidated coefficients.
+- Research vs model assumptions vs app estimate: research on running aerodynamics (Pugh 1970/1971; Davies 1980) shows
+  drag grows roughly with relative air speed squared and that headwind costs extra oxygen/pace while tailwind only
+  partly helps. The app **assumes** a steady hourly wind at the start point, linear coefficients independent of
+  running speed/air density/body size, no crosswind drag and no gust term. The resulting pace correction is an APP
+  PROPOSAL (class D, not validated); no better validated model with the available inputs justified new coefficients,
+  so the formula is unchanged and its limits are documented and surfaced instead.
+- Nominals: `Wind.headwindKmh` = speed × cos(wind-from − run-bearing), positive = headwind; crosswind component =
+  speed × sin(...), reported as distance-weighted absolute `WindEffect.crosswindKmh` but **not** in the pace formula.
+- Pace correction: `HEADWIND_SECONDS_PER_KM_PER_MS=3.0` per m/s headwind, `TAILWIND_SECONDS_PER_KM_PER_MS=1.5`
+  per m/s tailwind (half the benefit), linear.
+- Route effect: distance-weighted average per GPS segment (`routeSegments`: segments 0.5–500 m; stationary points
+  ignored, jumps >500 m counted as rejected). `WindEffect.kind` names headwind/tailwind from
+  `NAMED_EFFECT_SECONDS_PER_KM=6.0`; `CROSSWIND` only when `crosswindKmh ≥ CROSSWIND_MIN_KMH=8` and
+  `≥ CROSSWIND_SHARE=0.5` of wind speed; calm (`windSpeedKmh < CALM_WIND_KMH=1`) and negligible effects
+  (`NEGLIGIBLE`, including light wind below the naming threshold) are separate kinds, never labelled crosswind.
+  `NOTABLE_SPEED_KMH=15.0` is the threshold to mention wind as a possible explanation for rep spread;
+  `adjustedPaceSecondsPerKm`/`adjustedSpeedMs` remove the estimated effect (`PerformanceService` exposes `weather`
+  and `windEffect` per run). The wording prints the averaged headwind/tailwind component only when it agrees with
+  the label (at least 1 km/u after rounding); a route with zero or opposite average component (out-and-back) gets
+  the mixed-wind wording instead of a contradictory component. A GPS stream with points but no usable segment
+  returns no effect instead of falling back. Only when there is no GPS route does a straight start→end line apply
+  (displacement ≥ `MIN_DISPLACEMENT_M=200`), and that fallback is `WindBasis.START_TO_END_LINE`,
+  `WindConfidence.LOW` and `WindLimit.START_TO_END_FALLBACK` with an explicit loop/out-and-back warning.
+- Confidence (`WindConfidence.GOOD/LIMITED/LOW`, `WindLimit` reasons): GPS quality (`<5` segments or `<150 m` → LOW;
+  `<20` segments or `<500 m`, or large jumps → LIMITED), gusts (`≥1.5×` mean or `≥15 km/h` above mean → LIMITED),
+  notable crosswind (`≥8 km/h` and `≥50 %` of wind speed → LIMITED) and long runs on one hourly value → LIMITED.
+  `WeatherText.windLimitsNote` turns these into Dutch text; `repWindCell` marks LOW `(onzeker)` and LIMITED `(beperkt)`.
+  Missing wind speed/direction or missing usable route still yields no wind effect, shown as unavailable.
+- Per-rep wind (`RepWind.kt`): for interval sessions `IntervalPerformance.analyze` applies the same `Wind.routeEffect`
+  to the GPS points inside each rep's lap (`lap.startIndex..endIndex`), giving `Rep.windEffect`, `Session.repWind`
+  (`RepWindStats`: headwind/tailwind/neutral rep counts, mean penalty/benefit, spread, consecutive groups, low/limited
+  confidence counts) and the Dutch `WeatherText.repWindSummary`/`repWindCell`. This keeps tailwind in the first reps
+  and headwind in the last reps visible even when the whole-route average is neutral. Each rep uses **only its own
+  GPS slice**; the session/whole-run average correction is never applied to a rep. The measured pace stays untouched;
+  `/performance/run` shows actual pace and a separate wind-adjusted pace column per rep (`RepRow.windAdjustedPace`).
+  Per-rep naming uses the same `WindEffect.kind` threshold as the run summary (headwind/tailwind only from
+  `NAMED_EFFECT_SECONDS_PER_KM`; crosswind, calm and negligible count as neutral). Per-rep wind is only computed
+  when `stream.latlng` is index-aligned with `stream.time` (same length and non-empty time), because the parser
+  drops missing GPS points and lap `startIndex`/`endIndex` index the time stream; otherwise the reps stay
+  unmeasured. Missing GPS per rep leaves that rep unmeasured.
+- Downstream: EF, GAP, HR drift, TRIMP, training load, recovery and daily advice never use the wind effect; wind is
+  only an explanation candidate in deviations/AI (AI prompt says possible explanation, never proven cause; wind-adjusted
+  pace separate). A LOW-confidence route estimate is listed under `UNDETERMINED`, not `POSSIBLE`, in deviations.
+- Wind height: Open-Meteo wind is the model's **10 m wind** (`wind_speed_10m`, `wind_direction_10m`,
+  `wind_gusts_10m`) and is **not adjusted** to the runner's height (roughly 1.5 m). Wind is generally weaker near the
+  ground, so using the 10 m value unchanged likely **overstates** the estimated effect at the runner (especially on
+  open routes); the wind at the runner can differ. Temperature is the 2 m air temperature.
+- Run temperature: **all comparisons between runs** (`ComparableRuns`, `RunComparison`, deviations, patterns, EF
+  trend temp cap) use only the stored external Open-Meteo weather temperature (`RunAnalysis.tempC`); when weather is
+  missing, temperature is unknown (no fallback to the watch); the deviation explanation says the comparison
+  temperature from the weather model is missing and that an optional watch measurement does not count. The Strava
+  temperature stream stays as
+  `RunAnalysis.sensorTempC` for single-run display only, labelled "meting" (Strava-temperatuurstroom, horloge), never
+  used in comparisons. `PerformanceAlgorithm.VERSION=performance-v4` refreshes cached per-run analyses.
+
 ## Patterns (`patterns/Patterns.kt`, `patterns-v1`)
 
 `PatternDetector.detect(...)`: six patterns with `PatternKey` — `EFFICIENCY` ("Sneller bij dezelfde hartslag"),
@@ -236,14 +303,18 @@ COMPARABLE/LIMITED/NOT_COMPARABLE/INSUFFICIENT. Insufficient data → no claim.
 
 `DeviationDetector.explain(...)`: detects runs that deviated from the owner's usual for that kind of session and
 classifies causes as `ExplanationClass` established / possible / cannot determine, with `Factor`
-(load, recovery/sleep/HRV, temperature, elevation, surface, lifecycle, pacing, etc.), `SurfaceClass`,
+(load, recovery/sleep/HRV, temperature, wind, elevation, surface, lifecycle, pacing, etc.), `SurfaceClass`,
 `DeviationUnit`. `ExplainConfig` defaults: baseline 180 d, window 90 d, min comparables 5 (interval 3), meaningful
 EF 3%, HR 2 bpm, pace 3%, interval CV 2%, max HR gap 5 bpm, speed gap 3%, temp diff 5 °C, elevation diff 5 m/km,
 usual load excess 15%, hard lookback 2 days, recovery mornings 3, load lookback 3 d, acute load window 36 h vs
 usual 72 h, min load history 10, duration percentile 0.90, min acute load 600 s. `AcuteLoadAssessor` in
 `RecoveryLoad.kt` compares load in the 36 h before a run with the owner's usual 72 h; reports effect
 (`RecoveryLoadEffect`) and baseline. The page (`/deviations`, `/activity/{id}` `/why`) shows causes, possible
-explanations and what the app cannot determine.
+explanations and what the app cannot determine. Wind can be a `POSSIBLE` factor when the estimated route pace effect
+is at least `Wind.NAMED_EFFECT_SECONDS_PER_KM` **and** the route confidence is not `WindConfidence.LOW`, with the
+wind-corrected pace in the sentence; for interval spread the per-rep wind note (`DeviationInterval.repWindNote`) is used
+when available, otherwise notable wind speed (`Wind.NOTABLE_SPEED_KMH`) may name wind as a possible factor. A strong
+but low-confidence route estimate and missing wind data are listed under `UNDETERMINED`, never silently ignored.
 
 ## Evidence and statistics (`evidence/Evidence.kt`, `EvidenceText.kt`)
 

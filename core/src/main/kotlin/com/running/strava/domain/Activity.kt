@@ -4,6 +4,7 @@ import com.running.strava.analysis.terrain.Technicality
 import com.running.strava.analysis.terrain.Terrain
 import com.running.strava.analysis.terrain.TerrainConfidence
 import com.running.strava.analysis.terrain.TerrainSource
+import com.running.weather.Weather
 import java.time.ZonedDateTime
 
 data class Activity(
@@ -59,6 +60,8 @@ data class Activity(
     val terrainSource: TerrainSource? = null,
     val terrainConfidence: TerrainConfidence? = null,
     val terrainConfirmed: Boolean = false,
+    /** Hourly weather at the start location/time (Open-Meteo), null when it was never fetched or had no data. */
+    val weather: Weather? = null,
 )
 
 data class Lap(

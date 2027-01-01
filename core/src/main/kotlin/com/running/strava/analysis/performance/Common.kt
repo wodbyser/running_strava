@@ -8,8 +8,11 @@ import kotlin.math.pow
 import kotlin.math.sqrt
 
 object PerformanceAlgorithm {
-    /** v3: terrain class uses verified, noise-filtered elevation gain when the altitude stream is noisy. */
-    const val VERSION = "performance-v3"
+    /**
+     * v4: temperature comparisons between runs use only the external Open-Meteo weather temperature; the Strava
+     * sensor temperature is single-run display only. Bumped so cached per-run analyses are recomputed.
+     */
+    const val VERSION = "performance-v4"
 }
 
 /** All thresholds are PROPOSALS (design section 2.4), UNVERIFIED, and configurable via `garmin.performance.*`. */

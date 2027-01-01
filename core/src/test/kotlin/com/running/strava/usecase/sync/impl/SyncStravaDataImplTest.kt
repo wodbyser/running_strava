@@ -10,19 +10,24 @@ import com.running.strava.spi.StravaApiClient
 import com.running.strava.spi.StravaTokenRepository
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import com.running.weather.Weather
+import com.running.weather.WeatherCondition
+import com.running.weather.WeatherProvider
+import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZonedDateTime
 
 class SyncStravaDataImplTest {
 
     private val now = ZonedDateTime.now()
 
-    private fun activity(id: Long, name: String = "Ochtendloop", workoutType: Int? = 0, distance: Float = 10000f, movingTime: Int = 3000) = Activity(
+    private fun activity(id: Long, name: String = "Ochtendloop", workoutType: Int? = 0, distance: Float = 10000f, movingTime: Int = 3000, startLatlng: List<Double>? = null, isTrainer: Boolean = false) = Activity(
         id = id, name = name, distance = distance, movingTime = movingTime, elapsedTime = movingTime, totalElevationGain = 20f,
         type = "Run", sportType = "Run", startDate = now.minusDays(id), timezone = "(GMT+01:00) Europe/Brussels",
         averageSpeed = distance / movingTime, maxSpeed = 5f, averageHeartrate = 150f, maxHeartrate = 170f, averageCadence = 84f,
         averageWatts = null, maxWatts = null, weightedAverageWatts = null, kilojoules = null, deviceWatts = null,
         description = null, calories = null, sufferScore = null, hasHeartrate = true, elevHigh = null, elevLow = null,
-        gearId = null, startLatlng = null, endLatlng = null, isTrainer = false, isCommute = false, isManual = false,
+        gearId = null, startLatlng = startLatlng, endLatlng = null, isTrainer = isTrainer, isCommute = false, isManual = false,
         isFlagged = false, workoutType = workoutType, originalStartDate = null, laps = null, splits = null, bestEfforts = null,
     )
 
@@ -112,6 +117,59 @@ class SyncStravaDataImplTest {
         assertEquals(listOf(1L), retry.detailCalls)
         assertEquals(listOf(1L), repo.marked)
         assertEquals("detail", repo.store.getValue(1).description)
+    }
+
+    private val weather = Weather(
+        temperatureC = 3.0, apparentTemperatureC = -7.0, humidityPct = 94.0,
+        windSpeedKmh = 32.0, windDirectionDeg = 135.0, condition = WeatherCondition.RAIN,
+    )
+
+    private class FakeWeather(private val result: () -> Weather?) : WeatherProvider {
+        val calls = mutableListOf<Triple<Double, Double, LocalDateTime>>()
+        override fun range(latitude: Double, longitude: Double, from: LocalDate, to: LocalDate) = emptyMap<LocalDateTime, Weather>()
+        override fun at(latitude: Double, longitude: Double, localDateTime: LocalDateTime): Weather? {
+            calls += Triple(latitude, longitude, localDateTime)
+            return result()
+        }
+    }
+
+    @Test
+    fun `a new run with a start location gets hourly weather stored as enrichment`() {
+        val repo = Repo(emptyList())
+        val api = Api(listOf(activity(1, startLatlng = listOf(50.8, 3.2))))
+        val provider = FakeWeather { weather }
+        val result = SyncStravaDataImpl(api, tokens, repo, provider).execute()
+
+        assertEquals(0, result.errors.size)
+        assertEquals(weather, repo.store.getValue(1).weather)
+        val call = provider.calls.single()
+        assertEquals(50.8, call.first, 0.0)
+        assertEquals(3.2, call.second, 0.0)
+    }
+
+    @Test
+    fun `weather is skipped for treadmills and without a start location`() {
+        val repo = Repo(emptyList())
+        val api = Api(listOf(activity(1, isTrainer = true), activity(2)))
+        val provider = FakeWeather { weather }
+        SyncStravaDataImpl(api, tokens, repo, provider).execute()
+
+        assertEquals(emptyList<Triple<Double, Double, LocalDateTime>>(), provider.calls)
+        assertEquals(null, repo.store.getValue(1).weather)
+        assertEquals(null, repo.store.getValue(2).weather)
+    }
+
+    @Test
+    fun `a failing weather provider never breaks the Strava sync`() {
+        val repo = Repo(emptyList())
+        val api = Api(listOf(activity(1, startLatlng = listOf(50.8, 3.2))))
+        val provider = FakeWeather { error("Open-Meteo down") }
+        val result = SyncStravaDataImpl(api, tokens, repo, provider).execute()
+
+        assertEquals(0, result.errors.size)
+        assertEquals(1, result.newActivities)
+        assertEquals("detail", repo.store.getValue(1).description)
+        assertEquals(null, repo.store.getValue(1).weather)
     }
 
     @Test

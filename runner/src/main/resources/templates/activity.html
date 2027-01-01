@@ -39,6 +39,13 @@
         </div>
     </section>
 
+    <section class="card" th:if="${a.weather != ''}" aria-labelledby="h-weather">
+        <h2 id="h-weather">Weer <th:block th:replace="~{fragments :: badge('badge-est', 'extern weermodel', 'Weer op het startpunt en tijdstip uit Open-Meteo, een extern weermodel; geen meting aan de loper.')}"/></h2>
+        <p th:text="${a.weather}">-</p>
+        <p class="note" th:if="${a.windEffect != ''}" th:text="${a.windEffect}">-</p>
+        <p class="note-xs" th:text="${a.weatherSource}">-</p>
+    </section>
+
     <section th:if="${a.description != null and a.description != '-' and not #strings.isEmpty(#strings.trim(a.description))}" class="card" aria-labelledby="h-notes">
         <h2 id="h-notes">Notities</h2>
         <p class="prose-pre" th:text="${a.description}">-</p>

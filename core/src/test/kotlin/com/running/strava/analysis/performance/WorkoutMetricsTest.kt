@@ -7,6 +7,8 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
 import java.time.ZonedDateTime
+import com.running.weather.Weather
+import com.running.weather.WeatherText
 
 class DurabilityTest {
     private fun cleaned(rows: List<Row>, moving: Double = rows.sumOf { it.dt }.toDouble()) =
@@ -195,6 +197,58 @@ class IntervalAndRecoveryTest {
             assertEquals(170.0 + i - 150.0, r.hrr.hrr60, 1e-9)
             assertEquals(90, r.recoverySeconds)
         }
+    }
+
+    @Test
+    fun `wind per rep uses each rep's own route, so tailwind in the first reps and headwind in the last stays visible`() {
+        val (laps, base) = build(session(3))
+        // Wind from the west (270). Reps 1-2 head east (tailwind), rep 3 heads west (headwind); other laps head north.
+        val dist = base.distance!!
+        val latlng = ArrayList<List<Double>>()
+        var lat = 50.0
+        var lon = 3.0
+        for (i in base.time!!.indices) {
+            val lap = laps.indexOfFirst { i in it.startIndex..it.endIndex }
+            val step = if (i == 0) 0.0 else (dist[i] - dist[i - 1]).toDouble().coerceAtLeast(0.0)
+            when (lap) {
+                1, 3 -> lon += step / 71_000.0
+                5 -> lon -= step / 71_000.0
+                else -> lat += step / 111_000.0
+            }
+            latlng += listOf(lat, lon)
+        }
+        val stream = base.copy(latlng = latlng)
+        val weather = Weather(temperatureC = 10.0, windSpeedKmh = 18.0, windDirectionDeg = 270.0)
+        val s = IntervalPerformance.analyze(laps, null, stream, 190, weather = weather)!!
+
+        assertEquals(3, s.reps.size)
+        val wind = s.repWind!!
+        assertEquals(3, wind.measuredReps)
+        assertEquals(2, wind.tailwindReps)
+        assertEquals(1, wind.headwindReps)
+        assertTrue(s.reps[0].windEffect!!.paceEffectSecondsPerKm < -6.0)
+        assertTrue(s.reps[1].windEffect!!.paceEffectSecondsPerKm < -6.0)
+        assertTrue(s.reps[2].windEffect!!.paceEffectSecondsPerKm > 6.0)
+        val summary = WeatherText.repWindSummary(wind)!!
+        assertTrue(summary.contains("rep 1–2 meewind"), summary)
+        assertTrue(summary.contains("rep 3 tegenwind"), summary)
+        assertNull(IntervalPerformance.analyze(laps, null, stream, 190)!!.repWind)
+    }
+
+    @Test
+    fun `wind per rep is skipped when the latlng stream is not index-aligned with the time stream`() {
+        val (laps, base) = build(session(3))
+        val n = base.time!!.size
+        // One GPS point missing (as when the parser drops a null entry) shifts every later lap index.
+        val shifted = List(n) { i -> listOf(50.0 + i * 0.000005, 3.0) }.drop(1)
+        val stream = base.copy(latlng = shifted)
+        val weather = Weather(temperatureC = 10.0, windSpeedKmh = 18.0, windDirectionDeg = 270.0)
+        val s = IntervalPerformance.analyze(laps, null, stream, 190, weather = weather)!!
+
+        assertEquals(3, s.reps.size)
+        assertNull(s.repWind)
+        s.reps.forEach { assertNull(it.windEffect) }
+        assertEquals(n - 1, shifted.size)
     }
 
     @Test

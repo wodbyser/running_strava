@@ -7,6 +7,8 @@ import com.running.strava.analysis.performance.Criterion
 import com.running.strava.analysis.performance.RunProfile
 import com.running.strava.analysis.terrain.Terrain
 import com.running.strava.domain.SessionType
+import com.running.weather.WeatherText
+import com.running.weather.Wind
 
 /** One measurement of a run with what it means and how it compares to your own recent runs. */
 data class Metric(
@@ -43,7 +45,19 @@ data class CmpRow(
     val self: Boolean,
 )
 
-data class RepRow(val number: Int, val distance: String, val time: String, val pace: String, val hr: String, val rest: String, val hrr: String)
+data class RepRow(
+    val number: Int,
+    val distance: String,
+    val time: String,
+    val pace: String,
+    val hr: String,
+    val rest: String,
+    val hrr: String,
+    /** App-estimated wind on this rep's route: "tegen 15 s/km", "mee 8 s/km" or "zijwind". */
+    val wind: String? = null,
+    /** App-estimated wind-neutral pace for this rep, kept separate from the measured actual pace. */
+    val windAdjustedPace: String? = null,
+)
 
 data class RunPage(
     val date: String,
@@ -64,6 +78,12 @@ data class RunPage(
     val cmpTill: String,
     val cmpMessage: String?,
     val hiddenCriteria: List<String>,
+    /** Wind note for the intervals section: an estimated headwind/tailwind effect on this route, null when neutral. */
+    val windNote: String? = null,
+    /** Per-rep wind summary, so a headwind in the last reps is not hidden by a neutral whole-route average. */
+    val repWindSummary: String? = null,
+    /** True when at least one rep has an estimated wind value, so the table can show the wind column. */
+    val hasRepWind: Boolean = false,
 )
 
 /** Ordering of the comparable runs on the run analysis page. */
@@ -84,6 +104,7 @@ object RunPageBuilder {
         val a = report.run
         val t = report.typical
         val pace = Format.pace(a.distanceMeters / a.movingSeconds)
+        val paceSeconds = if (a.distanceMeters > 0.0 && a.movingSeconds > 0) a.movingSeconds * 1000.0 / a.distanceMeters else null
         val notSteady = a.steadyFailure?.let { "Alleen voor stabiele runs; deze run telt niet mee: ${it.text}." }
 
         val facts = listOf(
@@ -165,6 +186,22 @@ object RunPageBuilder {
                 "De spreiding van je tempo over blokken van 5 minuten: (traagste − snelste) / gemiddelde. Dezelfde maat als op de vergelijkingspagina.",
                 if (a.evennessPct == null) "Niet beschikbaar: te weinig detailmetingen." else null,
             ))
+            val sensorTemp = a.sensorTempC
+            val weatherText = a.weather?.let { WeatherText.summary(it) + " " + WeatherText.sourceNote(it) }
+            val sensorText = sensorTemp?.let { WeatherText.sensorTemperature(it) }
+            add(Metric(
+                "Weer en wind", "weer",
+                a.weather?.let { WeatherText.short(it) }
+                    ?: sensorTemp?.let { WeatherText.sensorShort(it) }
+                    ?: PerformanceText.NO_MEASUREMENT,
+                a.weather != null || sensorTemp != null,
+                listOfNotNull(weatherText, sensorText).joinToString(" ").ifEmpty { "Geen weergegevens voor deze training." },
+                when {
+                    a.weather == null -> null
+                    a.windEffect == null -> "Geen bruikbare windrichting of route om het windeffect te schatten."
+                    else -> WeatherText.windEffect(a.windEffect, paceSeconds)
+                },
+            ))
         }
 
         val set = report.zoneSet
@@ -177,10 +214,21 @@ object RunPageBuilder {
         }
 
         val reps = a.intervals?.reps.orEmpty().map { rep ->
+            // Actual measured pace stays in its own column; the wind-adjusted pace is a separate app estimate
+            // per rep from that rep's own GPS route, never corrected with the session-average wind effect.
+            val repPaceSecondsPerKm = if (rep.speed > 0.0) 1000.0 / rep.speed else null
+            val wind = rep.windEffect
+            val adjustedPace = if (repPaceSecondsPerKm != null && wind != null) {
+                Wind.adjustedPaceSecondsPerKm(repPaceSecondsPerKm, wind).takeIf { it > 0.0 }
+            } else {
+                null
+            }
             RepRow(
                 rep.number, Format.decimal(rep.distanceMeters, 0, unit = "m"), Format.duration(rep.seconds), Format.pace(rep.speed), Format.hr(rep.avgHr),
                 rep.recoverySeconds?.let { Format.duration(it) } ?: PerformanceText.NO_MEASUREMENT,
                 rep.hrr?.let { "${Format.decimal(it.hrr60, 0, unit = "bpm")} (${it.protocol.text})" } ?: "- (${rep.hrrNote ?: "niet gemeten"})",
+                rep.windEffect?.let { WeatherText.repWindCell(it) },
+                adjustedPace?.let { Format.paceFromSeconds(it) },
             )
         }
 
@@ -232,6 +280,9 @@ object RunPageBuilder {
             if (intervalTypes.size > 1) intervalTypes.values.toList() else emptyList(),
             dates.firstOrNull() ?: "", dates.lastOrNull() ?: "",
             c.message?.replaceFirstChar { it.uppercase() }, hidden,
+            a.windEffect?.let { WeatherText.windNote(it, paceSeconds) },
+            WeatherText.repWindSummary(a.intervals?.repWind),
+            reps.any { it.wind != null },
         )
     }
 

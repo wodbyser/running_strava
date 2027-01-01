@@ -25,6 +25,9 @@ import com.running.strava.domain.SessionClassifier
 import com.running.strava.domain.SessionType
 import com.running.strava.domain.WorkoutStructure
 import com.running.strava.spi.ActivityRepository
+import com.running.weather.Weather
+import com.running.weather.Wind
+import com.running.weather.WindEffect
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import java.time.Clock
@@ -59,7 +62,14 @@ data class RunAnalysis(
     val gap: GradeAdjusted.Result?,
     val efforts: List<CriticalSpeed.Effort>,
     val intervals: IntervalPerformance.Session?,
+    /**
+     * External weather temperature at the start (Open-Meteo), in °C. This is the only temperature used to compare
+     * runs (comparable runs, run comparison, deviations, patterns, EF trends); null when weather is missing, so
+     * temperature stays unknown. Never filled from the watch sensor stream.
+     */
     val tempC: Double?,
+    /** Median of the Strava temperature stream (sensor on the watch), single-run display only, never compared. */
+    val sensorTempC: Double? = null,
     val elevationPerKm: Double,
     val terrain: TerrainClass,
     val watts: Double?,
@@ -79,6 +89,10 @@ data class RunAnalysis(
      * with "mixed" for differing sizes; null outside interval and tempo sessions.
      */
     val intervalType: String? = null,
+    /** Hourly weather at start location/time (external model), null when absent or on a treadmill. */
+    val weather: Weather? = null,
+    /** App-estimated wind effect on this run's GPS route (positive effect = headwind slowed the run). */
+    val windEffect: WindEffect? = null,
 ) {
     val steady: Boolean get() = steadyFailure == null
 
@@ -309,11 +323,16 @@ class PerformanceService(
         }
         val steady = failure == null
         val coverageOk = cleaned != null && cleaned.coverage >= cfg.minHrCoverage && cleaned.validSeconds >= 300
-        val temp = cleaned?.let { Series.medianTemp(it.samples) }
+        // Comparisons between runs use only the external weather temperature at the start; without weather it stays
+        // unknown. The watch's Strava temp stream is kept separately for single-run display only and never compared.
+        val weather = a.weather?.takeUnless { a.isTrainer }
+        val temp = weather?.temperatureC
+        val sensorTemp = cleaned?.let { Series.medianTemp(it.samples) }
+        val windEffect = if (a.isTrainer) null else Wind.routeEffect(a.weather, stream?.latlng, a.startLatlng, a.endLatlng, a.movingTime)
         val ef = if (steady && cleaned != null) {
             val w = steadyRes.window
             EfRun(a.id, date, Series.distance(w), steadyRes.windowSeconds, steadyRes.avgHr!!, steadyRes.ef!!,
-                GradeAdjusted.efGap(w, cleaned.hasGrade), Series.medianTemp(w), elevationPerKm,
+                GradeAdjusted.efGap(w, cleaned.hasGrade), temp, elevationPerKm,
                 elevationAssessment = elevation,
                 gapDistanceMeters = if (terrainOn) GradeAdjusted.gapDistance(w, cleaned.hasGrade) else null,
                 surface = classification.terrain)
@@ -321,7 +340,9 @@ class PerformanceService(
         val efforts = if (stream != null && !a.isTrainer) {
             CriticalSpeed.DISTANCES.mapNotNull { CriticalSpeed.effort(a.id, date, a.workoutType == 1, stream, it) }
         } else emptyList()
-        val intervals = if (type == SessionType.INTERVAL) IntervalPerformance.analyze(laps, a.workoutType, stream, maxHr, elevationPerKm, a, baseline) else null
+        val intervals = if (type == SessionType.INTERVAL) {
+            IntervalPerformance.analyze(laps, a.workoutType, stream, maxHr, elevationPerKm, a, baseline, a.weather?.takeUnless { a.isTrainer })
+        } else null
         val intervalType = when (type) {
             SessionType.INTERVAL -> IntervalPerformance.typeOf(intervals?.signature) ?: "mixed"
             SessionType.TEMPO -> tempoType(laps, a.workoutType, elevationPerKm, baseline)
@@ -340,7 +361,7 @@ class PerformanceService(
             gap = if (cleaned != null && !a.isTrainer && coverageOk) GradeAdjusted.assess(cleaned.samples, cleaned.hasGrade) else null,
             efforts = efforts,
             intervals = intervals,
-            tempC = temp, elevationPerKm = elevationPerKm, terrain = TerrainClass.of(elevationPerKm),
+            tempC = temp, sensorTempC = sensorTemp, elevationPerKm = elevationPerKm, terrain = TerrainClass.of(elevationPerKm),
             watts = a.averageWatts?.toDouble(), measuredPower = PowerEfficiency.hasMeasuredPower(a),
             startLat = a.startLatlng?.getOrNull(0), startLon = a.startLatlng?.getOrNull(1),
             elevation = elevation,
@@ -350,6 +371,8 @@ class PerformanceService(
             terrainConfidence = classification.confidence,
             terrainConfirmed = classification.confirmed,
             intervalType = intervalType,
+            weather = weather,
+            windEffect = windEffect,
         )
     }
 
